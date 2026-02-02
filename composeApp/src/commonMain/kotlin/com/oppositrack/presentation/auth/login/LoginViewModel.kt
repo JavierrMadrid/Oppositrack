@@ -1,0 +1,97 @@
+package com.oppositrack.presentation.auth.login
+
+import com.oppositrack.core.presentation.BaseViewModel
+import com.oppositrack.core.presentation.UiEvent
+import com.oppositrack.core.presentation.UiState
+import com.oppositrack.domain.model.User
+import com.oppositrack.domain.usecase.auth.LoginUseCase
+
+/**
+ * ViewModel for Login screen following MVI pattern
+ */
+class LoginViewModel(
+    private val loginUseCase: LoginUseCase
+) : BaseViewModel<LoginState, LoginEvent>() {
+
+    override fun initialState() = LoginState()
+
+    override fun onEvent(event: LoginEvent) {
+        when (event) {
+            is LoginEvent.EmailChanged -> updateState {
+                copy(email = event.email, emailError = null)
+            }
+            is LoginEvent.PasswordChanged -> updateState {
+                copy(password = event.password, passwordError = null)
+            }
+            is LoginEvent.LoginClicked -> login()
+            is LoginEvent.ErrorDismissed -> updateState {
+                copy(errorMessage = null)
+            }
+        }
+    }
+
+    private fun login() {
+        val currentState = state.value
+
+        // Clear previous errors
+        updateState {
+            copy(
+                isLoading = true,
+                emailError = null,
+                passwordError = null,
+                errorMessage = null
+            )
+        }
+
+        launch {
+            loginUseCase(
+                LoginUseCase.Params(
+                    email = currentState.email,
+                    password = currentState.password
+                )
+            ).handleResult(
+                onSuccess = { user ->
+                    updateState {
+                        copy(
+                            isLoading = false,
+                            loginSuccess = true,
+                            user = user
+                        )
+                    }
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isLoading = false,
+                            errorMessage = message ?: "Error al iniciar sesión"
+                        )
+                    }
+                }
+            )
+        }
+    }
+}
+
+/**
+ * UI State for Login screen
+ */
+data class LoginState(
+    val email: String = "",
+    val password: String = "",
+    val isLoading: Boolean = false,
+    val loginSuccess: Boolean = false,
+    val user: User? = null,
+    val emailError: String? = null,
+    val passwordError: String? = null,
+    val errorMessage: String? = null
+) : UiState
+
+/**
+ * User events/intents for Login screen
+ */
+sealed class LoginEvent : UiEvent {
+    data class EmailChanged(val email: String) : LoginEvent()
+    data class PasswordChanged(val password: String) : LoginEvent()
+    data object LoginClicked : LoginEvent()
+    data object ErrorDismissed : LoginEvent()
+}

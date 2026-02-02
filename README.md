@@ -1,35 +1,112 @@
-This is a Kotlin Multiplatform project targeting Android, iOS.
+# Oppositrack
 
-* [/composeApp](./composeApp/src) is for code that will be shared across your Compose Multiplatform applications.
-  It contains several subfolders:
-  - [commonMain](./composeApp/src/commonMain/kotlin) is for code that’s common for all targets.
-  - Other folders are for Kotlin code that will be compiled for only the platform indicated in the folder name.
-    For example, if you want to use Apple’s CoreCrypto for the iOS part of your Kotlin app,
-    the [iosMain](./composeApp/src/iosMain/kotlin) folder would be the right place for such calls.
-    Similarly, if you want to edit the Desktop (JVM) specific part, the [jvmMain](./composeApp/src/jvmMain/kotlin)
-    folder is the appropriate location.
+Aplicación multiplataforma (Android + iOS) para la gestión y seguimiento de entrenamientos para oposiciones con pruebas físicas en España.
 
-* [/iosApp](./iosApp/iosApp) contains iOS applications. Even if you’re sharing your UI with Compose Multiplatform,
-  you need this entry point for your iOS app. This is also where you should add SwiftUI code for your project.
+## 🎯 Características
 
-### Build and Run Android Application
+- **Modelo Freemium**: Clientes gratuitos pueden auto-gestionar entrenamientos, entrenadores con suscripción pueden gestionar grupos
+- **Oposiciones predefinidas**: Catálogo de oposiciones españolas (Policía, Bomberos, Guardia Civil, etc.)
+- **Seguimiento de progreso**: Métricas, estadísticas y tendencias de rendimiento
+- **Sistema de grupos**: Entrenadores crean grupos e invitan clientes
+- **Autenticación**: Login y registro de usuarios
 
-To build and run the development version of the Android app, use the run configuration from the run widget
-in your IDE’s toolbar or build it directly from the terminal:
-- on macOS/Linux
-  ```shell
-  ./gradlew :composeApp:assembleDebug
-  ```
-- on Windows
-  ```shell
-  .\gradlew.bat :composeApp:assembleDebug
-  ```
+## 🏗️ Arquitectura
 
-### Build and Run iOS Application
+### Clean Architecture + MVI
 
-To build and run the development version of the iOS app, use the run configuration from the run widget
-in your IDE’s toolbar or open the [/iosApp](./iosApp) directory in Xcode and run it from there.
+```
+📱 Presentation (UI + ViewModel + MVI)
+    ↓
+💼 Domain (Models + Use Cases + Repository Interfaces)
+    ↓
+🗄️ Data (Repository Implementations + Data Sources)
+    ↓
+🔧 Core (Result Wrapper + Base Classes)
+```
+
+### Principios Aplicados
+- ✅ **SOLID**: Separación clara de responsabilidades
+- ✅ **Dependency Inversion**: El dominio no depende de detalles
+- ✅ **MVI Pattern**: Estado predecible y unidireccional
+- ✅ **Functional Error Handling**: Result<T> en lugar de excepciones
+- ✅ **Dependency Injection**: Koin para DI multiplataforma
+
+## 📦 Stack Tecnológico
+
+### Core
+- **Kotlin Multiplatform** 2.3.0
+- **Compose Multiplatform** 1.10.0
+- **Kotlin Coroutines** 1.10.1
+- **Kotlinx Serialization** 1.8.0
+- **Kotlinx DateTime** 0.6.1
+
+### Arquitectura
+- **Koin** 4.1.0 (Dependency Injection)
+- **Navigation Compose** 2.9.0-alpha09 (Navegación)
+
+### Networking & HTTP
+- **Ktor Client** 3.0.2 (Cliente HTTP multiplataforma)
+
+### UI & Resources
+- **Coil** 3.0.4 (Carga de imágenes)
+- **Material3** (Design System)
+
+## 🧪 Testing
+
+### Credenciales de Prueba
+
+**Cliente:**
+- Email: `client@test.com`
+- Password: `123456`
+
+**Entrenador:**
+- Email: `trainer@test.com`
+- Password: `123456`
+
+## 📱 Compilar y Ejecutar
+
+### Android
+```bash
+./gradlew :composeApp:installDebug
+```
+
+### iOS
+1. Abrir `iosApp/iosApp.xcodeproj` en Xcode
+2. Seleccionar simulador o dispositivo
+3. Ejecutar (Cmd + R)
+
+## 🚀 Estado del Proyecto
+
+### ✅ Implementado (Fase 1)
+- [x] Configuración de dependencias (Koin, Ktor, Navigation, etc.)
+- [x] Core architecture (Result wrapper, Base classes)
+- [x] Domain models (User, Opposition, Training, TestResult, Group)
+- [x] Repository interfaces
+- [x] Use cases principales (Login, Register, Trainings, Progress)
+- [x] Dependency Injection con Koin
+- [x] Navegación con Navigation Compose
+- [x] Autenticación (Login/Register) con mock repository
+- [x] Pantallas UI (Login, Register, Home)
+
+### 🔜 Próximos Pasos
+
+#### Fase 2 - Backend Real
+- [ ] Integrar Supabase (Auth, Database, Storage)
+- [ ] Implementar repositorios reales
+- [ ] SQLDelight para cache local
+- [ ] Sincronización online/offline
+
+#### Fase 3 - Features Completas
+- [ ] CRUD de entrenamientos
+- [ ] Sistema de comentarios
+- [ ] Adjuntos (imágenes, PDFs, videos)
+- [ ] Dashboard de progreso con gráficas
+- [ ] Gestión de grupos (crear, invitar, administrar)
+- [ ] Notificaciones push
+- [ ] Perfil de usuario editable
 
 ---
 
-Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html)…
+**Versión**: 0.1.0
+**Estado**: En desarrollo inicial
+**Última actualización**: 2026-02-02
