@@ -1,0 +1,46 @@
+package com.oppositrack.domain.model
+
+import kotlinx.datetime.Instant
+import kotlinx.serialization.Serializable
+
+/**
+ * User entity representing both trainers and clients
+ */
+@Serializable
+data class User(
+    val id: String,
+    val email: String,
+    val name: String,
+    val role: UserRole,
+    val subscriptionType: SubscriptionType,
+    val profileImageUrl: String? = null,
+    val phoneNumber: String? = null,
+    val createdAt: Instant,
+    val updatedAt: Instant,
+    val subscriptionExpiresAt: Instant? = null
+) {
+    val isTrainer: Boolean
+        get() = role == UserRole.TRAINER
+
+    val isClient: Boolean
+        get() = role == UserRole.CLIENT
+
+    val hasActiveSubscription: Boolean
+        get() = subscriptionExpiresAt?.let { it > kotlinx.datetime.Clock.System.now() } ?: false
+
+    val canManageGroups: Boolean
+        get() = isTrainer && subscriptionType != SubscriptionType.FREE
+}
+
+@Serializable
+enum class UserRole {
+    TRAINER,
+    CLIENT
+}
+
+@Serializable
+enum class SubscriptionType {
+    FREE,
+    TRAINER_BASIC,
+    TRAINER_PRO
+}

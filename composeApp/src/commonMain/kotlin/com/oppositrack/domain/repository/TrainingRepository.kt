@@ -1,0 +1,89 @@
+package com.oppositrack.domain.repository
+
+import com.oppositrack.core.util.Result
+import com.oppositrack.domain.model.*
+import kotlinx.coroutines.flow.Flow
+import kotlinx.datetime.Instant
+
+/**
+ * Repository for training operations
+ */
+interface TrainingRepository {
+
+    /**
+     * Get trainings for a specific client
+     */
+    suspend fun getTrainingsForClient(
+        clientId: String,
+        status: TrainingStatus? = null
+    ): Result<List<Training>>
+
+    /**
+     * Get trainings created by a trainer
+     */
+    suspend fun getTrainingsForTrainer(trainerId: String): Result<List<Training>>
+
+    /**
+     * Get training by ID
+     */
+    suspend fun getTrainingById(trainingId: String): Result<Training>
+
+    /**
+     * Create a new training
+     */
+    suspend fun createTraining(
+        clientId: String,
+        trainerId: String?,
+        groupId: String?,
+        title: String,
+        description: String?,
+        scheduledDate: Instant,
+        exercises: List<TrainingExercise>
+    ): Result<Training>
+
+    /**
+     * Update training
+     */
+    suspend fun updateTraining(
+        trainingId: String,
+        title: String? = null,
+        description: String? = null,
+        scheduledDate: Instant? = null,
+        status: TrainingStatus? = null
+    ): Result<Training>
+
+    /**
+     * Delete training
+     */
+    suspend fun deleteTraining(trainingId: String): Result<Unit>
+
+    /**
+     * Mark training as completed
+     */
+    suspend fun completeTraining(trainingId: String): Result<Training>
+
+    /**
+     * Add comment to training
+     */
+    suspend fun addComment(
+        trainingId: String,
+        authorId: String,
+        content: String
+    ): Result<Comment>
+
+    /**
+     * Add attachment to training
+     */
+    suspend fun addAttachment(
+        trainingId: String,
+        uploadedBy: String,
+        fileName: String,
+        fileData: ByteArray,
+        fileType: AttachmentType
+    ): Result<Attachment>
+
+    /**
+     * Observe trainings for real-time updates
+     */
+    fun observeTrainings(clientId: String): Flow<Result<List<Training>>>
+}
