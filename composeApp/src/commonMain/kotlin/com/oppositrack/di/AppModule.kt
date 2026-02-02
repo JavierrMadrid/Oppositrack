@@ -1,6 +1,6 @@
 package com.oppositrack.di
 
-import com.oppositrack.data.repository.MockAuthRepository
+import com.oppositrack.data.repository.SupabaseAuthRepository
 import com.oppositrack.domain.repository.AuthRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.auth.LoginUseCase
@@ -18,7 +18,7 @@ import org.koin.dsl.module
 
 val dataModule = module {
     // Repositories
-    singleOf(::MockAuthRepository) bind AuthRepository::class
+    singleOf(::SupabaseAuthRepository) bind AuthRepository::class
 }
 
 val domainModule = module {

@@ -46,22 +46,29 @@ Aplicación multiplataforma (Android + iOS) para la gestión y seguimiento de en
 
 ### Networking & HTTP
 - **Ktor Client** 3.0.2 (Cliente HTTP multiplataforma)
+- **Supabase Kotlin** 3.3.0 (Backend as a Service - Auth, Database, Storage)
 
 ### UI & Resources
 - **Coil** 3.0.4 (Carga de imágenes)
 - **Material3** (Design System)
 
+## 🔧 Configuración de Supabase
+
+El proyecto utiliza Supabase como backend para autenticación y base de datos.
+
+### Pasos de configuración:
+
+1. **Ejecutar el esquema SQL**: Copia el contenido de `docs/supabase-schema.sql` y ejecútalo en el SQL Editor de Supabase
+2. **Verificar autenticación**: Asegúrate de que el proveedor de Email esté habilitado en Authentication > Providers
+3. **Leer documentación completa**: Ver `docs/SUPABASE_SETUP.md` para instrucciones detalladas
+
 ## 🧪 Testing
 
 ### Credenciales de Prueba
 
-**Cliente:**
-- Email: `client@test.com`
-- Password: `123456`
+Después de configurar Supabase, puedes registrar nuevos usuarios directamente en la app.
 
-**Entrenador:**
-- Email: `trainer@test.com`
-- Password: `123456`
+**Nota**: Las credenciales mock anteriores (client@test.com, trainer@test.com) ya no funcionan con Supabase. Debes registrar nuevos usuarios.
 
 ## 📱 Compilar y Ejecutar
 
@@ -87,12 +94,16 @@ Aplicación multiplataforma (Android + iOS) para la gestión y seguimiento de en
 - [x] Navegación con Navigation Compose
 - [x] Autenticación (Login/Register) con mock repository
 - [x] Pantallas UI (Login, Register, Home)
+- [x] **Integración con Supabase (Auth + Database)**
+- [x] SupabaseAuthRepository con autenticación real
 
 ### 🔜 Próximos Pasos
 
 #### Fase 2 - Backend Real
-- [ ] Integrar Supabase (Auth, Database, Storage)
-- [ ] Implementar repositorios reales
+- [x] Integrar Supabase (Auth, Database, Storage) ✅
+- [x] Implementar SupabaseAuthRepository ✅
+- [ ] Configurar esquema de base de datos en Supabase (ver docs/SUPABASE_SETUP.md)
+- [ ] Implementar repositorios reales para Trainings, Groups, etc.
 - [ ] SQLDelight para cache local
 - [ ] Sincronización online/offline
 
