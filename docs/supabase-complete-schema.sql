@@ -124,14 +124,10 @@ CREATE TABLE IF NOT EXISTS trainer_groups (
     is_active BOOLEAN NOT NULL DEFAULT true,
 
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 
-    CONSTRAINT check_trainer_role CHECK (
-        EXISTS (
-            SELECT 1 FROM profiles
-            WHERE id = trainer_id AND role = 'TRAINER'
-        )
-    )
+    -- Note: Role validation is handled by RLS policies and application logic
+    -- PostgreSQL CHECK constraints don't support subqueries
 );
 
 CREATE INDEX idx_trainer_groups_trainer ON trainer_groups(trainer_id);
@@ -161,14 +157,10 @@ CREATE TABLE IF NOT EXISTS group_memberships (
     joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     left_at TIMESTAMPTZ,
 
-    UNIQUE(group_id, client_id),
+    UNIQUE(group_id, client_id)
 
-    CONSTRAINT check_client_role CHECK (
-        EXISTS (
-            SELECT 1 FROM profiles
-            WHERE id = client_id AND role = 'CLIENT'
-        )
-    )
+    -- Note: Role validation is handled by RLS policies and application logic
+    -- PostgreSQL CHECK constraints don't support subqueries
 );
 
 CREATE INDEX idx_group_memberships_group ON group_memberships(group_id);
@@ -208,20 +200,10 @@ CREATE TABLE IF NOT EXISTS trainings (
     -- Timestamps
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    completed_at TIMESTAMPTZ,
+    completed_at TIMESTAMPTZ
 
-    CONSTRAINT check_client_role_training CHECK (
-        EXISTS (
-            SELECT 1 FROM profiles
-            WHERE id = client_id AND role = 'CLIENT'
-        )
-    ),
-    CONSTRAINT check_trainer_role_training CHECK (
-        trainer_id IS NULL OR EXISTS (
-            SELECT 1 FROM profiles
-            WHERE id = trainer_id AND role = 'TRAINER'
-        )
-    )
+    -- Note: Role validation is handled by RLS policies and application logic
+    -- PostgreSQL CHECK constraints don't support subqueries
 );
 
 CREATE INDEX idx_trainings_client ON trainings(client_id);
@@ -286,14 +268,10 @@ CREATE TABLE IF NOT EXISTS test_results (
     -- Notas del cliente
     notes TEXT,
 
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 
-    CONSTRAINT check_client_role_test_result CHECK (
-        EXISTS (
-            SELECT 1 FROM profiles
-            WHERE id = client_id AND role = 'CLIENT'
-        )
-    )
+    -- Note: Role validation is handled by RLS policies and application logic
+    -- PostgreSQL CHECK constraints don't support subqueries
 );
 
 CREATE INDEX idx_test_results_client ON test_results(client_id);
