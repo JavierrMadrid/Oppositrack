@@ -3,6 +3,15 @@
 
 ---
 
+## 📚 Documentación Relacionada
+
+- **[SCREENS_ARCHITECTURE.md](./SCREENS_ARCHITECTURE.md)**: Arquitectura completa de las 18 pantallas del MVP con diseños UI, estados, navegación y componentes reutilizables
+- **[SUPABASE_SETUP.md](./SUPABASE_SETUP.md)**: Guía paso a paso para configurar la base de datos
+- **[supabase-complete-schema.sql](./supabase-complete-schema.sql)**: Script SQL completo con 11 tablas y RLS
+- **[supabase-initial-data.sql](./supabase-initial-data.sql)**: Datos iniciales con 10 oposiciones y 40 pruebas físicas
+
+---
+
 ## 📊 Estado Actual del Proyecto (2026-02-03)
 
 ### ✅ COMPLETADO (40% del MVP)
@@ -50,14 +59,36 @@
   - HomeScreen (básico)
 - [x] Navigation graph configurado
 
+#### Database (Supabase)
+- [x] **Esquema completo creado** (11 tablas):
+  - profiles, opposition_types, physical_tests
+  - trainer_groups, group_memberships
+  - trainings, training_exercises
+  - test_results, comments, attachments, notifications
+- [x] **Row Level Security (RLS)** configurado en todas las tablas
+- [x] **Datos iniciales** insertados:
+  - 10 oposiciones españolas
+  - ~40 pruebas físicas con criterios por género
+
+#### Documentación
+- [x] **SCREENS_ARCHITECTURE.md**: Especificación completa de 18 pantallas
+  - UI mockups en texto
+  - States y ViewModels
+  - Use Cases necesarios por pantalla
+  - Plan de implementación por Sprints
+- [x] **SUPABASE_SETUP.md**: Guía completa de configuración
+- [x] **SQL Scripts**: Schema + Initial Data
+
 ---
 
 ## ❌ PENDIENTE (60% del MVP)
 
-### 🔴 CRÍTICO - Sprint 1 (1-2 semanas)
-#### Backend & Data Layer
+### 🔴 CRÍTICO - Sprint 2 (1 semana) - Repositorios Core
+**Objetivo**: Implementar los repositorios necesarios para el flujo Cliente
 
-**1. Crear esquema completo de Supabase**
+**Orden de implementación**:
+
+**1. OppositionRepository** (Más simple - solo lectura)
 - [ ] Tabla `opposition_types` (10 oposiciones españolas predefinidas)
 - [ ] Tabla `physical_tests` (~60 pruebas con criterios por género)
 - [ ] Tabla `trainer_groups` (grupos de entrenadores)
