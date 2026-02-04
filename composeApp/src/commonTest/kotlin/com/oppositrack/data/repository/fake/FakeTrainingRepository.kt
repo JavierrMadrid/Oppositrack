@@ -6,6 +6,7 @@ import com.oppositrack.domain.repository.TrainingRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
 /**
@@ -275,13 +276,13 @@ class FakeTrainingRepository : TrainingRepository {
             groupId = null,
             title = "Morning Cardio Session",
             description = "Cardio training with 1000m run",
-            scheduledDate = now.plus(kotlinx.datetime.DateTimeUnit.DAY, 1),
+            scheduledDate = now.plus(1.days),
             status = TrainingStatus.SCHEDULED,
             exercises = emptyList(),
             comments = emptyList(),
             attachments = emptyList(),
-            createdAt = now.minus(kotlinx.datetime.DateTimeUnit.DAY, 7),
-            updatedAt = now.minus(kotlinx.datetime.DateTimeUnit.DAY, 7),
+            createdAt = now.minus(7.days),
+            updatedAt = now.minus(7.days),
             completedAt = null
         )
 
@@ -309,14 +310,14 @@ class FakeTrainingRepository : TrainingRepository {
             groupId = null,
             title = "Previous Training Session",
             description = "Completed last week",
-            scheduledDate = now.minus(kotlinx.datetime.DateTimeUnit.DAY, 10),
+            scheduledDate = now.minus(10.days),
             status = TrainingStatus.COMPLETED,
             exercises = emptyList(),
             comments = emptyList(),
             attachments = emptyList(),
-            createdAt = now.minus(kotlinx.datetime.DateTimeUnit.DAY, 14),
-            updatedAt = now.minus(kotlinx.datetime.DateTimeUnit.DAY, 10),
-            completedAt = now.minus(kotlinx.datetime.DateTimeUnit.DAY, 10)
+            createdAt = now.minus(14.days),
+            updatedAt = now.minus(10.days),
+            completedAt = now.minus(10.days)
         )
 
         trainings.add(training2)
@@ -329,7 +330,7 @@ class FakeTrainingRepository : TrainingRepository {
                 authorId = "fake-trainer-1",
                 authorName = "Fake Trainer",
                 content = "Remember to warm up properly!",
-                createdAt = now.minus(kotlinx.datetime.DateTimeUnit.DAY, 6)
+                createdAt = now.minus(6.days)
             )
         )
 

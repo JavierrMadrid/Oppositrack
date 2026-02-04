@@ -5,6 +5,7 @@ import com.oppositrack.domain.model.*
 import com.oppositrack.domain.repository.GroupRepository
 import kotlin.random.Random
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
 /**
@@ -298,8 +299,8 @@ class FakeGroupRepository : GroupRepository {
             maxMembers = 10,
             oppositionTypeId = "fake-opposition-1",
             isActive = true,
-            createdAt = now.minus(kotlinx.datetime.DateTimeUnit.DAY, 30),
-            updatedAt = now.minus(kotlinx.datetime.DateTimeUnit.DAY, 30)
+            createdAt = now.minus(30.days),
+            updatedAt = now.minus(30.days)
         )
 
         groups.add(group1)
@@ -313,7 +314,7 @@ class FakeGroupRepository : GroupRepository {
             oppositionTypeId = "fake-opposition-1",
             role = GroupRole.MEMBER,
             status = MembershipStatus.ACTIVE,
-            joinedAt = now.minus(kotlinx.datetime.DateTimeUnit.DAY, 25),
+            joinedAt = now.minus(25.days),
             leftAt = null
         )
 
@@ -329,8 +330,8 @@ class FakeGroupRepository : GroupRepository {
             maxMembers = 1,
             oppositionTypeId = null,
             isActive = true,
-            createdAt = now.minus(kotlinx.datetime.DateTimeUnit.DAY, 20),
-            updatedAt = now.minus(kotlinx.datetime.DateTimeUnit.DAY, 20)
+            createdAt = now.minus(20.days),
+            updatedAt = now.minus(20.days)
         )
 
         groups.add(group2)
@@ -344,7 +345,7 @@ class FakeGroupRepository : GroupRepository {
             oppositionTypeId = null,
             role = GroupRole.MEMBER,
             status = MembershipStatus.ACTIVE,
-            joinedAt = now.minus(kotlinx.datetime.DateTimeUnit.DAY, 19),
+            joinedAt = now.minus(19.days),
             leftAt = null
         )
 

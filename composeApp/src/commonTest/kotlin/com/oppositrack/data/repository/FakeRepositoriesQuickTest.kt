@@ -30,7 +30,7 @@ class FakeRepositoriesQuickTest {
         // READ: Get pre-populated trainings
         val clientTrainings = repository.getTrainingsForClient("fake-client-1")
         assertTrue(clientTrainings.isSuccess)
-        assertEquals(2, clientTrainings.data!!.size)
+        assertEquals(2, clientTrainings.getOrNull()!!.size)
 
         // CREATE: Add new training
         val createResult = repository.createTraining(
@@ -54,15 +54,15 @@ class FakeRepositoriesQuickTest {
             )
         )
         assertTrue(createResult.isSuccess)
-        val newTraining = createResult.data!!
+        val newTraining = createResult.getOrNull()!!
         assertEquals("New Training", newTraining.title)
         assertEquals(1, newTraining.exercises.size)
 
         // UPDATE: Change status
         val updateResult = repository.completeTraining(newTraining.id)
         assertTrue(updateResult.isSuccess)
-        assertEquals(TrainingStatus.COMPLETED, updateResult.data!!.status)
-        assertNotNull(updateResult.data!!.completedAt)
+        assertEquals(TrainingStatus.COMPLETED, updateResult.getOrNull()!!.status)
+        assertNotNull(updateResult.getOrNull()!!.completedAt)
 
         // DELETE
         val deleteResult = repository.deleteTraining(newTraining.id)
@@ -82,7 +82,7 @@ class FakeRepositoriesQuickTest {
             content = "Great session!"
         )
         assertTrue(commentResult.isSuccess)
-        assertEquals("Great session!", commentResult.data!!.content)
+        assertEquals("Great session!", commentResult.getOrNull()!!.content)
 
         // Add attachment
         val attachmentResult = repository.addAttachment(
@@ -93,11 +93,11 @@ class FakeRepositoriesQuickTest {
             fileType = AttachmentType.IMAGE
         )
         assertTrue(attachmentResult.isSuccess)
-        assertEquals("photo.jpg", attachmentResult.data!!.fileName)
-        assertEquals(4L, attachmentResult.data!!.fileSize)
+        assertEquals("photo.jpg", attachmentResult.getOrNull()!!.fileName)
+        assertEquals(4L, attachmentResult.getOrNull()!!.fileSize)
 
         // Verify they're included in training
-        val training = repository.getTrainingById("fake-training-1").data!!
+        val training = repository.getTrainingById("fake-training-1").getOrNull()!!
         assertTrue(training.comments.size >= 2) // 1 pre-populated + 1 new
         assertTrue(training.attachments.size >= 1)
 
@@ -115,8 +115,8 @@ class FakeRepositoriesQuickTest {
         // READ: Get pre-populated user
         val userResult = repository.getUserById("fake-client-1")
         assertTrue(userResult.isSuccess)
-        assertEquals("Test Client", userResult.data!!.name)
-        assertEquals(UserRole.CLIENT, userResult.data!!.role)
+        assertEquals("Test Client", userResult.getOrNull()!!.name)
+        assertEquals(UserRole.CLIENT, userResult.getOrNull()!!.role)
 
         // UPDATE: Change profile
         val updateResult = repository.updateProfile(
@@ -126,13 +126,13 @@ class FakeRepositoriesQuickTest {
             profileImageUrl = null
         )
         assertTrue(updateResult.isSuccess)
-        assertEquals("Updated Name", updateResult.data!!.name)
-        assertEquals("+34 999 888 777", updateResult.data!!.phoneNumber)
+        assertEquals("Updated Name", updateResult.getOrNull()!!.name)
+        assertEquals("+34 999 888 777", updateResult.getOrNull()!!.phoneNumber)
 
         // SEARCH: Find users
         val searchResult = repository.searchUsers("client", limit = 10)
         assertTrue(searchResult.isSuccess)
-        assertTrue(searchResult.data!!.size >= 2) // At least 2 clients
+        assertTrue(searchResult.getOrNull()!!.size >= 2) // At least 2 clients
 
         println("✅ FakeUserRepository: All operations work")
     }
@@ -142,7 +142,7 @@ class FakeRepositoriesQuickTest {
         val repository = FakeUserRepository()
 
         // Get user with FREE subscription
-        val user = repository.getUserById("fake-client-1").data!!
+        val user = repository.getUserById("fake-client-1").getOrNull()!!
         assertEquals(SubscriptionType.FREE, user.subscriptionType)
         assertNull(user.subscriptionExpiresAt)
         assertFalse(user.hasActiveSubscription)
@@ -153,7 +153,7 @@ class FakeRepositoriesQuickTest {
             subscriptionType = SubscriptionType.TRAINER_PRO
         )
         assertTrue(upgradeResult.isSuccess)
-        val upgraded = upgradeResult.data!!
+        val upgraded = upgradeResult.getOrNull()!!
         assertEquals(SubscriptionType.TRAINER_PRO, upgraded.subscriptionType)
         assertNotNull(upgraded.subscriptionExpiresAt)
         assertTrue(upgraded.hasActiveSubscription)
@@ -173,12 +173,12 @@ class FakeRepositoriesQuickTest {
         )
 
         assertTrue(uploadResult.isSuccess)
-        val imageUrl = uploadResult.data!!
+        val imageUrl = uploadResult.getOrNull()!!
         assertTrue(imageUrl.contains("profile-images"))
         assertTrue(imageUrl.contains("fake-client-1"))
 
         // Verify user profile was updated
-        val user = repository.getUserById("fake-client-1").data!!
+        val user = repository.getUserById("fake-client-1").getOrNull()!!
         assertEquals(imageUrl, user.profileImageUrl)
 
         // Verify image was stored
@@ -200,7 +200,7 @@ class FakeRepositoriesQuickTest {
         // READ: Get pre-populated groups
         val trainerGroups = repository.getGroupsForTrainer("fake-trainer-1")
         assertTrue(trainerGroups.isSuccess)
-        assertEquals(2, trainerGroups.data!!.size)
+        assertEquals(2, trainerGroups.getOrNull()!!.size)
 
         // CREATE: New group
         val createResult = repository.createGroup(
@@ -211,7 +211,7 @@ class FakeRepositoriesQuickTest {
             oppositionTypeId = null
         )
         assertTrue(createResult.isSuccess)
-        val newGroup = createResult.data!!
+        val newGroup = createResult.getOrNull()!!
         assertEquals("New Test Group", newGroup.name)
         assertEquals(6, newGroup.invitationCode.length)
         assertTrue(newGroup.isActive)
@@ -225,8 +225,8 @@ class FakeRepositoriesQuickTest {
             isActive = null
         )
         assertTrue(updateResult.isSuccess)
-        assertEquals("Updated Group Name", updateResult.data!!.name)
-        assertEquals(10, updateResult.data!!.maxMembers)
+        assertEquals("Updated Group Name", updateResult.getOrNull()!!.name)
+        assertEquals(10, updateResult.getOrNull()!!.maxMembers)
 
         // DELETE
         val deleteResult = repository.deleteGroup(newGroup.id)
@@ -246,7 +246,7 @@ class FakeRepositoriesQuickTest {
             description = null,
             maxMembers = 3,
             oppositionTypeId = null
-        ).data!!
+        ).getOrNull()!!
 
         // Client joins
         val joinResult = repository.joinGroup(
@@ -254,13 +254,13 @@ class FakeRepositoriesQuickTest {
             invitationCode = group.invitationCode
         )
         assertTrue(joinResult.isSuccess)
-        val membership = joinResult.data!!
+        val membership = joinResult.getOrNull()!!
         assertEquals(group.id, membership.groupId)
         assertEquals("test-client", membership.clientId)
         assertEquals(MembershipStatus.ACTIVE, membership.status)
 
         // Verify in members list
-        val members = repository.getGroupMembers(group.id).data!!
+        val members = repository.getGroupMembers(group.id).getOrNull()!!
         assertEquals(1, members.size)
 
         println("✅ FakeGroupRepository: Join group works")
@@ -277,7 +277,7 @@ class FakeRepositoriesQuickTest {
         )
 
         assertTrue(joinResult.isError)
-        assertTrue(joinResult.message.contains("miembro"))
+        assertTrue((joinResult as Result.Error).message?.contains("miembro") == true)
 
         println("✅ FakeGroupRepository: Duplicate prevention works")
     }
@@ -293,7 +293,7 @@ class FakeRepositoriesQuickTest {
         )
 
         assertTrue(joinResult.isError)
-        assertTrue(joinResult.message.contains("completo"))
+        assertTrue((joinResult as Result.Error).message?.contains("completo") == true)
 
         println("✅ FakeGroupRepository: Max members limit works")
     }
@@ -308,33 +308,33 @@ class FakeRepositoriesQuickTest {
             description = null,
             maxMembers = null,
             oppositionTypeId = null
-        ).data!!
+        ).getOrNull()!!
 
         val membership = repository.joinGroup(
             clientId = "test-client-leave",
             invitationCode = group.invitationCode
-        ).data!!
+        ).getOrNull()!!
 
         // Client leaves
         val leaveResult = repository.leaveGroup(membership.id)
         assertTrue(leaveResult.isSuccess)
 
         // Verify no longer in active members
-        val members = repository.getGroupMembers(group.id).data!!
+        val members = repository.getGroupMembers(group.id).getOrNull()!!
         assertTrue(members.none { it.id == "test-client-leave" })
 
         // Join again
         val membership2 = repository.joinGroup(
             clientId = "test-client-remove",
             invitationCode = group.invitationCode
-        ).data!!
+        ).getOrNull()!!
 
         // Trainer removes member
         val removeResult = repository.removeMember(group.id, "test-client-remove")
         assertTrue(removeResult.isSuccess)
 
         // Verify removed from active members
-        val membersAfterRemove = repository.getGroupMembers(group.id).data!!
+        val membersAfterRemove = repository.getGroupMembers(group.id).getOrNull()!!
         assertTrue(membersAfterRemove.none { it.id == "test-client-remove" })
 
         println("✅ FakeGroupRepository: Leave and remove work")
@@ -351,9 +351,9 @@ class FakeRepositoriesQuickTest {
         val groupRepo = FakeGroupRepository()
 
         // Create a complete flow
-        val user = userRepo.getUserById("fake-client-1").data!!
-        val groups = groupRepo.getGroupsForClient(user.id).data!!
-        val trainings = trainingRepo.getTrainingsForClient(user.id).data!!
+        val user = userRepo.getUserById("fake-client-1").getOrNull()!!
+        val groups = groupRepo.getGroupsForClient(user.id).getOrNull()!!
+        val trainings = trainingRepo.getTrainingsForClient(user.id).getOrNull()!!
 
         assertNotNull(user)
         assertTrue(groups.isNotEmpty())

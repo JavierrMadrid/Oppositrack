@@ -8,6 +8,8 @@ import com.oppositrack.domain.repository.UserRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
 /**
@@ -90,8 +92,8 @@ class FakeUserRepository : UserRepository {
             SubscriptionType.FREE -> null
             SubscriptionType.TRAINER_BASIC,
             SubscriptionType.TRAINER_PRO -> {
-                // 1 month from now
-                Clock.System.now().plus(kotlinx.datetime.DateTimeUnit.MONTH, 1)
+                // 1 month from now (30 days)
+                Clock.System.now().plus(30.days)
             }
         }
 
@@ -155,8 +157,8 @@ class FakeUserRepository : UserRepository {
             subscriptionType = SubscriptionType.FREE,
             profileImageUrl = null,
             phoneNumber = null,
-            createdAt = now.minus(kotlinx.datetime.DateTimeUnit.DAY, 30),
-            updatedAt = now.minus(kotlinx.datetime.DateTimeUnit.DAY, 30),
+            createdAt = now.minus(30.days),
+            updatedAt = now.minus(30.days),
             subscriptionExpiresAt = null
         )
 
@@ -169,9 +171,9 @@ class FakeUserRepository : UserRepository {
             subscriptionType = SubscriptionType.TRAINER_PRO,
             profileImageUrl = "fake://storage/profile-images/fake-trainer-1.jpg",
             phoneNumber = "+34 123 456 789",
-            createdAt = now.minus(kotlinx.datetime.DateTimeUnit.DAY, 90),
-            updatedAt = now.minus(kotlinx.datetime.DateTimeUnit.DAY, 10),
-            subscriptionExpiresAt = now.plus(kotlinx.datetime.DateTimeUnit.DAY, 20)
+            createdAt = now.minus(90.days),
+            updatedAt = now.minus(10.days),
+            subscriptionExpiresAt = now.plus(20.days)
         )
 
         // Another client for search tests
@@ -183,8 +185,8 @@ class FakeUserRepository : UserRepository {
             subscriptionType = SubscriptionType.FREE,
             profileImageUrl = null,
             phoneNumber = null,
-            createdAt = now.minus(kotlinx.datetime.DateTimeUnit.DAY, 15),
-            updatedAt = now.minus(kotlinx.datetime.DateTimeUnit.DAY, 15),
+            createdAt = now.minus(15.days),
+            updatedAt = now.minus(15.days),
             subscriptionExpiresAt = null
         )
     }
