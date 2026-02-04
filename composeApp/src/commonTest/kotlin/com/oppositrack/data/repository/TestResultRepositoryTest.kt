@@ -1,6 +1,7 @@
 package com.oppositrack.data.repository
 
 import com.oppositrack.domain.model.ProgressTrend
+import kotlinx.coroutines.runBlocking
 import kotlin.test.*
 import kotlin.time.Clock
 
@@ -24,10 +25,11 @@ class TestResultRepositoryTest {
 
     private lateinit var repository: TestResultRepositoryImp
 
-    // TODO: Replace with actual test IDs from your Supabase instance
-    private val TEST_CLIENT_ID = "test-client-uuid"
-    private val TEST_PHYSICAL_TEST_ID = "test-physical-test-uuid"
-    private val TEST_TRAINING_ID = "test-training-uuid" // Optional
+    // Test IDs from test-data-setup.sql
+    // Run the SQL script first: docs/test-data-setup.sql
+    private val TEST_CLIENT_ID = "00000000-0000-0000-0000-000000000001"
+    private val TEST_PHYSICAL_TEST_ID = "00000000-0000-0000-0000-000000000011"
+    private val TEST_TRAINING_ID = "00000000-0000-0000-0000-000000000020"
 
     @BeforeTest
     fun setup() {
@@ -61,16 +63,15 @@ class TestResultRepositoryTest {
 
     @Test
     fun `test getTestResultsForClient returns results`() {
-        // Placeholder - requires test data
-        /*
+        // READY TO RUN: Script creates 3 test results for this client
         runBlocking {
             val result = repository.getTestResultsForClient(TEST_CLIENT_ID)
 
             assertTrue(result.isSuccess)
             val results = result.data!!
             assertTrue(results.isNotEmpty())
+            println("✅ Found ${results.size} test results for client")
         }
-        */
     }
 
     @Test
@@ -150,39 +151,32 @@ class TestResultRepositoryTest {
 
     @Test
     fun `test getClientProgressForTest calculates statistics correctly`() {
-        // Placeholder - requires multiple test results
-        /*
+        // READY TO RUN: Script creates 3 test results with improving trend
+        // Values: 250.5 (old) -> 235.0 -> 220.0 (recent) = IMPROVING
         runBlocking {
-            // Create multiple results to track progress
-            val values = listOf(15.0, 14.5, 14.0, 13.5, 13.0)
-
-            values.forEach { value ->
-                repository.recordTestResult(
-                    clientId = TEST_CLIENT_ID,
-                    physicalTestId = TEST_PHYSICAL_TEST_ID,
-                    trainingId = null,
-                    value = value,
-                    notes = null
-                )
-            }
-
-            // Get progress
             val progressResult = repository.getClientProgressForTest(
                 clientId = TEST_CLIENT_ID,
                 physicalTestId = TEST_PHYSICAL_TEST_ID
             )
 
-            assertTrue(progressResult.isSuccess)
+            assertTrue(progressResult.isSuccess, "Progress calculation should succeed")
             val progress = progressResult.data!!
 
-            // Verify statistics
-            assertEquals(5, progress.statistics.totalTests)
-            assertTrue(progress.statistics.averageValue > 0)
-            assertEquals(13.0, progress.statistics.bestValue) // Lower is better
-            assertEquals(15.0, progress.statistics.worstValue)
+            // Verify statistics exist
+            assertEquals(3, progress.statistics.totalTests, "Should have 3 test results")
+            assertTrue(progress.statistics.averageValue > 0, "Average should be positive")
+
+            // Lower times are better, so best = 220.0 (most recent)
+            assertEquals(220.0, progress.statistics.bestValue, 0.1)
+            assertEquals(250.5, progress.statistics.worstValue, 0.1)
+
+            // Trend should be IMPROVING (times decreasing)
             assertEquals(ProgressTrend.IMPROVING, progress.statistics.trend)
+
+            println("✅ Progress: ${progress.statistics.totalTests} tests, " +
+                    "avg=${progress.statistics.averageValue}, " +
+                    "trend=${progress.statistics.trend}")
         }
-        */
     }
 
     @Test
