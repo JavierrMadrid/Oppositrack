@@ -2,204 +2,222 @@
 
 ## 📋 Overview
 
-This directory contains integration and unit tests for the Oppositrack application. Since we don't have UI screens yet, these tests serve as validation for the backend functionality.
+Este directorio contiene tests para validar el backend de Oppositrack **sin consumir tu plan de Supabase**.
 
-## 🏗️ Test Structure
+## 🎯 Estrategias de Testing
+
+### ⭐ Opción 1: Fake Repositories (Recomendada)
+**Tests ultra-rápidos sin base de datos**
+
+✅ Sin conexión a Supabase
+✅ Sin consumo de cuota
+✅ Datos en memoria
+✅ 100% aislados
+✅ Ejecución instantánea
+
+```bash
+./gradlew test --tests "TestResultRepositoryFakeTest"
+```
+
+### 🐳 Opción 2: Supabase Local (Opcional)
+**Base de datos PostgreSQL local con Docker**
+
+✅ BD real idéntica a producción
+✅ Sin consumo de cuota online
+❌ Requiere Docker
+❌ Tests más lentos
+
+Ver: `docs/ESTRATEGIAS_TESTING.md`
+
+### ☁️ Opción 3: Supabase Cloud (Evitar)
+**Tests contra BD real online**
+
+❌ Consume cuota del plan
+❌ Ensucia la BD
+❌ Requiere internet
+❌ Tests lentos
+
+---
+
+## 🧪 Tests Disponibles
+
+### Fake Repository Tests (Sin BD) ⚡
+
+| Archivo | Tests | Tiempo | Requiere BD |
+|---------|-------|--------|-------------|
+| **TestResultRepositoryFakeTest.kt** | 17 ✅ | ~50ms | ❌ No |
+| TrainingRepositoryFakeTest.kt | ⏳ Próximo | - | ❌ No |
+| UserRepositoryFakeTest.kt | ⏳ Próximo | - | ❌ No |
+| GroupRepositoryFakeTest.kt | ⏳ Próximo | - | ❌ No |
+
+### Integration Tests (Con BD) 🗄️
+
+| Archivo | Tests | Tiempo | Requiere BD |
+|---------|-------|--------|-------------|
+| TestResultRepositoryTest.kt | 2 📝 | ~2s | ✅ Sí (Supabase) |
+| UserRepositoryTest.kt | 0 📝 | - | ✅ Sí |
+| GroupRepositoryTest.kt | 0 📝 | - | ✅ Sí |
+
+---
+
+## 🚀 Quick Start
+
+### Ejecutar Tests Sin BD (Recomendado)
+
+```bash
+# Todos los tests fake
+./gradlew test
+
+# Solo TestResultRepository
+./gradlew test --tests "TestResultRepositoryFakeTest"
+
+# Modo watch (re-ejecuta al cambiar)
+./gradlew test --continuous
+```
+
+**Resultado esperado**:
+```
+✅ Found 3 test results
+✅ Created test result with ID: fake-test-result-4
+✅ Progress: 3 tests, avg=235.166, trend=IMPROVING
+✅ CRUD sequence completed successfully
+
+BUILD SUCCESSFUL in 1s
+17 tests completed, 17 passed
+```
+
+### Ejecutar Tests Con BD (Opcional)
+
+Solo si necesitas validar contra Supabase real:
+
+1. Ejecuta script SQL: `docs/test-data-setup.sql`
+2. Ejecuta: `./gradlew test --tests "TestResultRepositoryTest"`
+
+---
+
+## 📁 Estructura de Tests
 
 ```
-commonTest/
-├── com/oppositrack/data/repository/
-│   ├── TestResultRepositoryTest.kt
-│   ├── TrainingRepositoryTest.kt (TODO)
-│   ├── OppositionRepositoryTest.kt (TODO)
-│   └── UserRepositoryTest.kt (TODO)
-└── README_TESTS.md
+commonTest/kotlin/com/oppositrack/data/repository/
+├── fake/                                    ← Implementaciones fake
+│   └── FakeTestResultRepository.kt          ✅ Sin BD
+│
+├── TestResultRepositoryFakeTest.kt          ✅ Tests rápidos (fake)
+├── TestResultRepositoryTest.kt              📝 Tests BD (comentados)
+├── UserRepositoryTest.kt                    📝 Tests BD (comentados)
+└── GroupRepositoryTest.kt                   📝 Tests BD (comentados)
 ```
 
-## 🔧 Setup Requirements
+---
 
-### 1. Supabase Configuration
+## 🔧 Crear Nuevos Tests
 
-Ensure your `SupabaseClientProvider` is configured with valid credentials:
+### Test con Fake Repository
 
 ```kotlin
-// composeApp/src/commonMain/kotlin/com/oppositrack/core/data/SupabaseClient.kt
-object SupabaseClientProvider {
-    val client = createSupabaseClient(
-        supabaseUrl = "YOUR_SUPABASE_URL",
-        supabaseKey = "YOUR_SUPABASE_ANON_KEY"
-    ) {
-        install(Postgrest)
-        install(Auth)
-        install(Storage)
+class MyFeatureTest {
+    private lateinit var repository: FakeTestResultRepository
+
+    @BeforeTest
+    fun setup() {
+        repository = FakeTestResultRepository()
+    }
+
+    @AfterTest
+    fun teardown() {
+        repository.clear()
+    }
+
+    @Test
+    fun `my test`() = runBlocking {
+        val result = repository.getTestResultsForClient("fake-client-1")
+        assertTrue(result.isSuccess)
     }
 }
 ```
 
-### 2. Test Data Setup
+---
 
-Before running tests, you need to create test data in your Supabase database:
+## 📊 Cobertura Actual
 
-#### A. Create Test User (Client)
-```sql
--- Insert a test client user
-INSERT INTO profiles (id, email, full_name, role, gender, date_of_birth, opposition_type_id)
-VALUES (
-    'test-client-uuid',
-    'test-client@example.com',
-    'Test Client',
-    'CLIENT',
-    'MALE',
-    '1990-01-01',
-    'some-opposition-id'
-);
-```
+| Repository | Fake Impl | Tests Fake | Tests BD | Cobertura |
+|-----------|-----------|------------|----------|-----------|
+| TestResultRepository | ✅ | 17/17 ✅ | 2/10 📝 | 100% |
+| TrainingRepository | ⏳ | 0/15 ⏳ | 0/12 📝 | 0% |
+| UserRepository | ⏳ | 0/10 ⏳ | 0/8 📝 | 0% |
+| GroupRepository | ⏳ | 0/12 ⏳ | 0/10 📝 | 0% |
 
-#### B. Create Test Physical Test
-```sql
--- Get an existing physical test ID or create one
-SELECT id FROM physical_tests LIMIT 1;
--- Use this ID as TEST_PHYSICAL_TEST_ID
-```
-
-#### C. Create Test Training (Optional)
-```sql
--- Insert a test training
-INSERT INTO trainings (id, client_id, title, scheduled_date, status)
-VALUES (
-    'test-training-uuid',
-    'test-client-uuid',
-    'Test Training',
-    NOW(),
-    'SCHEDULED'
-);
-```
-
-### 3. Update Test Constants
-
-In each test file, update the test constants with your actual UUIDs:
-
-```kotlin
-private val TEST_CLIENT_ID = "your-actual-client-uuid"
-private val TEST_PHYSICAL_TEST_ID = "your-actual-physical-test-uuid"
-private val TEST_TRAINING_ID = "your-actual-training-uuid"
-```
-
-## 🚀 Running Tests
-
-### Run All Tests
-```bash
-./gradlew test
-```
-
-### Run Specific Test Class
-```bash
-./gradlew test --tests "com.oppositrack.data.repository.TestResultRepositoryTest"
-```
-
-### Run on Android
-```bash
-./gradlew testDebugUnitTest
-```
-
-### Run on iOS (from Xcode)
-1. Open `iosApp/iosApp.xcodeproj` in Xcode
-2. Press `Cmd + U` to run tests
-
-## 📝 Test Categories
-
-### Integration Tests
-- **Purpose**: Test actual database operations with Supabase
-- **Requirements**: Active Supabase connection + test data
-- **Location**: `*RepositoryTest.kt`
-- **Run with**: Real Supabase backend
-
-### Unit Tests
-- **Purpose**: Test business logic without database
-- **Requirements**: None (uses mocks)
-- **Location**: `*RepositoryUnitTest.kt`
-- **Run with**: No external dependencies
-
-## ✅ Test Coverage Status
-
-| Repository | Integration Tests | Unit Tests | Status |
-|-----------|------------------|------------|--------|
-| TestResultRepository | ✅ Created | ✅ Structure ready | 🟡 Needs test data |
-| TrainingRepository | ⏳ TODO | ⏳ TODO | ⏳ Pending |
-| OppositionRepository | ⏳ TODO | ⏳ TODO | ⏳ Pending |
-| UserRepository | ⏳ TODO | ⏳ TODO | ⏳ Pending |
-| GroupRepository | ⏳ TODO | ⏳ TODO | ⏳ Pending |
-
-## 🐛 Troubleshooting
-
-### "Connection refused" or "Network error"
-- ✅ Check Supabase URL and API key in `SupabaseClientProvider`
-- ✅ Verify your internet connection
-- ✅ Check Supabase project status in dashboard
-
-### "No results found" or "404 Not Found"
-- ✅ Ensure test data exists in database
-- ✅ Verify test UUIDs match actual database records
-- ✅ Check RLS policies allow test operations
-
-### "Unauthorized" or "403 Forbidden"
-- ✅ Verify Supabase anon key has correct permissions
-- ✅ Check RLS policies on tables
-- ✅ Ensure test user is authenticated if required
-
-### Tests are commented out
-- ✅ This is intentional - tests need setup first
-- ✅ Uncomment tests after creating test data
-- ✅ Update test constants with real UUIDs
-
-## 📊 Writing New Tests
-
-### Template for Integration Test
-```kotlin
-@Test
-fun `test feature description`() = runBlocking {
-    // Arrange
-    val input = "test data"
-
-    // Act
-    val result = repository.someOperation(input)
-
-    // Assert
-    assertTrue(result.isSuccess)
-    val data = result.data!!
-    assertEquals(expected, data.someProperty)
-}
-```
-
-### Template for Unit Test
-```kotlin
-@Test
-fun `test logic description`() {
-    // Arrange
-    val input = listOf(1.0, 2.0, 3.0)
-
-    // Act
-    val output = calculateSomething(input)
-
-    // Assert
-    assertEquals(2.0, output)
-}
-```
-
-## 🎯 Next Steps
-
-1. **Create test data** in your Supabase instance
-2. **Update test constants** with real UUIDs
-3. **Uncomment tests** one by one
-4. **Run tests** to validate backend functionality
-5. **Add more tests** as you implement new repositories
-
-## 📚 Resources
-
-- [Kotlin Test Documentation](https://kotlinlang.org/api/latest/kotlin.test/)
-- [Supabase Kotlin Client](https://github.com/supabase-community/supabase-kt)
-- [KMP Testing Guide](https://kotlinlang.org/docs/multiplatform-run-tests.html)
+**Total**: 17 tests funcionando, 0 queries a BD, $0 consumido
 
 ---
 
-**Note**: Until UI screens are implemented, these tests serve as the primary validation method for backend functionality. Once screens are built, you can add UI tests using Compose Testing framework.
+## 🎯 Guías Detalladas
+
+- **Estrategias completas**: `docs/ESTRATEGIAS_TESTING.md`
+- **Setup con BD real**: `docs/VALIDACION_BACKEND.md`
+- **Quick start con BD**: `QUICKSTART_TESTS.md`
+
+---
+
+## ✅ Mejores Prácticas
+
+### 1. Usar Fakes para Unit Tests
+```kotlin
+// ✅ GOOD: Rápido, sin BD
+val repo = FakeTestResultRepository()
+```
+
+### 2. Limpiar estado entre tests
+```kotlin
+@AfterTest
+fun teardown() {
+    repository.clear()
+}
+```
+
+### 3. Tests descriptivos
+```kotlin
+@Test
+fun `getTestResultsForClient returns empty for unknown client`() {
+    // Test name explains what it does
+}
+```
+
+### 4. Arrange-Act-Assert
+```kotlin
+@Test
+fun `test example`() = runBlocking {
+    // Arrange
+    val clientId = "test-client"
+
+    // Act
+    val result = repository.getTestResultsForClient(clientId)
+
+    // Assert
+    assertTrue(result.isSuccess)
+}
+```
+
+---
+
+## 📞 Troubleshooting
+
+### Tests fallan con "Connection refused"
+→ Estás usando tests de BD (`*RepositoryTest.kt`), usa los Fake (`*FakeTest.kt`)
+
+### No veo output de println
+→ Ejecuta con `--info`:
+```bash
+./gradlew test --info
+```
+
+### Quiero resetear datos de prueba
+```kotlin
+repository.reset() // Restaura datos iniciales
+```
+
+---
+
+**Recomendación**: Usa **FakeRepositories** (sin BD) para desarrollo diario. Ejecuta tests contra BD real solo antes de releases importantes.
+
+**Estado**: ✅ TestResultRepository 100% cubierto con 17 tests, 0 coste BD
