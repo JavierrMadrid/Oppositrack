@@ -5,9 +5,11 @@ import com.oppositrack.data.repository.OppositionRepositoryImp
 import com.oppositrack.data.repository.SupabaseAuthRepositoryImp
 import com.oppositrack.data.repository.TestResultRepositoryImp
 import com.oppositrack.data.repository.TrainingRepositoryImp
+import com.oppositrack.data.repository.UserRepositoryImp
 import com.oppositrack.domain.repository.AuthRepository
 import com.oppositrack.domain.repository.TestResultRepository
 import com.oppositrack.domain.repository.TrainingRepository
+import com.oppositrack.domain.repository.UserRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.auth.LoginUseCase
 import com.oppositrack.domain.usecase.auth.RegisterUseCase
@@ -38,6 +40,7 @@ val dataModule = module {
     singleOf(::OppositionRepositoryImp) bind OppositionRepositoryImp::class
     singleOf(::TrainingRepositoryImp) bind TrainingRepository::class
     singleOf(::TestResultRepositoryImp) bind TestResultRepository::class
+    singleOf(::UserRepositoryImp) bind UserRepository::class
 }
 
 val domainModule = module {
