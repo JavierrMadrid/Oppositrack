@@ -1,0 +1,603 @@
+package com.oppositrack.data.repository
+
+import com.oppositrack.core.data.SupabaseClientProvider
+import com.oppositrack.core.util.Result
+import com.oppositrack.domain.model.*
+import com.oppositrack.domain.repository.TrainingRepository
+import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.storage.storage
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlin.time.Clock
+import kotlin.time.Instant
+
+/**
+ * Implementation of TrainingRepository using Supabase
+ * Follows the simplified architecture pattern established in OppositionRepositoryImp
+ */
+class TrainingRepositoryImp : TrainingRepository {
+
+    private val supabase = SupabaseClientProvider.client
+    private val postgrest = supabase.postgrest
+
+    // =========================================================================
+    // READ OPERATIONS
+    // =========================================================================
+
+    override suspend fun getTrainingsForClient(
+        clientId: String,
+        status: TrainingStatus?
+    ): Result<List<Training>> {
+        return try {
+            val query = postgrest
+                .from("trainings")
+                .select()
+
+            // Apply filters
+            val trainingsData = if (status != null) {
+                query.decodeList<TrainingData> {
+                    filter {
+                        eq("client_id", clientId)
+                        eq("status", status.name)
+                    }
+                    order(column = "scheduled_date", order = Order.DESCENDING)
+                }
+            } else {
+                query.decodeList<TrainingData> {
+                    filter {
+                        eq("client_id", clientId)
+                    }
+                    order(column = "scheduled_date", order = Order.DESCENDING)
+                }
+            }
+
+            val trainings = trainingsData.map { loadTrainingWithDetails(it) }
+            Result.success(trainings)
+        } catch (e: Exception) {
+            Result.error(e, "Error al cargar entrenamientos del cliente")
+        }
+    }
+
+    override suspend fun getTrainingsForTrainer(trainerId: String): Result<List<Training>> {
+        return try {
+            val trainingsData = postgrest
+                .from("trainings")
+                .select {
+                    filter {
+                        eq("trainer_id", trainerId)
+                    }
+                    order(column = "scheduled_date", order = Order.DESCENDING)
+                }
+                .decodeList<TrainingData>()
+
+            val trainings = trainingsData.map { loadTrainingWithDetails(it) }
+            Result.success(trainings)
+        } catch (e: Exception) {
+            Result.error(e, "Error al cargar entrenamientos del entrenador")
+        }
+    }
+
+    override suspend fun getTrainingById(trainingId: String): Result<Training> {
+        return try {
+            val trainingData = postgrest
+                .from("trainings")
+                .select {
+                    filter {
+                        eq("id", trainingId)
+                    }
+                }
+                .decodeSingle<TrainingData>()
+
+            val training = loadTrainingWithDetails(trainingData)
+            Result.success(training)
+        } catch (e: Exception) {
+            Result.error(e, "Error al cargar entrenamiento")
+        }
+    }
+
+    // =========================================================================
+    // CREATE OPERATIONS
+    // =========================================================================
+
+    override suspend fun createTraining(
+        clientId: String,
+        trainerId: String?,
+        groupId: String?,
+        title: String,
+        description: String?,
+        scheduledDate: Instant,
+        exercises: List<TrainingExercise>
+    ): Result<Training> {
+        return try {
+            // Create training record
+            val newTraining = TrainingInsert(
+                clientId = clientId,
+                trainerId = trainerId,
+                groupId = groupId,
+                title = title,
+                description = description,
+                scheduledDate = scheduledDate.toString(),
+                status = TrainingStatus.SCHEDULED.name
+            )
+
+            val createdTraining = postgrest
+                .from("trainings")
+                .insert(newTraining) {
+                    select()
+                }
+                .decodeSingle<TrainingData>()
+
+            // Create training exercises
+            if (exercises.isNotEmpty()) {
+                val exercisesInsert = exercises.map { exercise ->
+                    TrainingExerciseInsert(
+                        trainingId = createdTraining.id,
+                        physicalTestId = exercise.physicalTestId,
+                        targetValue = exercise.targetValue,
+                        sets = exercise.sets,
+                        repetitions = exercise.repetitions,
+                        notes = exercise.notes,
+                        orderIndex = exercise.orderIndex
+                    )
+                }
+
+                postgrest
+                    .from("training_exercises")
+                    .insert(exercisesInsert)
+            }
+
+            val training = loadTrainingWithDetails(createdTraining)
+            Result.success(training)
+        } catch (e: Exception) {
+            Result.error(e, "Error al crear entrenamiento")
+        }
+    }
+
+    // =========================================================================
+    // UPDATE OPERATIONS
+    // =========================================================================
+
+    override suspend fun updateTraining(
+        trainingId: String,
+        title: String?,
+        description: String?,
+        scheduledDate: Instant?,
+        status: TrainingStatus?
+    ): Result<Training> {
+        return try {
+            val updates = mutableMapOf<String, Any?>()
+            title?.let { updates["title"] = it }
+            description?.let { updates["description"] = it }
+            scheduledDate?.let { updates["scheduled_date"] = it.toString() }
+            status?.let { updates["status"] = it.name }
+
+            // Always update updated_at
+            updates["updated_at"] = Clock.System.now().toString()
+
+            // If status is COMPLETED, set completed_at
+            if (status == TrainingStatus.COMPLETED) {
+                updates["completed_at"] = Clock.System.now().toString()
+            }
+
+            val updatedTraining = postgrest
+                .from("trainings")
+                .update(updates) {
+                    filter {
+                        eq("id", trainingId)
+                    }
+                    select()
+                }
+                .decodeSingle<TrainingData>()
+
+            val training = loadTrainingWithDetails(updatedTraining)
+            Result.success(training)
+        } catch (e: Exception) {
+            Result.error(e, "Error al actualizar entrenamiento")
+        }
+    }
+
+    override suspend fun completeTraining(trainingId: String): Result<Training> {
+        return updateTraining(
+            trainingId = trainingId,
+            status = TrainingStatus.COMPLETED
+        )
+    }
+
+    // =========================================================================
+    // DELETE OPERATIONS
+    // =========================================================================
+
+    override suspend fun deleteTraining(trainingId: String): Result<Unit> {
+        return try {
+            postgrest
+                .from("trainings")
+                .delete {
+                    filter {
+                        eq("id", trainingId)
+                    }
+                }
+
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.error(e, "Error al eliminar entrenamiento")
+        }
+    }
+
+    // =========================================================================
+    // COMMENTS OPERATIONS
+    // =========================================================================
+
+    override suspend fun addComment(
+        trainingId: String,
+        authorId: String,
+        content: String
+    ): Result<Comment> {
+        return try {
+            val newComment = CommentInsert(
+                trainingId = trainingId,
+                authorId = authorId,
+                content = content
+            )
+
+            val commentData = postgrest
+                .from("comments")
+                .insert(newComment) {
+                    select()
+                }
+                .decodeSingle<CommentData>()
+
+            // Fetch author name from profiles
+            val authorName = try {
+                val profile = postgrest
+                    .from("profiles")
+                    .select {
+                        filter {
+                            eq("id", authorId)
+                        }
+                    }
+                    .decodeSingle<ProfileData>()
+                profile.fullName ?: "Usuario"
+            } catch (e: Exception) {
+                "Usuario"
+            }
+
+            Result.success(commentData.toDomain(authorName))
+        } catch (e: Exception) {
+            Result.error(e, "Error al añadir comentario")
+        }
+    }
+
+    // =========================================================================
+    // ATTACHMENTS OPERATIONS
+    // =========================================================================
+
+    override suspend fun addAttachment(
+        trainingId: String,
+        uploadedBy: String,
+        fileName: String,
+        fileData: ByteArray,
+        fileType: AttachmentType
+    ): Result<Attachment> {
+        return try {
+            // Upload file to Supabase Storage
+            val bucket = "training-attachments"
+            val filePath = "$trainingId/$fileName"
+
+            supabase.storage
+                .from(bucket)
+                .upload(filePath, fileData)
+
+            // Get public URL
+            val fileUrl = supabase.storage
+                .from(bucket)
+                .publicUrl(filePath)
+
+            // Create attachment record
+            val newAttachment = AttachmentInsert(
+                trainingId = trainingId,
+                testResultId = null,
+                uploadedBy = uploadedBy,
+                fileName = fileName,
+                fileUrl = fileUrl,
+                fileType = fileType.name,
+                fileSize = fileData.size.toLong(),
+                mimeType = getMimeType(fileName)
+            )
+
+            val attachmentData = postgrest
+                .from("attachments")
+                .insert(newAttachment) {
+                    select()
+                }
+                .decodeSingle<AttachmentData>()
+
+            Result.success(attachmentData.toDomain())
+        } catch (e: Exception) {
+            Result.error(e, "Error al añadir adjunto")
+        }
+    }
+
+    // =========================================================================
+    // REALTIME OPERATIONS
+    // =========================================================================
+
+    override fun observeTrainings(clientId: String): Flow<Result<List<Training>>> = flow {
+        // TODO: Implement Realtime subscription when Supabase Realtime is configured
+        // For now, just emit the current state
+        emit(getTrainingsForClient(clientId))
+    }
+
+    // =========================================================================
+    // HELPER FUNCTIONS
+    // =========================================================================
+
+    /**
+     * Loads a training with all its details (exercises, comments, attachments)
+     */
+    private suspend fun loadTrainingWithDetails(trainingData: TrainingData): Training {
+        val exercises = loadExercises(trainingData.id)
+        val comments = loadComments(trainingData.id)
+        val attachments = loadAttachments(trainingData.id)
+
+        return trainingData.toDomain(exercises, comments, attachments)
+    }
+
+    /**
+     * Loads exercises for a training
+     */
+    private suspend fun loadExercises(trainingId: String): List<TrainingExercise> {
+        return try {
+            val exercisesData = postgrest
+                .from("training_exercises")
+                .select {
+                    filter {
+                        eq("training_id", trainingId)
+                    }
+                    order(column = "order_index", order = Order.ASCENDING)
+                }
+                .decodeList<TrainingExerciseData>()
+
+            exercisesData.map { it.toDomain() }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    /**
+     * Loads comments for a training
+     */
+    private suspend fun loadComments(trainingId: String): List<Comment> {
+        return try {
+            val commentsData = postgrest
+                .from("comments")
+                .select {
+                    filter {
+                        eq("training_id", trainingId)
+                    }
+                    order(column = "created_at", order = Order.ASCENDING)
+                }
+                .decodeList<CommentData>()
+
+            // Fetch author names for all comments
+            commentsData.map { commentData ->
+                val authorName = try {
+                    val profile = postgrest
+                        .from("profiles")
+                        .select {
+                            filter {
+                                eq("id", commentData.authorId)
+                            }
+                        }
+                        .decodeSingle<ProfileData>()
+                    profile.fullName ?: "Usuario"
+                } catch (e: Exception) {
+                    "Usuario"
+                }
+                commentData.toDomain(authorName)
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    /**
+     * Loads attachments for a training
+     */
+    private suspend fun loadAttachments(trainingId: String): List<Attachment> {
+        return try {
+            val attachmentsData = postgrest
+                .from("attachments")
+                .select {
+                    filter {
+                        eq("training_id", trainingId)
+                    }
+                    order(column = "created_at", order = Order.DESCENDING)
+                }
+                .decodeList<AttachmentData>()
+
+            attachmentsData.map { it.toDomain() }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    /**
+     * Gets MIME type from file name
+     */
+    private fun getMimeType(fileName: String): String {
+        return when (fileName.substringAfterLast('.', "").lowercase()) {
+            "jpg", "jpeg" -> "image/jpeg"
+            "png" -> "image/png"
+            "gif" -> "image/gif"
+            "mp4" -> "video/mp4"
+            "mov" -> "video/quicktime"
+            "pdf" -> "application/pdf"
+            else -> "application/octet-stream"
+        }
+    }
+
+    // =========================================================================
+    // PRIVATE DATA CLASSES (Supabase DTOs)
+    // =========================================================================
+
+    @Serializable
+    private data class TrainingData(
+        @SerialName("id") val id: String,
+        @SerialName("client_id") val clientId: String,
+        @SerialName("trainer_id") val trainerId: String? = null,
+        @SerialName("group_id") val groupId: String? = null,
+        @SerialName("title") val title: String,
+        @SerialName("description") val description: String? = null,
+        @SerialName("scheduled_date") val scheduledDate: String,
+        @SerialName("status") val status: String,
+        @SerialName("created_at") val createdAt: String,
+        @SerialName("updated_at") val updatedAt: String,
+        @SerialName("completed_at") val completedAt: String? = null
+    ) {
+        fun toDomain(
+            exercises: List<TrainingExercise>,
+            comments: List<Comment>,
+            attachments: List<Attachment>
+        ): Training {
+            return Training(
+                id = id,
+                clientId = clientId,
+                trainerId = trainerId,
+                groupId = groupId,
+                title = title,
+                description = description,
+                scheduledDate = Instant.parse(scheduledDate),
+                status = TrainingStatus.valueOf(status),
+                exercises = exercises,
+                comments = comments,
+                attachments = attachments,
+                createdAt = Instant.parse(createdAt),
+                updatedAt = Instant.parse(updatedAt),
+                completedAt = completedAt?.let { Instant.parse(it) }
+            )
+        }
+    }
+
+    @Serializable
+    private data class TrainingInsert(
+        @SerialName("client_id") val clientId: String,
+        @SerialName("trainer_id") val trainerId: String?,
+        @SerialName("group_id") val groupId: String?,
+        @SerialName("title") val title: String,
+        @SerialName("description") val description: String?,
+        @SerialName("scheduled_date") val scheduledDate: String,
+        @SerialName("status") val status: String
+    )
+
+    @Serializable
+    private data class TrainingExerciseData(
+        @SerialName("id") val id: String,
+        @SerialName("training_id") val trainingId: String,
+        @SerialName("physical_test_id") val physicalTestId: String,
+        @SerialName("target_value") val targetValue: Double? = null,
+        @SerialName("sets") val sets: Int? = null,
+        @SerialName("repetitions") val repetitions: Int? = null,
+        @SerialName("notes") val notes: String? = null,
+        @SerialName("order_index") val orderIndex: Int = 0
+    ) {
+        fun toDomain(): TrainingExercise {
+            return TrainingExercise(
+                id = id,
+                trainingId = trainingId,
+                physicalTestId = physicalTestId,
+                targetValue = targetValue,
+                sets = sets,
+                repetitions = repetitions,
+                notes = notes,
+                orderIndex = orderIndex
+            )
+        }
+    }
+
+    @Serializable
+    private data class TrainingExerciseInsert(
+        @SerialName("training_id") val trainingId: String,
+        @SerialName("physical_test_id") val physicalTestId: String,
+        @SerialName("target_value") val targetValue: Double?,
+        @SerialName("sets") val sets: Int?,
+        @SerialName("repetitions") val repetitions: Int?,
+        @SerialName("notes") val notes: String?,
+        @SerialName("order_index") val orderIndex: Int
+    )
+
+    @Serializable
+    private data class CommentData(
+        @SerialName("id") val id: String,
+        @SerialName("training_id") val trainingId: String,
+        @SerialName("author_id") val authorId: String,
+        @SerialName("content") val content: String,
+        @SerialName("created_at") val createdAt: String
+    ) {
+        fun toDomain(authorName: String): Comment {
+            return Comment(
+                id = id,
+                trainingId = trainingId,
+                authorId = authorId,
+                authorName = authorName,
+                content = content,
+                createdAt = Instant.parse(createdAt)
+            )
+        }
+    }
+
+    @Serializable
+    private data class CommentInsert(
+        @SerialName("training_id") val trainingId: String,
+        @SerialName("author_id") val authorId: String,
+        @SerialName("content") val content: String
+    )
+
+    @Serializable
+    private data class AttachmentData(
+        @SerialName("id") val id: String,
+        @SerialName("training_id") val trainingId: String? = null,
+        @SerialName("test_result_id") val testResultId: String? = null,
+        @SerialName("uploaded_by") val uploadedBy: String,
+        @SerialName("file_name") val fileName: String,
+        @SerialName("file_url") val fileUrl: String,
+        @SerialName("file_type") val fileType: String,
+        @SerialName("file_size") val fileSize: Long? = null,
+        @SerialName("mime_type") val mimeType: String? = null,
+        @SerialName("created_at") val createdAt: String
+    ) {
+        fun toDomain(): Attachment {
+            return Attachment(
+                id = id,
+                trainingId = trainingId,
+                testResultId = testResultId,
+                uploadedBy = uploadedBy,
+                fileName = fileName,
+                fileUrl = fileUrl,
+                fileType = AttachmentType.valueOf(fileType),
+                fileSize = fileSize,
+                mimeType = mimeType,
+                createdAt = Instant.parse(createdAt)
+            )
+        }
+    }
+
+    @Serializable
+    private data class AttachmentInsert(
+        @SerialName("training_id") val trainingId: String?,
+        @SerialName("test_result_id") val testResultId: String?,
+        @SerialName("uploaded_by") val uploadedBy: String,
+        @SerialName("file_name") val fileName: String,
+        @SerialName("file_url") val fileUrl: String,
+        @SerialName("file_type") val fileType: String,
+        @SerialName("file_size") val fileSize: Long?,
+        @SerialName("mime_type") val mimeType: String?
+    )
+
+    @Serializable
+    private data class ProfileData(
+        @SerialName("id") val id: String,
+        @SerialName("full_name") val fullName: String? = null
+    )
+}
