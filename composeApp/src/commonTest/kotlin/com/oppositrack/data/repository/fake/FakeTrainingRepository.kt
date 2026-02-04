@@ -153,12 +153,12 @@ class FakeTrainingRepository : TrainingRepository {
     // =========================================================================
 
     override suspend fun deleteTraining(trainingId: String): Result<Unit> {
-        val removed = trainings.removeIf { it.id == trainingId }
+        val removed = trainings.removeAll { it.id == trainingId }
         if (removed) {
             // Cascade delete
-            exercises.removeIf { it.trainingId == trainingId }
-            comments.removeIf { it.trainingId == trainingId }
-            attachments.removeIf { it.trainingId == trainingId }
+            exercises.removeAll { it.trainingId == trainingId }
+            comments.removeAll { it.trainingId == trainingId }
+            attachments.removeAll { it.trainingId == trainingId }
             return Result.success(Unit)
         }
         return Result.error(Exception("Not found"), "Entrenamiento no encontrado")

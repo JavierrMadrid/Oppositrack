@@ -1,5 +1,6 @@
 package com.oppositrack.data.repository
 
+import com.oppositrack.core.util.Result
 import com.oppositrack.data.repository.fake.FakeGroupRepository
 import com.oppositrack.data.repository.fake.FakeTrainingRepository
 import com.oppositrack.data.repository.fake.FakeUserRepository

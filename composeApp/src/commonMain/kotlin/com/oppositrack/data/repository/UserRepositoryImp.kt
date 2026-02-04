@@ -6,6 +6,7 @@ import com.oppositrack.domain.model.SubscriptionType
 import com.oppositrack.domain.model.User
 import com.oppositrack.domain.model.UserRole
 import com.oppositrack.domain.repository.UserRepository
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.flow.Flow
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
 /**
@@ -117,8 +119,8 @@ class UserRepositoryImp : UserRepository {
                 SubscriptionType.FREE -> null
                 SubscriptionType.TRAINER_BASIC,
                 SubscriptionType.TRAINER_PRO -> {
-                    // Set expiration to 1 month from now
-                    Clock.System.now().plus(kotlinx.datetime.DateTimeUnit.MONTH).toString()
+                    // Set expiration to 30 days from now (approximately 1 month)
+                    Clock.System.now().plus(30.days).toString()
                 }
             }
 
@@ -159,7 +161,9 @@ class UserRepositoryImp : UserRepository {
             // Upload to Supabase Storage
             supabase.storage
                 .from(bucket)
-                .upload(fileName, imageData, upsert = true)
+                .upload(fileName, imageData) {
+                    upsert = true
+                }
 
             // Get public URL
             val publicUrl = supabase.storage

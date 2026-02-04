@@ -127,7 +127,7 @@ class FakeTestResultRepository : TestResultRepository {
     // =========================================================================
 
     override suspend fun deleteTestResult(resultId: String): Result<Unit> {
-        val removed = testResults.removeIf { it.id == resultId }
+        val removed = testResults.removeAll { it.id == resultId }
         return if (removed) {
             Result.success(Unit)
         } else {
@@ -241,13 +241,10 @@ class FakeTestResultRepository : TestResultRepository {
             id = "fake-physical-test-1",
             oppositionTypeId = "fake-opposition-1",
             name = "1000 metros lisos",
-            testType = TestType.ENDURANCE,
             description = "Carrera de 1000m",
-            measurementUnit = MeasurementUnit.TIME,
-            passingCriteria = PassingCriteria(
-                male = GenderCriteria(min = null, max = 240.0),
-                female = GenderCriteria(min = null, max = 270.0)
-            ),
+            measurementUnit = TestUnit.TIME,
+            passingCriteriaMale = PassingCriteria(minValue = null, maxValue = 240.0),
+            passingCriteriaFemale = PassingCriteria(minValue = null, maxValue = 270.0),
             orderIndex = 1,
             isEliminatory = true
         )

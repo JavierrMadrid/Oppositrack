@@ -213,10 +213,10 @@ class FakeGroupRepository : GroupRepository {
     // =========================================================================
 
     override suspend fun deleteGroup(groupId: String): Result<Unit> {
-        val removed = groups.removeIf { it.id == groupId }
+        val removed = groups.removeAll { it.id == groupId }
         if (removed) {
             // Cascade delete memberships
-            memberships.removeIf { it.groupId == groupId }
+            memberships.removeAll { it.groupId == groupId }
             return Result.success(Unit)
         }
         return Result.error(Exception("Not found"), "Grupo no encontrado")
