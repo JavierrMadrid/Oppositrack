@@ -32,13 +32,15 @@ Oppositrack utiliza **Fake Repositories** (implementaciones in-memory) para test
 
 ## Estrategia de Testing
 
+**⚠️ IMPORTANTE**: Este proyecto **NO utiliza base de datos real** para tests. Todos los tests se ejecutan exclusivamente contra **Fake Repositories** (implementaciones in-memory). No hay scripts SQL de datos de test ni proyectos de Supabase dedicados a testing.
+
 ### Comparación de Estrategias
 
-| Estrategia | Pros | Contras | Recomendación |
-|-----------|------|---------|---------------|
-| **Fake Repositories** ⭐ | 0 costo, ultra-rápido, aislado | No valida queries SQL reales | ✅ **Uso diario** |
-| **Supabase Local** (Docker) | Entorno realista, queries reales | Setup complejo, más lento | ⚠️ Tests E2E ocasionales |
-| **Supabase Cloud** (Test Project) | Entorno real | Consume cuota, requiere cleanup | ❌ Solo validación final |
+| Estrategia | Pros | Contras | Estado en Oppositrack |
+|-----------|------|---------|----------------------|
+| **Fake Repositories** ⭐ | 0 costo, ultra-rápido, aislado | No valida queries SQL reales | ✅ **Implementado y usado** |
+| **Supabase Local** (Docker) | Entorno realista, queries reales | Setup complejo, más lento | ❌ No implementado |
+| **Supabase Cloud** (Test Project) | Entorno real | Consume cuota, requiere cleanup | ❌ No implementado |
 
 ### Nuestra Elección: Fake Repositories
 
@@ -398,28 +400,31 @@ Cada Fake Repository viene con datos realistas:
   * 1 miembro: fake-client-2
 ```
 
-### SQL Scripts para BD Real (opcional)
+### IDs de Referencia
 
-Si necesitas probar contra BD real (no recomendado para desarrollo):
+Para escribir tests consistentes, usa estos IDs pre-poblados:
 
-```bash
-# Ubicación: docs/sql/test-data-setup.sql
+```kotlin
+// Clients
+const val FAKE_CLIENT_1 = "fake-client-1"
+const val FAKE_CLIENT_2 = "fake-client-2"
 
-# Contiene:
-- 2 usuarios de prueba
-- 1 oposición de prueba
-- 2 pruebas físicas
-- 2 entrenamientos
-- 3 resultados con tendencia
+// Trainer
+const val FAKE_TRAINER_1 = "fake-trainer-1"
+
+// Groups
+const val FAKE_GROUP_1 = "fake-group-1"  // Code: TEST01
+const val FAKE_GROUP_2 = "fake-group-2"  // Code: FULL01 (lleno)
+
+// Trainings
+const val FAKE_TRAINING_1 = "fake-training-1"  // Scheduled
+const val FAKE_TRAINING_2 = "fake-training-2"  // Completed
+
+// Physical Tests
+const val FAKE_PHYSICAL_TEST_1 = "fake-physical-test-1"  // 1000m Running
 ```
 
-**Uso:**
-```sql
--- En Supabase SQL Editor
-\i docs/sql/test-data-setup.sql
-```
-
-⚠️ **Advertencia**: Esto consume cuota de Supabase. Usa Fake Repositories para desarrollo diario.
+⚠️ **Nota Importante**: Este proyecto NO usa datos de test en Supabase. Todos los tests se ejecutan contra Fake Repositories (in-memory) únicamente. No existe ningún script SQL de datos de test porque no es necesario.
 
 ---
 
@@ -551,21 +556,20 @@ val data = result.getOrNull()!!
 
 ## Roadmap de Testing
 
-### ✅ Completado
-- Fake Repositories (4/4)
-- Tests unitarios básicos (29 tests)
-- Tests de integración
+### ✅ Completado (Sprint 1-2)
+- ✅ Fake Repositories (4/4)
+- ✅ Tests unitarios básicos (29 tests)
+- ✅ Tests de integración
 
-### ⏳ Próximo
-- Tests para ViewModels
-- Tests de UI con Compose Testing
-- Screenshot tests
+### ⏳ En Progreso (Sprint 3-4)
+- [ ] Tests para ViewModels (con Fake Repositories)
+- [ ] Tests de navegación
 
-### 🔮 Futuro
-- Tests E2E contra Supabase Local
-- Performance tests
-- Load tests
-- Visual regression tests
+### 🔮 Futuro (Post-MVP)
+- [ ] Tests de UI con Compose Testing
+- [ ] Screenshot tests (Paparazzi/Roborazzi)
+- [ ] Performance tests
+- [ ] Accessibility tests
 
 ---
 
