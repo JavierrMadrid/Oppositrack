@@ -22,6 +22,16 @@ import com.oppositrack.domain.usecase.opposition.GetPhysicalTestsForOppositionUs
 import com.oppositrack.domain.usecase.opposition.SearchOppositionsUseCase
 import com.oppositrack.domain.usecase.training.CreateTrainingUseCase
 import com.oppositrack.domain.usecase.training.GetMyTrainingsUseCase
+import com.oppositrack.domain.usecase.training.GetTrainingDetailUseCase
+import com.oppositrack.domain.usecase.training.CompleteTrainingUseCase
+import com.oppositrack.domain.usecase.training.AddCommentUseCase
+import com.oppositrack.domain.usecase.training.UpdateTrainingUseCase
+import com.oppositrack.domain.usecase.progress.RecordTestResultUseCase
+import com.oppositrack.domain.usecase.progress.GetMyProgressUseCase
+import com.oppositrack.domain.usecase.progress.GetProgressForTestUseCase
+import com.oppositrack.domain.usecase.progress.GetHistoricalResultsUseCase
+import com.oppositrack.domain.usecase.group.JoinGroupByCodeUseCase
+import com.oppositrack.domain.usecase.group.GetMyGroupsUseCase
 import com.oppositrack.presentation.auth.login.LoginViewModel
 import com.oppositrack.presentation.auth.register.RegisterViewModel
 import org.koin.core.module.dsl.singleOf
@@ -62,6 +72,20 @@ val domainModule = module {
     // Training Use Cases
     singleOf(::GetMyTrainingsUseCase)
     singleOf(::CreateTrainingUseCase)
+    singleOf(::GetTrainingDetailUseCase)
+    singleOf(::CompleteTrainingUseCase)
+    singleOf(::AddCommentUseCase)
+    singleOf(::UpdateTrainingUseCase)
+
+    // Progress Use Cases
+    singleOf(::RecordTestResultUseCase)
+    singleOf(::GetMyProgressUseCase)
+    singleOf(::GetProgressForTestUseCase)
+    singleOf(::GetHistoricalResultsUseCase)
+
+    // Group Use Cases
+    singleOf(::JoinGroupByCodeUseCase)
+    singleOf(::GetMyGroupsUseCase)
 }
 
 val presentationModule = module {
