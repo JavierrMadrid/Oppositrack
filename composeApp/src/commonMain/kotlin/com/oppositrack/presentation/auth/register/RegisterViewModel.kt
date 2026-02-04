@@ -56,7 +56,7 @@ class RegisterViewModel(
         }
 
         launch {
-            registerUseCase(
+            val result = registerUseCase(
                 RegisterUseCase.Params(
                     email = currentState.email,
                     password = currentState.password,
@@ -64,13 +64,20 @@ class RegisterViewModel(
                     name = currentState.name,
                     role = currentState.selectedRole
                 )
-            ).handleResult(
+            )
+
+            result.handleResult(
                 onSuccess = { user ->
+                    val successMessage = if (result is com.oppositrack.core.util.Result.Success) {
+                        result.message
+                    } else null
+
                     updateState {
                         copy(
                             isLoading = false,
                             registerSuccess = true,
-                            user = user
+                            user = user,
+                            successMessage = successMessage
                         )
                     }
                 },
@@ -103,7 +110,8 @@ data class RegisterState(
     val emailError: String? = null,
     val passwordError: String? = null,
     val confirmPasswordError: String? = null,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val successMessage: String? = null
 ) : UiState
 
 /**

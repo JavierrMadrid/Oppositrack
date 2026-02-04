@@ -1,6 +1,6 @@
 package com.oppositrack.domain.model
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.serialization.Serializable
 
 /**
@@ -13,11 +13,9 @@ data class TestResult(
     val physicalTestId: String,
     val trainingId: String? = null,
     val value: Double,
-    val unit: TestUnit,
     val passed: Boolean,
     val recordedDate: Instant,
     val notes: String? = null,
-    val attachments: List<Attachment> = emptyList(),
     val createdAt: Instant
 )
 

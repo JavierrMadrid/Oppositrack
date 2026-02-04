@@ -1,11 +1,9 @@
 package com.oppositrack.di
 
 import com.oppositrack.core.data.SupabaseClientProvider
-import com.oppositrack.data.remote.datasource.OppositionDataSource
-import com.oppositrack.data.repository.OppositionRepositoryImpl
-import com.oppositrack.data.repository.SupabaseAuthRepository
+import com.oppositrack.data.repository.OppositionRepositoryImp
+import com.oppositrack.data.repository.SupabaseAuthRepositoryImp
 import com.oppositrack.domain.repository.AuthRepository
-import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.auth.LoginUseCase
 import com.oppositrack.domain.usecase.auth.RegisterUseCase
@@ -29,12 +27,10 @@ val dataModule = module {
     // Supabase Client
     single { SupabaseClientProvider.client }
 
-    // Data Sources
-    singleOf(::OppositionDataSource)
 
     // Repositories
-    singleOf(::SupabaseAuthRepository) bind AuthRepository::class
-    singleOf(::OppositionRepositoryImpl) bind OppositionRepository::class
+    singleOf(::SupabaseAuthRepositoryImp) bind AuthRepository::class
+    singleOf(::OppositionRepositoryImp) bind OppositionRepositoryImp::class
 }
 
 val domainModule = module {

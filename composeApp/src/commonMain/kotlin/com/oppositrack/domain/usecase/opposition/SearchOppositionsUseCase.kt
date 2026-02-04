@@ -11,9 +11,9 @@ import com.oppositrack.domain.repository.OppositionRepository
  */
 class SearchOppositionsUseCase(
     private val repository: OppositionRepository
-) : UseCase<String, List<OppositionType>>() {
+) : UseCase<String, List<OppositionType>> {
 
-    override suspend fun execute(params: String): Result<List<OppositionType>> {
+    override suspend fun invoke(params: String): Result<List<OppositionType>> {
         val query = params.trim()
 
         return repository.searchOppositions(query)

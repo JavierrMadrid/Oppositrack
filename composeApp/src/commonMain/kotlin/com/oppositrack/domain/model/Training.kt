@@ -1,6 +1,6 @@
 package com.oppositrack.domain.model
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.serialization.Serializable
 
 /**
@@ -51,10 +51,10 @@ data class TrainingExercise(
     val trainingId: String,
     val physicalTestId: String,  // References PhysicalTest
     val targetValue: Double? = null,
-    val targetUnit: TestUnit,
+    val sets: Int? = null,
+    val repetitions: Int? = null,
     val notes: String? = null,
-    val completed: Boolean = false,
-    val actualValue: Double? = null
+    val orderIndex: Int = 0
 )
 
 /**
@@ -82,7 +82,8 @@ data class Attachment(
     val fileName: String,
     val fileUrl: String,
     val fileType: AttachmentType,
-    val fileSizeBytes: Long,
+    val fileSize: Long? = null,  // en bytes
+    val mimeType: String? = null,
     val createdAt: Instant
 )
 

@@ -5,7 +5,7 @@ import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainingExercise
 import com.oppositrack.domain.repository.TrainingRepository
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 /**
  * Use case to create a new training

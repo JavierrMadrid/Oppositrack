@@ -9,15 +9,15 @@ import com.oppositrack.domain.repository.AuthRepository
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.postgrest.postgrest
-import kotlinx.datetime.Clock
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlin.time.Clock
 
 /**
  * Real implementation of AuthRepository using Supabase
  */
-class SupabaseAuthRepository : AuthRepository {
+class SupabaseAuthRepositoryImp : AuthRepository {
 
     private val supabase = SupabaseClientProvider.client
     private val auth = supabase.auth
@@ -39,20 +39,10 @@ class SupabaseAuthRepository : AuthRepository {
             val userId = session.user?.id
                 ?: return Result.error(Exception("No user ID found"), "Error al obtener usuario")
 
-            val profile = try {
-                postgrest.from("profiles")
-                    .select {
-                        filter {
-                            eq("id", userId)
-                        }
-                    }
-                    .decodeSingle<UserProfile>()
-            } catch (e: Exception) {
-                return Result.error(e, "Error al cargar perfil de usuario")
+            return when (val profileResult = getUserProfileById(userId)) {
+                is Result.Success -> Result.success(profileResult.data.toDomainUser())
+                is Result.Error -> Result.error(profileResult.exception, profileResult.message)
             }
-
-            val user = profile.toDomainUser()
-            Result.success(user)
         } catch (e: Exception) {
             Result.error(e, "Credenciales incorrectas")
         }
@@ -71,12 +61,13 @@ class SupabaseAuthRepository : AuthRepository {
                 this.password = password
             }
 
-            // Get user session
+            // Get user session - if email confirmation is disabled, session will be available
             val session = auth.currentSessionOrNull()
-                ?: return Result.error(Exception("No session found"), "Error al registrar usuario")
-
-            val userId = session.user?.id
-                ?: return Result.error(Exception("No user ID found"), "Error al obtener usuario")
+            val userId = session?.user?.id
+                ?: return Result.error(
+                    Exception("No se pudo obtener el ID del usuario"),
+                    "Error al registrar usuario. Por favor, verifica tu email para activar tu cuenta."
+                )
 
             // Create user profile in database
             val now = Clock.System.now()
@@ -96,15 +87,16 @@ class SupabaseAuthRepository : AuthRepository {
             try {
                 postgrest.from("profiles").insert(profile)
             } catch (e: Exception) {
-                // If profile creation fails, we should ideally delete the auth user
-                // For now, we just return the error
-                return Result.error(e, "Error al crear perfil de usuario")
+                println("Error al crear perfil: ${e.message}")
+                return Result.error(e, "Error al crear perfil de usuario: ${e.message}")
             }
 
             val user = profile.toDomainUser()
-            Result.success(user)
+
+            Result.success(user, "Usuario registrado correctamente")
         } catch (e: Exception) {
-            Result.error(e, "Error al registrar usuario")
+            println("Error en registro: ${e.message}")
+            Result.error(e, "Error al registrar usuario: ${e.message}")
         }
     }
 
@@ -119,28 +111,15 @@ class SupabaseAuthRepository : AuthRepository {
 
     override suspend fun getCurrentUser(): Result<User?> {
         return try {
-            val session = auth.currentSessionOrNull()
-            if (session == null) {
-                return Result.success(null)
-            }
+            val session = auth.currentSessionOrNull() ?: return Result.success(null)
 
             val userId = session.user?.id
                 ?: return Result.success(null)
 
-            val profile = try {
-                postgrest.from("profiles")
-                    .select {
-                        filter {
-                            eq("id", userId)
-                        }
-                    }
-                    .decodeSingle<UserProfile>()
-            } catch (e: Exception) {
-                return Result.error(e, "Error al cargar perfil de usuario")
+            return when (val profileResult = getUserProfileById(userId)) {
+                is Result.Success -> Result.success(profileResult.data.toDomainUser())
+                is Result.Error -> Result.error(profileResult.exception, profileResult.message)
             }
-
-            val user = profile.toDomainUser()
-            Result.success(user)
         } catch (e: Exception) {
             Result.error(e, "Error al obtener usuario actual")
         }
@@ -151,6 +130,25 @@ class SupabaseAuthRepository : AuthRepository {
             auth.currentSessionOrNull() != null
         } catch (e: Exception) {
             false
+        }
+    }
+
+    /**
+     * Helper function to get user profile from database
+     * Reuses common query logic to avoid code duplication
+     */
+    private suspend fun getUserProfileById(userId: String): Result<UserProfile> {
+        return try {
+            val profile = postgrest.from("profiles")
+                .select {
+                    filter {
+                        eq("id", userId)
+                    }
+                }
+                .decodeSingle<UserProfile>()
+            Result.success(profile)
+        } catch (e: Exception) {
+            Result.error(e, "Error al cargar perfil de usuario")
         }
     }
 

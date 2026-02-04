@@ -1,6 +1,7 @@
 package com.oppositrack.domain.model
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
+import kotlin.time.Clock
 import kotlinx.serialization.Serializable
 
 /**
@@ -26,7 +27,7 @@ data class User(
         get() = role == UserRole.CLIENT
 
     val hasActiveSubscription: Boolean
-        get() = subscriptionExpiresAt?.let { it > kotlinx.datetime.Clock.System.now() } ?: false
+        get() = subscriptionExpiresAt?.let { it > Clock.System.now() } ?: false
 
     val canManageGroups: Boolean
         get() = isTrainer && subscriptionType != SubscriptionType.FREE

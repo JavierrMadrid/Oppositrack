@@ -5,7 +5,7 @@ package com.oppositrack.core.util
  * This provides functional error handling without throwing exceptions.
  */
 sealed class Result<out T> {
-    data class Success<T>(val data: T) : Result<T>()
+    data class Success<T>(val data: T, val message: String? = null) : Result<T>()
     data class Error(val exception: Throwable, val message: String? = null) : Result<Nothing>()
 
     val isSuccess: Boolean
@@ -25,7 +25,7 @@ sealed class Result<out T> {
     }
 
     inline fun <R> map(transform: (T) -> R): Result<R> = when (this) {
-        is Success -> Success(transform(data))
+        is Success -> Success(transform(data), message)
         is Error -> Error(exception, message)
     }
 
@@ -45,7 +45,7 @@ sealed class Result<out T> {
     }
 
     companion object {
-        fun <T> success(data: T): Result<T> = Success(data)
+        fun <T> success(data: T, message: String? = null): Result<T> = Success(data, message)
         fun error(exception: Throwable, message: String? = null): Result<Nothing> =
             Error(exception, message)
     }

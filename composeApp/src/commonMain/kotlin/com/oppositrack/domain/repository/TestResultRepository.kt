@@ -3,7 +3,7 @@ package com.oppositrack.domain.repository
 import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.ClientProgress
 import com.oppositrack.domain.model.TestResult
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 /**
  * Repository for test results and client progress

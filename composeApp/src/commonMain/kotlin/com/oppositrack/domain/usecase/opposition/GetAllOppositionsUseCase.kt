@@ -10,9 +10,9 @@ import com.oppositrack.domain.repository.OppositionRepository
  */
 class GetAllOppositionsUseCase(
     private val repository: OppositionRepository
-) : UseCase<Unit, List<OppositionType>>() {
+) : UseCase<Unit, List<OppositionType>> {
 
-    override suspend fun execute(params: Unit): Result<List<OppositionType>> {
+    override suspend fun invoke(params: Unit): Result<List<OppositionType>> {
         return repository.getAllOppositions()
     }
 }

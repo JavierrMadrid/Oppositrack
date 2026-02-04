@@ -3,7 +3,7 @@ package com.oppositrack.domain.repository
 import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.*
 import kotlinx.coroutines.flow.Flow
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 /**
  * Repository for training operations

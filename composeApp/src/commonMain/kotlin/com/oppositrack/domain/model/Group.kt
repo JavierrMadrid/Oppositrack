@@ -1,6 +1,6 @@
 package com.oppositrack.domain.model
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.serialization.Serializable
 
 /**
@@ -32,9 +32,11 @@ data class GroupMembership(
     val id: String,
     val groupId: String,
     val clientId: String,
+    val oppositionTypeId: String? = null,
     val role: GroupRole = GroupRole.MEMBER,
+    val status: MembershipStatus = MembershipStatus.ACTIVE,
     val joinedAt: Instant,
-    val status: MembershipStatus = MembershipStatus.ACTIVE
+    val leftAt: Instant? = null
 )
 
 @Serializable
@@ -61,7 +63,9 @@ data class Notification(
     val title: String,
     val message: String,
     val read: Boolean = false,
-    val relatedEntityId: String? = null,  // ID of training, group, etc.
+    val trainingId: String? = null,  // Referencias opcionales
+    val groupId: String? = null,
+    val readAt: Instant? = null,
     val createdAt: Instant
 )
 

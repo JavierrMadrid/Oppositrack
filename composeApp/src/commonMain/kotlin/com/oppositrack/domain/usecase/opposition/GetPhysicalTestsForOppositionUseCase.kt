@@ -10,9 +10,9 @@ import com.oppositrack.domain.repository.OppositionRepository
  */
 class GetPhysicalTestsForOppositionUseCase(
     private val repository: OppositionRepository
-) : UseCase<String, List<PhysicalTest>>() {
+) : UseCase<String, List<PhysicalTest>> {
 
-    override suspend fun execute(params: String): Result<List<PhysicalTest>> {
+    override suspend fun invoke(params: String): Result<List<PhysicalTest>> {
         if (params.isBlank()) {
             return Result.error(
                 IllegalArgumentException("Opposition ID cannot be empty"),

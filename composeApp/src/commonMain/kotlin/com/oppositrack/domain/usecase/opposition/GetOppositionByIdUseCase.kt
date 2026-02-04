@@ -10,9 +10,9 @@ import com.oppositrack.domain.repository.OppositionRepository
  */
 class GetOppositionByIdUseCase(
     private val repository: OppositionRepository
-) : UseCase<String, OppositionType>() {
+) : UseCase<String, OppositionType> {
 
-    override suspend fun execute(params: String): Result<OppositionType> {
+    override suspend fun invoke(params: String): Result<OppositionType> {
         if (params.isBlank()) {
             return Result.error(
                 IllegalArgumentException("Opposition ID cannot be empty"),

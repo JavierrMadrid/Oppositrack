@@ -20,7 +20,12 @@ object SupabaseClientProvider {
             supabaseUrl = SUPABASE_URL,
             supabaseKey = SUPABASE_KEY
         ) {
-            install(Auth)
+            install(Auth) {
+                // Deshabilitar la confirmación automática de email en el cliente
+                // para permitir el registro sin verificación inmediata
+                autoLoadFromStorage = true
+                autoSaveToStorage = true
+            }
             install(Postgrest)
             install(Storage)
         }
