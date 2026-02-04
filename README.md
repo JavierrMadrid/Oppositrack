@@ -1,166 +1,362 @@
-# Oppositrack
+# 🏃 Oppositrack
 
-Aplicación multiplataforma (Android + iOS) para la gestión y seguimiento de entrenamientos para oposiciones con pruebas físicas en España.
+**Aplicación multiplataforma (Android + iOS) para la gestión y seguimiento de entrenamientos para oposiciones con pruebas físicas en España.**
 
-## 🎯 Características
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.3.0-blue.svg)](https://kotlinlang.org)
+[![Compose](https://img.shields.io/badge/Compose-1.10.0-green.svg)](https://www.jetbrains.com/lp/compose-multiplatform/)
+[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-- **Modelo Freemium**: Clientes gratuitos pueden auto-gestionar entrenamientos, entrenadores con suscripción pueden gestionar grupos
-- **Oposiciones predefinidas**: Catálogo de oposiciones españolas (Policía, Bomberos, Guardia Civil, etc.)
-- **Seguimiento de progreso**: Métricas, estadísticas y tendencias de rendimiento
-- **Sistema de grupos**: Entrenadores crean grupos e invitan clientes
-- **Autenticación**: Login y registro de usuarios
+---
+
+## 🎯 Qué es Oppositrack
+
+Oppositrack es una aplicación móvil que ayuda a personas que preparan oposiciones en España a:
+
+- ✅ **Gestionar entrenamientos** personalizados para pruebas físicas
+- 📊 **Seguir su progreso** con métricas y estadísticas detalladas
+- 🎯 **Preparar oposiciones específicas** (Policía, Bomberos, Guardia Civil, etc.)
+- 👥 **Colaborar con entrenadores** mediante sistema de grupos
+- 💪 **Registrar resultados** de pruebas físicas y ver tendencias
+- 📈 **Analizar rendimiento** con gráficos y estadísticas
+
+### Modelo Freemium
+
+- **Clientes FREE**: Pueden auto-gestionar sus entrenamientos
+- **Entrenadores PRO**: Pueden crear grupos y gestionar múltiples clientes
+
+---
+
+## 🚀 Quick Start
+
+### Para Empezar Rápido
+
+```bash
+# 1. Clonar repositorio
+git clone <repository-url>
+cd Oppositrack
+
+# 2. Compilar proyecto
+./gradlew build
+
+# 3. Ejecutar tests
+./gradlew test
+
+# 4. Instalar en Android
+./gradlew :composeApp:installDebug
+```
+
+### Para Configuración Completa
+
+Si es tu primera vez con el proyecto, lee la **[Guía de Setup](docs/SETUP.md)** que cubre:
+- Instalación de prerrequisitos
+- Configuración de Supabase
+- Build para Android e iOS
+- Troubleshooting común
+
+---
+
+## 📚 Documentación
+
+El proyecto cuenta con documentación completa y actualizada:
+
+| Documento | Descripción |
+|-----------|-------------|
+| **[🏗️ ARCHITECTURE.md](docs/ARCHITECTURE.md)** | Arquitectura completa del proyecto (Clean Architecture + MVI) |
+| **[💻 DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md)** | Guía de desarrollo, roadmap, convenciones y cómo implementar features |
+| **[🧪 TESTING_GUIDE.md](docs/TESTING_GUIDE.md)** | Estrategia de testing con Fake Repositories (29 tests, $0.00 cost) |
+| **[🚀 SETUP.md](docs/SETUP.md)** | Configuración inicial paso a paso (Android, iOS, Supabase) |
+
+### Documentación Rápida
+
+**¿Nuevo en el proyecto?** Sigue este orden:
+1. 📖 Lee [SETUP.md](docs/SETUP.md) para configurar tu entorno
+2. 🏗️ Lee [ARCHITECTURE.md](docs/ARCHITECTURE.md) para entender la estructura
+3. 💻 Lee [DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md) para empezar a desarrollar
+4. 🧪 Lee [TESTING_GUIDE.md](docs/TESTING_GUIDE.md) para escribir tests
+
+**¿Quieres implementar algo nuevo?**
+- Ve a [DEVELOPMENT_GUIDE.md § Cómo Implementar Nuevo Feature](docs/DEVELOPMENT_GUIDE.md#cómo-implementar-nuevo-feature)
+
+**¿Necesitas escribir tests?**
+- Ve a [TESTING_GUIDE.md § Escribir Nuevos Tests](docs/TESTING_GUIDE.md#escribir-nuevos-tests)
+
+---
+
+## 📦 Stack Tecnológico
+
+### Core
+- **Kotlin Multiplatform** 2.3.0
+- **Compose Multiplatform** 1.10.0 (UI compartida)
+- **Kotlin Coroutines** 1.10.1 (Async/Concurrencia)
+- **Kotlinx Serialization** 1.8.0 (JSON)
+- **Kotlinx DateTime** 0.6.1 (Fechas)
+
+### Arquitectura
+- **Koin** 4.1.0 (Dependency Injection)
+- **Navigation Compose** 2.9.0 (Navegación type-safe)
+- **MVI Pattern** (Model-View-Intent)
+- **Clean Architecture** (Domain → Data → Presentation)
+
+### Backend
+- **Supabase Kotlin** 3.3.0 (Auth + Database + Storage)
+- **Ktor Client** 3.0.2 (HTTP Client)
+- **PostgreSQL** (via Supabase)
+
+### UI & Recursos
+- **Material3** (Design System)
+- **Coil** 3.0.4 (Carga de imágenes)
+
+---
 
 ## 🏗️ Arquitectura
 
 ### Clean Architecture + MVI
 
 ```
-📱 Presentation (UI + ViewModel + MVI)
-    ↓
-💼 Domain (Models + Use Cases + Repository Interfaces)
-    ↓
-🗄️ Data (Repository Implementations + Data Sources)
-    ↓
-🔧 Core (Result Wrapper + Base Classes)
+📱 Presentation Layer (Compose UI + ViewModels + MVI)
+    ↓ Events
+💼 Domain Layer (Use Cases + Entities + Repository Interfaces)
+    ↓ Results
+🗄️ Data Layer (Repositories + Data Sources + DTOs)
+    ↓ API Calls
+🔧 Core (Supabase + Result Wrapper + Base Classes)
 ```
 
 ### Principios Aplicados
+
 - ✅ **SOLID**: Separación clara de responsabilidades
-- ✅ **Dependency Inversion**: El dominio no depende de detalles
-- ✅ **MVI Pattern**: Estado predecible y unidireccional
-- ✅ **Functional Error Handling**: Result<T> en lugar de excepciones
-- ✅ **Dependency Injection**: Koin para DI multiplataforma
+- ✅ **Dependency Inversion**: Domain no depende de detalles
+- ✅ **MVI Pattern**: Estado unidireccional y predecible
+- ✅ **Functional Error Handling**: `Result<T>` en lugar de excepciones
+- ✅ **Testable**: Fake Repositories para tests sin coste de BD
 
-## 📦 Stack Tecnológico
+Más detalles en [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-### Core
-- **Kotlin Multiplatform** 2.3.0
-- **Compose Multiplatform** 1.10.0
-- **Kotlin Coroutines** 1.10.1
-- **Kotlinx Serialization** 1.8.0
-- **Kotlinx DateTime** 0.6.1
+---
 
-### Arquitectura
-- **Koin** 4.1.0 (Dependency Injection)
-- **Navigation Compose** 2.9.0-alpha09 (Navegación)
+## 📊 Estado del Proyecto
 
-### Networking & HTTP
-- **Ktor Client** 3.0.2 (Cliente HTTP multiplataforma)
-- **Supabase Kotlin** 3.3.0 (Backend as a Service - Auth, Database, Storage)
+### Progreso del MVP: 77%
 
-### UI & Resources
-- **Coil** 3.0.4 (Carga de imágenes)
-- **Material3** (Design System)
+```
+███████████████████░░░ 77%
+```
 
-## 🔧 Configuración de Supabase
+| Milestone | Estado | Progreso |
+|-----------|--------|----------|
+| **M1**: Backend Setup | ✅ Completado | 100% |
+| **M2**: Repositorios Core | ✅ Completado | 100% |
+| **M3**: UI Cliente Básica | 🟡 En Progreso | 60% |
+| **M4**: UI Cliente Avanzada | ⏳ Pendiente | 0% |
+| **M5**: Flujo Entrenador | ⏳ Pendiente | 0% |
 
-El proyecto utiliza Supabase como backend para autenticación y base de datos.
+### Implementado
 
-### Pasos de configuración:
+#### Backend (100%)
+- [x] 11 tablas con Row Level Security (RLS)
+- [x] 10 oposiciones españolas predefinidas
+- [x] ~40 pruebas físicas con criterios por género
+- [x] Auth con Email/Password
+- [x] Storage para adjuntos
 
-1. **Ejecutar el esquema SQL**: Copia el contenido de `docs/supabase-schema.sql` y ejecútalo en el SQL Editor de Supabase
-2. **Verificar autenticación**: Asegúrate de que el proveedor de Email esté habilitado en Authentication > Providers
-3. **Leer documentación completa**: Ver `docs/SUPABASE_SETUP.md` para instrucciones detalladas
+#### Domain (100%)
+- [x] 5 Entidades: User, Opposition, Training, TestResult, Group
+- [x] 6 Repository Interfaces
+- [x] **21 Use Cases** implementados
+
+#### Data (100%)
+- [x] 6 Repositories con Supabase
+- [x] 4 Fake Repositories para testing
+
+#### Presentation (60%)
+- [x] 3 Screens: Login, Register, Home
+- [x] ClientDashboard con MVI
+- [x] Navigation Type-Safe
+- [ ] TrainingsList, TrainingDetail, RecordResult, Progress
+- [ ] Profile, Groups, TrainerDashboard
+
+#### Testing (100%)
+- [x] 29 tests (17 unitarios + 12 integración)
+- [x] Fake Repositories (0 coste, ~80ms)
+- [x] Test de cada repository
+
+### Próximos Pasos
+
+Ver [DEVELOPMENT_GUIDE.md § Roadmap](docs/DEVELOPMENT_GUIDE.md#roadmap-sprint-por-sprint) para el plan detallado.
+
+**Sprint actual (Semana 3)**: UI Cliente Básica
+- [ ] TrainingsListScreen
+- [ ] TrainingDetailScreen
+- [ ] RecordResultScreen
+- [ ] ProgressScreen
+
+---
 
 ## 🧪 Testing
 
-### Credenciales de Prueba
+El proyecto utiliza **Fake Repositories** para tests sin coste:
 
-Después de configurar Supabase, puedes registrar nuevos usuarios directamente en la app.
-
-**Nota**: Las credenciales mock anteriores (client@test.com, trainer@test.com) ya no funcionan con Supabase. Debes registrar nuevos usuarios.
-
-## 📱 Compilar y Ejecutar
-
-### Android
 ```bash
-./gradlew :composeApp:installDebug
+# Ejecutar todos los tests (29 tests, ~80ms)
+./gradlew test
+
+# Output esperado:
+# BUILD SUCCESSFUL in 2s
+# 29 tests completed, 0 failed
 ```
 
-### iOS
-1. Abrir `iosApp/iosApp.xcodeproj` en Xcode
-2. Seleccionar simulador o dispositivo
-3. Ejecutar (Cmd + R)
+### Características del Testing
 
-## 🚀 Estado del Proyecto
+- ✅ **0 coste**: No consume cuota de Supabase
+- ✅ **Ultra-rápido**: ~1ms por test
+- ✅ **Aislado**: Tests independientes
+- ✅ **Completo**: 4 Fake Repositories con datos realistas
 
-### ✅ Implementado (~50% del MVP)
+Más detalles en [TESTING_GUIDE.md](docs/TESTING_GUIDE.md).
 
-#### Core & Arquitectura
-- [x] Estructura Clean Architecture (Domain → Data → Presentation)
-- [x] Patrón MVI en ViewModels
-- [x] Result<T> wrapper para errores funcionales
-- [x] BaseViewModel, BaseUseCase
-- [x] Koin configurado para DI
-- [x] Navigation Compose configurado
+---
 
-#### Backend (Supabase)
-- [x] Supabase Kotlin 3.3.0 integrado
-- [x] SupabaseClient configurado
-- [x] Auth module funcional (Email/Password)
-- [x] **11 tablas creadas con RLS**:
-  - profiles, opposition_types, physical_tests
-  - trainer_groups, group_memberships
-  - trainings, training_exercises
-  - test_results, comments, attachments, notifications
-- [x] **10 oposiciones españolas predefinidas**
-- [x] **~40 pruebas físicas con criterios por género**
-- [x] SupabaseAuthRepository implementado
+## 🔧 Comandos Comunes
 
-#### Domain Layer
-- [x] 5 Entidades: User, Opposition, Training, TestResult, Group
-- [x] 6 Repository Interfaces
-- [x] 6 Use Cases implementados (Auth, Trainings básicos)
+```bash
+# Build completo
+./gradlew clean build
 
-#### Presentation Layer
-- [x] 3 Screens: Login, Register, Home (básico)
-- [x] ViewModels con MVI pattern
+# Ejecutar tests
+./gradlew test
 
-#### Documentación
-- [x] **SCREENS_ARCHITECTURE.md**: Especificación de 18 pantallas del MVP
-- [x] **DEVELOPMENT_PLAN.md**: Roadmap completo y timeline
-- [x] **SUPABASE_SETUP.md**: Guía de configuración paso a paso
+# Android: Compilar APK debug
+./gradlew :composeApp:assembleDebug
 
-### 🔜 Próximos Pasos
+# Android: Instalar en dispositivo
+./gradlew :composeApp:installDebug
 
-#### Sprint 2 - Repositorios Core (1 semana) 🔴
-- [ ] OppositionRepository (lectura oposiciones y pruebas)
-- [ ] TrainingRepository (CRUD entrenamientos)
-- [ ] TestResultRepository (resultados y progreso)
-- [ ] UserRepository (perfil y configuración)
-- [ ] Use Cases correspondientes
+# iOS: Compilar framework (antes de abrir Xcode)
+./gradlew :composeApp:embedAndSignAppleFrameworkForXcode
 
-#### Sprint 3 - Pantallas Cliente Core (1 semana) 🔴
-- [ ] OppositionSelectionScreen
-- [ ] ClientDashboardScreen
-- [ ] TrainingsListScreen
-- [ ] CreateTrainingScreen
-- [ ] TrainingDetailScreen
+# Ver todas las tareas disponibles
+./gradlew tasks
 
-#### Sprint 4 - Progreso y Perfil (1 semana) 🟠
-- [ ] RecordResultScreen
-- [ ] ProgressScreen con gráficos
-- [ ] ProfileScreen
+# Limpiar cache
+./gradlew clean --stop
+```
 
-#### Sprint 5 - Flujo Entrenador (2 semanas) 🟡
-- [ ] GroupRepository
-- [ ] TrainerDashboardScreen
-- [ ] Gestión de grupos y clientes
-- [ ] Asignación de entrenamientos
+Para más comandos, ver [SETUP.md § Comandos Útiles](docs/SETUP.md#comandos-útiles).
 
-Ver [DEVELOPMENT_PLAN.md](./docs/DEVELOPMENT_PLAN.md) para más detalles.
+---
 
-#### Fase 3 - Features Completas
-- [ ] CRUD de entrenamientos
-- [ ] Sistema de comentarios
-- [ ] Adjuntos (imágenes, PDFs, videos)
-- [ ] Dashboard de progreso con gráficas
-- [ ] Gestión de grupos (crear, invitar, administrar)
+## 📱 Plataformas Soportadas
+
+- ✅ **Android** (API 24+)
+  - Smartphones y tablets
+  - Android Studio + Gradle
+
+- ✅ **iOS** (iOS 15+)
+  - iPhone y iPad
+  - Xcode + Simulator
+  - Solo macOS para desarrollo
+
+---
+
+## 🤝 Contribuir
+
+### Flujo de Desarrollo
+
+1. **Crear rama** desde `main`:
+   ```bash
+   git checkout -b feature/nueva-funcionalidad
+   ```
+
+2. **Implementar** siguiendo la guía:
+   - Lee [DEVELOPMENT_GUIDE.md § Cómo Implementar](docs/DEVELOPMENT_GUIDE.md#cómo-implementar-nuevo-feature)
+   - Sigue el patrón: Use Case → Repository → ViewModel → Screen
+
+3. **Escribir tests**:
+   - Tests unitarios con Fake Repositories
+   - Ver [TESTING_GUIDE.md](docs/TESTING_GUIDE.md)
+
+4. **Verificar**:
+   ```bash
+   ./gradlew test
+   ./gradlew build
+   ```
+
+5. **Commit** siguiendo Conventional Commits:
+   ```bash
+   git commit -m "feat: Add nueva funcionalidad"
+   ```
+
+6. **Push y PR**:
+   ```bash
+   git push origin feature/nueva-funcionalidad
+   # Crear Pull Request en GitHub
+   ```
+
+### Convenciones de Código
+
+- **Kotlin Style**: Oficial (configurado en `gradle.properties`)
+- **Package Structure**: `com.oppositrack.{layer}.{feature}`
+- **Naming**: PascalCase para clases, camelCase para funciones
+- **Comments**: Solo cuando la lógica no es evidente
+- **Commits**: Conventional Commits (feat, fix, docs, test, refactor)
+
+Más detalles en [DEVELOPMENT_GUIDE.md § Convenciones](docs/DEVELOPMENT_GUIDE.md#convenciones-de-código).
+
+---
+
+## 📞 Recursos y Ayuda
+
+### Documentación Interna
+
+- [ARCHITECTURE.md](docs/ARCHITECTURE.md) - Arquitectura del proyecto
+- [DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md) - Guía de desarrollo
+- [TESTING_GUIDE.md](docs/TESTING_GUIDE.md) - Guía de testing
+- [SETUP.md](docs/SETUP.md) - Setup inicial
+
+### Documentación Externa
+
+- [Kotlin Multiplatform](https://kotlinlang.org/docs/multiplatform.html)
+- [Compose Multiplatform](https://www.jetbrains.com/lp/compose-multiplatform/)
+- [Supabase Docs](https://supabase.com/docs)
+- [Supabase Kotlin Client](https://github.com/supabase-community/supabase-kt)
+- [Koin DI](https://insert-koin.io/)
+
+### Troubleshooting
+
+Si encuentras problemas:
+1. Revisa [SETUP.md § Troubleshooting](docs/SETUP.md#troubleshooting)
+2. Revisa los logs (Logcat, Xcode Console, Supabase Logs)
+3. Busca en Issues de GitHub
+4. Crea un nuevo Issue con detalles
+
+---
+
+## 📄 Licencia
+
+Este proyecto está bajo la licencia MIT. Ver el archivo [LICENSE](LICENSE) para más detalles.
+
+---
+
+## 🎯 Roadmap
+
+Ver roadmap completo en [DEVELOPMENT_GUIDE.md § Roadmap](docs/DEVELOPMENT_GUIDE.md#roadmap-sprint-por-sprint).
+
+### Versión 1.0 (MVP)
+- [x] Backend completo con Supabase
+- [x] Auth (Login/Register)
+- [x] 21 Use Cases implementados
+- [ ] UI cliente completa (60%)
+- [ ] UI entrenador básica
+
+### Versión 2.0 (Post-MVP)
 - [ ] Notificaciones push
-- [ ] Perfil de usuario editable
+- [ ] Gráficos avanzados
+- [ ] Exportar datos (PDF, CSV)
+- [ ] Modo offline
 
 ---
 
 **Versión**: 0.1.0
-**Estado**: En desarrollo inicial
-**Última actualización**: 2026-02-02
+**Estado**: 🟢 En Desarrollo Activo
+**Última actualización**: 2026-02-04
+**Mantenido por**: Equipo de Desarrollo Oppositrack
