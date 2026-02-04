@@ -46,9 +46,10 @@ Ver: `docs/ESTRATEGIAS_TESTING.md`
 | Archivo | Tests | Tiempo | Requiere BD |
 |---------|-------|--------|-------------|
 | **TestResultRepositoryFakeTest.kt** | 17 ✅ | ~50ms | ❌ No |
-| TrainingRepositoryFakeTest.kt | ⏳ Próximo | - | ❌ No |
-| UserRepositoryFakeTest.kt | ⏳ Próximo | - | ❌ No |
-| GroupRepositoryFakeTest.kt | ⏳ Próximo | - | ❌ No |
+| **FakeRepositoriesQuickTest.kt** | 12 ✅ | ~30ms | ❌ No |
+| TrainingRepositoryFakeTest.kt | ⏳ Por crear | - | ❌ No |
+| UserRepositoryFakeTest.kt | ⏳ Por crear | - | ❌ No |
+| GroupRepositoryFakeTest.kt | ⏳ Por crear | - | ❌ No |
 
 ### Integration Tests (Con BD) 🗄️
 
