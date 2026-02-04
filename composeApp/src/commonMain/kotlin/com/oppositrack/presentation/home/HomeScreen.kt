@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun HomeScreen(
     onNavigateToProfile: () -> Unit,
+    onNavigateToDashboard: () -> Unit,
     onLogout: () -> Unit
 ) {
     Scaffold(
@@ -72,38 +73,20 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            // Coming soon features
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer
-                ),
+            // Dashboard CTA
+            Button(
+                onClick = onNavigateToDashboard,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp)
-                ) {
-                    Text(
-                        text = "🚧 Próximamente:",
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(bottom = 12.dp)
-                    )
-
-                    FeatureItem("Crear y gestionar entrenamientos")
-                    FeatureItem("Ver tu progreso en tiempo real")
-                    FeatureItem("Unirse a grupos de entrenamiento")
-                    FeatureItem("Comentarios y adjuntos")
-                    FeatureItem("Notificaciones push")
-                }
+                Text("Ir al Dashboard →", modifier = Modifier.padding(8.dp))
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-            Button(
+            // Logout button
+            OutlinedButton(
                 onClick = onLogout,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error
-                )
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Cerrar Sesión")
             }

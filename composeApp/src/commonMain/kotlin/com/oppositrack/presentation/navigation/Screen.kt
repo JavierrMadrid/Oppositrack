@@ -16,13 +16,22 @@ sealed interface Screen {
     data object Home : Screen
 
     @Serializable
+    data object ClientDashboard : Screen
+
+    @Serializable
     data object Profile : Screen
+
+    @Serializable
+    data object TrainingsList : Screen
 
     @Serializable
     data class TrainingDetail(val trainingId: String) : Screen
 
     @Serializable
     data object CreateTraining : Screen
+
+    @Serializable
+    data object RecordResult : Screen
 
     @Serializable
     data object Progress : Screen

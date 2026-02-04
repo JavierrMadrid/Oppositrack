@@ -11,6 +11,8 @@ import com.oppositrack.presentation.auth.login.LoginScreen
 import com.oppositrack.presentation.auth.login.LoginViewModel
 import com.oppositrack.presentation.auth.register.RegisterScreen
 import com.oppositrack.presentation.auth.register.RegisterViewModel
+import com.oppositrack.presentation.dashboard.ClientDashboardScreen
+import com.oppositrack.presentation.dashboard.ClientDashboardViewModel
 import com.oppositrack.presentation.home.HomeScreen
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -76,12 +78,43 @@ fun NavGraph(
                 onNavigateToProfile = {
                     navController.navigate(Screen.Profile)
                 },
+                onNavigateToDashboard = {
+                    navController.navigate(Screen.ClientDashboard)
+                },
                 onLogout = {
                     navController.navigate(Screen.Login) {
                         popUpTo(Screen.Home) { inclusive = true }
                     }
                 }
             )
+        }
+
+        // Client Dashboard Screen
+        composable<Screen.ClientDashboard> {
+            val viewModel = koinViewModel<ClientDashboardViewModel>()
+            val state by viewModel.state.collectAsStateWithLifecycle()
+
+            ClientDashboardScreen(
+                state = state,
+                onEvent = viewModel::onEvent,
+                onNavigateToTrainingDetail = { trainingId ->
+                    navController.navigate(Screen.TrainingDetail(trainingId))
+                },
+                onNavigateToTrainingsList = {
+                    navController.navigate(Screen.TrainingsList)
+                },
+                onNavigateToProgress = {
+                    navController.navigate(Screen.Progress)
+                },
+                onNavigateToRecordResult = {
+                    navController.navigate(Screen.RecordResult)
+                }
+            )
+        }
+
+        // Trainings List Screen
+        composable<Screen.TrainingsList> {
+            // TODO: Implement TrainingsListScreen
         }
 
         // Profile Screen
@@ -97,6 +130,11 @@ fun NavGraph(
         // Create Training Screen
         composable<Screen.CreateTraining> {
             // TODO: Implement CreateTrainingScreen
+        }
+
+        // Record Result Screen
+        composable<Screen.RecordResult> {
+            // TODO: Implement RecordResultScreen
         }
 
         // Progress Screen
