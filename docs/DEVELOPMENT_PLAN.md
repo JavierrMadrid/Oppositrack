@@ -12,9 +12,9 @@
 
 ---
 
-## 📊 Estado Actual del Proyecto (2026-02-03)
+## 📊 Estado Actual del Proyecto (2026-02-04)
 
-### ✅ COMPLETADO (40% del MVP)
+### ✅ COMPLETADO (75% del MVP)
 
 #### Core & Arquitectura
 - [x] Estructura Clean Architecture (Domain → Data → Presentation)
@@ -39,18 +39,21 @@
   - TestResult (resultados, progreso, tendencias)
   - Group (grupos, membresías, notificaciones)
 
-- [x] **6 Repository Interfaces** definidas:
-  - AuthRepository ✅ IMPLEMENTADO
-  - TrainingRepository
-  - UserRepository
-  - OppositionRepository
-  - GroupRepository
-  - TestResultRepository
+- [x] **6 Repositories** TODOS IMPLEMENTADOS:
+  - AuthRepository ✅ (SupabaseAuthRepositoryImp)
+  - OppositionRepository ✅ (OppositionRepositoryImp)
+  - TrainingRepository ✅ (TrainingRepositoryImp - CRUD completo)
+  - TestResultRepository ✅ (TestResultRepositoryImp - con progreso y tendencias)
+  - UserRepository ✅ (UserRepositoryImp - perfil, suscripciones, imágenes)
+  - GroupRepository ✅ (GroupRepositoryImp - grupos, membresías, códigos)
 
-- [x] **6 Use Cases** implementados:
-  - LoginUseCase, RegisterUseCase, GetCurrentUserUseCase
-  - GetMyTrainingsUseCase, CreateTrainingUseCase
-  - RecordTestResultUseCase
+- [x] **21 Use Cases** TODOS IMPLEMENTADOS:
+  - **Auth (3)**: LoginUseCase, RegisterUseCase, GetCurrentUserUseCase
+  - **Opposition (5)**: GetAllOppositions, GetOppositionById, SearchOppositions, GetPhysicalTestsForOpposition, GetPhysicalTestById
+  - **Training (6)**: GetMyTrainings, CreateTraining, GetTrainingDetail, CompleteTraining, AddComment, UpdateTraining
+  - **Progress (4)**: RecordTestResult, GetMyProgress, GetProgressForTest, GetHistoricalResults
+  - **Group (2)**: JoinGroupByCode, GetMyGroups
+  - **Estado**: Todos registrados en Koin DI
 
 #### Presentation Layer
 - [x] **3 Screens funcionales**:
@@ -70,6 +73,19 @@
   - 10 oposiciones españolas
   - ~40 pruebas físicas con criterios por género
 
+#### Testing Infrastructure
+- [x] **Fake Repositories** (29 tests totales):
+  - FakeTestResultRepository (17 tests) ✅
+  - FakeTrainingRepository (2 tests) ✅
+  - FakeUserRepository (3 tests) ✅
+  - FakeGroupRepository (5 tests) ✅
+  - FakeRepositoriesQuickTest (12 integration tests) ✅
+- [x] **Beneficios**: 0 costo BD, 0 cuota consumida, ultra-rápido (~80ms total)
+- [x] **Documentación de testing**:
+  - ESTRATEGIAS_TESTING.md (comparación de 3 estrategias)
+  - README_TESTS.md (guía de ejecución)
+  - VALIDACION_BACKEND.md (validación completa)
+
 #### Documentación
 - [x] **SCREENS_ARCHITECTURE.md**: Especificación completa de 18 pantallas
   - UI mockups en texto
@@ -78,120 +94,74 @@
   - Plan de implementación por Sprints
 - [x] **SUPABASE_SETUP.md**: Guía completa de configuración
 - [x] **SQL Scripts**: Schema + Initial Data
+- [x] **DEVELOPMENT_PLAN.md**: Plan actualizado (este documento)
 
 ---
 
-## ❌ PENDIENTE (60% del MVP)
+## ❌ PENDIENTE (25% del MVP)
 
-### 🔴 CRÍTICO - Sprint 2 (1 semana) - Repositorios Core
-**Objetivo**: Implementar los repositorios necesarios para el flujo Cliente
+### 🔴 CRÍTICO - Sprint 3 (2-3 semanas) - UI & Presentación
+**Objetivo**: Implementar la capa de presentación para el flujo Cliente
 
-**Orden de implementación**:
+**Backend Layer Status**: ✅ 100% COMPLETADO
+- ✅ Todos los repositorios implementados (6/6)
+- ✅ Todos los Use Cases implementados (21/21)
+- ✅ Testing infrastructure completa (29 tests, 0 costo BD)
+- ✅ Koin DI configurado
 
-**1. OppositionRepository** (Más simple - solo lectura)
-- [ ] Tabla `opposition_types` (10 oposiciones españolas predefinidas)
-- [ ] Tabla `physical_tests` (~60 pruebas con criterios por género)
-- [ ] Tabla `trainer_groups` (grupos de entrenadores)
-- [ ] Tabla `group_memberships` (relación cliente-grupo-oposición)
-- [ ] Tabla `trainings` (entrenamientos programados)
-- [ ] Tabla `training_exercises` (ejercicios por entrenamiento)
-- [ ] Tabla `test_results` (resultados de pruebas físicas)
-- [ ] Tabla `comments` (comentarios en entrenamientos)
-- [ ] Tabla `attachments` (archivos adjuntos)
-- [ ] Tabla `notifications` (sistema de notificaciones)
-- [ ] Row Level Security (RLS) en todas las tablas
-- [ ] Triggers automáticos (updated_at, etc.)
-- [ ] Inserción de datos iniciales (oposiciones + pruebas)
+**Siguiente Fase**: Implementar UI (Presentation Layer)
 
-**2. Implementar Data Sources & Repositories**
-- [ ] OppositionDataSource + OppositionRepositoryImpl
-  - Cargar oposiciones predefinidas
-  - Filtrar por categoría
-  - Buscar oposiciones
-- [ ] TrainingDataSource + TrainingRepositoryImpl
-  - CRUD entrenamientos
-  - Filtrar por cliente/entrenador/estado
-  - Agregar comentarios y adjuntos
-- [ ] GroupDataSource + GroupRepositoryImpl
-  - CRUD grupos
-  - Gestionar membresías
-  - Unirse mediante código de invitación
-- [ ] TestResultDataSource + TestResultRepositoryImpl
-  - Registrar resultados
-  - Calcular progreso
-  - Estadísticas y tendencias
-- [ ] UserDataSource + UserRepositoryImpl
-  - Actualizar perfil
-  - Upload imagen de perfil
-  - Gestionar suscripciones
-
-**3. Use Cases críticos**
-- [ ] Trainings:
-  - GetTrainingDetailUseCase
-  - UpdateTrainingUseCase
-  - DeleteTrainingUseCase
-  - CompleteTrainingUseCase
-  - AddCommentUseCase
-  - AddAttachmentUseCase
-- [ ] Groups:
-  - CreateGroupUseCase
-  - GetMyGroupsUseCase
-  - JoinGroupByCodeUseCase
-  - GetGroupMembersUseCase
-  - RemoveMemberUseCase
-- [ ] Progress:
-  - GetMyProgressUseCase
-  - GetProgressForOppositionUseCase
-  - GetProgressForTestUseCase
-  - GetHistoricalResultsUseCase
-- [ ] Oppositions:
-  - GetAllOppositionsUseCase
-  - GetOppositionDetailUseCase
-  - SearchOppositionsUseCase
-
----
-
-### 🟠 ALTA PRIORIDAD - Sprint 2 (2-3 semanas)
-#### UI & Features Principales
-
-**1. Dashboard del Cliente**
-- [ ] ClientDashboardScreen
-  - Próximos entrenamientos
-  - Progreso general
+**Prioridad 1 - Dashboard del Cliente** (2-3 días)
+- [ ] ClientDashboardViewModel (MVI: State + Event + Effect)
+- [ ] ClientDashboardScreen (Compose UI)
+  - Mostrar próximos entrenamientos
+  - Mostrar progreso general
   - Estadísticas rápidas
-  - Acciones rápidas
+  - Acciones rápidas (registrar resultado, ver entrenamientos)
+  - Integración con Use Cases: GetMyTrainings, GetMyProgress
 
-**2. Gestión de Entrenamientos**
-- [ ] TrainingsListScreen (lista de entrenamientos)
-- [ ] TrainingDetailScreen (ver detalle + completar)
-- [ ] CreateTrainingScreen (entrenador crea entrenamiento)
-- [ ] ViewModels correspondientes (MVI)
+**Prioridad 2 - Gestión de Entrenamientos** (3-4 días)
+- [ ] TrainingsListViewModel + TrainingsListScreen
+  - Lista de entrenamientos con filtros (scheduled, completed)
+  - Búsqueda y ordenamiento
+  - Usar GetMyTrainingsUseCase
+- [ ] TrainingDetailViewModel + TrainingDetailScreen
+  - Ver detalle completo con ejercicios, comentarios, adjuntos
+  - Botón "Completar entrenamiento"
+  - Añadir comentarios
+  - Usar GetTrainingDetailUseCase, CompleteTrainingUseCase, AddCommentUseCase
+- [ ] Navegación entre pantallas
 
-**3. Sistema de Progreso**
-- [ ] ProgressScreen
-  - Gráficos de evolución (línea, barras)
+**Prioridad 3 - Sistema de Progreso** (2-3 días)
+- [ ] ProgressViewModel + ProgressScreen
+  - Gráficos de evolución (línea temporal, barras)
   - Comparación con objetivos
-  - Histórico de resultados
+  - Histórico de resultados tabulado
   - Filtros por prueba física
-- [ ] CalendarScreen (calendario de entrenamientos)
+  - Usar GetMyProgressUseCase, GetProgressForTestUseCase, GetHistoricalResultsUseCase
+- [ ] RecordResultViewModel + RecordResultScreen
+  - Formulario para registrar nuevo resultado
+  - Validaciones de valores
+  - Usar RecordTestResultUseCase
 
-**4. Gestión de Grupos**
-- [ ] GroupsListScreen (lista de grupos)
-- [ ] CreateGroupScreen (entrenador crea grupo)
-- [ ] GroupDetailScreen (ver miembros, gestionar)
-- [ ] JoinGroupScreen (cliente se une con código)
+**Prioridad 4 - Gestión de Grupos** (2-3 días)
+- [ ] GroupsListViewModel + GroupsListScreen
+  - Lista de grupos del usuario
+  - Usar GetMyGroupsUseCase
+- [ ] JoinGroupViewModel + JoinGroupScreen
+  - Input para código de invitación (6 caracteres)
+  - Validación y feedback
+  - Usar JoinGroupByCodeUseCase
 
-**5. Perfil de Usuario**
-- [ ] ProfileScreen
-  - Ver/editar información
-  - Cambiar foto de perfil
-  - Gestionar suscripción
-  - Configuración
-  - Cerrar sesión
-
-**6. Oposiciones**
-- [ ] OppositionsListScreen (seleccionar oposición objetivo)
-- [ ] OppositionDetailScreen (ver pruebas físicas y criterios)
+**Prioridad 5 - Oposiciones** (2 días)
+- [ ] OppositionsListViewModel + OppositionsListScreen
+  - Lista de oposiciones disponibles
+  - Búsqueda y filtros
+  - Usar GetAllOppositionsUseCase, SearchOppositionsUseCase
+- [ ] OppositionDetailViewModel + OppositionDetailScreen
+  - Detalle de oposición con pruebas físicas
+  - Criterios por género
+  - Usar GetOppositionByIdUseCase, GetPhysicalTestsForOppositionUseCase
 
 ---
 
@@ -316,15 +286,20 @@
 - Supabase Auth integrado
 - Navegación básica
 
-### 🏁 Milestone 2: MVP Backend (🔄 EN PROGRESO)
-- Todas las tablas creadas
-- Repositorios implementados
-- Use cases principales
+### 🏁 Milestone 2: MVP Backend (✅ COMPLETADO - 2026-02-04)
+- ✅ Todas las tablas creadas con RLS
+- ✅ 6 Repositorios implementados (Auth, Opposition, Training, TestResult, User, Group)
+- ✅ 21 Use Cases implementados (Auth:3, Opposition:5, Training:6, Progress:4, Group:2)
+- ✅ Testing infrastructure completa (29 tests, 0 costo BD)
+- ✅ Koin DI configurado para todos los componentes
 
-### 🏁 Milestone 3: MVP UI Cliente (⏳ PRÓXIMO)
-- Cliente puede ver y completar entrenamientos
-- Cliente puede registrar resultados
-- Cliente puede ver su progreso
+### 🏁 Milestone 3: MVP UI Cliente (🔄 EN PROGRESO - Iniciado 2026-02-04)
+- [ ] Dashboard del Cliente (próximo)
+- [ ] Cliente puede ver y completar entrenamientos
+- [ ] Cliente puede registrar resultados
+- [ ] Cliente puede ver su progreso
+- [ ] Cliente puede unirse a grupos
+- [ ] Cliente puede ver oposiciones y pruebas físicas
 
 ### 🏁 Milestone 4: MVP UI Entrenador (⏳ FUTURO)
 - Entrenador puede crear grupos
@@ -374,21 +349,35 @@
 
 ## 🚀 Próxima Acción Inmediata
 
-**PRIORIDAD MÁXIMA**: Crear el esquema completo de la base de datos en Supabase
+**PRIORIDAD MÁXIMA**: Implementar ClientDashboardScreen (Milestone 3 - UI Cliente)
 
-1. Generar script SQL completo con:
-   - Todas las tablas
-   - Row Level Security
-   - Triggers
-   - Datos iniciales (oposiciones + pruebas físicas)
+**Backend Status**: ✅ 100% COMPLETADO
+- ✅ 6 Repositories implementados
+- ✅ 21 Use Cases implementados
+- ✅ 29 tests funcionando (0 costo BD)
+- ✅ Arquitectura Clean Architecture completa
 
-2. Ejecutarlo en Supabase SQL Editor
+**Siguiente paso**:
+1. Crear `ClientDashboardViewModel` con patrón MVI
+   - State: próximos entrenamientos, progreso, estadísticas
+   - Events: refresh, navigateToTrainings, navigateToProgress
+   - Effects: navigation, snackbars
 
-3. Implementar OppositionRepository (más simple, solo lectura)
+2. Crear `ClientDashboardScreen` (Compose UI)
+   - Card con próximos entrenamientos
+   - Card con progreso general
+   - Cards de estadísticas (tests completados, tendencia)
+   - Botones de acción rápida
 
-4. Implementar TrainingRepository (CRUD completo)
+3. Integrar Use Cases:
+   - GetMyTrainingsUseCase (para próximos entrenamientos)
+   - GetMyProgressUseCase (para progreso general)
+
+4. Registrar ViewModel en Koin
+
+5. Configurar navegación desde HomeScreen
 
 ---
 
-**Última actualización**: 2026-02-03
-**Versión del plan**: 1.0
+**Última actualización**: 2026-02-04
+**Versión del plan**: 2.0
