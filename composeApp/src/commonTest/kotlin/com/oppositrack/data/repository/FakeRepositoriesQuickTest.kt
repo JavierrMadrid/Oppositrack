@@ -1,5 +1,6 @@
 package com.oppositrack.data.repository
 
+import com.oppositrack.core.util.Result
 import com.oppositrack.data.repository.fake.FakeGroupRepository
 import com.oppositrack.data.repository.fake.FakeTrainingRepository
 import com.oppositrack.data.repository.fake.FakeUserRepository
@@ -12,7 +13,6 @@ import kotlin.time.Clock
  * Quick smoke tests for all Fake Repositories
  *
  * ✅ NO DATABASE CONNECTION REQUIRED
- * ✅ NO SUPABASE QUOTA CONSUMED
  * ✅ FAST EXECUTION (~10ms total)
  *
  * Run with: ./gradlew test --tests "FakeRepositoriesQuickTest"

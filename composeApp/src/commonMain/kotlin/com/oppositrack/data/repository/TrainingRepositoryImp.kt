@@ -4,6 +4,7 @@ import com.oppositrack.core.data.SupabaseClientProvider
 import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.*
 import com.oppositrack.domain.repository.TrainingRepository
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.flow.Flow
@@ -31,26 +32,27 @@ class TrainingRepositoryImp : TrainingRepository {
         status: TrainingStatus?
     ): Result<List<Training>> {
         return try {
-            val query = postgrest
-                .from("trainings")
-                .select()
-
-            // Apply filters
             val trainingsData = if (status != null) {
-                query.decodeList<TrainingData> {
-                    filter {
-                        eq("client_id", clientId)
-                        eq("status", status.name)
+                postgrest
+                    .from("trainings")
+                    .select {
+                        filter {
+                            eq("client_id", clientId)
+                            eq("status", status.name)
+                        }
+                        order(column = "scheduled_date", order = Order.DESCENDING)
                     }
-                    order(column = "scheduled_date", order = Order.DESCENDING)
-                }
+                    .decodeList<TrainingData>()
             } else {
-                query.decodeList<TrainingData> {
-                    filter {
-                        eq("client_id", clientId)
+                postgrest
+                    .from("trainings")
+                    .select {
+                        filter {
+                            eq("client_id", clientId)
+                        }
+                        order(column = "scheduled_date", order = Order.DESCENDING)
                     }
-                    order(column = "scheduled_date", order = Order.DESCENDING)
-                }
+                    .decodeList<TrainingData>()
             }
 
             val trainings = trainingsData.map { loadTrainingWithDetails(it) }
@@ -249,19 +251,7 @@ class TrainingRepositoryImp : TrainingRepository {
                 .decodeSingle<CommentData>()
 
             // Fetch author name from profiles
-            val authorName = try {
-                val profile = postgrest
-                    .from("profiles")
-                    .select {
-                        filter {
-                            eq("id", authorId)
-                        }
-                    }
-                    .decodeSingle<ProfileData>()
-                profile.fullName ?: "Usuario"
-            } catch (e: Exception) {
-                "Usuario"
-            }
+            val authorName = getAuthorName(authorId)
 
             Result.success(commentData.toDomain(authorName))
         } catch (e: Exception) {
@@ -345,8 +335,28 @@ class TrainingRepositoryImp : TrainingRepository {
     }
 
     /**
+     * Gets author name from profile
+     */
+    private suspend fun getAuthorName(authorId: String): String {
+        return try {
+            val profile = postgrest
+                .from("profiles")
+                .select {
+                    filter {
+                        eq("id", authorId)
+                    }
+                }
+                .decodeSingle<ProfileData>()
+            profile.fullName ?: "Usuario"
+        } catch (_: Exception) {
+            "Usuario"
+        }
+    }
+
+    /**
      * Loads exercises for a training
      */
+    @Suppress("SwallowedException")
     private suspend fun loadExercises(trainingId: String): List<TrainingExercise> {
         return try {
             val exercisesData = postgrest
@@ -360,7 +370,7 @@ class TrainingRepositoryImp : TrainingRepository {
                 .decodeList<TrainingExerciseData>()
 
             exercisesData.map { it.toDomain() }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             emptyList()
         }
     }
@@ -368,6 +378,7 @@ class TrainingRepositoryImp : TrainingRepository {
     /**
      * Loads comments for a training
      */
+    @Suppress("SwallowedException")
     private suspend fun loadComments(trainingId: String): List<Comment> {
         return try {
             val commentsData = postgrest
@@ -382,22 +393,10 @@ class TrainingRepositoryImp : TrainingRepository {
 
             // Fetch author names for all comments
             commentsData.map { commentData ->
-                val authorName = try {
-                    val profile = postgrest
-                        .from("profiles")
-                        .select {
-                            filter {
-                                eq("id", commentData.authorId)
-                            }
-                        }
-                        .decodeSingle<ProfileData>()
-                    profile.fullName ?: "Usuario"
-                } catch (e: Exception) {
-                    "Usuario"
-                }
+                val authorName = getAuthorName(commentData.authorId)
                 commentData.toDomain(authorName)
             }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             emptyList()
         }
     }
@@ -405,6 +404,7 @@ class TrainingRepositoryImp : TrainingRepository {
     /**
      * Loads attachments for a training
      */
+    @Suppress("SwallowedException")
     private suspend fun loadAttachments(trainingId: String): List<Attachment> {
         return try {
             val attachmentsData = postgrest
@@ -418,7 +418,7 @@ class TrainingRepositoryImp : TrainingRepository {
                 .decodeList<AttachmentData>()
 
             attachmentsData.map { it.toDomain() }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             emptyList()
         }
     }
