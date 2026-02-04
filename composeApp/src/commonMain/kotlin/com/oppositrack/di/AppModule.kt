@@ -3,7 +3,9 @@ package com.oppositrack.di
 import com.oppositrack.core.data.SupabaseClientProvider
 import com.oppositrack.data.repository.OppositionRepositoryImp
 import com.oppositrack.data.repository.SupabaseAuthRepositoryImp
+import com.oppositrack.data.repository.TrainingRepositoryImp
 import com.oppositrack.domain.repository.AuthRepository
+import com.oppositrack.domain.repository.TrainingRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.auth.LoginUseCase
 import com.oppositrack.domain.usecase.auth.RegisterUseCase
@@ -12,6 +14,8 @@ import com.oppositrack.domain.usecase.opposition.GetOppositionByIdUseCase
 import com.oppositrack.domain.usecase.opposition.GetPhysicalTestByIdUseCase
 import com.oppositrack.domain.usecase.opposition.GetPhysicalTestsForOppositionUseCase
 import com.oppositrack.domain.usecase.opposition.SearchOppositionsUseCase
+import com.oppositrack.domain.usecase.training.CreateTrainingUseCase
+import com.oppositrack.domain.usecase.training.GetMyTrainingsUseCase
 import com.oppositrack.presentation.auth.login.LoginViewModel
 import com.oppositrack.presentation.auth.register.RegisterViewModel
 import org.koin.core.module.dsl.singleOf
@@ -27,10 +31,10 @@ val dataModule = module {
     // Supabase Client
     single { SupabaseClientProvider.client }
 
-
     // Repositories
     singleOf(::SupabaseAuthRepositoryImp) bind AuthRepository::class
     singleOf(::OppositionRepositoryImp) bind OppositionRepositoryImp::class
+    singleOf(::TrainingRepositoryImp) bind TrainingRepository::class
 }
 
 val domainModule = module {
@@ -45,6 +49,10 @@ val domainModule = module {
     singleOf(::GetPhysicalTestsForOppositionUseCase)
     singleOf(::GetPhysicalTestByIdUseCase)
     singleOf(::SearchOppositionsUseCase)
+
+    // Training Use Cases
+    singleOf(::GetMyTrainingsUseCase)
+    singleOf(::CreateTrainingUseCase)
 }
 
 val presentationModule = module {
