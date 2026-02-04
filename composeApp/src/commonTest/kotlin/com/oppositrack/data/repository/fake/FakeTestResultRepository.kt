@@ -4,6 +4,7 @@ import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.*
 import com.oppositrack.domain.repository.TestResultRepository
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
 /**
@@ -260,9 +261,9 @@ class FakeTestResultRepository : TestResultRepository {
                 trainingId = null,
                 value = 250.5,
                 passed = false,
-                recordedDate = now.minus(kotlinx.datetime.DateTimeUnit.DAY, 30),
+                recordedDate = now.minus(30.days),
                 notes = "Primer intento",
-                createdAt = now.minus(kotlinx.datetime.DateTimeUnit.DAY, 30)
+                createdAt = now.minus(30.days)
             )
         )
 
@@ -274,9 +275,9 @@ class FakeTestResultRepository : TestResultRepository {
                 trainingId = null,
                 value = 235.0,
                 passed = true,
-                recordedDate = now.minus(kotlinx.datetime.DateTimeUnit.DAY, 15),
+                recordedDate = now.minus(15.days),
                 notes = "Mejoría notable",
-                createdAt = now.minus(kotlinx.datetime.DateTimeUnit.DAY, 15)
+                createdAt = now.minus(15.days)
             )
         )
 
@@ -288,9 +289,9 @@ class FakeTestResultRepository : TestResultRepository {
                 trainingId = null,
                 value = 220.0,
                 passed = true,
-                recordedDate = now.minus(kotlinx.datetime.DateTimeUnit.DAY, 5),
+                recordedDate = now.minus(5.days),
                 notes = "Excelente progreso",
-                createdAt = now.minus(kotlinx.datetime.DateTimeUnit.DAY, 5)
+                createdAt = now.minus(5.days)
             )
         )
     }
