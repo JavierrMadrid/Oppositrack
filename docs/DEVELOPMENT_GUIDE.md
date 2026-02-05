@@ -1,8 +1,8 @@
 # 🚀 Guía de Desarrollo - Oppositrack
 
 **Actualizado**: 2026-02-05
-**Versión MVP**: 77% completado
-**Estado Actual**: Backend 100% ✅ | UI Cliente 20% 🔄 | UI Trainer 0% ⏳
+**Versión MVP**: 87% completado
+**Estado Actual**: Backend 100% ✅ | UI Cliente 90% 🔄 | UI Trainer 0% ⏳
 
 ---
 
@@ -39,44 +39,57 @@
 - ✅ 29 tests funcionando (0 costo BD)
 - ✅ Koin DI configurado
 
-### 🔄 Milestone 3: Theme System + Navigation (EN PROGRESO - Iniciado 2026-02-05)
+### ✅ Milestone 3: Theme System + Navigation (COMPLETADO - 2026-02-05)
 **Objetivo**: Sistema de diseño moderno y navegación BottomBar
 
 **Completado:**
 - ✅ ClientDashboardScreen + ViewModel (legado - pre-navigation refactor)
-
-**En Progreso:**
-- 🔄 Theme System
-  - Colores: Primary (Azul Eléctrico), Secondary (Verde Menta)
-  - Shapes: RoundedCornerShape(16.dp) cards, Pills para botones
+- ✅ Theme System
+  - Colores: Primary (Azul Eléctrico #2563EB), Secondary (Verde Menta #10B981)
+  - Shapes: RoundedCornerShape(16.dp) cards, Pills (50) para botones
   - ModernCard: Componente base reutilizable
-- 🔄 Navigation con BottomBar
+  - Typography Material3 completa
+- ✅ Navigation con BottomBar
   - 4 tabs: Home, Calendario, Estadísticas, Perfil
   - Contenido dinámico según user.role (CLIENT/TRAINER)
+  - MainViewModel con MVI pattern
 
 ### 🔄 Milestone 4: UI Cliente Completa (SPRINT 3 - Semana 3-4)
 **Objetivo**: Flujo completo para clientes
 
-**Home (Cliente):**
-- ⏳ Hero Section: "Entrenamiento de Hoy"
-- ⏳ Widget Racha: 7 días con círculos (verde = completado)
-- ⏳ Acciones rápidas
+**Home (Cliente):** ✅
+- ✅ Hero Section: "Entrenamiento de Hoy" (TrainingHeroCard)
+- ✅ Widget Racha: 7 días con círculos (verde = completado)
+- ✅ Acciones rápidas: Calendario, Estadísticas, Registrar
+- ✅ HomeViewModel con MVI pattern
+- ✅ Componentes reutilizables: StreakWidget, TrainingHeroCard
 
-**Calendario (Cliente):**
-- ⏳ WeekStrip: Próximos 7 días scrollable
-- ⏳ Month View: DatePicker modal
-- ⏳ Lista de entrenamientos del día
-- ⏳ FAB: Crear entrenamiento
+**Calendario (Cliente):** ✅
+- ✅ WeekStrip: 14 días scrollable (-7 a +6 desde hoy)
+- ✅ Month View: DatePicker modal Material3
+- ✅ Lista de entrenamientos del día seleccionado
+- ✅ FAB: Crear entrenamiento
+- ✅ CalendarViewModel con MVI pattern
+- ✅ Componentes reutilizables: WeekStrip, TrainingCard
+- ✅ Estados: Loading, Error, Empty, Content
 
 **Estadísticas (Cliente):**
+- ⏳ StatsViewModel (MVI)
 - ⏳ Gráficos de progreso por prueba
 - ⏳ Tendencias (IMPROVING/STABLE/DECLINING)
 - ⏳ Histórico completo
+- ⏳ Integración con GetMyProgressUseCase, GetProgressForTestUseCase
 
-**Perfil (Cliente):**
-- ⏳ Información personal
-- ⏳ Avatar y edición
-- ⏳ Configuración de oposición objetivo
+**Perfil (Cliente):** ✅
+- ✅ Avatar con iniciales (círculo primario)
+- ✅ Información personal: nombre, email, role badge
+- ✅ Suscripción: Plan Gratuito / Premium con hint de upgrade
+- ✅ Configuración de oposición objetivo
+- ✅ Editar Perfil, Privacidad, Notificaciones (placeholders)
+- ✅ Botón Cerrar Sesión (navegación a Login)
+- ✅ ProfileViewModel con MVI pattern
+- ✅ Estados: Loading, Error, Content
+- ✅ Logout navigation integrado
 
 ### ⏳ Milestone 5: UI Entrenador (SPRINT 4 - Semana 5-6)
 **Objetivo**: Vista CRM y gestión de clientes
@@ -145,29 +158,50 @@
   - Scaffold con BottomBar persistente
   - Routing dinámico según user.role
 
-**Día 3-4: HomeScreen (Cliente)**
-- [ ] HomeViewModel (MVI)
+**Día 3-4: HomeScreen (Cliente)** ✅
+- [x] HomeViewModel (MVI)
   - State: entrenamientoHoy, racha (7 días), isLoading
-  - Events: StartTraining, Refresh
+  - Events: StartTraining, Refresh, Navigate actions
   - Use Cases: GetMyTrainingsUseCase, GetCurrentUserUseCase
-- [ ] HomeScreen UI
+  - calculateStreak() para racha de 7 días
+- [x] HomeScreen UI
   - Hero Section: "Entrenamiento de Hoy" (ModernCard grande)
-  - Widget Racha: Fila de 7 círculos (LazyRow)
-  - Acciones rápidas: 3 botones pill
-- [ ] Componente reutilizable: StreakWidget
-- [ ] Componente reutilizable: TrainingHeroCard
+  - Widget Racha: Fila de 7 círculos con estados (completado/pendiente/hoy)
+  - Acciones rápidas: 3 botones pill (Calendario, Estadísticas, Registrar)
+  - Saludo personalizado: "¡Hola, [Nombre]!"
+- [x] Componente reutilizable: StreakWidget
+- [x] Componente reutilizable: TrainingHeroCard
 
-**Día 5-7: CalendarScreen (Cliente)**
-- [ ] CalendarViewModel (MVI)
-  - State: selectedDate, trainings, showMonthPicker
+**Día 5-7: CalendarScreen (Cliente)** ✅
+- [x] CalendarViewModel (MVI)
+  - State: selectedDate, trainings (filtrados por fecha), showMonthPicker
   - Events: SelectDate, CreateTraining, OpenMonthPicker
-- [ ] CalendarScreen UI
-  - WeekStrip: LazyRow con 7 días
+  - Filtrado automático de trainings por selectedDate
+- [x] CalendarScreen UI
+  - WeekStrip: LazyRow con 14 días (-7 a +6 desde hoy)
+  - Header con botón de Month picker
   - Lista de entrenamientos del día seleccionado
   - FAB: Crear entrenamiento
-- [ ] Componente reutilizable: WeekStrip
-- [ ] Componente reutilizable: TrainingCard
-- [ ] DatePicker modal (Material3)
+  - Empty state con CTA
+- [x] Componente reutilizable: WeekStrip (con auto-scroll)
+- [x] Componente reutilizable: TrainingCard (status indicators)
+- [x] DatePicker modal (Material3)
+
+**Día 8: ProfileScreen** ✅
+- [x] ProfileViewModel (MVI)
+  - State: user, isLoading, error, computed properties
+  - Events: Refresh, EditProfile, Logout, ManageGroups, SelectOpposition
+  - loadProfile() con GetCurrentUserUseCase
+- [x] ProfileScreen UI
+  - Avatar con iniciales (círculo primario)
+  - Header: nombre, email, role badge (AssistChip)
+  - Subscription card con hint de upgrade
+  - Secciones específicas por rol (TRAINER: Gestionar Grupos, CLIENT: Mi Oposición)
+  - Cuenta: Editar Perfil, Privacidad, Notificaciones
+  - Botón Cerrar Sesión (error color)
+  - App version footer
+- [x] Logout navigation integrado (Main → Login, clear stack)
+- [x] getInitials() helper para avatar
 
 **Prioridad 3: RecordResultScreen** (2 días)
 - [ ] RecordResultViewModel
