@@ -9,6 +9,7 @@ import com.oppositrack.data.repository.TrainingRepositoryImp
 import com.oppositrack.data.repository.UserRepositoryImp
 import com.oppositrack.domain.repository.AuthRepository
 import com.oppositrack.domain.repository.GroupRepository
+import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.repository.TestResultRepository
 import com.oppositrack.domain.repository.TrainingRepository
 import com.oppositrack.domain.repository.UserRepository
@@ -30,6 +31,7 @@ import com.oppositrack.domain.usecase.progress.RecordTestResultUseCase
 import com.oppositrack.domain.usecase.progress.GetMyProgressUseCase
 import com.oppositrack.domain.usecase.progress.GetProgressForTestUseCase
 import com.oppositrack.domain.usecase.progress.GetHistoricalResultsUseCase
+import com.oppositrack.domain.usecase.progress.GetAllTestsProgressUseCase
 import com.oppositrack.domain.usecase.group.JoinGroupByCodeUseCase
 import com.oppositrack.domain.usecase.group.GetMyGroupsUseCase
 import com.oppositrack.presentation.auth.login.LoginViewModel
@@ -55,7 +57,7 @@ val dataModule = module {
 
     // Repositories
     singleOf(::SupabaseAuthRepositoryImp) bind AuthRepository::class
-    singleOf(::OppositionRepositoryImp) bind OppositionRepositoryImp::class
+    singleOf(::OppositionRepositoryImp) bind OppositionRepository::class
     singleOf(::TrainingRepositoryImp) bind TrainingRepository::class
     singleOf(::TestResultRepositoryImp) bind TestResultRepository::class
     singleOf(::UserRepositoryImp) bind UserRepository::class
@@ -88,6 +90,7 @@ val domainModule = module {
     singleOf(::GetMyProgressUseCase)
     singleOf(::GetProgressForTestUseCase)
     singleOf(::GetHistoricalResultsUseCase)
+    singleOf(::GetAllTestsProgressUseCase)
 
     // Group Use Cases
     singleOf(::JoinGroupByCodeUseCase)

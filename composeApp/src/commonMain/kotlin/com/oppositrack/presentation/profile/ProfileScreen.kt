@@ -312,8 +312,8 @@ private fun SubscriptionCard(
     ModernCard(
         containerColor = when (subscriptionType) {
             SubscriptionType.FREE -> MaterialTheme.colorScheme.surfaceVariant
+            SubscriptionType.TRAINER_BASIC -> MaterialTheme.colorScheme.primaryContainer
             SubscriptionType.TRAINER_PRO -> MaterialTheme.colorScheme.tertiaryContainer
-            SubscriptionType.CLIENT_PREMIUM -> MaterialTheme.colorScheme.primaryContainer
         }
     ) {
         Row(
@@ -331,8 +331,8 @@ private fun SubscriptionCard(
                 Text(
                     text = when (subscriptionType) {
                         SubscriptionType.FREE -> "Plan Gratuito"
+                        SubscriptionType.TRAINER_BASIC -> "Trainer Básico"
                         SubscriptionType.TRAINER_PRO -> "Trainer Pro"
-                        SubscriptionType.CLIENT_PREMIUM -> "Premium"
                     },
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
@@ -342,13 +342,13 @@ private fun SubscriptionCard(
             Icon(
                 imageVector = when (subscriptionType) {
                     SubscriptionType.FREE -> Icons.Default.Star
-                    SubscriptionType.TRAINER_PRO, SubscriptionType.CLIENT_PREMIUM -> Icons.Default.StarRate
+                    SubscriptionType.TRAINER_BASIC, SubscriptionType.TRAINER_PRO -> Icons.Default.StarRate
                 },
                 contentDescription = null,
                 modifier = Modifier.size(32.dp),
                 tint = when (subscriptionType) {
                     SubscriptionType.FREE -> MaterialTheme.colorScheme.onSurfaceVariant
-                    SubscriptionType.TRAINER_PRO, SubscriptionType.CLIENT_PREMIUM -> MaterialTheme.colorScheme.primary
+                    SubscriptionType.TRAINER_BASIC, SubscriptionType.TRAINER_PRO -> MaterialTheme.colorScheme.primary
                 }
             )
         }
@@ -440,8 +440,7 @@ private fun ErrorContent(
             .fillMaxSize()
             .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalAlignment = Alignment.CenterVertically,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.Center
     ) {
         Icon(
             imageVector = Icons.Default.Error,

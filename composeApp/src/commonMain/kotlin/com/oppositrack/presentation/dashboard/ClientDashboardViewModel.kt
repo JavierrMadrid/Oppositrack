@@ -53,14 +53,26 @@ class ClientDashboardViewModel(
             val currentUserResult = getCurrentUserUseCase()
             currentUserResult.handleResult(
                 onSuccess = { user ->
-                    updateState { copy(userId = user.id, userName = user.name) }
+                    if (user != null) {
+                        updateState { copy(userId = user.id, userName = user.name) }
 
-                    // Load upcoming trainings
-                    loadUpcomingTrainings(user.id)
+                        // Load upcoming trainings
+                        loadUpcomingTrainings(user.id)
 
-                    // Load progress (if user has an opposition set)
-                    // For now, we'll skip this if no opposition is configured
-                    // TODO: Add opposition selection in profile
+                        // Load progress (if user has an opposition set)
+                        // For now, we'll skip this if no opposition is configured
+                        // TODO: Add opposition selection in profile
+                    } else {
+                        updateState {
+                            copy(
+                                isRefreshing = false,
+                                upcomingTrainings = upcomingTrainings.copy(
+                                    isLoading = false,
+                                    error = "No se pudo obtener el usuario actual"
+                                )
+                            )
+                        }
+                    }
                 },
                 onError = { _, message ->
                     updateState {

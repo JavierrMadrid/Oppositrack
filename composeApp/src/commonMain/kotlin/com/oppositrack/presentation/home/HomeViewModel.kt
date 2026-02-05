@@ -53,8 +53,17 @@ class HomeViewModel(
             val userResult = getCurrentUserUseCase()
             userResult.handleResult(
                 onSuccess = { user ->
-                    updateState { copy(userId = user.id, userName = user.name) }
-                    loadTrainings(user.id)
+                    if (user != null) {
+                        updateState { copy(userId = user.id, userName = user.name) }
+                        loadTrainings(user.id)
+                    } else {
+                        updateState {
+                            copy(
+                                isLoading = false,
+                                error = "Usuario no autenticado"
+                            )
+                        }
+                    }
                 },
                 onError = { _, message ->
                     updateState {
@@ -69,10 +78,16 @@ class HomeViewModel(
     }
 
     private suspend fun loadTrainings(userId: String) {
-        val result = getMyTrainingsUseCase()
+        val params = GetMyTrainingsUseCase.Params(
+            clientId = userId,
+            status = null
+        )
+        val result = getMyTrainingsUseCase(params)
         result.handleResult(
             onSuccess = { trainings ->
-                val today = Clock.System.now()
+                val today = kotlin.time.Clock.System.now()
+                    .toEpochMilliseconds()
+                    .let { kotlinx.datetime.Instant.fromEpochMilliseconds(it) }
                 val todayDate = today.toLocalDateTime(TimeZone.currentSystemDefault()).date
 
                 // Find today's training

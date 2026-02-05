@@ -3,6 +3,7 @@ package com.oppositrack.presentation.components
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.*
@@ -133,9 +134,14 @@ fun TrainingCard(
                         Icons.Default.CheckCircle,
                         "Completado"
                     )
+                    TrainingStatus.MISSED -> Triple(
+                        StatusCancelled,
+                        Icons.Default.Block,
+                        "Perdido"
+                    )
                     TrainingStatus.CANCELLED -> Triple(
                         StatusCancelled,
-                        Icons.Default.CheckCircle,
+                        Icons.Default.Block,
                         "Cancelado"
                     )
                 }

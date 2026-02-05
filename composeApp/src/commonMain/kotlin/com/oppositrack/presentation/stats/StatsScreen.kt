@@ -4,8 +4,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -319,18 +317,21 @@ private fun ProgressCard(
         ProgressTrend.IMPROVING -> MaterialTheme.colorScheme.tertiary
         ProgressTrend.DECLINING -> MaterialTheme.colorScheme.error
         ProgressTrend.STABLE -> MaterialTheme.colorScheme.onSurfaceVariant
+        ProgressTrend.INSUFFICIENT_DATA -> MaterialTheme.colorScheme.outline
     }
 
     val trendIcon = when (progress.trend) {
         ProgressTrend.IMPROVING -> Icons.Default.TrendingUp
         ProgressTrend.DECLINING -> Icons.Default.TrendingDown
         ProgressTrend.STABLE -> Icons.Default.TrendingFlat
+        ProgressTrend.INSUFFICIENT_DATA -> Icons.Default.Info
     }
 
     val trendText = when (progress.trend) {
         ProgressTrend.IMPROVING -> "Mejorando"
         ProgressTrend.DECLINING -> "Bajando"
         ProgressTrend.STABLE -> "Estable"
+        ProgressTrend.INSUFFICIENT_DATA -> "Datos insuficientes"
     }
 
     ModernCard {
@@ -445,7 +446,7 @@ private fun HistoricalResultCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = formatDate(result.completedAt),
+                    text = formatDate(result.recordedDate),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium
                 )
@@ -476,8 +477,7 @@ private fun EmptyStateContent() {
             .fillMaxSize()
             .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalAlignment = Alignment.CenterVertically,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.Center
     ) {
         Icon(
             imageVector = Icons.Default.BarChart,
@@ -526,8 +526,7 @@ private fun ErrorContent(
             .fillMaxSize()
             .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalAlignment = Alignment.CenterVertically,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.Center
     ) {
         Icon(
             imageVector = Icons.Default.Error,
@@ -606,11 +605,11 @@ private fun formatValue(value: Double, testName: String): String {
             // Time format: mm:ss
             val minutes = (value / 60).toInt()
             val seconds = (value % 60).toInt()
-            String.format("%d:%02d", minutes, seconds)
+            "$minutes:${seconds.toString().padStart(2, '0')}"
         }
         testName.contains("distancia", ignoreCase = true) || testName.contains("salto", ignoreCase = true) -> {
             // Distance format: X.XX m
-            String.format("%.2f m", value)
+            "${(value * 100).toInt() / 100.0} m"
         }
         testName.contains("repeticiones", ignoreCase = true) || testName.contains("flexiones", ignoreCase = true) -> {
             // Count format: X reps
@@ -621,7 +620,7 @@ private fun formatValue(value: Double, testName: String): String {
             if (value % 1.0 == 0.0) {
                 value.toInt().toString()
             } else {
-                String.format("%.2f", value)
+                "${(value * 100).toInt() / 100.0}"
             }
         }
     }
@@ -634,21 +633,20 @@ private fun formatDate(instant: kotlinx.datetime.Instant): String {
     val localDateTime = instant.toLocalDateTime(TimeZone.currentSystemDefault())
     val date = localDateTime.date
 
-    val day = date.dayOfMonth
-    val month = when (date.monthNumber) {
-        1 -> "Ene"
-        2 -> "Feb"
-        3 -> "Mar"
-        4 -> "Abr"
-        5 -> "May"
-        6 -> "Jun"
-        7 -> "Jul"
-        8 -> "Ago"
-        9 -> "Sep"
-        10 -> "Oct"
-        11 -> "Nov"
-        12 -> "Dic"
-        else -> ""
+    val day = date.day
+    val month = when (date.month) {
+        kotlinx.datetime.Month.JANUARY -> "Ene"
+        kotlinx.datetime.Month.FEBRUARY -> "Feb"
+        kotlinx.datetime.Month.MARCH -> "Mar"
+        kotlinx.datetime.Month.APRIL -> "Abr"
+        kotlinx.datetime.Month.MAY -> "May"
+        kotlinx.datetime.Month.JUNE -> "Jun"
+        kotlinx.datetime.Month.JULY -> "Jul"
+        kotlinx.datetime.Month.AUGUST -> "Ago"
+        kotlinx.datetime.Month.SEPTEMBER -> "Sep"
+        kotlinx.datetime.Month.OCTOBER -> "Oct"
+        kotlinx.datetime.Month.NOVEMBER -> "Nov"
+        kotlinx.datetime.Month.DECEMBER -> "Dic"
     }
     val year = date.year
 

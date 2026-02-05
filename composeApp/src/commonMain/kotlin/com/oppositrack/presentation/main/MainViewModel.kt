@@ -41,16 +41,21 @@ class MainViewModel(
             val result = getCurrentUserUseCase()
             result.handleResult(
                 onSuccess = { user ->
-                    updateState {
-                        copy(
-                            userRole = user.role,
-                            userId = user.id,
-                            userName = user.name,
-                            isLoading = false
-                        )
+                    if (user != null) {
+                        updateState {
+                            copy(
+                                userRole = user.role,
+                                userId = user.id,
+                                userName = user.name,
+                                isLoading = false
+                            )
+                        }
+                    } else {
+                        updateState { copy(isLoading = false) }
+                        // TODO: Handle null user - navigate to login
                     }
                 },
-                onError = { _, message ->
+                onError = { _, _ ->
                     updateState { copy(isLoading = false) }
                     // TODO: Handle error - maybe navigate to login
                 }

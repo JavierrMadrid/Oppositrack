@@ -120,7 +120,7 @@ private fun CalendarScreenClient(
                 }
             )
 
-            Divider(modifier = Modifier.padding(vertical = 8.dp))
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
             // Content: trainings list
             when {
@@ -145,7 +145,7 @@ private fun CalendarScreenClient(
                         )
                     ) {
                         Text(
-                            text = state.error,
+                            text = state.error!!,
                             modifier = Modifier.padding(16.dp),
                             color = MaterialTheme.colorScheme.onErrorContainer
                         )
@@ -329,7 +329,6 @@ private fun formatMonthYear(date: LocalDate): String {
         Month.OCTOBER -> "Octubre"
         Month.NOVEMBER -> "Noviembre"
         Month.DECEMBER -> "Diciembre"
-        else -> ""
     }
     return "$month ${date.year}"
 }
@@ -351,7 +350,6 @@ private fun formatDateLong(date: LocalDate): String {
         Month.OCTOBER -> "octubre"
         Month.NOVEMBER -> "noviembre"
         Month.DECEMBER -> "diciembre"
-        else -> ""
     }
-    return "${date.dayOfMonth} de $month de ${date.year}"
+    return "${date.day} de $month de ${date.year}"
 }

@@ -3,13 +3,13 @@ package com.oppositrack.presentation.stats
 import com.oppositrack.domain.model.TestProgress
 import com.oppositrack.domain.model.TestResult
 import com.oppositrack.domain.model.ProgressTrend
-import com.oppositrack.domain.usecase.progress.GetMyProgressUseCase
-import com.oppositrack.domain.usecase.progress.GetProgressForTestUseCase
 import com.oppositrack.domain.usecase.progress.GetHistoricalResultsUseCase
-import com.oppositrack.presentation.base.BaseViewModel
-import com.oppositrack.presentation.base.UiEvent
-import com.oppositrack.presentation.base.UiState
-import kotlinx.coroutines.launch
+import com.oppositrack.domain.usecase.progress.GetAllTestsProgressUseCase
+import com.oppositrack.domain.usecase.progress.GetProgressForTestUseCase
+import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
+import com.oppositrack.core.presentation.BaseViewModel
+import com.oppositrack.core.presentation.UiEvent
+import com.oppositrack.core.presentation.UiState
 
 /**
  * ViewModel for Statistics screen (CLIENT only)
@@ -21,12 +21,13 @@ import kotlinx.coroutines.launch
  * - Test filtering
  *
  * Uses:
- * - GetMyProgressUseCase: Overall progress for all tests
+ * - GetAllTestsProgressUseCase: Progress for all tests
  * - GetProgressForTestUseCase: Detailed progress for specific test
  * - GetHistoricalResultsUseCase: Historical test results
  */
 class StatsViewModel(
-    private val getMyProgressUseCase: GetMyProgressUseCase,
+    private val getCurrentUserUseCase: GetCurrentUserUseCase,
+    private val getAllTestsProgressUseCase: GetAllTestsProgressUseCase,
     private val getProgressForTestUseCase: GetProgressForTestUseCase,
     private val getHistoricalResultsUseCase: GetHistoricalResultsUseCase
 ) : BaseViewModel<StatsState, StatsEvent>() {
@@ -52,28 +53,58 @@ class StatsViewModel(
      * Load all progress data
      */
     private fun loadProgress() {
-        viewModelScope.launch {
+        launch {
             updateState { copy(isLoading = true, error = null) }
 
-            val progressResult = getMyProgressUseCase()
-            progressResult.handleResult(
-                onSuccess = { progressList ->
-                    updateState {
-                        copy(
-                            allProgress = progressList,
-                            isLoading = false,
-                            error = null
-                        )
+            // Get current user first
+            val userResult = getCurrentUserUseCase()
+            userResult.handleResult(
+                onSuccess = { user ->
+                    if (user == null) {
+                        updateState {
+                            copy(
+                                isLoading = false,
+                                error = "Usuario no autenticado"
+                            )
+                        }
+                        return@handleResult
                     }
 
-                    // Load historical results
-                    loadHistoricalResults()
+                    // TODO: Get user's opposition ID from profile or settings
+                    // For now, using a placeholder opposition ID
+                    val oppositionId = "default-opposition-id"
+
+                    // Get progress for all tests
+                    val params = GetAllTestsProgressUseCase.Params(
+                        clientId = user.id,
+                        oppositionId = oppositionId
+                    )
+                    val progressResult = getAllTestsProgressUseCase(params)
+                    progressResult.handleResult(
+                        onSuccess = { progressList ->
+                            updateState {
+                                copy(
+                                    allProgress = progressList,
+                                    isLoading = false,
+                                    error = null
+                                )
+                            }
+                        },
+                        onError = { _, errorMessage ->
+                            updateState {
+                                copy(
+                                    isLoading = false,
+                                    error = errorMessage ?: "Error al cargar progreso"
+                                )
+                            }
+                        }
+                    )
                 },
-                onError = { errorMessage ->
+                onError = { _, errorMessage ->
                     updateState {
                         copy(
                             isLoading = false,
-                            error = errorMessage
+                            error = errorMessage ?: "Error al obtener usuario"
                         )
                     }
                 }
@@ -81,48 +112,88 @@ class StatsViewModel(
         }
     }
 
-    /**
-     * Load historical results for all tests
-     */
-    private fun loadHistoricalResults() {
-        viewModelScope.launch {
-            val resultsResult = getHistoricalResultsUseCase()
-            resultsResult.handleResult(
-                onSuccess = { results ->
-                    updateState {
-                        copy(historicalResults = results)
-                    }
-                },
-                onError = { errorMessage ->
-                    // Don't override main error, just log
-                    println("Error loading historical results: $errorMessage")
-                }
-            )
-        }
-    }
 
     /**
      * Select a specific test to view detailed progress
      */
     private fun selectTest(testId: String) {
-        viewModelScope.launch {
+        launch {
             updateState { copy(selectedTestId = testId, isLoading = true) }
 
-            val result = getProgressForTestUseCase(GetProgressForTestUseCase.Params(testId))
-            result.handleResult(
-                onSuccess = { testProgress ->
-                    updateState {
-                        copy(
-                            selectedTestProgress = testProgress,
-                            isLoading = false
-                        )
+            // Get current user to get clientId
+            val userResult = getCurrentUserUseCase()
+            userResult.handleResult(
+                onSuccess = { user ->
+                    if (user == null) {
+                        updateState {
+                            copy(
+                                isLoading = false,
+                                error = "Usuario no autenticado"
+                            )
+                        }
+                        return@handleResult
                     }
+
+                    // Get detailed progress for the selected test
+                    val progressParams = GetProgressForTestUseCase.Params(
+                        clientId = user.id,
+                        physicalTestId = testId
+                    )
+                    val result = getProgressForTestUseCase(progressParams)
+                    result.handleResult(
+                        onSuccess = { clientProgress ->
+                            // Convert ClientProgress to TestProgress
+                            val testProgress = TestProgress(
+                                testId = testId,
+                                testName = clientProgress.physicalTestId, // TODO: Get actual test name
+                                currentValue = clientProgress.latestResult?.value ?: 0.0,
+                                bestValue = clientProgress.statistics.bestValue,
+                                totalAttempts = clientProgress.statistics.totalTests,
+                                trend = clientProgress.statistics.trend
+                            )
+
+                            // Get historical results
+                            val historyParams = GetHistoricalResultsUseCase.Params(
+                                clientId = user.id,
+                                physicalTestId = testId
+                            )
+                            val historyResult = getHistoricalResultsUseCase(historyParams)
+                            historyResult.handleResult(
+                                onSuccess = { results ->
+                                    updateState {
+                                        copy(
+                                            selectedTestProgress = testProgress,
+                                            historicalResults = results,
+                                            isLoading = false
+                                        )
+                                    }
+                                },
+                                onError = { _, errorMessage ->
+                                    updateState {
+                                        copy(
+                                            selectedTestProgress = testProgress,
+                                            historicalResults = emptyList(),
+                                            isLoading = false
+                                        )
+                                    }
+                                }
+                            )
+                        },
+                        onError = { _, errorMessage ->
+                            updateState {
+                                copy(
+                                    isLoading = false,
+                                    error = errorMessage ?: "Error al cargar progreso del test"
+                                )
+                            }
+                        }
+                    )
                 },
-                onError = { errorMessage ->
+                onError = { _, errorMessage ->
                     updateState {
                         copy(
                             isLoading = false,
-                            error = errorMessage
+                            error = errorMessage ?: "Error al obtener usuario"
                         )
                     }
                 }
@@ -155,11 +226,11 @@ data class StatsState(
     val error: String? = null
 ) : UiState {
     /**
-     * Filtered historical results based on selected test
+     * Filter historical results by selected test
      */
     val filteredResults: List<TestResult>
         get() = if (selectedTestId != null) {
-            historicalResults.filter { it.testId == selectedTestId }
+            historicalResults.filter { it.physicalTestId == selectedTestId }
         } else {
             historicalResults
         }

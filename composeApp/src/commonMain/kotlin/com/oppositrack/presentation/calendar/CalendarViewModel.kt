@@ -4,8 +4,12 @@ import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.Training
+import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.training.GetMyTrainingsUseCase
-import kotlinx.datetime.*
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
 
 /**
  * ViewModel for Calendar screen (CLIENT role)
@@ -17,11 +21,15 @@ import kotlinx.datetime.*
  * - FAB to create training
  */
 class CalendarViewModel(
+    private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val getMyTrainingsUseCase: GetMyTrainingsUseCase
 ) : BaseViewModel<CalendarState, CalendarEvent>() {
 
     override fun initialState() = CalendarState(
-        selectedDate = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+        selectedDate = Clock.System.now()
+            .toEpochMilliseconds()
+            .let { kotlinx.datetime.Instant.fromEpochMilliseconds(it) }
+            .toLocalDateTime(TimeZone.currentSystemDefault()).date
     )
 
     init {
@@ -55,28 +63,57 @@ class CalendarViewModel(
     private fun loadTrainings() {
         updateState { copy(isLoading = true, error = null) }
         launch {
-            val result = getMyTrainingsUseCase()
-            result.handleResult(
-                onSuccess = { allTrainings ->
-                    // Filter trainings for selected date
-                    val trainingsForDate = allTrainings.filter { training ->
-                        val trainingDate = training.scheduledDate
-                            .toLocalDateTime(TimeZone.currentSystemDefault()).date
-                        trainingDate == state.value.selectedDate
+            // Get current user first
+            val userResult = getCurrentUserUseCase()
+            userResult.handleResult(
+                onSuccess = { user ->
+                    if (user == null) {
+                        updateState {
+                            copy(
+                                isLoading = false,
+                                error = "Usuario no autenticado"
+                            )
+                        }
+                        return@handleResult
                     }
 
-                    updateState {
-                        copy(
-                            trainings = trainingsForDate,
-                            isLoading = false
-                        )
-                    }
+                    // Get trainings for the user
+                    val params = GetMyTrainingsUseCase.Params(
+                        clientId = user.id,
+                        status = null // Get all trainings regardless of status
+                    )
+                    val result = getMyTrainingsUseCase(params)
+                    result.handleResult(
+                        onSuccess = { allTrainings ->
+                            // Filter trainings for selected date
+                            val trainingsForDate = allTrainings.filter { training ->
+                                val trainingDate = training.scheduledDate
+                                    .toLocalDateTime(TimeZone.currentSystemDefault()).date
+                                trainingDate == state.value.selectedDate
+                            }
+
+                            updateState {
+                                copy(
+                                    trainings = trainingsForDate,
+                                    isLoading = false
+                                )
+                            }
+                        },
+                        onError = { _, message ->
+                            updateState {
+                                copy(
+                                    isLoading = false,
+                                    error = message ?: "Error al cargar entrenamientos"
+                                )
+                            }
+                        }
+                    )
                 },
                 onError = { _, message ->
                     updateState {
                         copy(
                             isLoading = false,
-                            error = message ?: "Error al cargar entrenamientos"
+                            error = message ?: "Error al obtener usuario"
                         )
                     }
                 }

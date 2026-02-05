@@ -123,7 +123,8 @@ class FakeTrainingRepository : TrainingRepository {
         title: String?,
         description: String?,
         scheduledDate: Instant?,
-        status: TrainingStatus?
+        status: TrainingStatus?,
+        exercises: List<TrainingExercise>?
     ): Result<Training> {
         val index = trainings.indexOfFirst { it.id == trainingId }
         if (index == -1) {
@@ -141,6 +142,23 @@ class FakeTrainingRepository : TrainingRepository {
         )
 
         trainings[index] = updated
+
+        // Update exercises if provided
+        if (exercises != null) {
+            // Remove old exercises for this training
+            this.exercises.removeAll { it.trainingId == trainingId }
+
+            // Add new exercises
+            exercises.forEach { exercise ->
+                this.exercises.add(
+                    exercise.copy(
+                        id = if (exercise.id.isEmpty()) generateExerciseId() else exercise.id,
+                        trainingId = trainingId
+                    )
+                )
+            }
+        }
+
         return getTrainingById(trainingId)
     }
 

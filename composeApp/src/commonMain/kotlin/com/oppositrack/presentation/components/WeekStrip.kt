@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.datetime.*
+import kotlin.time.Clock
 
 /**
  * Week strip showing scrollable days
@@ -34,7 +35,10 @@ fun WeekStrip(
     onDateSelected: (LocalDate) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+    val today = Clock.System.now()
+        .toEpochMilliseconds()
+        .let { kotlinx.datetime.Instant.fromEpochMilliseconds(it) }
+        .toLocalDateTime(TimeZone.currentSystemDefault()).date
 
     // Generate 14 days: 7 backward, today, 6 forward
     val days = (-7..6).map { offset ->
@@ -135,7 +139,7 @@ private fun DayItem(
 
         // Day number
         Text(
-            text = date.dayOfMonth.toString(),
+            text = date.day.toString(),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
             color = when {
@@ -146,7 +150,7 @@ private fun DayItem(
         )
 
         // Month abbreviation (only show on day 1 or if different from previous)
-        if (date.dayOfMonth == 1 || date.dayOfMonth <= 7) {
+        if (date.day == 1 || date.day <= 7) {
             Text(
                 text = monthAbbr,
                 style = MaterialTheme.typography.labelSmall,
