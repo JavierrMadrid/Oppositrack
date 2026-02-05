@@ -33,7 +33,7 @@ import org.koin.compose.viewmodel.koinViewModel
  * @param onNavigateToSelectOpposition Optional navigation to select opposition
  * @param onNavigateToCalendar Optional navigation to calendar (for client quick actions)
  * @param onNavigateToStats Optional navigation to stats (for client quick actions)
- * @param onNavigateToRecordResult Optional navigation to record result (for client quick actions)
+ * @param onNavigateToCreateTraining Optional navigation to record result (for client quick actions)
  * @param onNavigateToTrainingDetail Optional navigation to training detail
  */
 @Composable
@@ -42,7 +42,7 @@ fun HomeScreen(
     onNavigateToSelectOpposition: (() -> Unit)? = null,
     onNavigateToCalendar: (() -> Unit)? = null,
     onNavigateToStats: (() -> Unit)? = null,
-    onNavigateToRecordResult: (() -> Unit)? = null,
+    onNavigateToCreateTraining: (() -> Unit)? = null,
     onNavigateToTrainingDetail: ((String) -> Unit)? = null
 ) {
     if (isClient) {
@@ -50,7 +50,7 @@ fun HomeScreen(
             onNavigateToSelectOpposition = onNavigateToSelectOpposition,
             onNavigateToCalendar = onNavigateToCalendar,
             onNavigateToStats = onNavigateToStats,
-            onNavigateToRecordResult = onNavigateToRecordResult,
+            onNavigateToCreateTraining = onNavigateToCreateTraining,
             onNavigateToTrainingDetail = onNavigateToTrainingDetail
         )
     } else {
@@ -67,7 +67,7 @@ private fun HomeScreenClient(
     onNavigateToSelectOpposition: (() -> Unit)?,
     onNavigateToCalendar: (() -> Unit)?,
     onNavigateToStats: (() -> Unit)?,
-    onNavigateToRecordResult: (() -> Unit)?,
+    onNavigateToCreateTraining: (() -> Unit)?,
     onNavigateToTrainingDetail: ((String) -> Unit)?
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -229,7 +229,7 @@ private fun HomeScreenClient(
                 QuickActionButton(
                     text = "Registrar",
                     icon = Icons.Default.Add,
-                    onClick = { onNavigateToRecordResult?.invoke() },
+                    onClick = { onNavigateToCreateTraining?.invoke() },
                     modifier = Modifier.weight(1f)
                 )
             }

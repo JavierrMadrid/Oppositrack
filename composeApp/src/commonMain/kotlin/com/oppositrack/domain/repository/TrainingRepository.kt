@@ -35,8 +35,10 @@ interface TrainingRepository {
         clientId: String,
         trainerId: String?,
         groupId: String?,
+        trainingType: TrainingType,
         title: String,
         description: String?,
+        physicalTestId: String?,
         scheduledDate: Instant,
         exercises: List<TrainingExercise>
     ): Result<Training>

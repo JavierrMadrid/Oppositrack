@@ -44,6 +44,9 @@ import com.oppositrack.presentation.main.MainViewModel
 import com.oppositrack.presentation.profile.ProfileViewModel
 import com.oppositrack.presentation.stats.StatsViewModel
 import com.oppositrack.presentation.opposition.SelectOppositionViewModel
+import com.oppositrack.presentation.training.select.SelectTrainingTypeViewModel
+import com.oppositrack.presentation.training.create_free.CreateFreeTrainingViewModel
+import com.oppositrack.presentation.training.create_test.CreateTestSimulationViewModel
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.bind
@@ -113,6 +116,9 @@ val presentationModule = module {
     viewModelOf(::ProfileViewModel)
     viewModelOf(::StatsViewModel)
     viewModelOf(::SelectOppositionViewModel)
+    viewModelOf(::SelectTrainingTypeViewModel)
+    viewModelOf(::CreateFreeTrainingViewModel)
+    viewModelOf(::CreateTestSimulationViewModel)
 }
 
 val appModules = listOf(

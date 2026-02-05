@@ -31,6 +31,7 @@ import org.koin.compose.koinInject
  *
  * @param viewModel MainViewModel
  * @param onNavigateToSelectOpposition Callback to navigate to opposition selection
+ * @param onNavigateToCreateTraining Callback to navigate to create training
  * @param onNavigateToTrainingDetail Callback to navigate to training detail
  * @param onLogout Callback when user logs out
  */
@@ -38,6 +39,7 @@ import org.koin.compose.koinInject
 fun MainScreen(
     viewModel: MainViewModel = koinInject(),
     onNavigateToSelectOpposition: (() -> Unit)? = null,
+    onNavigateToCreateTraining: (() -> Unit)? = null,
     onNavigateToTrainingDetail: ((String) -> Unit)? = null,
     onLogout: (() -> Unit)? = null
 ) {
@@ -96,10 +98,7 @@ fun MainScreen(
                                     onNavigateToStats = {
                                         selectedTab = BottomNavTab.STATS
                                     },
-                                    onNavigateToRecordResult = {
-                                        // TODO: Navigate to RecordResult screen
-                                        // For now, do nothing or show a message
-                                    },
+                                    onNavigateToCreateTraining = onNavigateToCreateTraining,
                                     onNavigateToTrainingDetail = onNavigateToTrainingDetail
                                 )
                                 UserRole.TRAINER -> HomeScreen(isClient = false)
@@ -111,10 +110,7 @@ fun MainScreen(
                                 UserRole.CLIENT -> CalendarScreen(
                                     isClient = true,
                                     onNavigateToTrainingDetail = onNavigateToTrainingDetail,
-                                    onNavigateToCreateTraining = {
-                                        // TODO: Navigate to CreateTraining screen
-                                        // For now, do nothing
-                                    }
+                                    onNavigateToCreateTraining = onNavigateToCreateTraining
                                 )
                                 UserRole.TRAINER -> CalendarScreen(isClient = false)
                                 else -> PlaceholderContent("Cargando...")

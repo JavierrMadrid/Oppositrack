@@ -107,8 +107,10 @@ class TrainingRepositoryImp : TrainingRepository {
         clientId: String,
         trainerId: String?,
         groupId: String?,
+        trainingType: TrainingType,
         title: String,
         description: String?,
+        physicalTestId: String?,
         scheduledDate: Instant,
         exercises: List<TrainingExercise>
     ): Result<Training> {
@@ -118,8 +120,10 @@ class TrainingRepositoryImp : TrainingRepository {
                 clientId = clientId,
                 trainerId = trainerId,
                 groupId = groupId,
+                trainingType = trainingType.name,
                 title = title,
                 description = description,
+                physicalTestId = physicalTestId,
                 scheduledDate = scheduledDate.toString(),
                 status = TrainingStatus.SCHEDULED.name
             )
@@ -477,8 +481,10 @@ class TrainingRepositoryImp : TrainingRepository {
         @SerialName("client_id") val clientId: String,
         @SerialName("trainer_id") val trainerId: String? = null,
         @SerialName("group_id") val groupId: String? = null,
+        @SerialName("training_type") val trainingType: String,
         @SerialName("title") val title: String,
         @SerialName("description") val description: String? = null,
+        @SerialName("physical_test_id") val physicalTestId: String? = null,
         @SerialName("scheduled_date") val scheduledDate: String,
         @SerialName("status") val status: String,
         @SerialName("created_at") val createdAt: String,
@@ -495,8 +501,10 @@ class TrainingRepositoryImp : TrainingRepository {
                 clientId = clientId,
                 trainerId = trainerId,
                 groupId = groupId,
+                trainingType = TrainingType.valueOf(trainingType),
                 title = title,
                 description = description,
+                physicalTestId = physicalTestId,
                 scheduledDate = Instant.parse(scheduledDate),
                 status = TrainingStatus.valueOf(status),
                 exercises = exercises,
@@ -514,8 +522,10 @@ class TrainingRepositoryImp : TrainingRepository {
         @SerialName("client_id") val clientId: String,
         @SerialName("trainer_id") val trainerId: String?,
         @SerialName("group_id") val groupId: String?,
+        @SerialName("training_type") val trainingType: String,
         @SerialName("title") val title: String,
         @SerialName("description") val description: String?,
+        @SerialName("physical_test_id") val physicalTestId: String?,
         @SerialName("scheduled_date") val scheduledDate: String,
         @SerialName("status") val status: String
     )

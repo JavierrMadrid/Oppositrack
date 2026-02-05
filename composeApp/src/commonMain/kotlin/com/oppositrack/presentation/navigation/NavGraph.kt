@@ -18,6 +18,12 @@ import com.oppositrack.presentation.main.MainScreen
 import com.oppositrack.presentation.main.MainViewModel
 import com.oppositrack.presentation.opposition.SelectOppositionScreen
 import com.oppositrack.presentation.opposition.SelectOppositionViewModel
+import com.oppositrack.presentation.training.select.SelectTrainingTypeScreen
+import com.oppositrack.presentation.training.select.SelectTrainingTypeViewModel
+import com.oppositrack.presentation.training.create_free.CreateFreeTrainingScreen
+import com.oppositrack.presentation.training.create_free.CreateFreeTrainingViewModel
+import com.oppositrack.presentation.training.create_test.CreateTestSimulationScreen
+import com.oppositrack.presentation.training.create_test.CreateTestSimulationViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -83,6 +89,9 @@ fun NavGraph(
                 viewModel = viewModel,
                 onNavigateToSelectOpposition = {
                     navController.navigate(Screen.SelectOpposition)
+                },
+                onNavigateToCreateTraining = {
+                    navController.navigate(Screen.SelectTrainingType)
                 },
                 onNavigateToTrainingDetail = { trainingId ->
                     navController.navigate(Screen.TrainingDetail(trainingId))
@@ -155,9 +164,63 @@ fun NavGraph(
             // TODO: Implement TrainingDetailScreen
         }
 
-        // Create Training Screen
+        // Create Training Screen (Legacy - redirects to SelectTrainingType)
         composable<Screen.CreateTraining> {
-            // TODO: Implement CreateTrainingScreen
+            LaunchedEffect(Unit) {
+                navController.navigate(Screen.SelectTrainingType) {
+                    popUpTo(Screen.CreateTraining) { inclusive = true }
+                }
+            }
+        }
+
+        // Select Training Type Screen
+        composable<Screen.SelectTrainingType> {
+            val viewModel = koinViewModel<SelectTrainingTypeViewModel>()
+            SelectTrainingTypeScreen(
+                viewModel = viewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onNavigateToCreateFree = {
+                    navController.navigate(Screen.CreateFreeTraining)
+                },
+                onNavigateToCreateTestSimulation = {
+                    navController.navigate(Screen.CreateTestSimulation)
+                },
+                onNavigateToSelectOpposition = {
+                    navController.navigate(Screen.SelectOpposition)
+                }
+            )
+        }
+
+        // Create Free Training Screen
+        composable<Screen.CreateFreeTraining> {
+            val viewModel = koinViewModel<CreateFreeTrainingViewModel>()
+            CreateFreeTrainingScreen(
+                viewModel = viewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onTrainingCreated = { trainingId ->
+                    // Navigate to training detail or back to calendar
+                    // For now, just pop back
+                }
+            )
+        }
+
+        // Create Test Simulation Screen
+        composable<Screen.CreateTestSimulation> {
+            val viewModel = koinViewModel<CreateTestSimulationViewModel>()
+            CreateTestSimulationScreen(
+                viewModel = viewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onTrainingCreated = { trainingId ->
+                    // Navigate to training detail or back to calendar
+                    // For now, just pop back
+                }
+            )
         }
 
         // Record Result Screen
