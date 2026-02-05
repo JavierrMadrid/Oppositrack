@@ -1,8 +1,8 @@
 # 🚀 Guía de Desarrollo - Oppositrack
 
 **Actualizado**: 2026-02-05
-**Versión MVP**: 87% completado
-**Estado Actual**: Backend 100% ✅ | UI Cliente 90% 🔄 | UI Trainer 0% ⏳
+**Versión MVP**: 92% completado
+**Estado Actual**: Backend 100% ✅ | UI Cliente 100% ✅ | UI Trainer 0% ⏳
 
 ---
 
@@ -54,7 +54,7 @@
   - Contenido dinámico según user.role (CLIENT/TRAINER)
   - MainViewModel con MVI pattern
 
-### 🔄 Milestone 4: UI Cliente Completa (SPRINT 3 - Semana 3-4)
+### ✅ Milestone 4: UI Cliente Completa (COMPLETADO - 2026-02-05)
 **Objetivo**: Flujo completo para clientes
 
 **Home (Cliente):** ✅
@@ -73,12 +73,17 @@
 - ✅ Componentes reutilizables: WeekStrip, TrainingCard
 - ✅ Estados: Loading, Error, Empty, Content
 
-**Estadísticas (Cliente):**
-- ⏳ StatsViewModel (MVI)
-- ⏳ Gráficos de progreso por prueba
-- ⏳ Tendencias (IMPROVING/STABLE/DECLINING)
-- ⏳ Histórico completo
-- ⏳ Integración con GetMyProgressUseCase, GetProgressForTestUseCase
+**Estadísticas (Cliente):** ✅
+- ✅ StatsViewModel con MVI pattern
+- ✅ Summary card con contadores de tendencias (Mejorando/Estables/Bajando)
+- ✅ Filter chips para seleccionar pruebas individuales
+- ✅ Progress cards con tendencias (IMPROVING/STABLE/DECLINING)
+- ✅ Trend badges color-coded con iconos (TrendingUp/Flat/Down)
+- ✅ Progress bars (current vs best value)
+- ✅ Histórico de resultados (últimos 10)
+- ✅ Smart value formatting (tiempo, distancia, repeticiones)
+- ✅ Integración con GetMyProgressUseCase, GetProgressForTestUseCase, GetHistoricalResultsUseCase
+- ✅ Estados: Loading, Error, Empty, Content
 
 **Perfil (Cliente):** ✅
 - ✅ Avatar con iniciales (círculo primario)
@@ -202,6 +207,27 @@
   - App version footer
 - [x] Logout navigation integrado (Main → Login, clear stack)
 - [x] getInitials() helper para avatar
+
+**Día 9: StatsScreen (Cliente)** ✅
+- [x] StatsViewModel (MVI)
+  - State: allProgress, selectedTestId, historicalResults, filteredResults
+  - Events: Refresh, SelectTest, ClearFilter, ViewTestDetail
+  - loadProgress(), loadHistoricalResults(), selectTest()
+  - Computed properties: improvingCount, decliningCount, stableCount
+- [x] StatsScreen UI
+  - Summary card: 3 columnas con contadores de tendencias + iconos color-coded
+  - Filter chips: LazyRow con "Todas" + chips individuales por prueba
+  - Progress cards: Cada test con trend badge, current/best values, progress bar
+  - Historical results: Lista de últimos 10 resultados con fecha y notas
+  - Empty state con CTA "Registrar Resultado"
+- [x] Smart formatting helpers:
+  - formatValue(): mm:ss para tiempos, X.XX m para distancias, X reps para repeticiones
+  - formatDate(): "D MMM YYYY" (español)
+- [x] Trend visualization:
+  - IMPROVING: Tertiary color + TrendingUp icon
+  - STABLE: OnSurfaceVariant + TrendingFlat icon
+  - DECLINING: Error color + TrendingDown icon
+- [x] Estados completos: Loading, Error, Empty, Content
 
 **Prioridad 3: RecordResultScreen** (2 días)
 - [ ] RecordResultViewModel
