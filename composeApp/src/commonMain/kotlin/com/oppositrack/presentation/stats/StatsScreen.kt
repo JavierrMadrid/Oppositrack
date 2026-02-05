@@ -102,11 +102,18 @@ private fun StatsContent(
     ) {
         // Header
         item {
-            Text(
-                text = "Estadísticas",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Estadísticas",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Solo se muestran simulaciones de pruebas físicas",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
 
         // Summary card
@@ -494,7 +501,7 @@ private fun EmptyStateContent() {
         )
 
         Text(
-            text = "Comienza a registrar tus resultados en entrenamientos para ver tu progreso aquí",
+            text = "Las estadísticas muestran tu progreso en simulaciones de pruebas físicas.\n\nCrea entrenamientos de tipo \"Simulación de Prueba\" y registra tus resultados para ver tu evolución.",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
