@@ -1,0 +1,499 @@
+package com.oppositrack.presentation.profile
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.oppositrack.domain.model.SubscriptionType
+import com.oppositrack.domain.model.UserRole
+import com.oppositrack.presentation.components.ModernCard
+import com.oppositrack.presentation.theme.ButtonShape
+import org.koin.compose.koinInject
+
+/**
+ * Profile screen showing user information and settings
+ *
+ * Features:
+ * - User avatar (initials-based)
+ * - Name, email, role badge
+ * - Subscription information
+ * - Role-specific actions
+ * - Logout functionality
+ *
+ * @param viewModel ProfileViewModel
+ * @param onLogout Callback when user logs out
+ * @param onEditProfile Callback to navigate to edit profile
+ * @param onManageGroups Callback to navigate to manage groups (TRAINER only)
+ * @param onSelectOpposition Callback to navigate to opposition selection (CLIENT only)
+ */
+@Composable
+fun ProfileScreen(
+    viewModel: ProfileViewModel = koinInject(),
+    onLogout: (() -> Unit)? = null,
+    onEditProfile: (() -> Unit)? = null,
+    onManageGroups: (() -> Unit)? = null,
+    onSelectOpposition: (() -> Unit)? = null
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    Scaffold { paddingValues ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            when {
+                state.isLoading -> {
+                    CircularProgressIndicator(
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
+                state.error != null -> {
+                    ErrorContent(
+                        error = state.error!!,
+                        onRetry = { viewModel.onEvent(ProfileEvent.Refresh) }
+                    )
+                }
+                else -> {
+                    ProfileContent(
+                        state = state,
+                        onEditProfile = onEditProfile,
+                        onManageGroups = onManageGroups,
+                        onSelectOpposition = onSelectOpposition,
+                        onLogout = onLogout
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Main profile content
+ */
+@Composable
+private fun ProfileContent(
+    state: ProfileState,
+    onEditProfile: (() -> Unit)?,
+    onManageGroups: (() -> Unit)?,
+    onSelectOpposition: (() -> Unit)?,
+    onLogout: (() -> Unit)?
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // Header with avatar and user info
+        UserHeaderSection(
+            userName = state.userName,
+            userEmail = state.userEmail,
+            userRole = state.userRole
+        )
+
+        // Subscription info card
+        SubscriptionCard(
+            subscriptionType = state.subscriptionType,
+            userRole = state.userRole
+        )
+
+        // Role-specific actions
+        if (state.isTrainer) {
+            // TRAINER-specific options
+            ModernCard {
+                Text(
+                    text = "Acciones de Entrenador",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+
+                SettingItem(
+                    icon = Icons.Default.Groups,
+                    title = "Gestionar Grupos",
+                    subtitle = "Administra tus grupos y clientes",
+                    onClick = onManageGroups
+                )
+            }
+        } else {
+            // CLIENT-specific options
+            ModernCard {
+                Text(
+                    text = "Configuración",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+
+                SettingItem(
+                    icon = Icons.Default.School,
+                    title = "Mi Oposición",
+                    subtitle = "Selecciona o cambia tu oposición",
+                    onClick = onSelectOpposition
+                )
+            }
+        }
+
+        // Account settings
+        ModernCard {
+            Text(
+                text = "Cuenta",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+
+            SettingItem(
+                icon = Icons.Default.Edit,
+                title = "Editar Perfil",
+                subtitle = "Actualiza tu información personal",
+                onClick = onEditProfile
+            )
+
+            Divider(modifier = Modifier.padding(vertical = 8.dp))
+
+            SettingItem(
+                icon = Icons.Default.Security,
+                title = "Privacidad y Seguridad",
+                subtitle = "Gestiona tu privacidad",
+                onClick = null // TODO: Implement in future
+            )
+
+            Divider(modifier = Modifier.padding(vertical = 8.dp))
+
+            SettingItem(
+                icon = Icons.Default.Notifications,
+                title = "Notificaciones",
+                subtitle = "Configura tus preferencias",
+                onClick = null // TODO: Implement in future
+            )
+        }
+
+        // Logout button
+        Button(
+            onClick = { onLogout?.invoke() },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+            shape = ButtonShape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.error,
+                contentColor = MaterialTheme.colorScheme.onError
+            )
+        ) {
+            Icon(
+                imageVector = Icons.Default.Logout,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "Cerrar Sesión",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+
+        // App version (optional)
+        Text(
+            text = "OpposiTrack v1.0.0 MVP",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 16.dp)
+        )
+    }
+}
+
+/**
+ * User header section with avatar and basic info
+ */
+@Composable
+private fun UserHeaderSection(
+    userName: String,
+    userEmail: String,
+    userRole: UserRole
+) {
+    ModernCard(elevation = 4.dp) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            // Avatar with initials
+            Box(
+                modifier = Modifier
+                    .size(80.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = getInitials(userName),
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+
+            // User name
+            Text(
+                text = userName,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+
+            // User email
+            Text(
+                text = userEmail,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+
+            // Role badge
+            AssistChip(
+                onClick = { },
+                label = {
+                    Text(
+                        text = when (userRole) {
+                            UserRole.CLIENT -> "Cliente"
+                            UserRole.TRAINER -> "Entrenador"
+                        },
+                        fontWeight = FontWeight.SemiBold
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = when (userRole) {
+                            UserRole.CLIENT -> Icons.Default.Person
+                            UserRole.TRAINER -> Icons.Default.FitnessCenter
+                        },
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                },
+                colors = AssistChipDefaults.assistChipColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    leadingIconContentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            )
+        }
+    }
+}
+
+/**
+ * Subscription information card
+ */
+@Composable
+private fun SubscriptionCard(
+    subscriptionType: SubscriptionType,
+    userRole: UserRole
+) {
+    ModernCard(
+        containerColor = when (subscriptionType) {
+            SubscriptionType.FREE -> MaterialTheme.colorScheme.surfaceVariant
+            SubscriptionType.TRAINER_BASIC -> MaterialTheme.colorScheme.primaryContainer
+            SubscriptionType.TRAINER_PRO -> MaterialTheme.colorScheme.tertiaryContainer
+        }
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Suscripción",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = when (subscriptionType) {
+                        SubscriptionType.FREE -> "Plan Gratuito"
+                        SubscriptionType.TRAINER_BASIC -> "Trainer Básico"
+                        SubscriptionType.TRAINER_PRO -> "Trainer Pro"
+                    },
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Icon(
+                imageVector = when (subscriptionType) {
+                    SubscriptionType.FREE -> Icons.Default.Star
+                    SubscriptionType.TRAINER_BASIC, SubscriptionType.TRAINER_PRO -> Icons.Default.StarRate
+                },
+                contentDescription = null,
+                modifier = Modifier.size(32.dp),
+                tint = when (subscriptionType) {
+                    SubscriptionType.FREE -> MaterialTheme.colorScheme.onSurfaceVariant
+                    SubscriptionType.TRAINER_BASIC, SubscriptionType.TRAINER_PRO -> MaterialTheme.colorScheme.primary
+                }
+            )
+        }
+
+        // Upgrade hint for free users
+        if (subscriptionType == SubscriptionType.FREE) {
+            HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+            Text(
+                text = "Mejora tu plan para acceder a funciones premium",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+/**
+ * Individual setting item
+ */
+@Composable
+private fun SettingItem(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: (() -> Unit)?
+) {
+    Surface(
+        onClick = { onClick?.invoke() },
+        enabled = onClick != null,
+        color = MaterialTheme.colorScheme.surface
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+                tint = if (onClick != null) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                }
+            )
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                    color = if (onClick != null) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    }
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                )
+            }
+
+            if (onClick != null) {
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Error content with retry
+ */
+@Composable
+private fun ErrorContent(
+    error: String,
+    onRetry: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = Icons.Default.Error,
+            contentDescription = null,
+            modifier = Modifier.size(64.dp),
+            tint = MaterialTheme.colorScheme.error
+        )
+
+        Text(
+            text = "Error al cargar perfil",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
+        )
+
+        Text(
+            text = error,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+
+        Button(
+            onClick = onRetry,
+            shape = ButtonShape
+        ) {
+            Icon(imageVector = Icons.Default.Refresh, contentDescription = null)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Reintentar")
+        }
+    }
+}
+
+/**
+ * Get user initials from full name
+ */
+private fun getInitials(name: String): String {
+    if (name.isBlank()) return "?"
+
+    val parts = name.trim().split(" ")
+    return when {
+        parts.size >= 2 -> {
+            // First and last name initials
+            "${parts.first().first().uppercaseChar()}${parts.last().first().uppercaseChar()}"
+        }
+        else -> {
+            // Just first letter (or first two if single word)
+            val firstPart = parts.first()
+            if (firstPart.length >= 2) {
+                firstPart.take(2).uppercase()
+            } else {
+                firstPart.first().uppercaseChar().toString()
+            }
+        }
+    }
+}

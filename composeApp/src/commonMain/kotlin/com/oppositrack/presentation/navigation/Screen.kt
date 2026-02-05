@@ -38,4 +38,20 @@ sealed interface Screen {
 
     @Serializable
     data object Groups : Screen
+
+    // Main navigation tabs (with BottomBar)
+    @Serializable
+    data object Main : Screen  // Main container with BottomBar
+
+    @Serializable
+    data object HomeTab : Screen  // Home tab in BottomBar
+
+    @Serializable
+    data object CalendarTab : Screen  // Calendar tab in BottomBar
+
+    @Serializable
+    data object StatsTab : Screen  // Statistics tab in BottomBar
+
+    @Serializable
+    data object ProfileTab : Screen  // Profile tab in BottomBar
 }

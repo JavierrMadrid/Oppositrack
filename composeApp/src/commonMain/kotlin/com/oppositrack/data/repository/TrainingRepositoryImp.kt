@@ -166,7 +166,8 @@ class TrainingRepositoryImp : TrainingRepository {
         title: String?,
         description: String?,
         scheduledDate: Instant?,
-        status: TrainingStatus?
+        status: TrainingStatus?,
+        exercises: List<TrainingExercise>?
     ): Result<Training> {
         return try {
             val updates = mutableMapOf<String, Any?>()
@@ -192,6 +193,37 @@ class TrainingRepositoryImp : TrainingRepository {
                     select()
                 }
                 .decodeSingle<TrainingData>()
+
+            // Update exercises if provided
+            if (exercises != null) {
+                // Delete existing exercises
+                postgrest
+                    .from("training_exercises")
+                    .delete {
+                        filter {
+                            eq("training_id", trainingId)
+                        }
+                    }
+
+                // Insert new exercises
+                if (exercises.isNotEmpty()) {
+                    val exercisesInsert = exercises.map { exercise ->
+                        TrainingExerciseInsert(
+                            trainingId = trainingId,
+                            physicalTestId = exercise.physicalTestId,
+                            targetValue = exercise.targetValue,
+                            sets = exercise.sets,
+                            repetitions = exercise.repetitions,
+                            notes = exercise.notes,
+                            orderIndex = exercise.orderIndex
+                        )
+                    }
+
+                    postgrest
+                        .from("training_exercises")
+                        .insert(exercisesInsert)
+                }
+            }
 
             val training = loadTrainingWithDetails(updatedTraining)
             Result.success(training)

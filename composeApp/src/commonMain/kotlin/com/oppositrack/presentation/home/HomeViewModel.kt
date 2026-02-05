@@ -1,0 +1,181 @@
+package com.oppositrack.presentation.home
+
+import com.oppositrack.core.presentation.BaseViewModel
+import com.oppositrack.core.presentation.UiEvent
+import com.oppositrack.core.presentation.UiState
+import com.oppositrack.domain.model.Training
+import com.oppositrack.domain.model.TrainingStatus
+import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
+import com.oppositrack.domain.usecase.training.GetMyTrainingsUseCase
+import kotlinx.datetime.*
+
+/**
+ * ViewModel for Home screen (CLIENT role)
+ *
+ * Features:
+ * - Shows today's training (Hero Section)
+ * - Shows 7-day streak widget
+ * - Quick actions
+ */
+class HomeViewModel(
+    private val getCurrentUserUseCase: GetCurrentUserUseCase,
+    private val getMyTrainingsUseCase: GetMyTrainingsUseCase
+) : BaseViewModel<HomeState, HomeEvent>() {
+
+    override fun initialState() = HomeState()
+
+    init {
+        loadHomeData()
+    }
+
+    override fun onEvent(event: HomeEvent) {
+        when (event) {
+            HomeEvent.Refresh -> loadHomeData()
+            is HomeEvent.StartTraining -> {
+                // Navigation handled by screen
+            }
+            HomeEvent.NavigateToCalendar -> {
+                // Navigation handled by screen
+            }
+            HomeEvent.NavigateToStats -> {
+                // Navigation handled by screen
+            }
+            HomeEvent.NavigateToRecordResult -> {
+                // Navigation handled by screen
+            }
+        }
+    }
+
+    private fun loadHomeData() {
+        updateState { copy(isLoading = true, error = null) }
+        launch {
+            // Get current user
+            val userResult = getCurrentUserUseCase()
+            userResult.handleResult(
+                onSuccess = { user ->
+                    if (user != null) {
+                        updateState { copy(userId = user.id, userName = user.name) }
+                        loadTrainings(user.id)
+                    } else {
+                        updateState {
+                            copy(
+                                isLoading = false,
+                                error = "Usuario no autenticado"
+                            )
+                        }
+                    }
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isLoading = false,
+                            error = message ?: "Error al cargar usuario"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    private suspend fun loadTrainings(userId: String) {
+        val params = GetMyTrainingsUseCase.Params(
+            clientId = userId,
+            status = null
+        )
+        val result = getMyTrainingsUseCase(params)
+        result.handleResult(
+            onSuccess = { trainings ->
+                val today = kotlin.time.Clock.System.now()
+                    .toEpochMilliseconds()
+                    .let { kotlinx.datetime.Instant.fromEpochMilliseconds(it) }
+                val todayDate = today.toLocalDateTime(TimeZone.currentSystemDefault()).date
+
+                // Find today's training
+                val todayTraining = trainings.firstOrNull { training ->
+                    val trainingDate = training.scheduledDate
+                        .toLocalDateTime(TimeZone.currentSystemDefault()).date
+                    trainingDate == todayDate && training.status == TrainingStatus.SCHEDULED
+                }
+
+                // Calculate 7-day streak
+                val streak = calculateStreak(trainings, todayDate)
+
+                updateState {
+                    copy(
+                        entrenamientoHoy = todayTraining,
+                        racha = streak,
+                        isLoading = false
+                    )
+                }
+            },
+            onError = { _, message ->
+                updateState {
+                    copy(
+                        isLoading = false,
+                        error = message ?: "Error al cargar entrenamientos"
+                    )
+                }
+            }
+        )
+    }
+
+    /**
+     * Calculate 7-day streak (today and 6 days before)
+     */
+    private fun calculateStreak(trainings: List<Training>, today: LocalDate): List<DayStreak> {
+        val streak = mutableListOf<DayStreak>()
+
+        for (i in 6 downTo 0) {
+            val date = today.minus(i, DateTimeUnit.DAY)
+            val hasCompletedTraining = trainings.any { training ->
+                val trainingDate = training.scheduledDate
+                    .toLocalDateTime(TimeZone.currentSystemDefault()).date
+                trainingDate == date && training.status == TrainingStatus.COMPLETED
+            }
+
+            streak.add(
+                DayStreak(
+                    date = date,
+                    dayOfWeek = date.dayOfWeek.name.take(1), // L, M, X, J, V, S, D
+                    isCompleted = hasCompletedTraining,
+                    isToday = date == today
+                )
+            )
+        }
+
+        return streak
+    }
+}
+
+/**
+ * State for Home screen
+ */
+data class HomeState(
+    val userId: String = "",
+    val userName: String = "",
+    val entrenamientoHoy: Training? = null,
+    val racha: List<DayStreak> = emptyList(),
+    val isLoading: Boolean = true,
+    val error: String? = null
+) : UiState
+
+/**
+ * Events for Home screen
+ */
+sealed class HomeEvent : UiEvent {
+    data object Refresh : HomeEvent()
+    data class StartTraining(val trainingId: String) : HomeEvent()
+    data object NavigateToCalendar : HomeEvent()
+    data object NavigateToStats : HomeEvent()
+    data object NavigateToRecordResult : HomeEvent()
+}
+
+/**
+ * Represents one day in the 7-day streak widget
+ */
+data class DayStreak(
+    val date: LocalDate,
+    val dayOfWeek: String, // "L", "M", "X", etc.
+    val isCompleted: Boolean,
+    val isToday: Boolean
+)

@@ -1,104 +1,232 @@
 package com.oppositrack.presentation.home
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.oppositrack.presentation.components.StreakWidget
+import com.oppositrack.presentation.components.TrainingHeroCard
+import com.oppositrack.presentation.theme.ButtonShape
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
- * Home screen - Main screen after login
+ * Home screen - different content based on user role
+ *
+ * CLIENT: Hero Section + Streak Widget + Quick Actions
+ * TRAINER: CRM view with client list
+ *
+ * @param isClient True if user is CLIENT, false if TRAINER
+ * @param onNavigateToCalendar Optional navigation to calendar (for client quick actions)
+ * @param onNavigateToStats Optional navigation to stats (for client quick actions)
+ * @param onNavigateToRecordResult Optional navigation to record result (for client quick actions)
+ * @param onNavigateToTrainingDetail Optional navigation to training detail
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
-    onNavigateToProfile: () -> Unit,
-    onNavigateToDashboard: () -> Unit,
-    onLogout: () -> Unit
+    isClient: Boolean,
+    onNavigateToCalendar: (() -> Unit)? = null,
+    onNavigateToStats: (() -> Unit)? = null,
+    onNavigateToRecordResult: (() -> Unit)? = null,
+    onNavigateToTrainingDetail: ((String) -> Unit)? = null
 ) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Oppositrack") },
-                actions = {
-                    IconButton(onClick = onNavigateToProfile) {
-                        Text("👤")
-                    }
-                }
-            )
+    if (isClient) {
+        HomeScreenClient(
+            onNavigateToCalendar = onNavigateToCalendar,
+            onNavigateToStats = onNavigateToStats,
+            onNavigateToRecordResult = onNavigateToRecordResult,
+            onNavigateToTrainingDetail = onNavigateToTrainingDetail
+        )
+    } else {
+        HomeScreenTrainer()
+    }
+}
+
+/**
+ * Home screen for CLIENT role
+ */
+@Composable
+private fun HomeScreenClient(
+    viewModel: HomeViewModel = koinViewModel(),
+    onNavigateToCalendar: (() -> Unit)?,
+    onNavigateToStats: (() -> Unit)?,
+    onNavigateToRecordResult: (() -> Unit)?,
+    onNavigateToTrainingDetail: ((String) -> Unit)?
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val scrollState = rememberScrollState()
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(scrollState)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        // Greeting
+        if (!state.isLoading && state.userName.isNotBlank()) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = "¡Hola, ${state.userName.split(" ").firstOrNull() ?: state.userName}!",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Listo para entrenar hoy?",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
-    ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = "¡Bienvenido a Oppositrack!",
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.padding(bottom = 16.dp)
-            )
 
-            Text(
-                text = "Tu app para preparar oposiciones",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 32.dp)
-            )
+        // Loading state
+        if (state.isLoading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(200.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator()
+            }
+        }
 
+        // Error state
+        state.error?.let { error ->
             Card(
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer
+                )
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp)
-                ) {
-                    Text(
-                        text = "Características principales:",
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(bottom = 12.dp)
-                    )
+                Text(
+                    text = error,
+                    modifier = Modifier.padding(16.dp),
+                    color = MaterialTheme.colorScheme.onErrorContainer
+                )
+            }
+        }
 
-                    FeatureItem("✅ Gestión de entrenamientos personalizados")
-                    FeatureItem("📊 Seguimiento de progreso y resultados")
-                    FeatureItem("👥 Sistema de grupos para entrenadores")
-                    FeatureItem("🎯 Oposiciones predefinidas (Policía, Bomberos, etc.)")
-                    FeatureItem("💪 Registro de pruebas físicas")
-                    FeatureItem("📈 Estadísticas y tendencias")
+        // Content (when not loading)
+        if (!state.isLoading) {
+            // Hero Section: Today's Training
+            TrainingHeroCard(
+                training = state.entrenamientoHoy,
+                onStartClick = { trainingId ->
+                    onNavigateToTrainingDetail?.invoke(trainingId)
                 }
+            )
+
+            // Streak Widget
+            if (state.racha.isNotEmpty()) {
+                StreakWidget(streak = state.racha)
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
+            // Quick Actions
+            Text(
+                text = "Acciones Rápidas",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
 
-            // Dashboard CTA
-            Button(
-                onClick = onNavigateToDashboard,
-                modifier = Modifier.fillMaxWidth()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("Ir al Dashboard →", modifier = Modifier.padding(8.dp))
+                // Calendar
+                QuickActionButton(
+                    text = "Calendario",
+                    icon = Icons.Default.CalendarToday,
+                    onClick = { onNavigateToCalendar?.invoke() },
+                    modifier = Modifier.weight(1f)
+                )
+
+                // Stats
+                QuickActionButton(
+                    text = "Estadísticas",
+                    icon = Icons.Default.BarChart,
+                    onClick = { onNavigateToStats?.invoke() },
+                    modifier = Modifier.weight(1f)
+                )
+
+                // Record Result
+                QuickActionButton(
+                    text = "Registrar",
+                    icon = Icons.Default.Add,
+                    onClick = { onNavigateToRecordResult?.invoke() },
+                    modifier = Modifier.weight(1f)
+                )
             }
 
+            // Spacer at bottom for scroll
             Spacer(modifier = Modifier.height(16.dp))
-
-            // Logout button
-            OutlinedButton(
-                onClick = onLogout,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Cerrar Sesión")
-            }
         }
     }
 }
 
+/**
+ * Quick action button (pill shape)
+ */
 @Composable
-private fun FeatureItem(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier.padding(vertical = 4.dp)
-    )
+private fun QuickActionButton(
+    text: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.height(80.dp),
+        shape = ButtonShape,
+        border = ButtonDefaults.outlinedButtonBorder.copy(
+            width = 1.5.dp
+        )
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = text,
+                modifier = Modifier.size(24.dp)
+            )
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Medium
+            )
+        }
+    }
+}
+
+/**
+ * Home screen for TRAINER role
+ * TODO: Implement CRM view with client list
+ */
+@Composable
+private fun HomeScreenTrainer() {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "Home Entrenador\n\n(Próximamente: CRM + Lista Clientes)",
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+    }
 }

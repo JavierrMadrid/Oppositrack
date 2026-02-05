@@ -1,8 +1,8 @@
 # 🚀 Guía de Desarrollo - Oppositrack
 
-**Actualizado**: 2026-02-04
-**Versión MVP**: 77% completado
-**Estado Actual**: Backend 100% ✅ | UI 20% 🔄
+**Actualizado**: 2026-02-05
+**Versión MVP**: 92% completado
+**Estado Actual**: Backend 100% ✅ | UI Cliente 100% ✅ | UI Trainer 0% ⏳
 
 ---
 
@@ -39,65 +39,195 @@
 - ✅ 29 tests funcionando (0 costo BD)
 - ✅ Koin DI configurado
 
-### 🔄 Milestone 3: MVP UI Cliente (EN PROGRESO - Iniciado 2026-02-04)
+### ✅ Milestone 3: Theme System + Navigation (COMPLETADO - 2026-02-05)
+**Objetivo**: Sistema de diseño moderno y navegación BottomBar
+
 **Completado:**
-- ✅ ClientDashboardScreen + ViewModel
-  - Próximos entrenamientos
-  - Progreso general
-  - Acciones rápidas
-  - Navegación configurada
+- ✅ ClientDashboardScreen + ViewModel (legado - pre-navigation refactor)
+- ✅ Theme System
+  - Colores: Primary (Azul Eléctrico #2563EB), Secondary (Verde Menta #10B981)
+  - Shapes: RoundedCornerShape(16.dp) cards, Pills (50) para botones
+  - ModernCard: Componente base reutilizable
+  - Typography Material3 completa
+- ✅ Navigation con BottomBar
+  - 4 tabs: Home, Calendario, Estadísticas, Perfil
+  - Contenido dinámico según user.role (CLIENT/TRAINER)
+  - MainViewModel con MVI pattern
 
-**Pendiente:**
-- ⏳ TrainingsListScreen (lista completa de entrenamientos)
-- ⏳ TrainingDetailScreen (ver detalle + completar)
-- ⏳ RecordResultScreen (registrar resultados)
-- ⏳ ProgressScreen (gráficos y evolución)
-- ⏳ GroupsScreen (gestión de grupos)
+### ✅ Milestone 4: UI Cliente Completa (COMPLETADO - 2026-02-05)
+**Objetivo**: Flujo completo para clientes
 
-### ⏳ Milestone 4: MVP UI Entrenador (FUTURO)
-- Crear grupos
-- Asignar entrenamientos
-- Ver progreso de clientes
-- Dashboard del entrenador
+**Home (Cliente):** ✅
+- ✅ Hero Section: "Entrenamiento de Hoy" (TrainingHeroCard)
+- ✅ Widget Racha: 7 días con círculos (verde = completado)
+- ✅ Acciones rápidas: Calendario, Estadísticas, Registrar
+- ✅ HomeViewModel con MVI pattern
+- ✅ Componentes reutilizables: StreakWidget, TrainingHeroCard
 
-### ⏳ Milestone 5: Features Completas (FUTURO)
-- Comentarios y adjuntos
-- Notificaciones
-- Offline support
+**Calendario (Cliente):** ✅
+- ✅ WeekStrip: 14 días scrollable (-7 a +6 desde hoy)
+- ✅ Month View: DatePicker modal Material3
+- ✅ Lista de entrenamientos del día seleccionado
+- ✅ FAB: Crear entrenamiento
+- ✅ CalendarViewModel con MVI pattern
+- ✅ Componentes reutilizables: WeekStrip, TrainingCard
+- ✅ Estados: Loading, Error, Empty, Content
+
+**Estadísticas (Cliente):** ✅
+- ✅ StatsViewModel con MVI pattern
+- ✅ Summary card con contadores de tendencias (Mejorando/Estables/Bajando)
+- ✅ Filter chips para seleccionar pruebas individuales
+- ✅ Progress cards con tendencias (IMPROVING/STABLE/DECLINING)
+- ✅ Trend badges color-coded con iconos (TrendingUp/Flat/Down)
+- ✅ Progress bars (current vs best value)
+- ✅ Histórico de resultados (últimos 10)
+- ✅ Smart value formatting (tiempo, distancia, repeticiones)
+- ✅ Integración con GetMyProgressUseCase, GetProgressForTestUseCase, GetHistoricalResultsUseCase
+- ✅ Estados: Loading, Error, Empty, Content
+
+**Perfil (Cliente):** ✅
+- ✅ Avatar con iniciales (círculo primario)
+- ✅ Información personal: nombre, email, role badge
+- ✅ Suscripción: Plan Gratuito / Premium con hint de upgrade
+- ✅ Configuración de oposición objetivo
+- ✅ Editar Perfil, Privacidad, Notificaciones (placeholders)
+- ✅ Botón Cerrar Sesión (navegación a Login)
+- ✅ ProfileViewModel con MVI pattern
+- ✅ Estados: Loading, Error, Content
+- ✅ Logout navigation integrado
+
+### ⏳ Milestone 5: UI Entrenador (SPRINT 4 - Semana 5-6)
+**Objetivo**: Vista CRM y gestión de clientes
+
+**Prerequisitos (5 Use Cases nuevos):**
+- ⏳ GetMyClientsUseCase
+- ⏳ GetTrainingsForMyClientsUseCase
+- ⏳ GetClientProgressUseCase
+- ⏳ GetAllClientsStatsUseCase
+- ⏳ UpdateClientPaymentStatusUseCase (campo manual isPaid)
+
+**Home (Trainer):**
+- ⏳ Vista CRM: Lista de clientes
+- ⏳ ClientCard: Avatar, nombre, chips de estado
+- ⏳ Acciones: Ver perfil, Editar rutina
+- ⏳ Filtros: Todos, Pagados, Pendientes
+
+**Calendario (Trainer):**
+- ⏳ WeekStrip compartido
+- ⏳ Lista agrupada por cliente
+- ⏳ Indicador visual de a quién pertenece cada entrenamiento
+- ⏳ FAB: Asignar entrenamiento
+
+**Estadísticas (Trainer):**
+- ⏳ Dropdown: "Todos los clientes" / Cliente específico
+- ⏳ Gráficos comparativos (modo todos)
+- ⏳ Gráficos detallados (modo individual)
+
+**Perfil (Trainer):**
+- ⏳ Información personal
+- ⏳ Gestión de grupos
+- ⏳ Configuración de suscripción
+
+### ⏳ Milestone 6: Features Avanzadas (POST-MVP)
+- Comentarios en tiempo real
+- Adjuntos (imágenes, videos)
+- Notificaciones push
+- Modo offline
+- Sistema de pagos integrado (Stripe/PayPal)
 
 ---
 
 ## Roadmap de Desarrollo
 
-### 🎯 Sprint Actual (Semana 1-2)
-**Objetivo**: Completar UI básica del cliente
+### 🎯 Sprint 3 - UI Foundation (Semana 3 - 2026-02-05)
+**Objetivo**: Theme System + Navigation + Pantallas Cliente
 
-**Prioridad 1: TrainingsListScreen** (3-4 días)
-- [ ] TrainingsListViewModel
-  - State: lista entrenamientos, filtros, búsqueda
-  - Events: filtrar, buscar, seleccionar
-- [ ] TrainingsListScreen UI
-  - Lista con LazyColumn
-  - Filtros: SCHEDULED, COMPLETED, ALL
-  - Búsqueda por título
-  - Pull to refresh
-- [ ] Integración con GetMyTrainingsUseCase
-- [ ] Navegación a TrainingDetailScreen
+**Día 1-2: Theme System & Navigation** ⭐
+- [x] Crear `presentation/theme/Color.kt`
+  - Primary: Color(0xFF2563EB) - Azul Eléctrico
+  - Secondary: Color(0xFF10B981) - Verde Menta
+  - Surface: Color.White
+  - Background: Color(0xFFF8F9FA)
+  - Error, Success, Warning
+- [x] Crear `presentation/theme/Shape.kt`
+  - CardShape: RoundedCornerShape(16.dp)
+  - ButtonShape: RoundedCornerShape(50) - Pill
+- [x] Crear `presentation/theme/Type.kt`
+  - Typography con Material3
+- [x] Crear `presentation/theme/Theme.kt`
+  - OpposiTrackTheme composable
+- [x] Crear `presentation/components/ModernCard.kt`
+  - Wrapper de ElevatedCard con defaults
+- [x] Implementar MainScreen con NavigationBar
+  - 4 tabs: Home, Calendario, Stats, Perfil
+  - Scaffold con BottomBar persistente
+  - Routing dinámico según user.role
 
-**Prioridad 2: TrainingDetailScreen** (2-3 días)
-- [ ] TrainingDetailViewModel
-  - State: training detail, comments, loading states
-  - Events: complete, addComment, refresh
-- [ ] TrainingDetailScreen UI
-  - Información del entrenamiento
-  - Lista de ejercicios
-  - Botón "Completar entrenamiento"
-  - Sección de comentarios
-  - Ver adjuntos
-- [ ] Integración Use Cases:
-  - GetTrainingDetailUseCase
-  - CompleteTrainingUseCase
-  - AddCommentUseCase
+**Día 3-4: HomeScreen (Cliente)** ✅
+- [x] HomeViewModel (MVI)
+  - State: entrenamientoHoy, racha (7 días), isLoading
+  - Events: StartTraining, Refresh, Navigate actions
+  - Use Cases: GetMyTrainingsUseCase, GetCurrentUserUseCase
+  - calculateStreak() para racha de 7 días
+- [x] HomeScreen UI
+  - Hero Section: "Entrenamiento de Hoy" (ModernCard grande)
+  - Widget Racha: Fila de 7 círculos con estados (completado/pendiente/hoy)
+  - Acciones rápidas: 3 botones pill (Calendario, Estadísticas, Registrar)
+  - Saludo personalizado: "¡Hola, [Nombre]!"
+- [x] Componente reutilizable: StreakWidget
+- [x] Componente reutilizable: TrainingHeroCard
+
+**Día 5-7: CalendarScreen (Cliente)** ✅
+- [x] CalendarViewModel (MVI)
+  - State: selectedDate, trainings (filtrados por fecha), showMonthPicker
+  - Events: SelectDate, CreateTraining, OpenMonthPicker
+  - Filtrado automático de trainings por selectedDate
+- [x] CalendarScreen UI
+  - WeekStrip: LazyRow con 14 días (-7 a +6 desde hoy)
+  - Header con botón de Month picker
+  - Lista de entrenamientos del día seleccionado
+  - FAB: Crear entrenamiento
+  - Empty state con CTA
+- [x] Componente reutilizable: WeekStrip (con auto-scroll)
+- [x] Componente reutilizable: TrainingCard (status indicators)
+- [x] DatePicker modal (Material3)
+
+**Día 8: ProfileScreen** ✅
+- [x] ProfileViewModel (MVI)
+  - State: user, isLoading, error, computed properties
+  - Events: Refresh, EditProfile, Logout, ManageGroups, SelectOpposition
+  - loadProfile() con GetCurrentUserUseCase
+- [x] ProfileScreen UI
+  - Avatar con iniciales (círculo primario)
+  - Header: nombre, email, role badge (AssistChip)
+  - Subscription card con hint de upgrade
+  - Secciones específicas por rol (TRAINER: Gestionar Grupos, CLIENT: Mi Oposición)
+  - Cuenta: Editar Perfil, Privacidad, Notificaciones
+  - Botón Cerrar Sesión (error color)
+  - App version footer
+- [x] Logout navigation integrado (Main → Login, clear stack)
+- [x] getInitials() helper para avatar
+
+**Día 9: StatsScreen (Cliente)** ✅
+- [x] StatsViewModel (MVI)
+  - State: allProgress, selectedTestId, historicalResults, filteredResults
+  - Events: Refresh, SelectTest, ClearFilter, ViewTestDetail
+  - loadProgress(), loadHistoricalResults(), selectTest()
+  - Computed properties: improvingCount, decliningCount, stableCount
+- [x] StatsScreen UI
+  - Summary card: 3 columnas con contadores de tendencias + iconos color-coded
+  - Filter chips: LazyRow con "Todas" + chips individuales por prueba
+  - Progress cards: Cada test con trend badge, current/best values, progress bar
+  - Historical results: Lista de últimos 10 resultados con fecha y notas
+  - Empty state con CTA "Registrar Resultado"
+- [x] Smart formatting helpers:
+  - formatValue(): mm:ss para tiempos, X.XX m para distancias, X reps para repeticiones
+  - formatDate(): "D MMM YYYY" (español)
+- [x] Trend visualization:
+  - IMPROVING: Tertiary color + TrendingUp icon
+  - STABLE: OnSurfaceVariant + TrendingFlat icon
+  - DECLINING: Error color + TrendingDown icon
+- [x] Estados completos: Loading, Error, Empty, Content
 
 **Prioridad 3: RecordResultScreen** (2 días)
 - [ ] RecordResultViewModel

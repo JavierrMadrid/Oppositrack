@@ -53,6 +53,10 @@ kotlin {
             implementation(libs.androidx.lifecycle.viewmodelCompose)
             implementation(libs.androidx.lifecycle.runtimeCompose)
 
+            // Material Icons - core y extended para todos los iconos
+            implementation("org.jetbrains.compose.material:material-icons-core:1.7.1")
+            implementation("org.jetbrains.compose.material:material-icons-extended:1.7.1")
+
             // Navigation
             implementation(libs.navigation.compose)
 

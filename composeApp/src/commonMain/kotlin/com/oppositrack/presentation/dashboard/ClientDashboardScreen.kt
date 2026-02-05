@@ -1,15 +1,37 @@
 package com.oppositrack.presentation.dashboard
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.*
 import com.oppositrack.domain.model.Training
 
 /**
@@ -244,7 +266,7 @@ private fun UpcomingTrainingsCard(
                     Column(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        loadingState.data!!.forEach { training ->
+                        loadingState.data.forEach { training ->
                             TrainingListItem(
                                 training = training,
                                 onClick = { onTrainingClick(training.id) }
@@ -296,7 +318,7 @@ private fun TrainingListItem(
                 )
             }
             Icon(
-                Icons.Default.ArrowForward,
+                Icons.AutoMirrored.Filled.ArrowForward,
                 contentDescription = "Ver detalle",
                 tint = MaterialTheme.colorScheme.outline
             )
@@ -327,7 +349,7 @@ private fun ProgressCard(
                     fontWeight = FontWeight.Bold
                 )
                 Icon(
-                    Icons.Default.ArrowForward,
+                    Icons.AutoMirrored.Filled.ArrowForward,
                     contentDescription = "Ver más",
                     tint = MaterialTheme.colorScheme.outline
                 )
@@ -341,18 +363,19 @@ private fun ProgressCard(
             ) {
                 ProgressStat(
                     label = "Total Tests",
-                    value = progressData.totalResults.toString()
+                    value = progressData.statistics.totalTests.toString()
                 )
                 ProgressStat(
                     label = "Aprobados",
-                    value = progressData.passedResults.toString()
+                    value = progressData.statistics.passedTests.toString()
                 )
                 ProgressStat(
                     label = "Tendencia",
-                    value = when (progressData.trend) {
+                    value = when (progressData.statistics.trend) {
                         com.oppositrack.domain.model.ProgressTrend.IMPROVING -> "↑ Mejorando"
                         com.oppositrack.domain.model.ProgressTrend.STABLE -> "→ Estable"
                         com.oppositrack.domain.model.ProgressTrend.DECLINING -> "↓ Bajando"
+                        com.oppositrack.domain.model.ProgressTrend.INSUFFICIENT_DATA -> "📊 Sin datos"
                     }
                 )
             }

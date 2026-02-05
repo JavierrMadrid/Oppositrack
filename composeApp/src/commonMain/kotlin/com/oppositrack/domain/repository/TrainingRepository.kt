@@ -49,7 +49,8 @@ interface TrainingRepository {
         title: String? = null,
         description: String? = null,
         scheduledDate: Instant? = null,
-        status: TrainingStatus? = null
+        status: TrainingStatus? = null,
+        exercises: List<TrainingExercise>? = null
     ): Result<Training>
 
     /**
