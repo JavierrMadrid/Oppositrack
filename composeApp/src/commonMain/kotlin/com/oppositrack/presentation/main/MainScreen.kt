@@ -30,11 +30,13 @@ import org.koin.compose.koinInject
  *
  * @param viewModel MainViewModel
  * @param onNavigateToTrainingDetail Callback to navigate to training detail
+ * @param onLogout Callback when user logs out
  */
 @Composable
 fun MainScreen(
     viewModel: MainViewModel = koinInject(),
-    onNavigateToTrainingDetail: ((String) -> Unit)? = null
+    onNavigateToTrainingDetail: ((String) -> Unit)? = null,
+    onLogout: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var selectedTab by remember { mutableStateOf(BottomNavTab.HOME) }
@@ -122,7 +124,9 @@ fun MainScreen(
                             }
                         }
                         BottomNavTab.PROFILE -> {
-                            ProfileScreen()
+                            ProfileScreen(
+                                onLogout = onLogout
+                            )
                         }
                     }
                 }

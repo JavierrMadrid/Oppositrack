@@ -81,6 +81,11 @@ fun NavGraph(
                 viewModel = viewModel,
                 onNavigateToTrainingDetail = { trainingId ->
                     navController.navigate(Screen.TrainingDetail(trainingId))
+                },
+                onLogout = {
+                    navController.navigate(Screen.Login) {
+                        popUpTo(0) { inclusive = true }
+                    }
                 }
             )
         }
