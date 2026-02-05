@@ -16,6 +16,8 @@ import com.oppositrack.presentation.dashboard.ClientDashboardViewModel
 import com.oppositrack.presentation.home.HomeScreen
 import com.oppositrack.presentation.main.MainScreen
 import com.oppositrack.presentation.main.MainViewModel
+import com.oppositrack.presentation.opposition.SelectOppositionScreen
+import com.oppositrack.presentation.opposition.SelectOppositionViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -132,6 +134,17 @@ fun NavGraph(
         // Profile Screen
         composable<Screen.Profile> {
             // TODO: Implement ProfileScreen
+        }
+
+        // Select Opposition Screen
+        composable<Screen.SelectOpposition> {
+            val viewModel = koinViewModel<SelectOppositionViewModel>()
+            SelectOppositionScreen(
+                viewModel = viewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
+                }
+            )
         }
 
         // Training Detail Screen

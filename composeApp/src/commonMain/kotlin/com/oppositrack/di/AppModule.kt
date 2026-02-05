@@ -34,6 +34,7 @@ import com.oppositrack.domain.usecase.progress.GetHistoricalResultsUseCase
 import com.oppositrack.domain.usecase.progress.GetAllTestsProgressUseCase
 import com.oppositrack.domain.usecase.group.JoinGroupByCodeUseCase
 import com.oppositrack.domain.usecase.group.GetMyGroupsUseCase
+import com.oppositrack.domain.usecase.user.UpdateUserOppositionUseCase
 import com.oppositrack.presentation.auth.login.LoginViewModel
 import com.oppositrack.presentation.auth.register.RegisterViewModel
 import com.oppositrack.presentation.calendar.CalendarViewModel
@@ -42,6 +43,7 @@ import com.oppositrack.presentation.home.HomeViewModel
 import com.oppositrack.presentation.main.MainViewModel
 import com.oppositrack.presentation.profile.ProfileViewModel
 import com.oppositrack.presentation.stats.StatsViewModel
+import com.oppositrack.presentation.opposition.SelectOppositionViewModel
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.bind
@@ -95,6 +97,9 @@ val domainModule = module {
     // Group Use Cases
     singleOf(::JoinGroupByCodeUseCase)
     singleOf(::GetMyGroupsUseCase)
+
+    // User Use Cases
+    singleOf(::UpdateUserOppositionUseCase)
 }
 
 val presentationModule = module {
@@ -107,6 +112,7 @@ val presentationModule = module {
     viewModelOf(::MainViewModel)
     viewModelOf(::ProfileViewModel)
     viewModelOf(::StatsViewModel)
+    viewModelOf(::SelectOppositionViewModel)
 }
 
 val appModules = listOf(

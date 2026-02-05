@@ -22,6 +22,9 @@ sealed interface Screen {
     data object Profile : Screen
 
     @Serializable
+    data object SelectOpposition : Screen
+
+    @Serializable
     data object TrainingsList : Screen
 
     @Serializable

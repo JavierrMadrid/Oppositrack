@@ -146,6 +146,32 @@ class UserRepositoryImp : UserRepository {
         }
     }
 
+    override suspend fun updateOpposition(
+        userId: String,
+        oppositionId: String?
+    ): Result<User> {
+        return try {
+            val updates = mapOf(
+                "opposition_id" to oppositionId,
+                "updated_at" to Clock.System.now().toString()
+            )
+
+            val updatedProfile = postgrest
+                .from("profiles")
+                .update(updates) {
+                    filter {
+                        eq("id", userId)
+                    }
+                    select()
+                }
+                .decodeSingle<ProfileData>()
+
+            Result.success(updatedProfile.toDomain())
+        } catch (e: Exception) {
+            Result.error(e, "Error al actualizar oposición")
+        }
+    }
+
     // =========================================================================
     // STORAGE OPERATIONS
     // =========================================================================
@@ -211,6 +237,7 @@ class UserRepositoryImp : UserRepository {
         @SerialName("full_name") val fullName: String? = null,
         @SerialName("role") val role: String,
         @SerialName("subscription_type") val subscriptionType: String,
+        @SerialName("opposition_id") val oppositionId: String? = null,
         @SerialName("profile_image_url") val profileImageUrl: String? = null,
         @SerialName("phone_number") val phoneNumber: String? = null,
         @SerialName("created_at") val createdAt: String,
@@ -224,6 +251,7 @@ class UserRepositoryImp : UserRepository {
                 name = fullName ?: "Usuario",
                 role = UserRole.valueOf(role),
                 subscriptionType = SubscriptionType.valueOf(subscriptionType),
+                oppositionId = oppositionId,
                 profileImageUrl = profileImageUrl,
                 phoneNumber = phoneNumber,
                 createdAt = Instant.parse(createdAt),

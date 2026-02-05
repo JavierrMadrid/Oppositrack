@@ -25,6 +25,14 @@ interface UserRepository {
     ): Result<User>
 
     /**
+     * Update user's selected opposition (CLIENT only)
+     */
+    suspend fun updateOpposition(
+        userId: String,
+        oppositionId: String?
+    ): Result<User>
+
+    /**
      * Upload profile image
      */
     suspend fun uploadProfileImage(userId: String, imageData: ByteArray): Result<String>
