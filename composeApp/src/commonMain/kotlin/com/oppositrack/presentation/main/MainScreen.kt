@@ -102,7 +102,14 @@ fun MainScreen(
                         }
                         BottomNavTab.CALENDAR -> {
                             when (state.userRole) {
-                                UserRole.CLIENT -> CalendarScreen(isClient = true)
+                                UserRole.CLIENT -> CalendarScreen(
+                                    isClient = true,
+                                    onNavigateToTrainingDetail = onNavigateToTrainingDetail,
+                                    onNavigateToCreateTraining = {
+                                        // TODO: Navigate to CreateTraining screen
+                                        // For now, do nothing
+                                    }
+                                )
                                 UserRole.TRAINER -> CalendarScreen(isClient = false)
                                 else -> PlaceholderContent("Cargando...")
                             }

@@ -34,6 +34,7 @@ import com.oppositrack.domain.usecase.group.JoinGroupByCodeUseCase
 import com.oppositrack.domain.usecase.group.GetMyGroupsUseCase
 import com.oppositrack.presentation.auth.login.LoginViewModel
 import com.oppositrack.presentation.auth.register.RegisterViewModel
+import com.oppositrack.presentation.calendar.CalendarViewModel
 import com.oppositrack.presentation.dashboard.ClientDashboardViewModel
 import com.oppositrack.presentation.home.HomeViewModel
 import com.oppositrack.presentation.main.MainViewModel
@@ -95,6 +96,7 @@ val presentationModule = module {
     // ViewModels
     viewModelOf(::LoginViewModel)
     viewModelOf(::RegisterViewModel)
+    viewModelOf(::CalendarViewModel)
     viewModelOf(::ClientDashboardViewModel)
     viewModelOf(::HomeViewModel)
     viewModelOf(::MainViewModel)
