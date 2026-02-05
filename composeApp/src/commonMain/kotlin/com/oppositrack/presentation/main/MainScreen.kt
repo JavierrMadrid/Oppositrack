@@ -1,0 +1,138 @@
+package com.oppositrack.presentation.main
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.oppositrack.domain.model.UserRole
+import com.oppositrack.presentation.home.HomeScreen
+import com.oppositrack.presentation.calendar.CalendarScreen
+import com.oppositrack.presentation.stats.StatsScreen
+import com.oppositrack.presentation.profile.ProfileScreen
+import org.koin.compose.koinInject
+
+/**
+ * Main screen with bottom navigation bar
+ * Shows different content based on user role (CLIENT/TRAINER) and selected tab
+ *
+ * Features:
+ * - 4 tabs: Home, Calendar, Stats, Profile
+ * - Persistent BottomBar
+ * - Dynamic content based on user role
+ * - Material3 NavigationBar
+ */
+@Composable
+fun MainScreen(
+    viewModel: MainViewModel = koinInject()
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    var selectedTab by remember { mutableStateOf(BottomNavTab.HOME) }
+
+    Scaffold(
+        bottomBar = {
+            NavigationBar(
+                containerColor = MaterialTheme.colorScheme.surface,
+                tonalElevation = 3.dp
+            ) {
+                BottomNavTab.entries.forEach { tab ->
+                    NavigationBarItem(
+                        icon = { Icon(tab.icon, contentDescription = tab.title) },
+                        label = { Text(tab.title) },
+                        selected = selectedTab == tab,
+                        onClick = {
+                            selectedTab = tab
+                            viewModel.onEvent(MainEvent.SelectTab(tab))
+                        },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    )
+                }
+            }
+        }
+    ) { paddingValues ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            when (state.isLoading) {
+                true -> {
+                    CircularProgressIndicator(
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
+                false -> {
+                    // Render tab content based on selected tab and user role
+                    when (selectedTab) {
+                        BottomNavTab.HOME -> {
+                            when (state.userRole) {
+                                UserRole.CLIENT -> HomeScreen(isClient = true)
+                                UserRole.TRAINER -> HomeScreen(isClient = false)
+                                else -> PlaceholderContent("Cargando...")
+                            }
+                        }
+                        BottomNavTab.CALENDAR -> {
+                            when (state.userRole) {
+                                UserRole.CLIENT -> CalendarScreen(isClient = true)
+                                UserRole.TRAINER -> CalendarScreen(isClient = false)
+                                else -> PlaceholderContent("Cargando...")
+                            }
+                        }
+                        BottomNavTab.STATS -> {
+                            when (state.userRole) {
+                                UserRole.CLIENT -> StatsScreen(isClient = true)
+                                UserRole.TRAINER -> StatsScreen(isClient = false)
+                                else -> PlaceholderContent("Cargando...")
+                            }
+                        }
+                        BottomNavTab.PROFILE -> {
+                            ProfileScreen()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Placeholder content for screens not yet implemented
+ */
+@Composable
+private fun PlaceholderContent(message: String) {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+/**
+ * Bottom navigation tabs enum
+ */
+enum class BottomNavTab(
+    val title: String,
+    val icon: ImageVector
+) {
+    HOME("Inicio", Icons.Default.Home),
+    CALENDAR("Calendario", Icons.Default.DateRange),
+    STATS("Estadísticas", Icons.Default.BarChart),
+    PROFILE("Perfil", Icons.Default.Person)
+}

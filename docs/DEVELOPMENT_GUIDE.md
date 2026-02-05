@@ -1,8 +1,8 @@
 # 🚀 Guía de Desarrollo - Oppositrack
 
-**Actualizado**: 2026-02-04
+**Actualizado**: 2026-02-05
 **Versión MVP**: 77% completado
-**Estado Actual**: Backend 100% ✅ | UI 20% 🔄
+**Estado Actual**: Backend 100% ✅ | UI Cliente 20% 🔄 | UI Trainer 0% ⏳
 
 ---
 
@@ -39,65 +39,135 @@
 - ✅ 29 tests funcionando (0 costo BD)
 - ✅ Koin DI configurado
 
-### 🔄 Milestone 3: MVP UI Cliente (EN PROGRESO - Iniciado 2026-02-04)
+### 🔄 Milestone 3: Theme System + Navigation (EN PROGRESO - Iniciado 2026-02-05)
+**Objetivo**: Sistema de diseño moderno y navegación BottomBar
+
 **Completado:**
-- ✅ ClientDashboardScreen + ViewModel
-  - Próximos entrenamientos
-  - Progreso general
-  - Acciones rápidas
-  - Navegación configurada
+- ✅ ClientDashboardScreen + ViewModel (legado - pre-navigation refactor)
 
-**Pendiente:**
-- ⏳ TrainingsListScreen (lista completa de entrenamientos)
-- ⏳ TrainingDetailScreen (ver detalle + completar)
-- ⏳ RecordResultScreen (registrar resultados)
-- ⏳ ProgressScreen (gráficos y evolución)
-- ⏳ GroupsScreen (gestión de grupos)
+**En Progreso:**
+- 🔄 Theme System
+  - Colores: Primary (Azul Eléctrico), Secondary (Verde Menta)
+  - Shapes: RoundedCornerShape(16.dp) cards, Pills para botones
+  - ModernCard: Componente base reutilizable
+- 🔄 Navigation con BottomBar
+  - 4 tabs: Home, Calendario, Estadísticas, Perfil
+  - Contenido dinámico según user.role (CLIENT/TRAINER)
 
-### ⏳ Milestone 4: MVP UI Entrenador (FUTURO)
-- Crear grupos
-- Asignar entrenamientos
-- Ver progreso de clientes
-- Dashboard del entrenador
+### 🔄 Milestone 4: UI Cliente Completa (SPRINT 3 - Semana 3-4)
+**Objetivo**: Flujo completo para clientes
 
-### ⏳ Milestone 5: Features Completas (FUTURO)
-- Comentarios y adjuntos
-- Notificaciones
-- Offline support
+**Home (Cliente):**
+- ⏳ Hero Section: "Entrenamiento de Hoy"
+- ⏳ Widget Racha: 7 días con círculos (verde = completado)
+- ⏳ Acciones rápidas
+
+**Calendario (Cliente):**
+- ⏳ WeekStrip: Próximos 7 días scrollable
+- ⏳ Month View: DatePicker modal
+- ⏳ Lista de entrenamientos del día
+- ⏳ FAB: Crear entrenamiento
+
+**Estadísticas (Cliente):**
+- ⏳ Gráficos de progreso por prueba
+- ⏳ Tendencias (IMPROVING/STABLE/DECLINING)
+- ⏳ Histórico completo
+
+**Perfil (Cliente):**
+- ⏳ Información personal
+- ⏳ Avatar y edición
+- ⏳ Configuración de oposición objetivo
+
+### ⏳ Milestone 5: UI Entrenador (SPRINT 4 - Semana 5-6)
+**Objetivo**: Vista CRM y gestión de clientes
+
+**Prerequisitos (5 Use Cases nuevos):**
+- ⏳ GetMyClientsUseCase
+- ⏳ GetTrainingsForMyClientsUseCase
+- ⏳ GetClientProgressUseCase
+- ⏳ GetAllClientsStatsUseCase
+- ⏳ UpdateClientPaymentStatusUseCase (campo manual isPaid)
+
+**Home (Trainer):**
+- ⏳ Vista CRM: Lista de clientes
+- ⏳ ClientCard: Avatar, nombre, chips de estado
+- ⏳ Acciones: Ver perfil, Editar rutina
+- ⏳ Filtros: Todos, Pagados, Pendientes
+
+**Calendario (Trainer):**
+- ⏳ WeekStrip compartido
+- ⏳ Lista agrupada por cliente
+- ⏳ Indicador visual de a quién pertenece cada entrenamiento
+- ⏳ FAB: Asignar entrenamiento
+
+**Estadísticas (Trainer):**
+- ⏳ Dropdown: "Todos los clientes" / Cliente específico
+- ⏳ Gráficos comparativos (modo todos)
+- ⏳ Gráficos detallados (modo individual)
+
+**Perfil (Trainer):**
+- ⏳ Información personal
+- ⏳ Gestión de grupos
+- ⏳ Configuración de suscripción
+
+### ⏳ Milestone 6: Features Avanzadas (POST-MVP)
+- Comentarios en tiempo real
+- Adjuntos (imágenes, videos)
+- Notificaciones push
+- Modo offline
+- Sistema de pagos integrado (Stripe/PayPal)
 
 ---
 
 ## Roadmap de Desarrollo
 
-### 🎯 Sprint Actual (Semana 1-2)
-**Objetivo**: Completar UI básica del cliente
+### 🎯 Sprint 3 - UI Foundation (Semana 3 - 2026-02-05)
+**Objetivo**: Theme System + Navigation + Pantallas Cliente
 
-**Prioridad 1: TrainingsListScreen** (3-4 días)
-- [ ] TrainingsListViewModel
-  - State: lista entrenamientos, filtros, búsqueda
-  - Events: filtrar, buscar, seleccionar
-- [ ] TrainingsListScreen UI
-  - Lista con LazyColumn
-  - Filtros: SCHEDULED, COMPLETED, ALL
-  - Búsqueda por título
-  - Pull to refresh
-- [ ] Integración con GetMyTrainingsUseCase
-- [ ] Navegación a TrainingDetailScreen
+**Día 1-2: Theme System & Navigation** ⭐
+- [x] Crear `presentation/theme/Color.kt`
+  - Primary: Color(0xFF2563EB) - Azul Eléctrico
+  - Secondary: Color(0xFF10B981) - Verde Menta
+  - Surface: Color.White
+  - Background: Color(0xFFF8F9FA)
+  - Error, Success, Warning
+- [x] Crear `presentation/theme/Shape.kt`
+  - CardShape: RoundedCornerShape(16.dp)
+  - ButtonShape: RoundedCornerShape(50) - Pill
+- [x] Crear `presentation/theme/Type.kt`
+  - Typography con Material3
+- [x] Crear `presentation/theme/Theme.kt`
+  - OpposiTrackTheme composable
+- [x] Crear `presentation/components/ModernCard.kt`
+  - Wrapper de ElevatedCard con defaults
+- [x] Implementar MainScreen con NavigationBar
+  - 4 tabs: Home, Calendario, Stats, Perfil
+  - Scaffold con BottomBar persistente
+  - Routing dinámico según user.role
 
-**Prioridad 2: TrainingDetailScreen** (2-3 días)
-- [ ] TrainingDetailViewModel
-  - State: training detail, comments, loading states
-  - Events: complete, addComment, refresh
-- [ ] TrainingDetailScreen UI
-  - Información del entrenamiento
-  - Lista de ejercicios
-  - Botón "Completar entrenamiento"
-  - Sección de comentarios
-  - Ver adjuntos
-- [ ] Integración Use Cases:
-  - GetTrainingDetailUseCase
-  - CompleteTrainingUseCase
-  - AddCommentUseCase
+**Día 3-4: HomeScreen (Cliente)**
+- [ ] HomeViewModel (MVI)
+  - State: entrenamientoHoy, racha (7 días), isLoading
+  - Events: StartTraining, Refresh
+  - Use Cases: GetMyTrainingsUseCase, GetCurrentUserUseCase
+- [ ] HomeScreen UI
+  - Hero Section: "Entrenamiento de Hoy" (ModernCard grande)
+  - Widget Racha: Fila de 7 círculos (LazyRow)
+  - Acciones rápidas: 3 botones pill
+- [ ] Componente reutilizable: StreakWidget
+- [ ] Componente reutilizable: TrainingHeroCard
+
+**Día 5-7: CalendarScreen (Cliente)**
+- [ ] CalendarViewModel (MVI)
+  - State: selectedDate, trainings, showMonthPicker
+  - Events: SelectDate, CreateTraining, OpenMonthPicker
+- [ ] CalendarScreen UI
+  - WeekStrip: LazyRow con 7 días
+  - Lista de entrenamientos del día seleccionado
+  - FAB: Crear entrenamiento
+- [ ] Componente reutilizable: WeekStrip
+- [ ] Componente reutilizable: TrainingCard
+- [ ] DatePicker modal (Material3)
 
 **Prioridad 3: RecordResultScreen** (2 días)
 - [ ] RecordResultViewModel

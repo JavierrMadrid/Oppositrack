@@ -1,0 +1,79 @@
+package com.oppositrack.presentation.main
+
+import com.oppositrack.core.presentation.BaseViewModel
+import com.oppositrack.core.presentation.UiEvent
+import com.oppositrack.core.presentation.UiState
+import com.oppositrack.domain.model.UserRole
+import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
+
+/**
+ * ViewModel for Main screen with bottom navigation
+ *
+ * Responsibilities:
+ * - Load current user to determine role (CLIENT/TRAINER)
+ * - Track selected tab
+ * - Provide user role to child screens
+ */
+class MainViewModel(
+    private val getCurrentUserUseCase: GetCurrentUserUseCase
+) : BaseViewModel<MainState, MainEvent>() {
+
+    override fun initialState() = MainState()
+
+    init {
+        loadCurrentUser()
+    }
+
+    override fun onEvent(event: MainEvent) {
+        when (event) {
+            is MainEvent.SelectTab -> {
+                updateState { copy(selectedTab = event.tab) }
+            }
+            MainEvent.Refresh -> {
+                loadCurrentUser()
+            }
+        }
+    }
+
+    private fun loadCurrentUser() {
+        updateState { copy(isLoading = true) }
+        launch {
+            val result = getCurrentUserUseCase()
+            result.handleResult(
+                onSuccess = { user ->
+                    updateState {
+                        copy(
+                            userRole = user.role,
+                            userId = user.id,
+                            userName = user.name,
+                            isLoading = false
+                        )
+                    }
+                },
+                onError = { _, message ->
+                    updateState { copy(isLoading = false) }
+                    // TODO: Handle error - maybe navigate to login
+                }
+            )
+        }
+    }
+}
+
+/**
+ * State for Main screen
+ */
+data class MainState(
+    val userRole: UserRole? = null,
+    val userId: String = "",
+    val userName: String = "",
+    val selectedTab: BottomNavTab = BottomNavTab.HOME,
+    val isLoading: Boolean = true
+) : UiState
+
+/**
+ * Events for Main screen
+ */
+sealed class MainEvent : UiEvent {
+    data class SelectTab(val tab: BottomNavTab) : MainEvent()
+    data object Refresh : MainEvent()
+}

@@ -14,6 +14,8 @@ import com.oppositrack.presentation.auth.register.RegisterViewModel
 import com.oppositrack.presentation.dashboard.ClientDashboardScreen
 import com.oppositrack.presentation.dashboard.ClientDashboardViewModel
 import com.oppositrack.presentation.home.HomeScreen
+import com.oppositrack.presentation.main.MainScreen
+import com.oppositrack.presentation.main.MainViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -35,7 +37,7 @@ fun NavGraph(
 
             LaunchedEffect(state.loginSuccess) {
                 if (state.loginSuccess) {
-                    navController.navigate(Screen.Home) {
+                    navController.navigate(Screen.Main) {
                         popUpTo(Screen.Login) { inclusive = true }
                     }
                 }
@@ -57,7 +59,7 @@ fun NavGraph(
 
             LaunchedEffect(state.registerSuccess) {
                 if (state.registerSuccess) {
-                    navController.navigate(Screen.Home) {
+                    navController.navigate(Screen.Main) {
                         popUpTo(Screen.Login) { inclusive = true }
                     }
                 }
@@ -72,21 +74,21 @@ fun NavGraph(
             )
         }
 
-        // Home Screen
+        // Main Screen with BottomBar (NEW NAVIGATION)
+        composable<Screen.Main> {
+            val viewModel = koinViewModel<MainViewModel>()
+            MainScreen(viewModel = viewModel)
+        }
+
+        // Home Screen (LEGACY - kept for backwards compatibility)
         composable<Screen.Home> {
-            HomeScreen(
-                onNavigateToProfile = {
-                    navController.navigate(Screen.Profile)
-                },
-                onNavigateToDashboard = {
-                    navController.navigate(Screen.ClientDashboard)
-                },
-                onLogout = {
-                    navController.navigate(Screen.Login) {
-                        popUpTo(Screen.Home) { inclusive = true }
-                    }
+            // TODO: This screen is being deprecated in favor of MainScreen with tabs
+            // Redirect to Main for now
+            LaunchedEffect(Unit) {
+                navController.navigate(Screen.Main) {
+                    popUpTo(Screen.Home) { inclusive = true }
                 }
-            )
+            }
         }
 
         // Client Dashboard Screen
