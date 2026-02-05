@@ -6,7 +6,8 @@ import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.training.CreateTrainingUseCase
-import kotlinx.datetime.*
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /**
  * ViewModel for CreateFreeTraining screen
@@ -124,7 +125,7 @@ data class CreateFreeTrainingState(
     val title: String = "",
     val titleError: String? = null,
     val description: String = "",
-    val scheduledDate: kotlinx.datetime.Instant = Clock.System.now(),
+    val scheduledDate: Instant = Clock.System.now(),
     val isSaving: Boolean = false,
     val error: String? = null,
     val createdTrainingId: String? = null  // Non-null when training created successfully
@@ -139,6 +140,6 @@ data class CreateFreeTrainingState(
 sealed class CreateFreeTrainingEvent : UiEvent {
     data class TitleChanged(val title: String) : CreateFreeTrainingEvent()
     data class DescriptionChanged(val description: String) : CreateFreeTrainingEvent()
-    data class DateChanged(val date: kotlinx.datetime.Instant) : CreateFreeTrainingEvent()
+    data class DateChanged(val date: Instant) : CreateFreeTrainingEvent()
     data object Create : CreateFreeTrainingEvent()
 }

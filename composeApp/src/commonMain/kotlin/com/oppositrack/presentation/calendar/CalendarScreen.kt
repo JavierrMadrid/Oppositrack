@@ -19,6 +19,7 @@ import com.oppositrack.presentation.components.TrainingCard
 import com.oppositrack.presentation.components.WeekStrip
 import com.oppositrack.presentation.theme.ButtonShape
 import kotlinx.datetime.*
+import kotlin.time.Instant
 import org.koin.compose.viewmodel.koinViewModel
 
 /**

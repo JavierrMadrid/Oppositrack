@@ -1,9 +1,8 @@
 package com.oppositrack.presentation.opposition
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -28,6 +27,7 @@ import org.koin.compose.koinInject
  * - Confirm button to save selection
  * - Navigate back on success
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SelectOppositionScreen(
     viewModel: SelectOppositionViewModel = koinInject(),
@@ -48,7 +48,7 @@ fun SelectOppositionScreen(
                 title = { Text("Seleccionar Oposición") },
                 navigationIcon = {
                     IconButton(onClick = { onNavigateBack?.invoke() }) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Volver")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
                     }
                 }
             )
@@ -118,7 +118,6 @@ private fun SelectOppositionContent(
         // Physical tests list (if opposition selected)
         if (state.selectedOpposition != null) {
             PhysicalTestsList(
-                opposition = state.selectedOpposition,
                 tests = state.physicalTests,
                 isLoading = state.isLoadingTests
             )
@@ -230,7 +229,7 @@ private fun OppositionDropdown(
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
-                                text = opposition.institution,
+                                text = opposition.category.name,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -260,7 +259,6 @@ private fun OppositionDropdown(
  */
 @Composable
 private fun PhysicalTestsList(
-    opposition: Opposition,
     tests: List<PhysicalTest>,
     isLoading: Boolean
 ) {
@@ -363,8 +361,7 @@ private fun EmptyStateContent() {
             .fillMaxSize()
             .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalAlignment = Arrangement.Center,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.Center
     ) {
         Icon(
             imageVector = Icons.Default.School,
@@ -402,7 +399,6 @@ private fun ErrorContent(
             .fillMaxSize()
             .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalAlignment = Arrangement.Center,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Icon(

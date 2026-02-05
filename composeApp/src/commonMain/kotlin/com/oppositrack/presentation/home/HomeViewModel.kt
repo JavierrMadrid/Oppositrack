@@ -9,6 +9,7 @@ import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.training.GetMyTrainingsUseCase
 import com.oppositrack.domain.usecase.opposition.GetOppositionByIdUseCase
 import kotlinx.datetime.*
+import kotlin.time.Clock
 
 /**
  * ViewModel for Home screen (CLIENT role)
@@ -92,8 +93,7 @@ class HomeViewModel(
     }
 
     private suspend fun loadOpposition(oppositionId: String) {
-        val params = GetOppositionByIdUseCase.Params(oppositionId)
-        val result = getOppositionByIdUseCase(params)
+        val result = getOppositionByIdUseCase(oppositionId)
         result.handleResult(
             onSuccess = { opposition ->
                 updateState { copy(oppositionName = opposition.name) }
@@ -112,9 +112,7 @@ class HomeViewModel(
         val result = getMyTrainingsUseCase(params)
         result.handleResult(
             onSuccess = { trainings ->
-                val today = kotlin.time.Clock.System.now()
-                    .toEpochMilliseconds()
-                    .let { kotlinx.datetime.Instant.fromEpochMilliseconds(it) }
+                val today = Clock.System.now()
                 val todayDate = today.toLocalDateTime(TimeZone.currentSystemDefault()).date
 
                 // Find today's training

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -15,6 +16,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
 import kotlinx.datetime.*
+import kotlin.time.Instant
 import org.koin.compose.koinInject
 
 /**
@@ -25,6 +27,7 @@ import org.koin.compose.koinInject
  * - Description (optional)
  * - Scheduled date (required, defaults to today)
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateFreeTrainingScreen(
     viewModel: CreateFreeTrainingViewModel = koinInject(),
@@ -47,12 +50,14 @@ fun CreateFreeTrainingScreen(
                 title = { Text("Entrenamiento Libre") },
                 navigationIcon = {
                     IconButton(onClick = { onNavigateBack?.invoke() }) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Volver")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
                     }
                 }
             )
         }
     ) { paddingValues ->
+        var showDatePicker by remember { mutableStateOf(false) }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -115,7 +120,6 @@ fun CreateFreeTrainingScreen(
             }
 
             // Date selector
-            var showDatePicker by remember { mutableStateOf(false) }
 
             ModernCard(
                 onClick = { showDatePicker = true }
@@ -279,7 +283,6 @@ private fun formatDate(date: LocalDate): String {
         DayOfWeek.FRIDAY -> "Vie"
         DayOfWeek.SATURDAY -> "Sáb"
         DayOfWeek.SUNDAY -> "Dom"
-        else -> ""
     }
 
     val month = when (date.month) {
@@ -295,8 +298,7 @@ private fun formatDate(date: LocalDate): String {
         Month.OCTOBER -> "Oct"
         Month.NOVEMBER -> "Nov"
         Month.DECEMBER -> "Dic"
-        else -> ""
     }
 
-    return "$dayOfWeek, ${date.dayOfMonth} $month ${date.year}"
+    return "$dayOfWeek, ${date.day} $month ${date.year}"
 }

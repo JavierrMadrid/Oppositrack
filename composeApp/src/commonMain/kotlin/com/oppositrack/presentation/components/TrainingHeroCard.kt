@@ -14,6 +14,7 @@ import com.oppositrack.domain.model.Training
 import com.oppositrack.presentation.theme.ButtonShape
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 
 /**
  * Hero card for "Today's Training"
@@ -163,7 +164,7 @@ fun TrainingHeroCard(
 /**
  * Format Instant to "HH:mm" time string
  */
-private fun formatTime(instant: kotlinx.datetime.Instant): String {
+private fun formatTime(instant: Instant): String {
     val localDateTime = instant.toLocalDateTime(TimeZone.currentSystemDefault())
     val hour = localDateTime.hour.toString().padStart(2, '0')
     val minute = localDateTime.minute.toString().padStart(2, '0')

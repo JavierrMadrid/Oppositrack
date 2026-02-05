@@ -63,7 +63,7 @@ class SelectOppositionViewModel(
                     updateState { copy(currentUserId = user.id) }
 
                     // Get all oppositions
-                    val oppositionsResult = getAllOppositionsUseCase()
+                    val oppositionsResult = getAllOppositionsUseCase(Unit)
                     oppositionsResult.handleResult(
                         onSuccess = { oppositions ->
                             updateState {
@@ -115,8 +115,7 @@ class SelectOppositionViewModel(
             }
 
             // Load physical tests for the selected opposition
-            val params = GetPhysicalTestsForOppositionUseCase.Params(opposition.id)
-            val testsResult = getPhysicalTestsForOppositionUseCase(params)
+            val testsResult = getPhysicalTestsForOppositionUseCase(opposition.id)
 
             testsResult.handleResult(
                 onSuccess = { tests ->

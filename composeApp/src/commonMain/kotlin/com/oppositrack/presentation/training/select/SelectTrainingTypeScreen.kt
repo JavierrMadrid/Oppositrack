@@ -2,6 +2,9 @@ package com.oppositrack.presentation.training.select
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -24,6 +27,7 @@ import org.koin.compose.koinInject
  * - FREE: Self-managed training (always available)
  * - TEST_SIMULATION: Physical test simulation (requires opposition configured)
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SelectTrainingTypeScreen(
     viewModel: SelectTrainingTypeViewModel = koinInject(),
@@ -40,7 +44,7 @@ fun SelectTrainingTypeScreen(
                 title = { Text("Crear Entrenamiento") },
                 navigationIcon = {
                     IconButton(onClick = { onNavigateBack?.invoke() }) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Volver")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
                     }
                 }
             )
@@ -120,7 +124,7 @@ private fun SelectTypeContent(
 
         // TEST_SIMULATION Card
         TrainingTypeCard(
-            icon = Icons.Default.Assignment,
+            icon = Icons.AutoMirrored.Filled.Assignment,
             title = "Simulación de Prueba",
             description = if (state.hasOppositionConfigured) {
                 "Simula una prueba física de tu oposición. " +
@@ -235,7 +239,7 @@ private fun TrainingTypeCard(
                 enabled = enabled
             ) {
                 Icon(
-                    imageVector = Icons.Default.ArrowForward,
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                     contentDescription = null,
                     modifier = Modifier.size(20.dp)
                 )

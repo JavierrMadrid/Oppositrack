@@ -8,7 +8,8 @@ import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.opposition.GetPhysicalTestsForOppositionUseCase
 import com.oppositrack.domain.usecase.training.CreateTrainingUseCase
-import kotlinx.datetime.*
+import kotlin.time.Instant
+import kotlin.time.Clock
 
 /**
  * ViewModel for CreateTestSimulation screen
@@ -101,8 +102,7 @@ class CreateTestSimulationViewModel(
     }
 
     private suspend fun loadPhysicalTests(oppositionId: String) {
-        val params = GetPhysicalTestsForOppositionUseCase.Params(oppositionId)
-        val result = getPhysicalTestsForOppositionUseCase(params)
+        val result = getPhysicalTestsForOppositionUseCase(oppositionId)
 
         result.handleResult(
             onSuccess = { tests ->
@@ -148,7 +148,7 @@ class CreateTestSimulationViewModel(
                 trainingType = TrainingType.TEST_SIMULATION,
                 title = currentState.title,
                 description = currentState.description,
-                physicalTestId = currentState.selectedTest!!.id,
+                physicalTestId = currentState.selectedTest.id,
                 scheduledDate = currentState.scheduledDate,
                 exercises = emptyList()  // Exercises can be added later
             )
@@ -186,7 +186,7 @@ data class CreateTestSimulationState(
     val selectedTest: PhysicalTest? = null,
     val title: String = "",
     val description: String? = null,
-    val scheduledDate: kotlinx.datetime.Instant = Clock.System.now(),
+    val scheduledDate: Instant = Clock.System.now(),
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
     val error: String? = null,
@@ -201,7 +201,7 @@ data class CreateTestSimulationState(
  */
 sealed class CreateTestSimulationEvent : UiEvent {
     data class SelectTest(val testId: String) : CreateTestSimulationEvent()
-    data class DateChanged(val date: kotlinx.datetime.Instant) : CreateTestSimulationEvent()
+    data class DateChanged(val date: Instant) : CreateTestSimulationEvent()
     data object Create : CreateTestSimulationEvent()
     data object Refresh : CreateTestSimulationEvent()
 }

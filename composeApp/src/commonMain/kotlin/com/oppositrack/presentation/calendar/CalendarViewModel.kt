@@ -10,6 +10,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 /**
  * ViewModel for Calendar screen (CLIENT role)
@@ -28,7 +29,7 @@ class CalendarViewModel(
     override fun initialState() = CalendarState(
         selectedDate = Clock.System.now()
             .toEpochMilliseconds()
-            .let { kotlinx.datetime.Instant.fromEpochMilliseconds(it) }
+            .let { Instant.fromEpochMilliseconds(it) }
             .toLocalDateTime(TimeZone.currentSystemDefault()).date
     )
 

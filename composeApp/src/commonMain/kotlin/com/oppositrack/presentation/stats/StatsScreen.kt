@@ -5,6 +5,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
+import androidx.compose.material.icons.automirrored.filled.TrendingFlat
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -23,6 +26,7 @@ import com.oppositrack.presentation.theme.ButtonShape
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.koinInject
+import kotlin.time.Instant
 
 /**
  * Statistics screen - different content based on user role
@@ -207,7 +211,7 @@ private fun SummaryCard(
             TrendSummaryItem(
                 count = improvingCount,
                 label = "Mejorando",
-                icon = Icons.Default.TrendingUp,
+                icon = Icons.AutoMirrored.Filled.TrendingUp,
                 color = MaterialTheme.colorScheme.tertiary
             )
 
@@ -216,7 +220,7 @@ private fun SummaryCard(
             TrendSummaryItem(
                 count = stableCount,
                 label = "Estables",
-                icon = Icons.Default.TrendingFlat,
+                icon = Icons.AutoMirrored.Filled.TrendingFlat,
                 color = MaterialTheme.colorScheme.onPrimaryContainer
             )
 
@@ -225,7 +229,7 @@ private fun SummaryCard(
             TrendSummaryItem(
                 count = decliningCount,
                 label = "Bajando",
-                icon = Icons.Default.TrendingDown,
+                icon = Icons.AutoMirrored.Filled.TrendingDown,
                 color = MaterialTheme.colorScheme.error
             )
         }
@@ -328,9 +332,9 @@ private fun ProgressCard(
     }
 
     val trendIcon = when (progress.trend) {
-        ProgressTrend.IMPROVING -> Icons.Default.TrendingUp
-        ProgressTrend.DECLINING -> Icons.Default.TrendingDown
-        ProgressTrend.STABLE -> Icons.Default.TrendingFlat
+        ProgressTrend.IMPROVING -> Icons.AutoMirrored.Filled.TrendingUp
+        ProgressTrend.DECLINING -> Icons.AutoMirrored.Filled.TrendingDown
+        ProgressTrend.STABLE -> Icons.AutoMirrored.Filled.TrendingFlat
         ProgressTrend.INSUFFICIENT_DATA -> Icons.Default.Info
     }
 
@@ -636,7 +640,7 @@ private fun formatValue(value: Double, testName: String): String {
 /**
  * Format date for display
  */
-private fun formatDate(instant: kotlinx.datetime.Instant): String {
+private fun formatDate(instant: Instant): String {
     val localDateTime = instant.toLocalDateTime(TimeZone.currentSystemDefault())
     val date = localDateTime.date
 
