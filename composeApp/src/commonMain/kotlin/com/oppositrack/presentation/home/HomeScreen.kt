@@ -60,6 +60,9 @@ fun HomeScreen(
 
 /**
  * Home screen for CLIENT role
+ *
+ * Usa observeUserChanges() en el ViewModel para actualizaciones automáticas.
+ * No necesita triggers manuales - los cambios se propagan vía StateFlow.
  */
 @Composable
 private fun HomeScreenClient(
@@ -72,6 +75,7 @@ private fun HomeScreenClient(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
+
 
     Column(
         modifier = Modifier

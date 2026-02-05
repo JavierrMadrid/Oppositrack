@@ -145,7 +145,7 @@ private fun ProfileContent(
                 SettingItem(
                     icon = Icons.Default.School,
                     title = "Mi Oposición",
-                    subtitle = "Selecciona o cambia tu oposición",
+                    subtitle = state.oppositionName ?: "Selecciona tu oposición objetivo",
                     onClick = onSelectOpposition
                 )
             }

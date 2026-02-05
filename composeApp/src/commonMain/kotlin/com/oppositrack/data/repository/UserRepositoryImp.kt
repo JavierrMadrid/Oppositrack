@@ -10,7 +10,10 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
@@ -20,11 +23,18 @@ import kotlin.time.Instant
 /**
  * Implementation of UserRepository using Supabase
  * Handles user profile management and updates
+ *
+ * Usa SharedFlow para emitir cambios de usuario sin duplicar datos.
+ * Single Source of Truth: La base de datos.
  */
 class UserRepositoryImp : UserRepository {
 
     private val supabase = SupabaseClientProvider.client
     private val postgrest = supabase.postgrest
+
+    // SharedFlow para emitir eventos de actualización de usuario
+    // No duplica datos - solo notifica cambios
+    private val _userUpdates = MutableSharedFlow<User>(replay = 0)
 
     // =========================================================================
     // READ OPERATIONS
@@ -103,7 +113,12 @@ class UserRepositoryImp : UserRepository {
                 }
                 .decodeSingle<ProfileData>()
 
-            Result.success(updatedProfile.toDomain())
+            val user = updatedProfile.toDomain()
+
+            // Emitir evento de actualización para observadores
+            _userUpdates.emit(user)
+
+            Result.success(user)
         } catch (e: Exception) {
             Result.error(e, "Error al actualizar perfil")
         }
@@ -140,7 +155,12 @@ class UserRepositoryImp : UserRepository {
                 }
                 .decodeSingle<ProfileData>()
 
-            Result.success(updatedProfile.toDomain())
+            val user = updatedProfile.toDomain()
+
+            // Emitir evento de actualización para observadores
+            _userUpdates.emit(user)
+
+            Result.success(user)
         } catch (e: Exception) {
             Result.error(e, "Error al actualizar suscripción")
         }
@@ -166,7 +186,12 @@ class UserRepositoryImp : UserRepository {
                 }
                 .decodeSingle<ProfileData>()
 
-            Result.success(updatedProfile.toDomain())
+            val user = updatedProfile.toDomain()
+
+            // Emitir evento de actualización para observadores
+            _userUpdates.emit(user)
+
+            Result.success(user)
         } catch (e: Exception) {
             Result.error(e, "Error al actualizar oposición")
         }
@@ -197,7 +222,7 @@ class UserRepositoryImp : UserRepository {
                 .publicUrl(fileName)
 
             // Update profile with new image URL
-            postgrest
+            val updatedProfile = postgrest
                 .from("profiles")
                 .update(
                     mapOf(
@@ -208,7 +233,14 @@ class UserRepositoryImp : UserRepository {
                     filter {
                         eq("id", userId)
                     }
+                    select()
                 }
+                .decodeSingle<ProfileData>()
+
+            val user = updatedProfile.toDomain()
+
+            // Emitir evento de actualización para observadores
+            _userUpdates.emit(user)
 
             Result.success(publicUrl)
         } catch (e: Exception) {
@@ -220,10 +252,17 @@ class UserRepositoryImp : UserRepository {
     // REALTIME OPERATIONS
     // =========================================================================
 
-    override fun observeUserProfile(userId: String): Flow<Result<User>> = flow {
-        // TODO: Implement Realtime subscription when configured
-        // For now, just emit current state
-        emit(getUserById(userId))
+    override fun observeUserProfile(userId: String): Flow<Result<User>> {
+        // Retorna Flow que emite el valor actual + cualquier actualización futura
+        return _userUpdates
+            .filter { it.id == userId }
+            .map { Result.success(it) }
+            .onStart {
+                val initialUser = getUserById(userId)
+                if (initialUser is Result.Success) {
+                    emit(initialUser)
+                }
+            }
     }
 
     // =========================================================================

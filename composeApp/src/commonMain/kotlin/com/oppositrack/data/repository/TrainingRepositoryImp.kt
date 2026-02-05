@@ -8,7 +8,10 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
@@ -16,12 +19,20 @@ import kotlin.time.Instant
 
 /**
  * Implementation of TrainingRepository using Supabase
- * Follows the simplified architecture pattern established in OppositionRepositoryImp
+ *
+ * Usa SharedFlow para emitir cambios de entrenamientos sin duplicar datos.
+ * Single Source of Truth: La base de datos.
+ *
+ * Sigue el patrón reactivo establecido en UserRepositoryImp.
  */
 class TrainingRepositoryImp : TrainingRepository {
 
     private val supabase = SupabaseClientProvider.client
     private val postgrest = supabase.postgrest
+
+    // SharedFlow para emitir eventos de cambios en entrenamientos
+    // No duplica datos - solo notifica cambios por clientId
+    private val _trainingUpdates = MutableSharedFlow<Pair<String, List<Training>>>(replay = 0)
 
     // =========================================================================
     // READ OPERATIONS
@@ -155,6 +166,10 @@ class TrainingRepositoryImp : TrainingRepository {
             }
 
             val training = loadTrainingWithDetails(createdTraining)
+
+            // Emitir evento de actualización para observadores
+            emitTrainingUpdate(clientId)
+
             Result.success(training)
         } catch (e: Exception) {
             Result.error(e, "Error al crear entrenamiento")
@@ -230,6 +245,10 @@ class TrainingRepositoryImp : TrainingRepository {
             }
 
             val training = loadTrainingWithDetails(updatedTraining)
+
+            // Emitir evento de actualización para observadores
+            emitTrainingUpdate(training.clientId)
+
             Result.success(training)
         } catch (e: Exception) {
             Result.error(e, "Error al actualizar entrenamiento")
@@ -249,6 +268,12 @@ class TrainingRepositoryImp : TrainingRepository {
 
     override suspend fun deleteTraining(trainingId: String): Result<Unit> {
         return try {
+            // Obtener clientId antes de eliminar para emitir actualización
+            val trainingResult = getTrainingById(trainingId)
+            val clientId = if (trainingResult is Result.Success) {
+                trainingResult.data.clientId
+            } else null
+
             postgrest
                 .from("trainings")
                 .delete {
@@ -256,6 +281,9 @@ class TrainingRepositoryImp : TrainingRepository {
                         eq("id", trainingId)
                     }
                 }
+
+            // Emitir actualización si tenemos el clientId
+            clientId?.let { emitTrainingUpdate(it) }
 
             Result.success(Unit)
         } catch (e: Exception) {
@@ -349,10 +377,32 @@ class TrainingRepositoryImp : TrainingRepository {
     // REALTIME OPERATIONS
     // =========================================================================
 
-    override fun observeTrainings(clientId: String): Flow<Result<List<Training>>> = flow {
-        // TODO: Implement Realtime subscription when Supabase Realtime is configured
-        // For now, just emit the current state
-        emit(getTrainingsForClient(clientId))
+    override fun observeTrainings(clientId: String): Flow<Result<List<Training>>> {
+        // Retorna Flow que emite el valor actual + cualquier actualización futura
+        return _trainingUpdates
+            .filter { it.first == clientId }
+            .map { Result.success(it.second) }
+            .onStart {
+                val initialTrainings = getTrainingsForClient(clientId)
+                if (initialTrainings is Result.Success) {
+                    emit(initialTrainings)
+                }
+            }
+    }
+
+    // =========================================================================
+    // PRIVATE HELPER METHODS
+    // =========================================================================
+
+    /**
+     * Emite evento de actualización de entrenamientos para un cliente
+     * Recarga los entrenamientos desde BD y notifica a observadores
+     */
+    private suspend fun emitTrainingUpdate(clientId: String) {
+        val trainingsResult = getTrainingsForClient(clientId)
+        if (trainingsResult is Result.Success) {
+            _trainingUpdates.emit(clientId to trainingsResult.data)
+        }
     }
 
     // =========================================================================

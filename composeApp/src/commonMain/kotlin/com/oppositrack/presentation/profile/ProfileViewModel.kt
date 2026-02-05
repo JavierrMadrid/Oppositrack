@@ -7,6 +7,9 @@ import com.oppositrack.domain.model.SubscriptionType
 import com.oppositrack.domain.model.User
 import com.oppositrack.domain.model.UserRole
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
+import com.oppositrack.domain.usecase.opposition.GetOppositionByIdUseCase
+import com.oppositrack.domain.repository.UserRepository
+import kotlinx.coroutines.flow.collectLatest
 
 /**
  * ViewModel for Profile screen
@@ -15,16 +18,21 @@ import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
  * - Shows user profile information
  * - Avatar, name, email, role
  * - Subscription information
+ * - Opposition name for CLIENT users
  * - Logout functionality
+ * - Observa cambios de usuario de forma reactiva
  */
 class ProfileViewModel(
-    private val getCurrentUserUseCase: GetCurrentUserUseCase
+    private val getCurrentUserUseCase: GetCurrentUserUseCase,
+    private val getOppositionByIdUseCase: GetOppositionByIdUseCase,
+    private val userRepository: UserRepository
 ) : BaseViewModel<ProfileState, ProfileEvent>() {
 
     override fun initialState() = ProfileState()
 
     init {
         loadProfile()
+        observeUserChanges()
     }
 
     override fun onEvent(event: ProfileEvent) {
@@ -45,6 +53,43 @@ class ProfileViewModel(
         }
     }
 
+    /**
+     * Observa cambios en el usuario de forma reactiva
+     * Se actualiza automáticamente cuando cambia la oposición
+     */
+    private fun observeUserChanges() {
+        launch {
+            val userResult = getCurrentUserUseCase()
+            userResult.handleResult(
+                onSuccess = { user ->
+                    if (user != null) {
+                        // Observar cambios reactivos del usuario
+                        userRepository.observeUserProfile(user.id).collectLatest { result ->
+                            result.handleResult(
+                                onSuccess = { updatedUser ->
+                                    updateState { copy(user = updatedUser) }
+
+                                    // Cargar nombre de oposición si cambió
+                                    if (updatedUser.role == UserRole.CLIENT && updatedUser.oppositionId != null) {
+                                        loadOpposition(updatedUser.oppositionId)
+                                    } else {
+                                        updateState { copy(oppositionName = null) }
+                                    }
+                                },
+                                onError = { _, _ ->
+                                    // Ignorar errores de observación
+                                }
+                            )
+                        }
+                    }
+                },
+                onError = { _, _ ->
+                    // Error manejado en loadProfile
+                }
+            )
+        }
+    }
+
     private fun loadProfile() {
         updateState { copy(isLoading = true, error = null) }
         launch {
@@ -56,6 +101,11 @@ class ProfileViewModel(
                             user = user,
                             isLoading = false
                         )
+                    }
+
+                    // Load opposition name if CLIENT has one configured
+                    if (user?.role == UserRole.CLIENT && user.oppositionId != null) {
+                        loadOpposition(user.oppositionId)
                     }
                 },
                 onError = { _, message ->
@@ -69,6 +119,18 @@ class ProfileViewModel(
             )
         }
     }
+
+    private suspend fun loadOpposition(oppositionId: String) {
+        val result = getOppositionByIdUseCase(oppositionId)
+        result.handleResult(
+            onSuccess = { opposition ->
+                updateState { copy(oppositionName = opposition.name) }
+            },
+            onError = { _, _ ->
+                // No mostramos error aquí, solo no se muestra el nombre
+            }
+        )
+    }
 }
 
 /**
@@ -76,6 +138,7 @@ class ProfileViewModel(
  */
 data class ProfileState(
     val user: User? = null,
+    val oppositionName: String? = null,
     val isLoading: Boolean = true,
     val error: String? = null
 ) : UiState {

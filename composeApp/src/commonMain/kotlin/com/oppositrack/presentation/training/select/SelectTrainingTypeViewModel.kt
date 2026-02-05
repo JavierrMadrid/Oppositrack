@@ -5,6 +5,8 @@ import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
+import com.oppositrack.domain.repository.UserRepository
+import kotlinx.coroutines.flow.collectLatest
 
 /**
  * ViewModel for SelectTrainingType screen
@@ -12,15 +14,20 @@ import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
  * Shows two training type options:
  * - FREE: Self-managed training
  * - TEST_SIMULATION: Physical test simulation
+ *
+ * Observa cambios de usuario de forma reactiva para actualizar automáticamente
+ * cuando el usuario configure su oposición.
  */
 class SelectTrainingTypeViewModel(
-    private val getCurrentUserUseCase: GetCurrentUserUseCase
+    private val getCurrentUserUseCase: GetCurrentUserUseCase,
+    private val userRepository: UserRepository
 ) : BaseViewModel<SelectTrainingTypeState, SelectTrainingTypeEvent>() {
 
     override fun initialState() = SelectTrainingTypeState()
 
     init {
         loadUserInfo()
+        observeUserChanges()
     }
 
     override fun onEvent(event: SelectTrainingTypeEvent) {
@@ -29,6 +36,41 @@ class SelectTrainingTypeViewModel(
                 // Navigation is handled by the screen
             }
             SelectTrainingTypeEvent.Refresh -> loadUserInfo()
+        }
+    }
+
+    /**
+     * Observa cambios en el usuario de forma reactiva
+     * Se actualiza automáticamente cuando el usuario configura su oposición
+     */
+    private fun observeUserChanges() {
+        launch {
+            val userResult = getCurrentUserUseCase()
+            userResult.handleResult(
+                onSuccess = { user ->
+                    if (user != null) {
+                        // Observar cambios reactivos del usuario
+                        userRepository.observeUserProfile(user.id).collectLatest { result ->
+                            result.handleResult(
+                                onSuccess = { updatedUser ->
+                                    updateState {
+                                        copy(
+                                            hasOppositionConfigured = updatedUser.hasOppositionConfigured,
+                                            oppositionName = updatedUser.oppositionId?.let { "Oposición configurada" }
+                                        )
+                                    }
+                                },
+                                onError = { _, _ ->
+                                    // Ignorar errores de observación
+                                }
+                            )
+                        }
+                    }
+                },
+                onError = { _, _ ->
+                    // Error manejado en loadUserInfo
+                }
+            )
         }
     }
 

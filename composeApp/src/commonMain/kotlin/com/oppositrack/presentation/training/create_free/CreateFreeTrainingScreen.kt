@@ -36,11 +36,11 @@ fun CreateFreeTrainingScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    // Navigate back when training is created
+    // Navigate when training is created
     LaunchedEffect(state.createdTrainingId) {
         state.createdTrainingId?.let { trainingId ->
             onTrainingCreated?.invoke(trainingId)
-            onNavigateBack?.invoke()
+            // NO llamamos onNavigateBack() aquí - la navegación se maneja en onTrainingCreated
         }
     }
 

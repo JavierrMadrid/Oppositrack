@@ -66,18 +66,23 @@ class SelectOppositionViewModel(
                     val oppositionsResult = getAllOppositionsUseCase(Unit)
                     oppositionsResult.handleResult(
                         onSuccess = { oppositions ->
+                            // Find current opposition if user has one
+                            val currentOpposition = user.oppositionId?.let { oppositionId ->
+                                oppositions.find { it.id == oppositionId }
+                            }
+
                             updateState {
                                 copy(
                                     oppositions = oppositions,
+                                    selectedOpposition = currentOpposition,
                                     isLoading = false,
                                     error = null
                                 )
                             }
 
-                            // If user already has opposition, pre-select it
-                            user.oppositionId?.let { currentOppositionId ->
-                                val currentOpposition = oppositions.find { it.id == currentOppositionId }
-                                currentOpposition?.let { selectOpposition(it) }
+                            // If user already has opposition, load its tests
+                            currentOpposition?.let { opposition ->
+                                loadPhysicalTestsForOpposition(opposition.id)
                             }
                         },
                         onError = { _, errorMessage ->
@@ -106,16 +111,26 @@ class SelectOppositionViewModel(
      * Select an opposition and load its physical tests
      */
     private fun selectOpposition(opposition: Opposition) {
+        updateState {
+            copy(
+                selectedOpposition = opposition,
+                physicalTests = emptyList(), // Clear previous tests
+                isLoadingTests = true
+            )
+        }
+
+        loadPhysicalTestsForOpposition(opposition.id)
+    }
+
+    /**
+     * Load physical tests for an opposition ID
+     */
+    private fun loadPhysicalTestsForOpposition(oppositionId: String) {
         launch {
-            updateState {
-                copy(
-                    selectedOpposition = opposition,
-                    isLoadingTests = true
-                )
-            }
+            updateState { copy(isLoadingTests = true) }
 
             // Load physical tests for the selected opposition
-            val testsResult = getPhysicalTestsForOppositionUseCase(opposition.id)
+            val testsResult = getPhysicalTestsForOppositionUseCase(oppositionId)
 
             testsResult.handleResult(
                 onSuccess = { tests ->
