@@ -27,10 +27,14 @@ import org.koin.compose.koinInject
  * - Persistent BottomBar
  * - Dynamic content based on user role
  * - Material3 NavigationBar
+ *
+ * @param viewModel MainViewModel
+ * @param onNavigateToTrainingDetail Callback to navigate to training detail
  */
 @Composable
 fun MainScreen(
-    viewModel: MainViewModel = koinInject()
+    viewModel: MainViewModel = koinInject(),
+    onNavigateToTrainingDetail: ((String) -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var selectedTab by remember { mutableStateOf(BottomNavTab.HOME) }
@@ -78,7 +82,20 @@ fun MainScreen(
                     when (selectedTab) {
                         BottomNavTab.HOME -> {
                             when (state.userRole) {
-                                UserRole.CLIENT -> HomeScreen(isClient = true)
+                                UserRole.CLIENT -> HomeScreen(
+                                    isClient = true,
+                                    onNavigateToCalendar = {
+                                        selectedTab = BottomNavTab.CALENDAR
+                                    },
+                                    onNavigateToStats = {
+                                        selectedTab = BottomNavTab.STATS
+                                    },
+                                    onNavigateToRecordResult = {
+                                        // TODO: Navigate to RecordResult screen
+                                        // For now, do nothing or show a message
+                                    },
+                                    onNavigateToTrainingDetail = onNavigateToTrainingDetail
+                                )
                                 UserRole.TRAINER -> HomeScreen(isClient = false)
                                 else -> PlaceholderContent("Cargando...")
                             }

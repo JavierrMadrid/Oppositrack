@@ -77,7 +77,12 @@ fun NavGraph(
         // Main Screen with BottomBar (NEW NAVIGATION)
         composable<Screen.Main> {
             val viewModel = koinViewModel<MainViewModel>()
-            MainScreen(viewModel = viewModel)
+            MainScreen(
+                viewModel = viewModel,
+                onNavigateToTrainingDetail = { trainingId ->
+                    navController.navigate(Screen.TrainingDetail(trainingId))
+                }
+            )
         }
 
         // Home Screen (LEGACY - kept for backwards compatibility)

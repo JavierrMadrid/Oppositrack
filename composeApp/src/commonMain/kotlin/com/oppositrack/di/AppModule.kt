@@ -35,6 +35,7 @@ import com.oppositrack.domain.usecase.group.GetMyGroupsUseCase
 import com.oppositrack.presentation.auth.login.LoginViewModel
 import com.oppositrack.presentation.auth.register.RegisterViewModel
 import com.oppositrack.presentation.dashboard.ClientDashboardViewModel
+import com.oppositrack.presentation.home.HomeViewModel
 import com.oppositrack.presentation.main.MainViewModel
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModelOf
@@ -95,6 +96,7 @@ val presentationModule = module {
     viewModelOf(::LoginViewModel)
     viewModelOf(::RegisterViewModel)
     viewModelOf(::ClientDashboardViewModel)
+    viewModelOf(::HomeViewModel)
     viewModelOf(::MainViewModel)
 }
 
