@@ -30,12 +30,14 @@ import org.koin.compose.koinInject
  * - Material3 NavigationBar
  *
  * @param viewModel MainViewModel
+ * @param onNavigateToSelectOpposition Callback to navigate to opposition selection
  * @param onNavigateToTrainingDetail Callback to navigate to training detail
  * @param onLogout Callback when user logs out
  */
 @Composable
 fun MainScreen(
     viewModel: MainViewModel = koinInject(),
+    onNavigateToSelectOpposition: (() -> Unit)? = null,
     onNavigateToTrainingDetail: ((String) -> Unit)? = null,
     onLogout: (() -> Unit)? = null
 ) {
@@ -87,6 +89,7 @@ fun MainScreen(
                             when (state.userRole) {
                                 UserRole.CLIENT -> HomeScreen(
                                     isClient = true,
+                                    onNavigateToSelectOpposition = onNavigateToSelectOpposition,
                                     onNavigateToCalendar = {
                                         selectedTab = BottomNavTab.CALENDAR
                                     },
@@ -126,6 +129,7 @@ fun MainScreen(
                         }
                         BottomNavTab.PROFILE -> {
                             ProfileScreen(
+                                onSelectOpposition = onNavigateToSelectOpposition,
                                 onLogout = onLogout
                             )
                         }

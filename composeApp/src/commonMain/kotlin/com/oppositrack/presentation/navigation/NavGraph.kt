@@ -81,6 +81,9 @@ fun NavGraph(
             val viewModel = koinViewModel<MainViewModel>()
             MainScreen(
                 viewModel = viewModel,
+                onNavigateToSelectOpposition = {
+                    navController.navigate(Screen.SelectOpposition)
+                },
                 onNavigateToTrainingDetail = { trainingId ->
                     navController.navigate(Screen.TrainingDetail(trainingId))
                 },

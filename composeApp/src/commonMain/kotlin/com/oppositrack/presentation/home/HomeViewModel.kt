@@ -7,6 +7,7 @@ import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainingStatus
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.training.GetMyTrainingsUseCase
+import com.oppositrack.domain.usecase.opposition.GetOppositionByIdUseCase
 import kotlinx.datetime.*
 
 /**
@@ -19,7 +20,8 @@ import kotlinx.datetime.*
  */
 class HomeViewModel(
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
-    private val getMyTrainingsUseCase: GetMyTrainingsUseCase
+    private val getMyTrainingsUseCase: GetMyTrainingsUseCase,
+    private val getOppositionByIdUseCase: GetOppositionByIdUseCase
 ) : BaseViewModel<HomeState, HomeEvent>() {
 
     override fun initialState() = HomeState()
@@ -54,7 +56,19 @@ class HomeViewModel(
             userResult.handleResult(
                 onSuccess = { user ->
                     if (user != null) {
-                        updateState { copy(userId = user.id, userName = user.name) }
+                        updateState {
+                            copy(
+                                userId = user.id,
+                                userName = user.name,
+                                oppositionId = user.oppositionId
+                            )
+                        }
+
+                        // Load opposition name if user has one configured
+                        user.oppositionId?.let { oppId ->
+                            loadOpposition(oppId)
+                        }
+
                         loadTrainings(user.id)
                     } else {
                         updateState {
@@ -75,6 +89,19 @@ class HomeViewModel(
                 }
             )
         }
+    }
+
+    private suspend fun loadOpposition(oppositionId: String) {
+        val params = GetOppositionByIdUseCase.Params(oppositionId)
+        val result = getOppositionByIdUseCase(params)
+        result.handleResult(
+            onSuccess = { opposition ->
+                updateState { copy(oppositionName = opposition.name) }
+            },
+            onError = { _, _ ->
+                // Silently fail, not critical for home screen
+            }
+        )
     }
 
     private suspend fun loadTrainings(userId: String) {
@@ -153,11 +180,16 @@ class HomeViewModel(
 data class HomeState(
     val userId: String = "",
     val userName: String = "",
+    val oppositionId: String? = null,
+    val oppositionName: String? = null,
     val entrenamientoHoy: Training? = null,
     val racha: List<DayStreak> = emptyList(),
     val isLoading: Boolean = true,
     val error: String? = null
-) : UiState
+) : UiState {
+    val hasOppositionConfigured: Boolean
+        get() = oppositionId != null
+}
 
 /**
  * Events for Home screen
