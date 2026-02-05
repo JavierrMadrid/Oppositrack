@@ -39,6 +39,7 @@ import com.oppositrack.presentation.dashboard.ClientDashboardViewModel
 import com.oppositrack.presentation.home.HomeViewModel
 import com.oppositrack.presentation.main.MainViewModel
 import com.oppositrack.presentation.profile.ProfileViewModel
+import com.oppositrack.presentation.stats.StatsViewModel
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.bind
@@ -102,6 +103,7 @@ val presentationModule = module {
     viewModelOf(::HomeViewModel)
     viewModelOf(::MainViewModel)
     viewModelOf(::ProfileViewModel)
+    viewModelOf(::StatsViewModel)
 }
 
 val appModules = listOf(
