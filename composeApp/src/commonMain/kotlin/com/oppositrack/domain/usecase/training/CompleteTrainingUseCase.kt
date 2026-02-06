@@ -38,18 +38,20 @@ class CompleteTrainingUseCase(
 
         // If this is a TEST_SIMULATION with a result, record it
         if (training.isTestSimulation && params.testResult != null && training.physicalTestId != null) {
-            val testResultCreation = testResultRepository.recordTestResult(
+            // Calculate if the result passes the criteria
+            val passed = params.passingCriteria?.let { criteria ->
+                params.testResult.passes(criteria)
+            } ?: false
+
+            testResultRepository.recordTestResult(
                 clientId = training.clientId,
                 physicalTestId = training.physicalTestId,
                 trainingId = training.id,
                 value = params.testResult.rawValue,
+                passed = passed,
                 notes = params.notes
             )
-
-            // Log error but don't fail the training completion if test result recording fails
-            if (testResultCreation is Result.Error) {
-                println("Warning: Failed to record test result: ${testResultCreation.message}")
-            }
+            // Note: We don't fail the training completion if test result recording fails
         }
 
         return completionResult

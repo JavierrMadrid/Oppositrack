@@ -230,15 +230,8 @@ fun NavGraph(
                     navController.popBackStack()
                 },
                 onTrainingCreated = { trainingId ->
-                    // Navigate to Main screen with Calendar tab
-                    // popUpTo Main and clear back stack to avoid going back to create training
-                    navController.navigate(Screen.Main) {
-                        popUpTo(Screen.Main) {
-                            inclusive = false
-                        }
-                        launchSingleTop = true
-                    }
-                    // NO llamar onNavigateBack() aquí para no hacer popBackStack adicional
+                    // Pop back stack until SelectTrainingType (inclusive) to go back to calendar
+                    navController.popBackStack(Screen.SelectTrainingType, inclusive = true)
                 }
             )
         }
@@ -252,11 +245,8 @@ fun NavGraph(
                     navController.popBackStack()
                 },
                 onTrainingCreated = { trainingId ->
-                    // Navigate back to Main screen (will show in calendar automatically)
-                    navController.navigate(Screen.Main) {
-                        popUpTo(Screen.Main) { inclusive = false }
-                        launchSingleTop = true
-                    }
+                    // Pop back stack until SelectTrainingType (inclusive) to go back to calendar
+                    navController.popBackStack(Screen.SelectTrainingType, inclusive = true)
                 }
             )
         }

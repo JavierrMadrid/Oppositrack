@@ -25,11 +25,12 @@ interface UserRepository {
     ): Result<User>
 
     /**
-     * Update user's selected opposition (CLIENT only)
+     * Update user's selected opposition and gender (CLIENT only)
      */
     suspend fun updateOpposition(
         userId: String,
-        oppositionId: String?
+        oppositionId: String?,
+        gender: com.oppositrack.domain.model.Gender? = null
     ): Result<User>
 
     /**

@@ -17,6 +17,7 @@ class RecordTestResultUseCase(
         val physicalTestId: String,
         val trainingId: String?,
         val value: Double,
+        val passed: Boolean,
         val notes: String?
     )
 
@@ -34,6 +35,7 @@ class RecordTestResultUseCase(
             physicalTestId = params.physicalTestId,
             trainingId = params.trainingId,
             value = params.value,
+            passed = params.passed,
             notes = params.notes
         )
     }

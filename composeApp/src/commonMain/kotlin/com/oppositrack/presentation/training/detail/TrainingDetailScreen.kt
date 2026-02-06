@@ -128,6 +128,9 @@ fun TrainingDetailScreen(
                 state.training != null -> {
                     TrainingDetailContent(
                         training = state.training!!,
+                        physicalTest = state.physicalTest,
+                        testResult = state.testResult,
+                        userGender = state.userGender,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -136,21 +139,22 @@ fun TrainingDetailScreen(
     }
 
     // Show result input dialog for TEST_SIMULATION
-    if (state.showResultDialog && state.training != null && state.physicalTest != null) {
-        val physicalTest = state.physicalTest
-        ResultInputDialog(
-            testName = physicalTest.name,
-            testUnit = physicalTest.measurementUnit,
-            passingCriteria = physicalTest.passingCriteriaMale, // TODO: Use correct gender
-            onDismiss = {
-                viewModel.onEvent(TrainingDetailEvent.DismissResultDialog)
-            },
-            onConfirm = { result, notes ->
-                viewModel.onEvent(
-                    TrainingDetailEvent.CompleteWithResult(result, notes)
-                )
-            }
-        )
+    state.physicalTest?.let { physicalTest ->
+        if (state.showResultDialog && state.training != null) {
+            ResultInputDialog(
+                testName = physicalTest.name,
+                testUnit = physicalTest.measurementUnit,
+                passingCriteria = physicalTest.passingCriteriaMale, // TODO: Use correct gender
+                onDismiss = {
+                    viewModel.onEvent(TrainingDetailEvent.DismissResultDialog)
+                },
+                onConfirm = { result, notes ->
+                    viewModel.onEvent(
+                        TrainingDetailEvent.CompleteWithResult(result, notes)
+                    )
+                }
+            )
+        }
     }
 }
 
@@ -160,6 +164,9 @@ fun TrainingDetailScreen(
 @Composable
 private fun TrainingDetailContent(
     training: Training,
+    physicalTest: com.oppositrack.domain.model.PhysicalTest?,
+    testResult: com.oppositrack.domain.model.TestResult?,
+    userGender: com.oppositrack.domain.model.Gender?,
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
@@ -250,12 +257,26 @@ private fun TrainingDetailContent(
                     }
                 )
 
-                // Exercises count
-                DetailRow(
-                    icon = Icons.Default.FitnessCenter,
-                    label = "Ejercicios",
-                    value = "${training.exercises.size} ejercicio${if (training.exercises.size != 1) "s" else ""}"
-                )
+                // Exercises count or Passing criteria for TEST_SIMULATION
+                if (training.trainingType == TrainingType.TEST_SIMULATION && physicalTest != null) {
+                    val criteria = when (userGender) {
+                        com.oppositrack.domain.model.Gender.MALE -> physicalTest.passingCriteriaMale
+                        com.oppositrack.domain.model.Gender.FEMALE -> physicalTest.passingCriteriaFemale
+                        null -> physicalTest.passingCriteriaMale // Default to male if gender not set
+                    }
+
+                    DetailRow(
+                        icon = Icons.Default.FitnessCenter,
+                        label = "Requisito Mínimo",
+                        value = criteria?.let { formatPassingCriteria(it, physicalTest.measurementUnit) } ?: "No especificado"
+                    )
+                } else {
+                    DetailRow(
+                        icon = Icons.Default.FitnessCenter,
+                        label = "Ejercicios",
+                        value = "${training.exercises.size} ejercicio${if (training.exercises.size != 1) "s" else ""}"
+                    )
+                }
             }
         }
 
@@ -308,6 +329,94 @@ private fun TrainingDetailContent(
 
                         if (index < training.exercises.size - 1) {
                             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                        }
+                    }
+                }
+            }
+        }
+
+        // Test Result Card (if available)
+        if (testResult != null && physicalTest != null) {
+            ModernCard {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Text(
+                        text = "Resultado de la Prueba",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    HorizontalDivider()
+
+                    // Test name
+                    Text(
+                        text = physicalTest.name,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium
+                    )
+
+                    // Result value
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Resultado:",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = formatTestResultValue(testResult.value, physicalTest.measurementUnit),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    // Passed status
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (testResult.passed) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.errorContainer
+                            }
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (testResult.passed) "✓ Aprobado" else "✗ No Aprobado",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (testResult.passed) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onErrorContainer
+                                }
+                            )
+                        }
+                    }
+
+                    // Notes (if any)
+                    if (!testResult.notes.isNullOrBlank()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "Notas:",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = testResult.notes,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
@@ -445,4 +554,64 @@ private fun formatDateTime(instant: Instant): String {
     val hour = localDateTime.hour.toString().padStart(2, '0')
     val minute = localDateTime.minute.toString().padStart(2, '0')
     return "$day/$month/$year $hour:$minute"
+}
+
+/**
+ * Format test result value based on measurement unit
+ */
+private fun formatTestResultValue(value: Double, unit: com.oppositrack.domain.model.TestUnit): String {
+    return when (unit) {
+        com.oppositrack.domain.model.TestUnit.TIME -> {
+            val totalSeconds = value.toInt()
+            val hours = totalSeconds / 3600
+            val minutes = (totalSeconds % 3600) / 60
+            val seconds = totalSeconds % 60
+            buildString {
+                if (hours > 0) append("${hours}h ")
+                if (minutes > 0 || hours > 0) append("${minutes}m ")
+                append("${seconds}s")
+            }.trim()
+        }
+        com.oppositrack.domain.model.TestUnit.REPETITIONS -> "${value.toInt()} repeticiones"
+        com.oppositrack.domain.model.TestUnit.DISTANCE -> String.format("%.2f m", value)
+        com.oppositrack.domain.model.TestUnit.POINTS -> String.format("%.1f puntos", value)
+        com.oppositrack.domain.model.TestUnit.CENTIMETERS -> String.format("%.0f cm", value)
+    }
+}
+
+/**
+ * Format passing criteria based on measurement unit
+ */
+private fun formatPassingCriteria(criteria: com.oppositrack.domain.model.PassingCriteria, unit: com.oppositrack.domain.model.TestUnit): String {
+    return when {
+        // If target value exists, use it (e.g., "10 puntos")
+        criteria.targetValue != null -> formatTestResultValue(criteria.targetValue, unit)
+
+        // If minValue exists and maxValue exists (range)
+        criteria.minValue != null && criteria.maxValue != null -> {
+            val minFormatted = formatTestResultValue(criteria.minValue, unit)
+            val maxFormatted = formatTestResultValue(criteria.maxValue, unit)
+            "Entre $minFormatted y $maxFormatted"
+        }
+
+        // If only minValue exists (minimum required)
+        criteria.minValue != null -> {
+            val formatted = formatTestResultValue(criteria.minValue, unit)
+            when (unit) {
+                com.oppositrack.domain.model.TestUnit.TIME -> "Máximo $formatted"
+                else -> "Mínimo $formatted"
+            }
+        }
+
+        // If only maxValue exists (maximum allowed)
+        criteria.maxValue != null -> {
+            val formatted = formatTestResultValue(criteria.maxValue, unit)
+            when (unit) {
+                com.oppositrack.domain.model.TestUnit.TIME -> "Mínimo $formatted"
+                else -> "Máximo $formatted"
+            }
+        }
+
+        else -> "No especificado"
+    }
 }

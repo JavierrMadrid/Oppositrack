@@ -27,18 +27,6 @@ Si ya tienes una base de datos configurada, ejecuta solo las migraciones necesar
 2. `migration-2026-02-06-add-trainer-id.sql`
 3. `fix-rls-completo-sin-recursion.sql` (si experimentas errores de recursión)
 
----
-
-## ⚠️ IMPORTANTE: Problema de Recursión Infinita en RLS
-
-Si al registrar o iniciar sesión recibes el error:
-```
-infinite recursion detected in policy for relation "profiles"
-```
-
-**Solución:** Ejecuta el script:
-```bash
-docs/sql/fix-rls-completo-sin-recursion.sql
 ```
 
 Este error ocurre cuando las políticas RLS consultan la misma tabla, creando un bucle infinito.
@@ -131,14 +119,6 @@ supabase db push --db-url "postgresql://postgres:[password]@[host]:5432/postgres
 # O conectarte directamente
 psql "postgresql://postgres:[password]@[host]:5432/postgres" < migration-2026-02-06-add-trainer-id.sql
 ```
-
-### Opción 3: Usando psql directamente
-
-```bash
-psql "postgresql://postgres:[password]@db.[project-ref].supabase.co:5432/postgres" \
-  -f migration-2026-02-06-add-trainer-id.sql
-```
-
 ## Estado Actual de la Base de Datos
 
 ### Tabla `profiles`

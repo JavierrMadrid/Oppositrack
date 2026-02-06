@@ -12,7 +12,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.oppositrack.domain.model.Gender
 import com.oppositrack.domain.model.Opposition
+import com.oppositrack.domain.model.OppositionCategory
 import com.oppositrack.domain.model.PhysicalTest
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
@@ -106,17 +108,34 @@ private fun SelectOppositionContent(
     ) {
         // Instructions
         Text(
-            text = "Selecciona la oposición que estás preparando para ver las pruebas físicas",
+            text = "Selecciona el tipo de oposición, la oposición específica y tu género",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        // Opposition selector dropdown
+        // Category selector dropdown
+        CategoryDropdown(
+            selectedCategory = state.selectedCategory,
+            onSelect = { category ->
+                onEvent(SelectOppositionEvent.SelectCategory(category))
+            }
+        )
+
+        // Opposition selector dropdown (filtered by category)
         OppositionDropdown(
-            oppositions = state.oppositions,
+            oppositions = state.filteredOppositions,
             selectedOpposition = state.selectedOpposition,
+            enabled = state.selectedCategory != null,
             onSelect = { opposition ->
                 onEvent(SelectOppositionEvent.SelectOpposition(opposition))
+            }
+        )
+
+        // Gender selector dropdown
+        GenderDropdown(
+            selectedGender = state.selectedGender,
+            onSelect = { gender ->
+                onEvent(SelectOppositionEvent.SelectGender(gender))
             }
         )
 
@@ -171,6 +190,88 @@ private fun SelectOppositionContent(
 }
 
 /**
+ * Dropdown selector for category
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CategoryDropdown(
+    selectedCategory: OppositionCategory?,
+    onSelect: (OppositionCategory?) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val categories = OppositionCategory.entries
+
+    ModernCard(
+        onClick = { expanded = true }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Tipo de Oposición",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = selectedCategory?.let { getCategoryDisplayName(it) } ?: "Seleccionar...",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = if (selectedCategory != null) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+            }
+
+            Icon(
+                imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        // Dropdown menu
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.fillMaxWidth(0.9f)
+        ) {
+            categories.forEach { category ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = getCategoryDisplayName(category),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium
+                        )
+                    },
+                    onClick = {
+                        onSelect(category)
+                        expanded = false
+                    },
+                    leadingIcon = {
+                        if (category == selectedCategory) {
+                            Icon(
+                                Icons.Default.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
+
+/**
  * Dropdown selector for oppositions
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -178,12 +279,13 @@ private fun SelectOppositionContent(
 private fun OppositionDropdown(
     oppositions: List<Opposition>,
     selectedOpposition: Opposition?,
+    enabled: Boolean = true,
     onSelect: (Opposition) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
 
     ModernCard(
-        onClick = { expanded = true }
+        onClick = { if (enabled) expanded = true }
     ) {
         Row(
             modifier = Modifier
@@ -200,13 +302,13 @@ private fun OppositionDropdown(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = selectedOpposition?.name ?: "Seleccionar...",
+                    text = selectedOpposition?.name ?: if (enabled) "Seleccionar..." else "Primero selecciona tipo",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Medium,
                     color = if (selectedOpposition != null) {
                         MaterialTheme.colorScheme.onSurface
                     } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.5f)
                     }
                 )
             }
@@ -353,6 +455,113 @@ private fun PhysicalTestItem(test: PhysicalTest) {
                 )
             }
         }
+    }
+}
+
+/**
+ * Dropdown selector for gender
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GenderDropdown(
+    selectedGender: Gender?,
+    onSelect: (Gender?) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val genders = Gender.entries
+
+    ModernCard(
+        onClick = { expanded = true }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Género",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = selectedGender?.let { getGenderDisplayName(it) } ?: "Seleccionar...",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = if (selectedGender != null) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+            }
+
+            Icon(
+                imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        // Dropdown menu
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.fillMaxWidth(0.9f)
+        ) {
+            genders.forEach { gender ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = getGenderDisplayName(gender),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium
+                        )
+                    },
+                    onClick = {
+                        onSelect(gender)
+                        expanded = false
+                    },
+                    leadingIcon = {
+                        if (gender == selectedGender) {
+                            Icon(
+                                Icons.Default.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Get display name for category
+ */
+private fun getCategoryDisplayName(category: OppositionCategory): String {
+    return when (category) {
+        OppositionCategory.POLICE -> "Policía Nacional"
+        OppositionCategory.FIREFIGHTERS -> "Bomberos"
+        OppositionCategory.CIVIL_GUARD -> "Guardia Civil"
+        OppositionCategory.MILITARY -> "Ejército"
+        OppositionCategory.PRISON_OFFICER -> "Instituciones Penitenciarias"
+        OppositionCategory.LOCAL_POLICE -> "Policía Local"
+        OppositionCategory.OTHER -> "Otras"
+    }
+}
+
+/**
+ * Get display name for gender
+ */
+private fun getGenderDisplayName(gender: Gender): String {
+    return when (gender) {
+        Gender.MALE -> "Masculino"
+        Gender.FEMALE -> "Femenino"
     }
 }
 

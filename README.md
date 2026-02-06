@@ -136,19 +136,19 @@ Más detalles en [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## 📊 Estado del Proyecto
 
-### Progreso del MVP: 77%
+### Progreso del MVP: 85%
 
 ```
-███████████████████░░░ 77%
+█████████████████████░ 85%
 ```
 
 | Milestone | Estado | Progreso |
 |-----------|--------|----------|
 | **M1**: Backend Setup | ✅ Completado | 100% |
 | **M2**: Repositorios Core | ✅ Completado | 100% |
-| **M3**: UI Cliente Básica | 🟡 En Progreso | 60% |
-| **M4**: UI Cliente Avanzada | ⏳ Pendiente | 0% |
-| **M5**: Flujo Entrenador | ⏳ Pendiente | 0% |
+| **M3**: UI Cliente Básica | ✅ Completado | 100% |
+| **M4**: UI Cliente Avanzada | 🟡 En Progreso | 50% |
+| **M5**: Flujo Entrenador | 🟡 En Progreso | 30% |
 
 ### Implementado
 
@@ -158,22 +158,49 @@ Más detalles en [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - [x] ~40 pruebas físicas con criterios por género
 - [x] Auth con Email/Password
 - [x] Storage para adjuntos
+- [x] Scripts SQL unificados y optimizados
 
 #### Domain (100%)
 - [x] 5 Entidades: User, Opposition, Training, TestResult, Group
 - [x] 6 Repository Interfaces
 - [x] **21 Use Cases** implementados
+- [x] Tipos de resultado por unidad de medida (TIME, REPS, DISTANCE, POINTS, CM)
 
 #### Data (100%)
 - [x] 6 Repositories con Supabase
 - [x] 4 Fake Repositories para testing
+- [x] TestResultRepository con guardado y recuperación de resultados
 
-#### Presentation (60%)
-- [x] 3 Screens: Login, Register, Home
+#### Presentation (85%)
+**Pantallas Cliente:**
+- [x] Login, Register, Home
 - [x] ClientDashboard con MVI
-- [x] Navigation Type-Safe
-- [ ] TrainingsList, TrainingDetail, RecordResult, Progress
-- [ ] Profile, Groups, TrainerDashboard
+- [x] TrainingsList con filtros
+- [x] TrainingDetail con visualización de resultados
+- [x] EditTraining para modificar entrenamientos
+- [x] CreateFreeTraining (entrenamientos personalizados)
+- [x] CreateTestSimulation (simulaciones de pruebas)
+- [x] SelectOpposition (selección de oposición)
+- [x] ResultInputDialog (inputs dinámicos según tipo de prueba)
+- [ ] ProgressScreen con gráficas
+- [ ] Profile completo
+
+**Pantallas Entrenador:**
+- [x] TrainerInfoScreen (información del entrenador)
+- [ ] TrainerDashboard
+- [ ] ClientsList
+- [ ] GroupManagement
+
+**Features Implementados:**
+- [x] Sistema completo de TEST_SIMULATION con 5 tipos de inputs:
+  - TimeResult (H:M:S)
+  - RepetitionResult (contador)
+  - DistanceResult (metros)
+  - PointsResult (puntuación)
+  - CentimetersResult (altura/distancia)
+- [x] Evaluación automática de aprobado/suspenso
+- [x] Visualización de resultados en detalle de entrenamiento
+- [x] Notas opcionales en resultados
 
 #### Testing (100%)
 - [x] 29 tests (17 unitarios + 12 integración)
@@ -184,11 +211,12 @@ Más detalles en [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 Ver [DEVELOPMENT_GUIDE.md § Roadmap](docs/DEVELOPMENT_GUIDE.md#roadmap-sprint-por-sprint) para el plan detallado.
 
-**Sprint actual (Semana 3)**: UI Cliente Básica
-- [ ] TrainingsListScreen
-- [ ] TrainingDetailScreen
-- [ ] RecordResultScreen
-- [ ] ProgressScreen
+**Sprint actual (Semana 4)**: UI Cliente Avanzada
+- [x] Sistema completo de resultados de pruebas
+- [x] Edición de entrenamientos
+- [ ] ProgressScreen con gráficas y estadísticas
+- [ ] Mejoras en selección de oposición (combos por tipo y género)
+- [ ] Profile con edición de datos personales
 
 ---
 
@@ -358,5 +386,5 @@ Ver roadmap completo en [DEVELOPMENT_GUIDE.md § Roadmap](docs/DEVELOPMENT_GUIDE
 
 **Versión**: 0.1.0
 **Estado**: 🟢 En Desarrollo Activo
-**Última actualización**: 2026-02-04
+**Última actualización**: 2026-02-06
 **Mantenido por**: Equipo de Desarrollo Oppositrack
