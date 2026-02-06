@@ -22,6 +22,8 @@ import com.oppositrack.domain.model.ProgressTrend
 import com.oppositrack.domain.model.TestProgress
 import com.oppositrack.domain.model.TestResult
 import com.oppositrack.presentation.components.ModernCard
+import com.oppositrack.presentation.components.LineChart
+import com.oppositrack.presentation.components.formatChartValue
 import com.oppositrack.presentation.theme.ButtonShape
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -156,7 +158,11 @@ private fun StatsContent(
         }
 
         items(state.displayProgress) { progress ->
-            ProgressCard(progress = progress)
+            val historicalResults = state.resultsByTestId[progress.testId] ?: emptyList()
+            ProgressCard(
+                progress = progress,
+                historicalResults = historicalResults
+            )
         }
 
         // Historical results section
@@ -322,7 +328,8 @@ private fun TestFilterChips(
  */
 @Composable
 private fun ProgressCard(
-    progress: TestProgress
+    progress: TestProgress,
+    historicalResults: List<TestResult>
 ) {
     val trendColor = when (progress.trend) {
         ProgressTrend.IMPROVING -> MaterialTheme.colorScheme.tertiary
@@ -417,6 +424,25 @@ private fun ProgressCard(
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.tertiary
+                    )
+                }
+            }
+
+            // Historical trend chart
+            if (historicalResults.size >= 2) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Evolución",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    LineChart(
+                        dataPoints = historicalResults.map { it.value },
+                        lineColor = trendColor,
+                        showGrid = true,
+                        minLabel = formatChartValue(progress.bestValue, progress.testName),
+                        maxLabel = formatChartValue(historicalResults.maxOf { it.value }, progress.testName)
                     )
                 }
             }

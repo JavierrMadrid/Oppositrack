@@ -93,13 +93,8 @@ class StatsViewModel(
                     val progressResult = getAllTestsProgressUseCase(params)
                     progressResult.handleResult(
                         onSuccess = { progressList ->
-                            updateState {
-                                copy(
-                                    allProgress = progressList,
-                                    isLoading = false,
-                                    error = null
-                                )
-                            }
+                            // Load historical results for each test
+                            loadHistoricalResultsForAll(user.id, progressList)
                         },
                         onError = { _, errorMessage ->
                             updateState {
@@ -123,6 +118,42 @@ class StatsViewModel(
         }
     }
 
+    /**
+     * Load historical results for all tests
+     */
+    private fun loadHistoricalResultsForAll(clientId: String, progressList: List<TestProgress>) {
+        launch {
+            val resultsByTest = mutableMapOf<String, List<TestResult>>()
+
+            // Load results for each test
+            progressList.forEach { progress ->
+                val params = GetHistoricalResultsUseCase.Params(
+                    clientId = clientId,
+                    physicalTestId = progress.testId
+                )
+                val result = getHistoricalResultsUseCase(params)
+                result.handleResult(
+                    onSuccess = { results ->
+                        resultsByTest[progress.testId] = results
+                    },
+                    onError = { _, _ ->
+                        // Continue even if one fails
+                        resultsByTest[progress.testId] = emptyList()
+                    }
+                )
+            }
+
+            // Update state with all data
+            updateState {
+                copy(
+                    allProgress = progressList,
+                    resultsByTestId = resultsByTest,
+                    isLoading = false,
+                    error = null
+                )
+            }
+        }
+    }
 
     /**
      * Select a specific test to view detailed progress
@@ -233,6 +264,7 @@ data class StatsState(
     val selectedTestId: String? = null,
     val selectedTestProgress: TestProgress? = null,
     val historicalResults: List<TestResult> = emptyList(),
+    val resultsByTestId: Map<String, List<TestResult>> = emptyMap(),
     val isLoading: Boolean = true,
     val error: String? = null
 ) : UiState {
