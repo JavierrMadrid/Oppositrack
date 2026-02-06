@@ -3,6 +3,7 @@ package com.oppositrack.presentation.training.detail
 import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
+import com.oppositrack.domain.model.Gender
 import com.oppositrack.domain.model.PassingCriteria
 import com.oppositrack.domain.model.PhysicalTest
 import com.oppositrack.domain.model.TestResult
@@ -10,6 +11,7 @@ import com.oppositrack.domain.model.TestResultInput
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.repository.TestResultRepository
+import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.training.CompleteTrainingUseCase
 import com.oppositrack.domain.usecase.training.GetTrainingDetailUseCase
 
@@ -24,6 +26,7 @@ import com.oppositrack.domain.usecase.training.GetTrainingDetailUseCase
 class TrainingDetailViewModel(
     private val getTrainingDetailUseCase: GetTrainingDetailUseCase,
     private val completeTrainingUseCase: CompleteTrainingUseCase,
+    private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val oppositionRepository: OppositionRepository,
     private val testResultRepository: TestResultRepository,
     private val trainingId: String,
@@ -150,10 +153,31 @@ class TrainingDetailViewModel(
         launch {
             updateState { copy(isLoading = true, showResultDialog = false) }
 
+            // Get current user to determine gender-specific passing criteria
+            val userResult = getCurrentUserUseCase()
+            var passingCriteria: PassingCriteria? = null
+
+            userResult.handleResult(
+                onSuccess = { user ->
+                    val physicalTest = state.value.physicalTest
+                    if (physicalTest != null && user != null) {
+                        passingCriteria = when (user.gender) {
+                            Gender.MALE -> physicalTest.passingCriteriaMale
+                            Gender.FEMALE -> physicalTest.passingCriteriaFemale
+                            null -> physicalTest.passingCriteriaMale // Default to male if not set
+                        }
+                    }
+                },
+                onError = { _, _ ->
+                    // Use male criteria as fallback
+                    passingCriteria = state.value.physicalTest?.passingCriteriaMale
+                }
+            )
+
             val params = CompleteTrainingUseCase.Params(
                 trainingId = trainingId,
                 testResult = result,
-                passingCriteria = state.value.physicalTest?.passingCriteriaMale, // TODO: Use correct gender
+                passingCriteria = passingCriteria,
                 notes = notes
             )
             val useCaseResult = completeTrainingUseCase(params)

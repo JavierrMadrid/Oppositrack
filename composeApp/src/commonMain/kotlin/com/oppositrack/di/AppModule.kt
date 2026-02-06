@@ -131,6 +131,7 @@ val presentationModule = module {
         TrainingDetailViewModel(
             getTrainingDetailUseCase = get(),
             completeTrainingUseCase = get(),
+            getCurrentUserUseCase = get(),
             oppositionRepository = get(),
             testResultRepository = get(),
             trainingId = trainingId,

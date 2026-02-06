@@ -15,6 +15,7 @@ data class User(
     val role: UserRole,
     val subscriptionType: SubscriptionType,
     val oppositionId: String? = null,  // Opposition selected by CLIENT (null if not configured)
+    val gender: Gender? = null,  // Gender for physical test criteria (null if not configured)
     val trainerId: String? = null,  // Assigned trainer for CLIENT (null if not assigned)
     val profileImageUrl: String? = null,
     val phoneNumber: String? = null,
@@ -52,4 +53,10 @@ enum class SubscriptionType {
     FREE,
     TRAINER_BASIC,
     TRAINER_PRO
+}
+
+@Serializable
+enum class Gender {
+    MALE,
+    FEMALE
 }
