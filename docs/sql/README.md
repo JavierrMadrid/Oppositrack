@@ -2,12 +2,29 @@
 
 Este directorio contiene todas las migraciones SQL para la base de datos de Supabase.
 
+## ⚠️ IMPORTANTE: Problema de Recursión Infinita en RLS
+
+Si al registrar o iniciar sesión con un nuevo usuario recibes el error:
+```
+infinite recursion detected in policy for relation "profiles"
+```
+
+**Solución inmediata:** Ejecuta el script:
+```bash
+docs/sql/fix-rls-ESPECIFICO-eliminar-politica-recursiva.sql
+```
+
+Este error ocurre cuando las políticas RLS de una tabla consultan la misma tabla, creando un bucle infinito.
+
+---
+
 ## Estructura de Archivos
 
 - `supabase-schema.sql` - Esquema inicial básico
 - `supabase-complete-schema.sql` - Esquema completo con todas las tablas
 - `supabase-initial-data.sql` - Datos iniciales (oposiciones, pruebas físicas)
 - `migration-*.sql` - Migraciones incrementales
+- `fix-*.sql` - Scripts de corrección de bugs
 
 ## Migraciones Disponibles
 
@@ -28,6 +45,28 @@ Añade:
 - Función de validación para asignación de entrenador
 - Trigger para validar que solo CLIENTs tengan entrenador
 - Políticas RLS actualizadas para acceso a datos de entrenador/cliente
+
+### 3. fix-rls-infinite-recursion-2026-02-06.sql ⚠️
+**Estado**: 🔥 **CRÍTICO - Aplicar si hay error de recursión infinita**
+
+Corrige:
+- Políticas RLS en `profiles` que causaban recursión infinita
+- Políticas RLS en `trainer_groups` simplificadas
+- Políticas RLS en `trainings` optimizadas
+- Elimina verificaciones de `role` que causaban consultas circulares
+
+**Síntomas del problema:**
+- Error al registrar nuevos usuarios
+- Error al hacer login: "infinite recursion detected"
+- Error al consultar perfil de usuario
+
+**Causa raíz:**
+Las políticas de `trainer_groups` verificaban `profiles.role`, lo que creaba una consulta circular cuando se intentaba leer un perfil.
+
+**Solución:**
+Eliminar verificaciones de `role` en las políticas RLS. La validación de roles ahora se hace en la capa de aplicación.
+
+---
 
 ## Cómo Ejecutar una Migración
 

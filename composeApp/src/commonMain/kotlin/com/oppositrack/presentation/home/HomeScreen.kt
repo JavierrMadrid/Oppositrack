@@ -192,10 +192,11 @@ private fun HomeScreenClient(
             // Hero Section: Today's Training
             TrainingHeroCard(
                 training = state.entrenamientoHoy,
-                onEditClick = { trainingId ->
-                    // Navigate to training detail in edit mode
-                    onNavigateToTrainingDetail?.invoke(trainingId, true)
+                onClick = { trainingId ->
+                    // Navigate to training detail
+                    onNavigateToTrainingDetail?.invoke(trainingId, false)
                 },
+                onEditClick = null, // No mostrar botón de editar en Home
                 onCompleteClick = { trainingId ->
                     // Complete the training
                     viewModel.onEvent(HomeEvent.CompleteTraining(trainingId))
@@ -263,7 +264,7 @@ private fun QuickActionButton(
         onClick = onClick,
         modifier = modifier.height(80.dp),
         shape = ButtonShape,
-        border = ButtonDefaults.outlinedButtonBorder.copy(
+        border = ButtonDefaults.outlinedButtonBorder(enabled = true).copy(
             width = 1.5.dp
         )
     ) {

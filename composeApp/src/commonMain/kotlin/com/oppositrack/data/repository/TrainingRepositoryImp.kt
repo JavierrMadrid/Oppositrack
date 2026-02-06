@@ -189,7 +189,7 @@ class TrainingRepositoryImp : TrainingRepository {
         exercises: List<TrainingExercise>?
     ): Result<Training> {
         return try {
-            val updates = mutableMapOf<String, Any?>()
+            val updates = mutableMapOf<String, String>()
             title?.let { updates["title"] = it }
             description?.let { updates["description"] = it }
             scheduledDate?.let { updates["scheduled_date"] = it.toString() }
@@ -687,6 +687,6 @@ class TrainingRepositoryImp : TrainingRepository {
     @Serializable
     private data class ProfileData(
         @SerialName("id") val id: String,
-        @SerialName("full_name") val fullName: String? = null
+        @SerialName("name") val fullName: String? = null
     )
 }

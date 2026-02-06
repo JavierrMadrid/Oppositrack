@@ -68,11 +68,11 @@ class UserRepositoryImp : UserRepository {
                 .select {
                     filter {
                         or {
-                            ilike("full_name", "%$query%")
+                            ilike("name", "%$query%")
                             ilike("email", "%$query%")
                         }
                     }
-                    order(column = "full_name", order = Order.ASCENDING)
+                    order(column = "name", order = Order.ASCENDING)
                     limit(limit.toLong())
                 }
                 .decodeList<ProfileData>()
@@ -95,13 +95,13 @@ class UserRepositoryImp : UserRepository {
         profileImageUrl: String?
     ): Result<User> {
         return try {
-            val updates = mutableMapOf<String, Any?>()
-            name?.let { updates["full_name"] = it }
-            phoneNumber?.let { updates["phone_number"] = it }
-            profileImageUrl?.let { updates["profile_image_url"] = it }
-
-            // Always update updated_at
-            updates["updated_at"] = Clock.System.now().toString()
+            val updates = buildMap<String, String> {
+                name?.let { put("name", it) }
+                phoneNumber?.let { put("phone_number", it) }
+                profileImageUrl?.let { put("profile_image_url", it) }
+                // Always update updated_at
+                put("updated_at", Clock.System.now().toString())
+            }
 
             val updatedProfile = postgrest
                 .from("profiles")
@@ -139,11 +139,11 @@ class UserRepositoryImp : UserRepository {
                 }
             }
 
-            val updates = mapOf(
-                "subscription_type" to subscriptionType.name,
-                "subscription_expires_at" to expiresAt,
-                "updated_at" to Clock.System.now().toString()
-            )
+            val updates = buildMap<String, String?> {
+                put("subscription_type", subscriptionType.name)
+                put("subscription_expires_at", expiresAt)
+                put("updated_at", Clock.System.now().toString())
+            }
 
             val updatedProfile = postgrest
                 .from("profiles")
@@ -171,10 +171,10 @@ class UserRepositoryImp : UserRepository {
         oppositionId: String?
     ): Result<User> {
         return try {
-            val updates = mapOf(
-                "opposition_id" to oppositionId,
-                "updated_at" to Clock.System.now().toString()
-            )
+            val updates = buildMap<String, String?> {
+                put("opposition_id", oppositionId)
+                put("updated_at", Clock.System.now().toString())
+            }
 
             val updatedProfile = postgrest
                 .from("profiles")
@@ -193,7 +193,7 @@ class UserRepositoryImp : UserRepository {
 
             Result.success(user)
         } catch (e: Exception) {
-            Result.error(e, "Error al actualizar oposición")
+            Result.error(e, "Error al actualizar oposición: ${e.message}")
         }
     }
 
@@ -225,10 +225,10 @@ class UserRepositoryImp : UserRepository {
             val updatedProfile = postgrest
                 .from("profiles")
                 .update(
-                    mapOf(
-                        "profile_image_url" to publicUrl,
-                        "updated_at" to Clock.System.now().toString()
-                    )
+                    buildMap {
+                        put("profile_image_url", publicUrl)
+                        put("updated_at", Clock.System.now().toString())
+                    }
                 ) {
                     filter {
                         eq("id", userId)
@@ -273,7 +273,7 @@ class UserRepositoryImp : UserRepository {
     private data class ProfileData(
         @SerialName("id") val id: String,
         @SerialName("email") val email: String,
-        @SerialName("full_name") val fullName: String? = null,
+        @SerialName("name") val fullName: String? = null,
         @SerialName("role") val role: String,
         @SerialName("subscription_type") val subscriptionType: String,
         @SerialName("opposition_id") val oppositionId: String? = null,

@@ -23,17 +23,22 @@ import kotlin.time.Instant
  * Large prominent card showing the training scheduled for today
  *
  * @param training The training scheduled for today (null if rest day)
- * @param onEditClick Callback when "Editar" button is clicked
+ * @param onClick Callback when card is clicked (to view details)
+ * @param onEditClick Callback when "Editar" button is clicked (null to hide button)
  * @param onCompleteClick Callback when "Finalizar" button is clicked
  */
 @Composable
 fun TrainingHeroCard(
     training: Training?,
-    onEditClick: (String) -> Unit,
+    onClick: ((String) -> Unit)? = null,
+    onEditClick: ((String) -> Unit)? = null,
     onCompleteClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     ModernCard(
+        onClick = if (training != null && onClick != null) {
+            { onClick(training.id) }
+        } else null,
         modifier = modifier.fillMaxWidth(),
         elevation = 4.dp,
         containerColor = MaterialTheme.colorScheme.primaryContainer
@@ -120,33 +125,35 @@ fun TrainingHeroCard(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Edit button
-                    OutlinedButton(
-                        onClick = { onEditClick(training.id) },
-                        modifier = Modifier.weight(1f),
-                        shape = ButtonShape,
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.primary
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Edit,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Editar",
-                            modifier = Modifier.padding(vertical = 8.dp),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                    // Edit button (solo si se proporciona el callback)
+                    if (onEditClick != null) {
+                        OutlinedButton(
+                            onClick = { onEditClick(training.id) },
+                            modifier = Modifier.weight(1f),
+                            shape = ButtonShape,
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.primary
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Editar",
+                                modifier = Modifier.padding(vertical = 8.dp),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
 
                     // Complete button
                     Button(
                         onClick = { onCompleteClick(training.id) },
-                        modifier = Modifier.weight(1f),
+                        modifier = if (onEditClick != null) Modifier.weight(1f) else Modifier.fillMaxWidth(),
                         shape = ButtonShape,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,

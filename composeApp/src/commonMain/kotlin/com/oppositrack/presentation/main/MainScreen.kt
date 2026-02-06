@@ -33,6 +33,7 @@ import org.koin.compose.koinInject
  * @param onNavigateToSelectOpposition Callback to navigate to opposition selection
  * @param onNavigateToCreateTraining Callback to navigate to create training
  * @param onNavigateToTrainingDetail Callback to navigate to training detail
+ * @param onNavigateToTrainerInfo Callback to navigate to trainer info
  * @param onLogout Callback when user logs out
  */
 @Composable
@@ -41,6 +42,7 @@ fun MainScreen(
     onNavigateToSelectOpposition: (() -> Unit)? = null,
     onNavigateToCreateTraining: (() -> Unit)? = null,
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
+    onNavigateToTrainerInfo: (() -> Unit)? = null,
     onLogout: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -127,10 +129,7 @@ fun MainScreen(
                             ProfileScreen(
                                 onSelectOpposition = onNavigateToSelectOpposition,
                                 onLogout = onLogout,
-                                onViewTrainer = {
-                                    // TODO: Implement trainer detail screen
-                                    // For now, do nothing
-                                }
+                                onViewTrainer = onNavigateToTrainerInfo
                             )
                         }
                     }

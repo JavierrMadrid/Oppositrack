@@ -34,6 +34,11 @@ sealed interface Screen {
     ) : Screen
 
     @Serializable
+    data class EditTraining(
+        val trainingId: String
+    ) : Screen
+
+    @Serializable
     data object CreateTraining : Screen  // Legacy - redirects to SelectTrainingType
 
     @Serializable
@@ -53,6 +58,9 @@ sealed interface Screen {
 
     @Serializable
     data object Groups : Screen
+
+    @Serializable
+    data object TrainerInfo : Screen
 
     // Main navigation tabs (with BottomBar)
     @Serializable

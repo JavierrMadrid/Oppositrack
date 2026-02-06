@@ -27,6 +27,7 @@ import com.oppositrack.presentation.theme.StatusCompleted
 import com.oppositrack.presentation.theme.StatusInProgress
 import com.oppositrack.presentation.theme.StatusScheduled
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 import org.koin.compose.viewmodel.koinViewModel
@@ -420,7 +421,7 @@ private fun BottomActionBar(
 private fun formatDateTime(instant: Instant): String {
     val localDateTime = instant.toLocalDateTime(TimeZone.currentSystemDefault())
     val day = localDateTime.day.toString().padStart(2, '0')
-    val month = localDateTime.monthNumber.toString().padStart(2, '0')
+    val month = localDateTime.month.number.toString().padStart(2, '0')
     val year = localDateTime.year
     val hour = localDateTime.hour.toString().padStart(2, '0')
     val minute = localDateTime.minute.toString().padStart(2, '0')

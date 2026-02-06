@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +52,11 @@ fun ProfileScreen(
     onViewTrainer: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    // Recargar datos cuando se muestra la pantalla
+    LaunchedEffect(Unit) {
+        viewModel.onEvent(ProfileEvent.Refresh)
+    }
 
     Scaffold { paddingValues ->
         Box(

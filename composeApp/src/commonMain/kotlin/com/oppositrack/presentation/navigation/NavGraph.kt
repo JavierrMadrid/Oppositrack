@@ -26,6 +26,8 @@ import com.oppositrack.presentation.training.create_free.CreateFreeTrainingViewM
 import com.oppositrack.presentation.training.create_test.CreateTestSimulationScreen
 import com.oppositrack.presentation.training.create_test.CreateTestSimulationViewModel
 import com.oppositrack.presentation.training.detail.TrainingDetailScreen
+import com.oppositrack.presentation.training.edit.EditTrainingScreen
+import com.oppositrack.presentation.trainer.TrainerInfoScreen
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -97,6 +99,9 @@ fun NavGraph(
                 },
                 onNavigateToTrainingDetail = { trainingId, isEditMode ->
                     navController.navigate(Screen.TrainingDetail(trainingId, isEditMode))
+                },
+                onNavigateToTrainerInfo = {
+                    navController.navigate(Screen.TrainerInfo)
                 },
                 onLogout = {
                     navController.navigate(Screen.Login) {
@@ -171,7 +176,18 @@ fun NavGraph(
                     navController.popBackStack()
                 },
                 onNavigateToEdit = {
-                    // TODO: Navigate to edit screen (future feature)
+                    navController.navigate(Screen.EditTraining(args.trainingId))
+                }
+            )
+        }
+
+        // Edit Training Screen
+        composable<Screen.EditTraining> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.EditTraining>()
+            EditTrainingScreen(
+                trainingId = args.trainingId,
+                onNavigateBack = {
+                    navController.popBackStack()
                 }
             )
         }
@@ -258,6 +274,15 @@ fun NavGraph(
         // Groups Screen
         composable<Screen.Groups> {
             // TODO: Implement GroupsScreen
+        }
+
+        // Trainer Info Screen
+        composable<Screen.TrainerInfo> {
+            TrainerInfoScreen(
+                onNavigateBack = {
+                    navController.popBackStack()
+                }
+            )
         }
     }
 }

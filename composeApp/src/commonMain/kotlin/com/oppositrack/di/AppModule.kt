@@ -49,6 +49,8 @@ import com.oppositrack.presentation.training.select.SelectTrainingTypeViewModel
 import com.oppositrack.presentation.training.create_free.CreateFreeTrainingViewModel
 import com.oppositrack.presentation.training.create_test.CreateTestSimulationViewModel
 import com.oppositrack.presentation.training.detail.TrainingDetailViewModel
+import com.oppositrack.presentation.training.edit.EditTrainingViewModel
+import com.oppositrack.presentation.trainer.TrainerInfoViewModel
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.bind
@@ -122,6 +124,7 @@ val presentationModule = module {
     viewModelOf(::SelectTrainingTypeViewModel)
     viewModelOf(::CreateFreeTrainingViewModel)
     viewModelOf(::CreateTestSimulationViewModel)
+    viewModelOf(::TrainerInfoViewModel)
 
     // TrainingDetailViewModel with parameters
     factory { (trainingId: String, isEditMode: Boolean) ->
@@ -130,6 +133,15 @@ val presentationModule = module {
             completeTrainingUseCase = get(),
             trainingId = trainingId,
             isEditMode = isEditMode
+        )
+    }
+
+    // EditTrainingViewModel with parameters
+    factory { (trainingId: String) ->
+        EditTrainingViewModel(
+            getTrainingDetailUseCase = get(),
+            updateTrainingUseCase = get(),
+            trainingId = trainingId
         )
     }
 }

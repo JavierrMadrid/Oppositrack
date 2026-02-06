@@ -60,7 +60,7 @@ class ProfileViewModel(
 
     /**
      * Observa cambios en el usuario de forma reactiva
-     * Se actualiza automáticamente cuando cambia la oposición
+     * Se actualiza automáticamente cuando cambia la oposición o el entrenador
      */
     private fun observeUserChanges() {
         launch {
@@ -79,6 +79,13 @@ class ProfileViewModel(
                                         loadOpposition(updatedUser.oppositionId)
                                     } else {
                                         updateState { copy(oppositionName = null) }
+                                    }
+
+                                    // Cargar info del entrenador si cambió
+                                    if (updatedUser.role == UserRole.CLIENT && updatedUser.trainerId != null) {
+                                        loadTrainerInfo(updatedUser.trainerId)
+                                    } else {
+                                        updateState { copy(trainer = null) }
                                     }
                                 },
                                 onError = { _, _ ->
