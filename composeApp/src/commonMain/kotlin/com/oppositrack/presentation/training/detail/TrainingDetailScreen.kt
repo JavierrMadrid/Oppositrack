@@ -128,6 +128,8 @@ fun TrainingDetailScreen(
                 state.training != null -> {
                     TrainingDetailContent(
                         training = state.training!!,
+                        physicalTest = state.physicalTest,
+                        testResult = state.testResult,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -161,6 +163,8 @@ fun TrainingDetailScreen(
 @Composable
 private fun TrainingDetailContent(
     training: Training,
+    physicalTest: com.oppositrack.domain.model.PhysicalTest?,
+    testResult: com.oppositrack.domain.model.TestResult?,
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
@@ -315,6 +319,94 @@ private fun TrainingDetailContent(
             }
         }
 
+        // Test Result Card (if available)
+        if (testResult != null && physicalTest != null) {
+            ModernCard {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Text(
+                        text = "Resultado de la Prueba",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    HorizontalDivider()
+
+                    // Test name
+                    Text(
+                        text = physicalTest.name,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium
+                    )
+
+                    // Result value
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Resultado:",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = formatTestResultValue(testResult.value, physicalTest.measurementUnit),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    // Passed status
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (testResult.passed) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.errorContainer
+                            }
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (testResult.passed) "✓ Aprobado" else "✗ No Aprobado",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (testResult.passed) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onErrorContainer
+                                }
+                            )
+                        }
+                    }
+
+                    // Notes (if any)
+                    if (!testResult.notes.isNullOrBlank()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "Notas:",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = testResult.notes,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // Bottom spacer for action buttons
         Spacer(modifier = Modifier.height(80.dp))
     }
@@ -446,4 +538,27 @@ private fun formatDateTime(instant: Instant): String {
     val hour = localDateTime.hour.toString().padStart(2, '0')
     val minute = localDateTime.minute.toString().padStart(2, '0')
     return "$day/$month/$year $hour:$minute"
+}
+
+/**
+ * Format test result value based on measurement unit
+ */
+private fun formatTestResultValue(value: Double, unit: com.oppositrack.domain.model.TestUnit): String {
+    return when (unit) {
+        com.oppositrack.domain.model.TestUnit.TIME -> {
+            val totalSeconds = value.toInt()
+            val hours = totalSeconds / 3600
+            val minutes = (totalSeconds % 3600) / 60
+            val seconds = totalSeconds % 60
+            buildString {
+                if (hours > 0) append("${hours}h ")
+                if (minutes > 0 || hours > 0) append("${minutes}m ")
+                append("${seconds}s")
+            }.trim()
+        }
+        com.oppositrack.domain.model.TestUnit.REPETITIONS -> "${value.toInt()} repeticiones"
+        com.oppositrack.domain.model.TestUnit.DISTANCE -> String.format("%.2f m", value)
+        com.oppositrack.domain.model.TestUnit.POINTS -> String.format("%.1f puntos", value)
+        com.oppositrack.domain.model.TestUnit.CENTIMETERS -> String.format("%.0f cm", value)
+    }
 }

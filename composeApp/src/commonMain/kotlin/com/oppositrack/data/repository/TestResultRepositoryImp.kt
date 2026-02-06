@@ -29,23 +29,10 @@ class TestResultRepositoryImp : TestResultRepository {
         physicalTestId: String,
         trainingId: String?,
         value: Double,
+        passed: Boolean,
         notes: String?
     ): Result<TestResult> {
         return try {
-            // Get physical test to check passing criteria
-            val physicalTestData = postgrest
-                .from("physical_tests")
-                .select {
-                    filter {
-                        eq("id", physicalTestId)
-                    }
-                }
-                .decodeSingle<PhysicalTestData>()
-
-            // TODO: Implement proper passing criteria check based on gender and test type
-            // For now, simplified logic
-            val passed = checkIfPassed(value, physicalTestData)
-
             val newResult = TestResultInsert(
                 clientId = clientId,
                 physicalTestId = physicalTestId,
@@ -129,6 +116,23 @@ class TestResultRepositoryImp : TestResultRepository {
             Result.success(resultData.toDomain())
         } catch (e: Exception) {
             Result.error(e, "Error al cargar resultado")
+        }
+    }
+
+    override suspend fun getTestResultByTrainingId(trainingId: String): Result<TestResult> {
+        return try {
+            val resultData = postgrest
+                .from("test_results")
+                .select {
+                    filter {
+                        eq("training_id", trainingId)
+                    }
+                }
+                .decodeSingle<TestResultData>()
+
+            Result.success(resultData.toDomain())
+        } catch (e: Exception) {
+            Result.error(e, "Error al cargar resultado del entrenamiento")
         }
     }
 

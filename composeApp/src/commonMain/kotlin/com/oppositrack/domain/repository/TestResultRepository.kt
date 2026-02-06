@@ -18,6 +18,7 @@ interface TestResultRepository {
         physicalTestId: String,
         trainingId: String?,
         value: Double,
+        passed: Boolean,
         notes: String?
     ): Result<TestResult>
 
@@ -38,6 +39,11 @@ interface TestResultRepository {
      * Get test result by ID
      */
     suspend fun getTestResultById(resultId: String): Result<TestResult>
+
+    /**
+     * Get test result by training ID
+     */
+    suspend fun getTestResultByTrainingId(trainingId: String): Result<TestResult>
 
     /**
      * Get client progress for a specific opposition

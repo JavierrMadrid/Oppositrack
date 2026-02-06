@@ -5,9 +5,11 @@ import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.PassingCriteria
 import com.oppositrack.domain.model.PhysicalTest
+import com.oppositrack.domain.model.TestResult
 import com.oppositrack.domain.model.TestResultInput
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.repository.OppositionRepository
+import com.oppositrack.domain.repository.TestResultRepository
 import com.oppositrack.domain.usecase.training.CompleteTrainingUseCase
 import com.oppositrack.domain.usecase.training.GetTrainingDetailUseCase
 
@@ -23,6 +25,7 @@ class TrainingDetailViewModel(
     private val getTrainingDetailUseCase: GetTrainingDetailUseCase,
     private val completeTrainingUseCase: CompleteTrainingUseCase,
     private val oppositionRepository: OppositionRepository,
+    private val testResultRepository: TestResultRepository,
     private val trainingId: String,
     private val isEditMode: Boolean
 ) : BaseViewModel<TrainingDetailState, TrainingDetailEvent>() {
@@ -72,6 +75,11 @@ class TrainingDetailViewModel(
                     if (training.isTestSimulation && training.physicalTestId != null) {
                         loadPhysicalTestDetails(training.physicalTestId)
                     }
+
+                    // Load test result if training is completed and has a result
+                    if (training.isTestSimulation && training.isCompleted) {
+                        loadTestResult(training.id)
+                    }
                 },
                 onError = { _, message ->
                     updateState {
@@ -95,6 +103,21 @@ class TrainingDetailViewModel(
                 onError = { _, _ ->
                     // Non-critical error, just log it
                     println("Warning: Could not load physical test details")
+                }
+            )
+        }
+    }
+
+    private fun loadTestResult(trainingId: String) {
+        launch {
+            val result = testResultRepository.getTestResultByTrainingId(trainingId)
+            result.handleResult(
+                onSuccess = { testResult ->
+                    updateState { copy(testResult = testResult) }
+                },
+                onError = { _, _ ->
+                    // Non-critical error, test result might not exist yet
+                    println("Info: No test result found for this training")
                 }
             )
         }
@@ -163,6 +186,7 @@ class TrainingDetailViewModel(
 data class TrainingDetailState(
     val training: Training? = null,
     val physicalTest: PhysicalTest? = null,
+    val testResult: TestResult? = null,
     val isEditMode: Boolean = false,
     val isLoading: Boolean = true,
     val error: String? = null,
