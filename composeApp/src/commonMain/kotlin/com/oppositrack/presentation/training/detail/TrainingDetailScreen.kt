@@ -136,21 +136,22 @@ fun TrainingDetailScreen(
     }
 
     // Show result input dialog for TEST_SIMULATION
-    if (state.showResultDialog && state.training != null && state.physicalTest != null) {
-        val physicalTest = state.physicalTest
-        ResultInputDialog(
-            testName = physicalTest.name,
-            testUnit = physicalTest.measurementUnit,
-            passingCriteria = physicalTest.passingCriteriaMale, // TODO: Use correct gender
-            onDismiss = {
-                viewModel.onEvent(TrainingDetailEvent.DismissResultDialog)
-            },
-            onConfirm = { result, notes ->
-                viewModel.onEvent(
-                    TrainingDetailEvent.CompleteWithResult(result, notes)
-                )
-            }
-        )
+    state.physicalTest?.let { physicalTest ->
+        if (state.showResultDialog && state.training != null) {
+            ResultInputDialog(
+                testName = physicalTest.name,
+                testUnit = physicalTest.measurementUnit,
+                passingCriteria = physicalTest.passingCriteriaMale, // TODO: Use correct gender
+                onDismiss = {
+                    viewModel.onEvent(TrainingDetailEvent.DismissResultDialog)
+                },
+                onConfirm = { result, notes ->
+                    viewModel.onEvent(
+                        TrainingDetailEvent.CompleteWithResult(result, notes)
+                    )
+                }
+            )
+        }
     }
 }
 
