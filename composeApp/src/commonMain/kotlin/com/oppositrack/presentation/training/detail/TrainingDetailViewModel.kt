@@ -62,6 +62,17 @@ class TrainingDetailViewModel(
     private fun loadTrainingDetail() {
         updateState { copy(isLoading = true, error = null) }
         launch {
+            // Load user gender first
+            val userResult = getCurrentUserUseCase()
+            userResult.handleResult(
+                onSuccess = { user ->
+                    updateState { copy(userGender = user?.gender) }
+                },
+                onError = { _, _ ->
+                    // Continue without gender
+                }
+            )
+
             val params = GetTrainingDetailUseCase.Params(trainingId = trainingId)
             val result = getTrainingDetailUseCase(params)
 
@@ -211,6 +222,7 @@ data class TrainingDetailState(
     val training: Training? = null,
     val physicalTest: PhysicalTest? = null,
     val testResult: TestResult? = null,
+    val userGender: Gender? = null,
     val isEditMode: Boolean = false,
     val isLoading: Boolean = true,
     val error: String? = null,

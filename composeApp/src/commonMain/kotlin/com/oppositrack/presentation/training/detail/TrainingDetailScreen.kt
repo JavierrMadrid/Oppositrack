@@ -130,6 +130,7 @@ fun TrainingDetailScreen(
                         training = state.training!!,
                         physicalTest = state.physicalTest,
                         testResult = state.testResult,
+                        userGender = state.userGender,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -165,6 +166,7 @@ private fun TrainingDetailContent(
     training: Training,
     physicalTest: com.oppositrack.domain.model.PhysicalTest?,
     testResult: com.oppositrack.domain.model.TestResult?,
+    userGender: com.oppositrack.domain.model.Gender?,
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
@@ -255,12 +257,26 @@ private fun TrainingDetailContent(
                     }
                 )
 
-                // Exercises count
-                DetailRow(
-                    icon = Icons.Default.FitnessCenter,
-                    label = "Ejercicios",
-                    value = "${training.exercises.size} ejercicio${if (training.exercises.size != 1) "s" else ""}"
-                )
+                // Exercises count or Passing criteria for TEST_SIMULATION
+                if (training.trainingType == TrainingType.TEST_SIMULATION && physicalTest != null) {
+                    val criteria = when (userGender) {
+                        com.oppositrack.domain.model.Gender.MALE -> physicalTest.passingCriteriaMale
+                        com.oppositrack.domain.model.Gender.FEMALE -> physicalTest.passingCriteriaFemale
+                        null -> physicalTest.passingCriteriaMale // Default to male if gender not set
+                    }
+
+                    DetailRow(
+                        icon = Icons.Default.FitnessCenter,
+                        label = "Requisito Mínimo",
+                        value = criteria?.let { formatPassingCriteria(it, physicalTest.measurementUnit) } ?: "No especificado"
+                    )
+                } else {
+                    DetailRow(
+                        icon = Icons.Default.FitnessCenter,
+                        label = "Ejercicios",
+                        value = "${training.exercises.size} ejercicio${if (training.exercises.size != 1) "s" else ""}"
+                    )
+                }
             }
         }
 
@@ -560,5 +576,42 @@ private fun formatTestResultValue(value: Double, unit: com.oppositrack.domain.mo
         com.oppositrack.domain.model.TestUnit.DISTANCE -> String.format("%.2f m", value)
         com.oppositrack.domain.model.TestUnit.POINTS -> String.format("%.1f puntos", value)
         com.oppositrack.domain.model.TestUnit.CENTIMETERS -> String.format("%.0f cm", value)
+    }
+}
+
+/**
+ * Format passing criteria based on measurement unit
+ */
+private fun formatPassingCriteria(criteria: com.oppositrack.domain.model.PassingCriteria, unit: com.oppositrack.domain.model.TestUnit): String {
+    return when {
+        // If target value exists, use it (e.g., "10 puntos")
+        criteria.targetValue != null -> formatTestResultValue(criteria.targetValue, unit)
+
+        // If minValue exists and maxValue exists (range)
+        criteria.minValue != null && criteria.maxValue != null -> {
+            val minFormatted = formatTestResultValue(criteria.minValue, unit)
+            val maxFormatted = formatTestResultValue(criteria.maxValue, unit)
+            "Entre $minFormatted y $maxFormatted"
+        }
+
+        // If only minValue exists (minimum required)
+        criteria.minValue != null -> {
+            val formatted = formatTestResultValue(criteria.minValue, unit)
+            when (unit) {
+                com.oppositrack.domain.model.TestUnit.TIME -> "Máximo $formatted"
+                else -> "Mínimo $formatted"
+            }
+        }
+
+        // If only maxValue exists (maximum allowed)
+        criteria.maxValue != null -> {
+            val formatted = formatTestResultValue(criteria.maxValue, unit)
+            when (unit) {
+                com.oppositrack.domain.model.TestUnit.TIME -> "Mínimo $formatted"
+                else -> "Máximo $formatted"
+            }
+        }
+
+        else -> "No especificado"
     }
 }

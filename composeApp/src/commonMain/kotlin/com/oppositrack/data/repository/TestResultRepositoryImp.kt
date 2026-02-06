@@ -33,6 +33,14 @@ class TestResultRepositoryImp : TestResultRepository {
         notes: String?
     ): Result<TestResult> {
         return try {
+            println("=== TestResultRepository.recordTestResult START ===")
+            println("clientId: $clientId")
+            println("physicalTestId: $physicalTestId")
+            println("trainingId: $trainingId")
+            println("value: $value")
+            println("passed: $passed")
+            println("notes: $notes")
+
             val newResult = TestResultInsert(
                 clientId = clientId,
                 physicalTestId = physicalTestId,
@@ -43,6 +51,8 @@ class TestResultRepositoryImp : TestResultRepository {
                 notes = notes
             )
 
+            println("Attempting to insert into test_results table...")
+
             val resultData = postgrest
                 .from("test_results")
                 .insert(newResult) {
@@ -50,9 +60,18 @@ class TestResultRepositoryImp : TestResultRepository {
                 }
                 .decodeSingle<TestResultData>()
 
+            println("SUCCESS: Inserted test result with ID: ${resultData.id}")
+            println("=== TestResultRepository.recordTestResult END ===")
+
             Result.success(resultData.toDomain())
         } catch (e: Exception) {
-            Result.error(e, "Error al registrar resultado")
+            println("ERROR in TestResultRepository.recordTestResult")
+            println("Exception type: ${e::class.simpleName}")
+            println("Exception message: ${e.message}")
+            println("Exception: $e")
+            e.printStackTrace()
+            println("=== TestResultRepository.recordTestResult END (ERROR) ===")
+            Result.error(e, "Error al registrar resultado: ${e.message}")
         }
     }
 
