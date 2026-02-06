@@ -263,6 +263,172 @@ UserRepositoryImp.updateOpposition()
 
 ---
 
+## 🚀 Mejoras Futuras
+
+### Optimización de Rendimiento (Registrada: 2026-02-06)
+
+#### Situación Actual (Implementación Híbrida)
+
+Actualmente usamos una **estrategia híbrida** que combina:
+1. ✅ **Flows reactivos** para datos que cambian frecuentemente (entrenamientos, usuario)
+2. ✅ **LaunchedEffect + consultas frescas** para datos que se cargan al entrar a pantalla
+
+**GetCurrentUserUseCase actual:**
+```kotlin
+class GetCurrentUserUseCase(
+    private val authRepository: AuthRepository,
+    private val userRepository: UserRepository
+) {
+    override suspend fun execute(): Result<User?> {
+        val userId = authRepository.getCurrentUserId() ?: return Result.success(null)
+        return userRepository.getUserById(userId)  // ✅ Consulta fresca
+    }
+}
+```
+
+**Patrón en pantallas:**
+```kotlin
+@Composable
+fun SelectOppositionScreen(viewModel: SelectOppositionViewModel = koinInject()) {
+    LaunchedEffect(Unit) {
+        viewModel.onEvent(SelectOppositionEvent.Refresh)  // ✅ Recarga al entrar
+    }
+    // ...
+}
+```
+
+#### ⚡ Optimización Propuesta: Migración Completa a Flows Reactivos
+
+**Ventajas:**
+- 🚀 **0 consultas repetidas** - Solo se consulta cuando hay cambios reales en BD
+- 🔄 **Actualización automática** - Si el usuario cambia datos en otra pantalla, se actualiza automáticamente
+- 📱 **Mejor UX** - Datos siempre sincronizados sin latencia
+- ⚡ **Mejor rendimiento** - No se consulta la BD cada vez que entras a una pantalla
+
+**Desventajas:**
+- 🔧 Requiere más código de setup inicial
+- 🧠 Mayor complejidad conceptual
+- 📦 Mantener Flows activos consume memoria (mínima)
+
+#### 📋 Plan de Migración (Pendiente)
+
+##### Paso 1: Migrar ViewModels Críticos
+
+**ViewModels a migrar:**
+- `SelectTrainingTypeViewModel` → Observar usuario reactivamente
+- `SelectOppositionViewModel` → Observar usuario reactivamente
+- `CreateTestSimulationViewModel` → Observar usuario reactivamente
+- `ProfileViewModel` → Ya observa, verificar
+
+**Patrón a aplicar:**
+```kotlin
+class SelectTrainingTypeViewModel(
+    private val getCurrentUserUseCase: GetCurrentUserUseCase,
+    private val userRepository: UserRepository
+) : BaseViewModel<...>() {
+
+    init {
+        observeUserChanges()  // ✅ Observar en lugar de cargar
+    }
+
+    private fun observeUserChanges() {
+        launch {
+            val userResult = getCurrentUserUseCase()
+            userResult.handleResult(
+                onSuccess = { user ->
+                    if (user != null) {
+                        // ✅ Flow reactivo - se actualiza automáticamente
+                        userRepository.observeUserProfile(user.id).collectLatest { result ->
+                            result.handleResult(
+                                onSuccess = { freshUser ->
+                                    updateUserData(freshUser)
+                                },
+                                onError = { _, _ -> /* handle */ }
+                            )
+                        }
+                    }
+                }
+            )
+        }
+    }
+
+    private fun updateUserData(user: User) {
+        val hasOpposition = user.hasOppositionConfigured && user.oppositionId != null
+        updateState {
+            copy(
+                hasOppositionConfigured = hasOpposition,
+                oppositionName = if (hasOpposition) "Oposición configurada" else null,
+                isLoading = false
+            )
+        }
+    }
+}
+```
+
+##### Paso 2: Eliminar LaunchedEffect de Pantallas
+
+**ANTES:**
+```kotlin
+@Composable
+fun SelectTrainingTypeScreen(viewModel: SelectTrainingTypeViewModel = koinInject()) {
+    LaunchedEffect(Unit) {
+        viewModel.onEvent(SelectTrainingTypeEvent.Refresh)  // ❌ Eliminar
+    }
+    // ...
+}
+```
+
+**DESPUÉS:**
+```kotlin
+@Composable
+fun SelectTrainingTypeScreen(viewModel: SelectTrainingTypeViewModel = koinInject()) {
+    // ✅ Nada - el ViewModel se actualiza solo reactivamente
+    // ...
+}
+```
+
+##### Paso 3: Benchmarking y Validación
+
+- Medir tiempo de carga antes/después
+- Validar que no hay memory leaks
+- Verificar que todas las pantallas se actualizan correctamente
+
+#### 🎯 Criterio de Decisión
+
+**Migrar a Flows si:**
+- ✅ Los datos cambian frecuentemente entre pantallas
+- ✅ Múltiples ViewModels necesitan los mismos datos
+- ✅ La app crece y tiene muchas pantallas
+
+**Mantener LaunchedEffect si:**
+- ✅ Los datos solo se usan en una pantalla
+- ✅ La app es pequeña y simple
+- ✅ No hay problemas de rendimiento
+
+#### 📊 Estado Actual vs Futuro
+
+| Aspecto | Actual (Híbrido) | Futuro (Flows) |
+|---------|------------------|----------------|
+| **Consultas a BD** | 1 por pantalla al entrar | 1 inicial + actualizaciones automáticas |
+| **Actualización automática** | ❌ No (requiere LaunchedEffect) | ✅ Sí |
+| **Complejidad código** | ⭐⭐ Media | ⭐⭐⭐ Alta |
+| **Rendimiento** | ⭐⭐⭐ Bueno | ⭐⭐⭐⭐ Excelente |
+| **UX** | ⭐⭐⭐ Buena | ⭐⭐⭐⭐ Excelente |
+| **Mantenibilidad** | ⭐⭐⭐ Buena | ⭐⭐⭐⭐ Muy Buena |
+
+#### 📝 Notas de Implementación
+
+- **Prioridad:** Media (no urgente, pero mejoraría rendimiento)
+- **Esfuerzo estimado:** 4-6 horas
+- **Riesgo:** Bajo (la arquitectura ya soporta Flows)
+- **Beneficio:** Alto en apps que crecen
+
+**Registrado:** 2026-02-06  
+**Estado:** Pendiente  
+**Responsable:** Equipo de desarrollo
+
+---
+
 ## ✅ Resumen
 
 **Implementado:**
@@ -270,8 +436,14 @@ UserRepositoryImp.updateOpposition()
 - ✅ TrainingRepository reactivo
 - ✅ ViewModels observando cambios
 - ✅ UI actualizándose automáticamente
+- ✅ GetCurrentUserUseCase devuelve datos frescos (2026-02-06)
+- ✅ LaunchedEffect en pantallas para recarga (2026-02-06)
 
-**Resultado:** Los datos fluyen automáticamente desde la BD hasta la UI sin código manual de refresh.
+**Pendiente (Mejoras Futuras):**
+- 🔄 Migración completa a Flows reactivos en ViewModels de usuario
+- 🔄 Eliminar LaunchedEffect cuando se migre a Flows
 
-**Fecha:** 2026-02-05  
-**Versión:** 1.0
+**Resultado:** Los datos fluyen automáticamente desde la BD hasta la UI con mínima latencia.
+
+**Fecha:** 2026-02-05 (Inicial) / 2026-02-06 (Actualizado)  
+**Versión:** 1.1

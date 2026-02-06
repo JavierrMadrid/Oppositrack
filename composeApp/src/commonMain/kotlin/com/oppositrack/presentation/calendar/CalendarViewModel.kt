@@ -45,8 +45,19 @@ class CalendarViewModel(
     override fun onEvent(event: CalendarEvent) {
         when (event) {
             is CalendarEvent.SelectDate -> {
-                updateState { copy(selectedDate = event.date, showMonthPicker = false) }
-                // No necesitamos loadTrainings() aquí - el flow reactivo se encarga
+                // Refiltrar entrenamientos para la nueva fecha seleccionada
+                updateState {
+                    val trainingsForDate = allTrainings.filter { training ->
+                        val trainingDate = training.scheduledDate
+                            .toLocalDateTime(TimeZone.currentSystemDefault()).date
+                        trainingDate == event.date
+                    }
+                    copy(
+                        selectedDate = event.date,
+                        trainings = trainingsForDate,
+                        showMonthPicker = false
+                    )
+                }
             }
             CalendarEvent.OpenMonthPicker -> {
                 updateState { copy(showMonthPicker = true) }
@@ -80,15 +91,16 @@ class CalendarViewModel(
                         trainingRepository.observeTrainings(user.id).collectLatest { result ->
                             result.handleResult(
                                 onSuccess = { allTrainings ->
-                                    // Filtrar entrenamientos para la fecha seleccionada
-                                    val trainingsForDate = allTrainings.filter { training ->
-                                        val trainingDate = training.scheduledDate
-                                            .toLocalDateTime(TimeZone.currentSystemDefault()).date
-                                        trainingDate == state.value.selectedDate
-                                    }
-
+                                    // Guardar todos los entrenamientos y filtrar según la fecha actual
                                     updateState {
+                                        val currentSelectedDate = selectedDate
+                                        val trainingsForDate = allTrainings.filter { training ->
+                                            val trainingDate = training.scheduledDate
+                                                .toLocalDateTime(TimeZone.currentSystemDefault()).date
+                                            trainingDate == currentSelectedDate
+                                        }
                                         copy(
+                                            allTrainings = allTrainings,
                                             trainings = trainingsForDate,
                                             isLoading = false
                                         )
@@ -142,6 +154,7 @@ class CalendarViewModel(
 
                             updateState {
                                 copy(
+                                    allTrainings = allTrainings,
                                     trainings = trainingsForDate,
                                     isLoading = false
                                 )
@@ -175,7 +188,8 @@ class CalendarViewModel(
  */
 data class CalendarState(
     val selectedDate: LocalDate,
-    val trainings: List<Training> = emptyList(),
+    val allTrainings: List<Training> = emptyList(), // Todos los entrenamientos
+    val trainings: List<Training> = emptyList(), // Entrenamientos filtrados por fecha
     val showMonthPicker: Boolean = false,
     val isLoading: Boolean = true,
     val error: String? = null

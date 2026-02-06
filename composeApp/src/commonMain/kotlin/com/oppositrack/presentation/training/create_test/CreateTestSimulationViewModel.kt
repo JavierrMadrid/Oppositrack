@@ -55,7 +55,7 @@ class CreateTestSimulationViewModel(
         updateState { copy(isLoading = true, error = null) }
 
         launch {
-            // Load current user
+            // Load current user (ahora devuelve datos frescos desde UserRepository)
             val userResult = getCurrentUserUseCase()
             userResult.handleResult(
                 onSuccess = { user ->
@@ -69,7 +69,7 @@ class CreateTestSimulationViewModel(
                         return@handleResult
                     }
 
-                    if (!user.hasOppositionConfigured) {
+                    if (!user.hasOppositionConfigured || user.oppositionId == null) {
                         updateState {
                             copy(
                                 isLoading = false,
@@ -82,12 +82,12 @@ class CreateTestSimulationViewModel(
                     updateState {
                         copy(
                             clientId = user.id,
-                            oppositionId = user.oppositionId!!
+                            oppositionId = user.oppositionId
                         )
                     }
 
                     // Load physical tests for this opposition
-                    loadPhysicalTests(user.oppositionId!!)
+                    loadPhysicalTests(user.oppositionId)
                 },
                 onError = { _, message ->
                     updateState {

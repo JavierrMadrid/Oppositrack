@@ -8,6 +8,7 @@ import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -15,7 +16,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
 import org.koin.compose.koinInject
@@ -37,6 +37,11 @@ fun SelectTrainingTypeScreen(
     onNavigateToSelectOpposition: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    // Recargar datos cuando se muestra la pantalla
+    LaunchedEffect(Unit) {
+        viewModel.onEvent(SelectTrainingTypeEvent.Refresh)
+    }
 
     Scaffold(
         topBar = {

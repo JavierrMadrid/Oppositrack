@@ -107,6 +107,22 @@ class FakeUserRepository : UserRepository {
         return Result.success(updated)
     }
 
+    override suspend fun updateOpposition(
+        userId: String,
+        oppositionId: String?
+    ): Result<User> {
+        val existing = users[userId]
+            ?: return Result.error(Exception("Not found"), "Usuario no encontrado")
+
+        val updated = existing.copy(
+            oppositionId = oppositionId,
+            updatedAt = Clock.System.now()
+        )
+
+        users[userId] = updated
+        return Result.success(updated)
+    }
+
     // =========================================================================
     // STORAGE OPERATIONS
     // =========================================================================

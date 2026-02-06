@@ -35,6 +35,11 @@ fun SelectOppositionScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
+    // Recargar datos cuando se muestra la pantalla
+    LaunchedEffect(Unit) {
+        viewModel.onEvent(SelectOppositionEvent.Refresh)
+    }
+
     // Navigate back when selection is confirmed
     LaunchedEffect(state.selectionConfirmed) {
         if (state.selectionConfirmed) {

@@ -53,10 +53,12 @@ class SelectTrainingTypeViewModel(
                         userRepository.observeUserProfile(user.id).collectLatest { result ->
                             result.handleResult(
                                 onSuccess = { updatedUser ->
+                                    // Verificar si hasOppositionConfigured es verdadero
+                                    val hasOpposition = updatedUser.hasOppositionConfigured && updatedUser.oppositionId != null
                                     updateState {
                                         copy(
-                                            hasOppositionConfigured = updatedUser.hasOppositionConfigured,
-                                            oppositionName = updatedUser.oppositionId?.let { "Oposición configurada" }
+                                            hasOppositionConfigured = hasOpposition,
+                                            oppositionName = if (hasOpposition) "Oposición configurada" else null
                                         )
                                     }
                                 },
@@ -77,14 +79,17 @@ class SelectTrainingTypeViewModel(
     private fun loadUserInfo() {
         updateState { copy(isLoading = true, error = null) }
         launch {
+            // GetCurrentUserUseCase ahora devuelve datos frescos desde UserRepository
             val userResult = getCurrentUserUseCase()
             userResult.handleResult(
                 onSuccess = { user ->
                     if (user != null) {
+                        // Verificar si hasOppositionConfigured es verdadero
+                        val hasOpposition = user.hasOppositionConfigured && user.oppositionId != null
                         updateState {
                             copy(
-                                hasOppositionConfigured = user.hasOppositionConfigured,
-                                oppositionName = user.oppositionId?.let { "Oposición configurada" },
+                                hasOppositionConfigured = hasOpposition,
+                                oppositionName = if (hasOpposition) "Oposición configurada" else null,
                                 isLoading = false
                             )
                         }

@@ -38,6 +38,11 @@ fun CreateTestSimulationScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
+    // Recargar datos cuando se muestra la pantalla
+    LaunchedEffect(Unit) {
+        viewModel.onEvent(CreateTestSimulationEvent.Refresh)
+    }
+
     // Navigate to calendar when training is created
     LaunchedEffect(state.createdTrainingId) {
         state.createdTrainingId?.let { trainingId ->

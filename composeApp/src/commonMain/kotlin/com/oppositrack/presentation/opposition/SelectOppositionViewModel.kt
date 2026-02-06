@@ -49,8 +49,8 @@ class SelectOppositionViewModel(
             // Get current user
             val userResult = getCurrentUserUseCase()
             userResult.handleResult(
-                onSuccess = { user ->
-                    if (user == null) {
+                onSuccess = { currentUser ->
+                    if (currentUser == null) {
                         updateState {
                             copy(
                                 isLoading = false,
@@ -60,14 +60,15 @@ class SelectOppositionViewModel(
                         return@handleResult
                     }
 
-                    updateState { copy(currentUserId = user.id) }
+                    updateState { copy(currentUserId = currentUser.id) }
 
                     // Get all oppositions
                     val oppositionsResult = getAllOppositionsUseCase(Unit)
                     oppositionsResult.handleResult(
                         onSuccess = { oppositions ->
+                            // currentUser ya contiene datos frescos desde UserRepository
                             // Find current opposition if user has one
-                            val currentOpposition = user.oppositionId?.let { oppositionId ->
+                            val currentOpposition = currentUser.oppositionId?.let { oppositionId ->
                                 oppositions.find { it.id == oppositionId }
                             }
 
@@ -81,8 +82,8 @@ class SelectOppositionViewModel(
                             }
 
                             // If user already has opposition, load its tests
-                            currentOpposition?.let { opposition ->
-                                loadPhysicalTestsForOpposition(opposition.id)
+                            if (currentOpposition != null) {
+                                loadPhysicalTestsForOppositionSync(currentOpposition.id)
                             }
                         },
                         onError = { _, errorMessage ->
@@ -119,38 +120,38 @@ class SelectOppositionViewModel(
             )
         }
 
-        loadPhysicalTestsForOpposition(opposition.id)
+        launch {
+            loadPhysicalTestsForOppositionSync(opposition.id)
+        }
     }
 
     /**
-     * Load physical tests for an opposition ID
+     * Load physical tests for an opposition ID (synchronously within a coroutine)
      */
-    private fun loadPhysicalTestsForOpposition(oppositionId: String) {
-        launch {
-            updateState { copy(isLoadingTests = true) }
+    private suspend fun loadPhysicalTestsForOppositionSync(oppositionId: String) {
+        updateState { copy(isLoadingTests = true) }
 
-            // Load physical tests for the selected opposition
-            val testsResult = getPhysicalTestsForOppositionUseCase(oppositionId)
+        // Load physical tests for the selected opposition
+        val testsResult = getPhysicalTestsForOppositionUseCase(oppositionId)
 
-            testsResult.handleResult(
-                onSuccess = { tests ->
-                    updateState {
-                        copy(
-                            physicalTests = tests,
-                            isLoadingTests = false
-                        )
-                    }
-                },
-                onError = { _, errorMessage ->
-                    updateState {
-                        copy(
-                            isLoadingTests = false,
-                            error = errorMessage ?: "Error al cargar pruebas físicas"
-                        )
-                    }
+        testsResult.handleResult(
+            onSuccess = { tests ->
+                updateState {
+                    copy(
+                        physicalTests = tests,
+                        isLoadingTests = false
+                    )
                 }
-            )
-        }
+            },
+            onError = { _, errorMessage ->
+                updateState {
+                    copy(
+                        isLoadingTests = false,
+                        error = errorMessage ?: "Error al cargar pruebas físicas"
+                    )
+                }
+            }
+        )
     }
 
     /**
