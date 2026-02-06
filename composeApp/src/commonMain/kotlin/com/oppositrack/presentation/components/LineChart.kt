@@ -56,6 +56,7 @@ fun LineChart(
     val textMeasurer = rememberTextMeasurer()
     val gridColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
     val targetColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.6f)
+    val labelColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
 
     Canvas(
         modifier = modifier
@@ -152,7 +153,7 @@ fun LineChart(
                 text = label,
                 style = TextStyle(
                     fontSize = 10.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                    color = labelColor
                 )
             )
             drawText(
@@ -169,7 +170,7 @@ fun LineChart(
                 text = label,
                 style = TextStyle(
                     fontSize = 10.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                    color = labelColor
                 )
             )
             drawText(
