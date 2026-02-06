@@ -37,8 +37,10 @@ class FakeRepositoriesQuickTest {
             clientId = "test-client",
             trainerId = "test-trainer",
             groupId = null,
+            trainingType = TrainingType.FREE,
             title = "New Training",
             description = "Test description",
+            physicalTestId = null,
             scheduledDate = Clock.System.now(),
             exercises = listOf(
                 TrainingExercise(

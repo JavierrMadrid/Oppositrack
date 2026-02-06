@@ -1,0 +1,492 @@
+package com.oppositrack.presentation.training.create_test
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.oppositrack.presentation.components.ModernCard
+import com.oppositrack.presentation.theme.ButtonShape
+import kotlinx.datetime.*
+import kotlinx.datetime.LocalDate
+import kotlin.time.Instant
+import org.koin.compose.koinInject
+
+/**
+ * Screen to create a TEST_SIMULATION training
+ *
+ * Shows:
+ * - Opposition name (info)
+ * - Physical test selector
+ * - Title and description (auto-filled, read-only)
+ * - Scheduled date selector
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CreateTestSimulationScreen(
+    viewModel: CreateTestSimulationViewModel = koinInject(),
+    onNavigateBack: (() -> Unit)? = null,
+    onTrainingCreated: ((String) -> Unit)? = null
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    // Recargar datos cuando se muestra la pantalla
+    LaunchedEffect(Unit) {
+        viewModel.onEvent(CreateTestSimulationEvent.Refresh)
+    }
+
+    // Navigate to calendar when training is created
+    LaunchedEffect(state.createdTrainingId) {
+        state.createdTrainingId?.let { trainingId ->
+            onTrainingCreated?.invoke(trainingId)
+            // No llamamos a onNavigateBack - onTrainingCreated maneja la navegación
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Simulación de Prueba") },
+                navigationIcon = {
+                    IconButton(onClick = { onNavigateBack?.invoke() }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
+                    }
+                }
+            )
+        }
+    ) { paddingValues ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            when {
+                state.isLoading -> {
+                    CircularProgressIndicator(
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
+                state.error != null && state.physicalTests.isEmpty() -> {
+                    ErrorContent(
+                        error = state.error!!,
+                        onRetry = { viewModel.onEvent(CreateTestSimulationEvent.Refresh) },
+                        onNavigateBack = onNavigateBack
+                    )
+                }
+                else -> {
+                    CreateTestSimulationContent(
+                        state = state,
+                        onEvent = viewModel::onEvent
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Main content with form
+ */
+@Composable
+private fun CreateTestSimulationContent(
+    state: CreateTestSimulationState,
+    onEvent: (CreateTestSimulationEvent) -> Unit
+) {
+    var showDatePicker by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // Instructions
+        Text(
+            text = "Selecciona una prueba física de tu oposición para simular",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        // Physical test selector
+        var expanded by remember { mutableStateOf(false) }
+
+        ModernCard(
+            onClick = { if (state.physicalTests.isNotEmpty()) expanded = true }
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Prueba Física *",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        if (state.selectedTest != null) {
+                            Text(
+                                text = state.selectedTest.name,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium
+                            )
+                            state.selectedTest.description?.let { desc ->
+                                Text(
+                                    text = desc,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = if (state.physicalTests.isNotEmpty()) {
+                                    "Seleccionar prueba..."
+                                } else {
+                                    "No hay pruebas disponibles"
+                                },
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Icon(
+                        imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                // Dropdown menu
+                DropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false },
+                    modifier = Modifier.fillMaxWidth(0.9f)
+                ) {
+                    state.physicalTests.forEach { test ->
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(
+                                        text = test.name,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    test.description?.let { desc ->
+                                        Text(
+                                            text = desc,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            },
+                            onClick = {
+                                onEvent(CreateTestSimulationEvent.SelectTest(test.id))
+                                expanded = false
+                            },
+                            leadingIcon = {
+                                if (test.id == state.selectedTest?.id) {
+                                    Icon(
+                                        Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
+        // Title (read-only, auto-filled)
+        if (state.selectedTest != null) {
+            ModernCard {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Título",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Text(
+                        text = state.title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        }
+
+        // Description (read-only, auto-filled)
+        if (state.selectedTest != null && state.description != null) {
+            ModernCard {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Descripción",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Text(
+                        text = state.description,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        // Date selector
+        ModernCard(
+            onClick = { showDatePicker = true }
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Fecha programada",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    val selectedDate = state.scheduledDate
+                        .toLocalDateTime(TimeZone.currentSystemDefault())
+                        .date
+                    Text(
+                        text = formatDate(selectedDate),
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+
+                Icon(
+                    imageVector = Icons.Default.CalendarMonth,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+
+        // Error message
+        state.error?.let { error ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer
+                )
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Error,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                    Text(
+                        text = error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        // Create button
+        Button(
+            onClick = { onEvent(CreateTestSimulationEvent.Create) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+            enabled = state.canSave,
+            shape = ButtonShape
+        ) {
+            if (state.isSaving) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Creando...")
+            } else {
+                Icon(Icons.Default.Check, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Crear Simulación",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
+
+    // Date picker dialog
+    if (showDatePicker) {
+        DatePickerModal(
+            selectedDate = state.scheduledDate
+                .toLocalDateTime(TimeZone.currentSystemDefault())
+                .date,
+            onDateSelected = { date ->
+                // Convert LocalDate to Instant at noon
+                val instant = date.atTime(12, 0)
+                    .toInstant(TimeZone.currentSystemDefault())
+                onEvent(CreateTestSimulationEvent.DateChanged(instant))
+                showDatePicker = false
+            },
+            onDismiss = { showDatePicker = false }
+        )
+    }
+}
+
+/**
+ * Error content with retry
+ */
+@Composable
+private fun ErrorContent(
+    error: String,
+    onRetry: () -> Unit,
+    onNavigateBack: (() -> Unit)?
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = Icons.Default.Error,
+            contentDescription = null,
+            modifier = Modifier.size(64.dp),
+            tint = MaterialTheme.colorScheme.error
+        )
+
+        Text(
+            text = "Error",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold
+        )
+
+        Text(
+            text = error,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(
+                onClick = { onNavigateBack?.invoke() },
+                shape = ButtonShape
+            ) {
+                Text("Volver")
+            }
+
+            Button(
+                onClick = onRetry,
+                shape = ButtonShape
+            ) {
+                Icon(imageVector = Icons.Default.Refresh, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Reintentar")
+            }
+        }
+    }
+}
+
+/**
+ * Material3 DatePicker modal dialog
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DatePickerModal(
+    selectedDate: LocalDate,
+    onDateSelected: (LocalDate) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val datePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = selectedDate.atTime(12, 0)
+            .toInstant(TimeZone.currentSystemDefault())
+            .toEpochMilliseconds()
+    )
+
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = {
+                datePickerState.selectedDateMillis?.let { millis ->
+                    val instant = Instant.fromEpochMilliseconds(millis)
+                    val date = instant.toLocalDateTime(TimeZone.currentSystemDefault()).date
+                    onDateSelected(date)
+                }
+            }) {
+                Text("Aceptar")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar")
+            }
+        }
+    ) {
+        DatePicker(state = datePickerState)
+    }
+}
+
+/**
+ * Format LocalDate to Spanish format
+ */
+private fun formatDate(date: LocalDate): String {
+    val dayOfWeek = when (date.dayOfWeek) {
+        DayOfWeek.MONDAY -> "Lun"
+        DayOfWeek.TUESDAY -> "Mar"
+        DayOfWeek.WEDNESDAY -> "Mié"
+        DayOfWeek.THURSDAY -> "Jue"
+        DayOfWeek.FRIDAY -> "Vie"
+        DayOfWeek.SATURDAY -> "Sáb"
+        DayOfWeek.SUNDAY -> "Dom"
+    }
+
+    val month = when (date.month) {
+        Month.JANUARY -> "Ene"
+        Month.FEBRUARY -> "Feb"
+        Month.MARCH -> "Mar"
+        Month.APRIL -> "Abr"
+        Month.MAY -> "May"
+        Month.JUNE -> "Jun"
+        Month.JULY -> "Jul"
+        Month.AUGUST -> "Ago"
+        Month.SEPTEMBER -> "Sep"
+        Month.OCTOBER -> "Oct"
+        Month.NOVEMBER -> "Nov"
+        Month.DECEMBER -> "Dic"
+    }
+
+    return "$dayOfWeek, ${date.day} $month ${date.year}"
+}

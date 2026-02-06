@@ -6,10 +6,13 @@ import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.training.GetMyTrainingsUseCase
+import com.oppositrack.domain.repository.TrainingRepository
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 /**
  * ViewModel for Calendar screen (CLIENT role)
@@ -19,28 +22,42 @@ import kotlin.time.Clock
  * - Week strip navigation (7 days)
  * - Month picker modal
  * - FAB to create training
+ * - Observa cambios de entrenamientos de forma reactiva
  */
 class CalendarViewModel(
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
-    private val getMyTrainingsUseCase: GetMyTrainingsUseCase
+    private val getMyTrainingsUseCase: GetMyTrainingsUseCase,
+    private val trainingRepository: TrainingRepository
 ) : BaseViewModel<CalendarState, CalendarEvent>() {
 
     override fun initialState() = CalendarState(
         selectedDate = Clock.System.now()
             .toEpochMilliseconds()
-            .let { kotlinx.datetime.Instant.fromEpochMilliseconds(it) }
+            .let { Instant.fromEpochMilliseconds(it) }
             .toLocalDateTime(TimeZone.currentSystemDefault()).date
     )
 
     init {
         loadTrainings()
+        observeTrainingChanges()
     }
 
     override fun onEvent(event: CalendarEvent) {
         when (event) {
             is CalendarEvent.SelectDate -> {
-                updateState { copy(selectedDate = event.date, showMonthPicker = false) }
-                loadTrainings()
+                // Refiltrar entrenamientos para la nueva fecha seleccionada
+                updateState {
+                    val trainingsForDate = allTrainings.filter { training ->
+                        val trainingDate = training.scheduledDate
+                            .toLocalDateTime(TimeZone.currentSystemDefault()).date
+                        trainingDate == event.date
+                    }
+                    copy(
+                        selectedDate = event.date,
+                        trainings = trainingsForDate,
+                        showMonthPicker = false
+                    )
+                }
             }
             CalendarEvent.OpenMonthPicker -> {
                 updateState { copy(showMonthPicker = true) }
@@ -57,6 +74,49 @@ class CalendarViewModel(
             CalendarEvent.Refresh -> {
                 loadTrainings()
             }
+        }
+    }
+
+    /**
+     * Observa cambios en entrenamientos de forma reactiva
+     * Se actualiza automáticamente cuando se crea/edita/elimina un entrenamiento
+     */
+    private fun observeTrainingChanges() {
+        launch {
+            val userResult = getCurrentUserUseCase()
+            userResult.handleResult(
+                onSuccess = { user ->
+                    if (user != null) {
+                        // Observar cambios reactivos de entrenamientos
+                        trainingRepository.observeTrainings(user.id).collectLatest { result ->
+                            result.handleResult(
+                                onSuccess = { allTrainings ->
+                                    // Guardar todos los entrenamientos y filtrar según la fecha actual
+                                    updateState {
+                                        val currentSelectedDate = selectedDate
+                                        val trainingsForDate = allTrainings.filter { training ->
+                                            val trainingDate = training.scheduledDate
+                                                .toLocalDateTime(TimeZone.currentSystemDefault()).date
+                                            trainingDate == currentSelectedDate
+                                        }
+                                        copy(
+                                            allTrainings = allTrainings,
+                                            trainings = trainingsForDate,
+                                            isLoading = false
+                                        )
+                                    }
+                                },
+                                onError = { _, _ ->
+                                    // Ignorar errores de observación
+                                }
+                            )
+                        }
+                    }
+                },
+                onError = { _, _ ->
+                    // Error manejado en loadTrainings
+                }
+            )
         }
     }
 
@@ -94,6 +154,7 @@ class CalendarViewModel(
 
                             updateState {
                                 copy(
+                                    allTrainings = allTrainings,
                                     trainings = trainingsForDate,
                                     isLoading = false
                                 )
@@ -127,7 +188,8 @@ class CalendarViewModel(
  */
 data class CalendarState(
     val selectedDate: LocalDate,
-    val trainings: List<Training> = emptyList(),
+    val allTrainings: List<Training> = emptyList(), // Todos los entrenamientos
+    val trainings: List<Training> = emptyList(), // Entrenamientos filtrados por fecha
     val showMonthPicker: Boolean = false,
     val isLoading: Boolean = true,
     val error: String? = null

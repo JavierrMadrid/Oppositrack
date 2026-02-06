@@ -51,6 +51,9 @@ class StatsViewModel(
 
     /**
      * Load all progress data
+     *
+     * Note: Only shows progress from TEST_SIMULATION trainings.
+     * FREE trainings don't have physical tests associated, so they don't appear in statistics.
      */
     private fun loadProgress() {
         launch {
@@ -70,14 +73,22 @@ class StatsViewModel(
                         return@handleResult
                     }
 
-                    // TODO: Get user's opposition ID from profile or settings
-                    // For now, using a placeholder opposition ID
-                    val oppositionId = "default-opposition-id"
+                    // Check if user has opposition configured
+                    if (user.oppositionId == null) {
+                        updateState {
+                            copy(
+                                allProgress = emptyList(),
+                                isLoading = false,
+                                error = null
+                            )
+                        }
+                        return@handleResult
+                    }
 
-                    // Get progress for all tests
+                    // Get progress for all tests in user's opposition
                     val params = GetAllTestsProgressUseCase.Params(
                         clientId = user.id,
-                        oppositionId = oppositionId
+                        oppositionId = user.oppositionId
                     )
                     val progressResult = getAllTestsProgressUseCase(params)
                     progressResult.handleResult(

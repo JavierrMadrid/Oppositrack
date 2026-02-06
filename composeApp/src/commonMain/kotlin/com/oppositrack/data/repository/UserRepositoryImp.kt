@@ -10,7 +10,10 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
@@ -20,11 +23,18 @@ import kotlin.time.Instant
 /**
  * Implementation of UserRepository using Supabase
  * Handles user profile management and updates
+ *
+ * Usa SharedFlow para emitir cambios de usuario sin duplicar datos.
+ * Single Source of Truth: La base de datos.
  */
 class UserRepositoryImp : UserRepository {
 
     private val supabase = SupabaseClientProvider.client
     private val postgrest = supabase.postgrest
+
+    // SharedFlow para emitir eventos de actualización de usuario
+    // No duplica datos - solo notifica cambios
+    private val _userUpdates = MutableSharedFlow<User>(replay = 0)
 
     // =========================================================================
     // READ OPERATIONS
@@ -58,11 +68,11 @@ class UserRepositoryImp : UserRepository {
                 .select {
                     filter {
                         or {
-                            ilike("full_name", "%$query%")
+                            ilike("name", "%$query%")
                             ilike("email", "%$query%")
                         }
                     }
-                    order(column = "full_name", order = Order.ASCENDING)
+                    order(column = "name", order = Order.ASCENDING)
                     limit(limit.toLong())
                 }
                 .decodeList<ProfileData>()
@@ -85,13 +95,13 @@ class UserRepositoryImp : UserRepository {
         profileImageUrl: String?
     ): Result<User> {
         return try {
-            val updates = mutableMapOf<String, Any?>()
-            name?.let { updates["full_name"] = it }
-            phoneNumber?.let { updates["phone_number"] = it }
-            profileImageUrl?.let { updates["profile_image_url"] = it }
-
-            // Always update updated_at
-            updates["updated_at"] = Clock.System.now().toString()
+            val updates = buildMap<String, String> {
+                name?.let { put("name", it) }
+                phoneNumber?.let { put("phone_number", it) }
+                profileImageUrl?.let { put("profile_image_url", it) }
+                // Always update updated_at
+                put("updated_at", Clock.System.now().toString())
+            }
 
             val updatedProfile = postgrest
                 .from("profiles")
@@ -103,7 +113,12 @@ class UserRepositoryImp : UserRepository {
                 }
                 .decodeSingle<ProfileData>()
 
-            Result.success(updatedProfile.toDomain())
+            val user = updatedProfile.toDomain()
+
+            // Emitir evento de actualización para observadores
+            _userUpdates.emit(user)
+
+            Result.success(user)
         } catch (e: Exception) {
             Result.error(e, "Error al actualizar perfil")
         }
@@ -124,11 +139,11 @@ class UserRepositoryImp : UserRepository {
                 }
             }
 
-            val updates = mapOf(
-                "subscription_type" to subscriptionType.name,
-                "subscription_expires_at" to expiresAt,
-                "updated_at" to Clock.System.now().toString()
-            )
+            val updates = buildMap<String, String?> {
+                put("subscription_type", subscriptionType.name)
+                put("subscription_expires_at", expiresAt)
+                put("updated_at", Clock.System.now().toString())
+            }
 
             val updatedProfile = postgrest
                 .from("profiles")
@@ -140,9 +155,45 @@ class UserRepositoryImp : UserRepository {
                 }
                 .decodeSingle<ProfileData>()
 
-            Result.success(updatedProfile.toDomain())
+            val user = updatedProfile.toDomain()
+
+            // Emitir evento de actualización para observadores
+            _userUpdates.emit(user)
+
+            Result.success(user)
         } catch (e: Exception) {
             Result.error(e, "Error al actualizar suscripción")
+        }
+    }
+
+    override suspend fun updateOpposition(
+        userId: String,
+        oppositionId: String?
+    ): Result<User> {
+        return try {
+            val updates = buildMap<String, String?> {
+                put("opposition_id", oppositionId)
+                put("updated_at", Clock.System.now().toString())
+            }
+
+            val updatedProfile = postgrest
+                .from("profiles")
+                .update(updates) {
+                    filter {
+                        eq("id", userId)
+                    }
+                    select()
+                }
+                .decodeSingle<ProfileData>()
+
+            val user = updatedProfile.toDomain()
+
+            // Emitir evento de actualización para observadores
+            _userUpdates.emit(user)
+
+            Result.success(user)
+        } catch (e: Exception) {
+            Result.error(e, "Error al actualizar oposición: ${e.message}")
         }
     }
 
@@ -171,18 +222,25 @@ class UserRepositoryImp : UserRepository {
                 .publicUrl(fileName)
 
             // Update profile with new image URL
-            postgrest
+            val updatedProfile = postgrest
                 .from("profiles")
                 .update(
-                    mapOf(
-                        "profile_image_url" to publicUrl,
-                        "updated_at" to Clock.System.now().toString()
-                    )
+                    buildMap {
+                        put("profile_image_url", publicUrl)
+                        put("updated_at", Clock.System.now().toString())
+                    }
                 ) {
                     filter {
                         eq("id", userId)
                     }
+                    select()
                 }
+                .decodeSingle<ProfileData>()
+
+            val user = updatedProfile.toDomain()
+
+            // Emitir evento de actualización para observadores
+            _userUpdates.emit(user)
 
             Result.success(publicUrl)
         } catch (e: Exception) {
@@ -194,10 +252,17 @@ class UserRepositoryImp : UserRepository {
     // REALTIME OPERATIONS
     // =========================================================================
 
-    override fun observeUserProfile(userId: String): Flow<Result<User>> = flow {
-        // TODO: Implement Realtime subscription when configured
-        // For now, just emit current state
-        emit(getUserById(userId))
+    override fun observeUserProfile(userId: String): Flow<Result<User>> {
+        // Retorna Flow que emite el valor actual + cualquier actualización futura
+        return _userUpdates
+            .filter { it.id == userId }
+            .map { Result.success(it) }
+            .onStart {
+                val initialUser = getUserById(userId)
+                if (initialUser is Result.Success) {
+                    emit(initialUser)
+                }
+            }
     }
 
     // =========================================================================
@@ -208,9 +273,11 @@ class UserRepositoryImp : UserRepository {
     private data class ProfileData(
         @SerialName("id") val id: String,
         @SerialName("email") val email: String,
-        @SerialName("full_name") val fullName: String? = null,
+        @SerialName("name") val fullName: String? = null,
         @SerialName("role") val role: String,
         @SerialName("subscription_type") val subscriptionType: String,
+        @SerialName("opposition_id") val oppositionId: String? = null,
+        @SerialName("trainer_id") val trainerId: String? = null,
         @SerialName("profile_image_url") val profileImageUrl: String? = null,
         @SerialName("phone_number") val phoneNumber: String? = null,
         @SerialName("created_at") val createdAt: String,
@@ -224,6 +291,8 @@ class UserRepositoryImp : UserRepository {
                 name = fullName ?: "Usuario",
                 role = UserRole.valueOf(role),
                 subscriptionType = SubscriptionType.valueOf(subscriptionType),
+                oppositionId = oppositionId,
+                trainerId = trainerId,
                 profileImageUrl = profileImageUrl,
                 phoneNumber = phoneNumber,
                 createdAt = Instant.parse(createdAt),

@@ -30,13 +30,19 @@ import org.koin.compose.koinInject
  * - Material3 NavigationBar
  *
  * @param viewModel MainViewModel
+ * @param onNavigateToSelectOpposition Callback to navigate to opposition selection
+ * @param onNavigateToCreateTraining Callback to navigate to create training
  * @param onNavigateToTrainingDetail Callback to navigate to training detail
+ * @param onNavigateToTrainerInfo Callback to navigate to trainer info
  * @param onLogout Callback when user logs out
  */
 @Composable
 fun MainScreen(
     viewModel: MainViewModel = koinInject(),
-    onNavigateToTrainingDetail: ((String) -> Unit)? = null,
+    onNavigateToSelectOpposition: (() -> Unit)? = null,
+    onNavigateToCreateTraining: (() -> Unit)? = null,
+    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
+    onNavigateToTrainerInfo: (() -> Unit)? = null,
     onLogout: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -87,16 +93,14 @@ fun MainScreen(
                             when (state.userRole) {
                                 UserRole.CLIENT -> HomeScreen(
                                     isClient = true,
+                                    onNavigateToSelectOpposition = onNavigateToSelectOpposition,
                                     onNavigateToCalendar = {
                                         selectedTab = BottomNavTab.CALENDAR
                                     },
                                     onNavigateToStats = {
                                         selectedTab = BottomNavTab.STATS
                                     },
-                                    onNavigateToRecordResult = {
-                                        // TODO: Navigate to RecordResult screen
-                                        // For now, do nothing or show a message
-                                    },
+                                    onNavigateToCreateTraining = onNavigateToCreateTraining,
                                     onNavigateToTrainingDetail = onNavigateToTrainingDetail
                                 )
                                 UserRole.TRAINER -> HomeScreen(isClient = false)
@@ -108,10 +112,7 @@ fun MainScreen(
                                 UserRole.CLIENT -> CalendarScreen(
                                     isClient = true,
                                     onNavigateToTrainingDetail = onNavigateToTrainingDetail,
-                                    onNavigateToCreateTraining = {
-                                        // TODO: Navigate to CreateTraining screen
-                                        // For now, do nothing
-                                    }
+                                    onNavigateToCreateTraining = onNavigateToCreateTraining
                                 )
                                 UserRole.TRAINER -> CalendarScreen(isClient = false)
                                 else -> PlaceholderContent("Cargando...")
@@ -126,7 +127,9 @@ fun MainScreen(
                         }
                         BottomNavTab.PROFILE -> {
                             ProfileScreen(
-                                onLogout = onLogout
+                                onSelectOpposition = onNavigateToSelectOpposition,
+                                onLogout = onLogout,
+                                onViewTrainer = onNavigateToTrainerInfo
                             )
                         }
                     }

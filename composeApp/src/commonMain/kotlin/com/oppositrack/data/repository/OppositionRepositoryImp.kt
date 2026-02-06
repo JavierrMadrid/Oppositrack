@@ -3,7 +3,7 @@ package com.oppositrack.data.repository
 import com.oppositrack.core.data.SupabaseClientProvider
 import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.OppositionCategory
-import com.oppositrack.domain.model.OppositionType
+import com.oppositrack.domain.model.Opposition
 import com.oppositrack.domain.model.PassingCriteria
 import com.oppositrack.domain.model.PhysicalTest
 import com.oppositrack.domain.model.TestUnit
@@ -25,7 +25,7 @@ class OppositionRepositoryImp : OppositionRepository {
     private val supabase = SupabaseClientProvider.client
     private val postgrest = supabase.postgrest
 
-    override suspend fun getAllOppositions(): Result<List<OppositionType>> {
+    override suspend fun getAllOppositions(): Result<List<Opposition>> {
         return try {
             val oppositionsData = postgrest
                 .from("opposition_types")
@@ -50,7 +50,7 @@ class OppositionRepositoryImp : OppositionRepository {
         }
     }
 
-    override suspend fun getOppositionById(oppositionId: String): Result<OppositionType> {
+    override suspend fun getOppositionById(oppositionId: String): Result<Opposition> {
         return try {
             val oppositionData = postgrest
                 .from("opposition_types")
@@ -72,7 +72,7 @@ class OppositionRepositoryImp : OppositionRepository {
 
     override suspend fun getOppositionsByCategory(
         category: OppositionCategory
-    ): Result<List<OppositionType>> {
+    ): Result<List<Opposition>> {
         return try {
             val oppositionsData = postgrest
                 .from("opposition_types")
@@ -137,7 +137,7 @@ class OppositionRepositoryImp : OppositionRepository {
         }
     }
 
-    override suspend fun searchOppositions(query: String): Result<List<OppositionType>> {
+    override suspend fun searchOppositions(query: String): Result<List<Opposition>> {
         return try {
             if (query.isBlank()) {
                 return getAllOppositions()
@@ -171,7 +171,7 @@ class OppositionRepositoryImp : OppositionRepository {
      * Helper function to load physical tests for an opposition
      * Reuses getPhysicalTestsForOpposition to avoid code duplication
      */
-    private suspend fun loadPhysicalTestsForOpposition(opposition: OppositionType): OppositionType {
+    private suspend fun loadPhysicalTestsForOpposition(opposition: Opposition): Opposition {
         return when (val result = getPhysicalTestsForOpposition(opposition.id)) {
             is Result.Success -> opposition.copy(physicalTests = result.data)
             is Result.Error -> opposition.copy(physicalTests = emptyList())
@@ -198,8 +198,8 @@ class OppositionRepositoryImp : OppositionRepository {
         @SerialName("active")
         val active: Boolean = true
     ) {
-        fun toDomain(): OppositionType {
-            return OppositionType(
+        fun toDomain(): Opposition {
+            return Opposition(
                 id = id,
                 name = name,
                 description = description,

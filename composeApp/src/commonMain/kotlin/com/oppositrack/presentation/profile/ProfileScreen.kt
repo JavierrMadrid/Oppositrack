@@ -6,9 +6,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,9 +48,15 @@ fun ProfileScreen(
     onLogout: (() -> Unit)? = null,
     onEditProfile: (() -> Unit)? = null,
     onManageGroups: (() -> Unit)? = null,
-    onSelectOpposition: (() -> Unit)? = null
+    onSelectOpposition: (() -> Unit)? = null,
+    onViewTrainer: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    // Recargar datos cuando se muestra la pantalla
+    LaunchedEffect(Unit) {
+        viewModel.onEvent(ProfileEvent.Refresh)
+    }
 
     Scaffold { paddingValues ->
         Box(
@@ -73,6 +82,7 @@ fun ProfileScreen(
                         onEditProfile = onEditProfile,
                         onManageGroups = onManageGroups,
                         onSelectOpposition = onSelectOpposition,
+                        onViewTrainer = onViewTrainer,
                         onLogout = onLogout
                     )
                 }
@@ -90,6 +100,7 @@ private fun ProfileContent(
     onEditProfile: (() -> Unit)?,
     onManageGroups: (() -> Unit)?,
     onSelectOpposition: (() -> Unit)?,
+    onViewTrainer: (() -> Unit)?,
     onLogout: (() -> Unit)?
 ) {
     Column(
@@ -143,8 +154,17 @@ private fun ProfileContent(
                 SettingItem(
                     icon = Icons.Default.School,
                     title = "Mi Oposición",
-                    subtitle = "Selecciona o cambia tu oposición",
+                    subtitle = state.oppositionName ?: "Selecciona tu oposición objetivo",
                     onClick = onSelectOpposition
+                )
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+                SettingItem(
+                    icon = Icons.Default.Person,
+                    title = "Mi Entrenador",
+                    subtitle = if (state.hasTrainerAssigned) state.trainerName else "Sin asignar",
+                    onClick = if (state.hasTrainerAssigned) onViewTrainer else null
                 )
             }
         }
@@ -165,7 +185,7 @@ private fun ProfileContent(
                 onClick = onEditProfile
             )
 
-            Divider(modifier = Modifier.padding(vertical = 8.dp))
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
             SettingItem(
                 icon = Icons.Default.Security,
@@ -174,7 +194,7 @@ private fun ProfileContent(
                 onClick = null // TODO: Implement in future
             )
 
-            Divider(modifier = Modifier.padding(vertical = 8.dp))
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
             SettingItem(
                 icon = Icons.Default.Notifications,
@@ -197,7 +217,7 @@ private fun ProfileContent(
             )
         ) {
             Icon(
-                imageVector = Icons.Default.Logout,
+                imageVector = Icons.AutoMirrored.Filled.Logout,
                 contentDescription = null,
                 modifier = Modifier.size(20.dp)
             )

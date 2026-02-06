@@ -4,7 +4,23 @@ import kotlin.time.Instant
 import kotlinx.serialization.Serializable
 
 /**
+ * Type of training
+ *
+ * FREE: Client creates custom training with title + description
+ * TEST_SIMULATION: Client simulates a physical test from their opposition
+ */
+@Serializable
+enum class TrainingType {
+    FREE,            // Entrenamiento libre personalizado
+    TEST_SIMULATION  // Simulación de prueba física de oposición
+}
+
+/**
  * Represents a scheduled training session
+ *
+ * Two types:
+ * - FREE: Self-managed training with custom title and description
+ * - TEST_SIMULATION: Simulation of a physical test from opposition
  */
 @Serializable
 data class Training(
@@ -12,11 +28,19 @@ data class Training(
     val clientId: String,
     val trainerId: String? = null,  // Null if self-managed by client
     val groupId: String? = null,
+
+    // Training type (FREE or TEST_SIMULATION)
+    val trainingType: TrainingType,
+
     val title: String,
     val description: String? = null,
+
+    // For TEST_SIMULATION: reference to the physical test being simulated
+    val physicalTestId: String? = null,
+
     val scheduledDate: Instant,
     val status: TrainingStatus,
-    val exercises: List<TrainingExercise>,
+    val exercises: List<TrainingExercise> = emptyList(),
     val comments: List<Comment> = emptyList(),
     val attachments: List<Attachment> = emptyList(),
     val createdAt: Instant,
@@ -31,6 +55,13 @@ data class Training(
 
     val canBeEdited: Boolean
         get() = status == TrainingStatus.SCHEDULED || status == TrainingStatus.IN_PROGRESS
+
+    // Type helpers
+    val isFreeTraining: Boolean
+        get() = trainingType == TrainingType.FREE
+
+    val isTestSimulation: Boolean
+        get() = trainingType == TrainingType.TEST_SIMULATION
 }
 
 @Serializable

@@ -7,6 +7,10 @@ import com.oppositrack.domain.model.SubscriptionType
 import com.oppositrack.domain.model.User
 import com.oppositrack.domain.model.UserRole
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
+import com.oppositrack.domain.usecase.opposition.GetOppositionByIdUseCase
+import com.oppositrack.domain.usecase.user.GetUserByIdUseCase
+import com.oppositrack.domain.repository.UserRepository
+import kotlinx.coroutines.flow.collectLatest
 
 /**
  * ViewModel for Profile screen
@@ -15,16 +19,22 @@ import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
  * - Shows user profile information
  * - Avatar, name, email, role
  * - Subscription information
+ * - Opposition name for CLIENT users
  * - Logout functionality
+ * - Observa cambios de usuario de forma reactiva
  */
 class ProfileViewModel(
-    private val getCurrentUserUseCase: GetCurrentUserUseCase
+    private val getCurrentUserUseCase: GetCurrentUserUseCase,
+    private val getOppositionByIdUseCase: GetOppositionByIdUseCase,
+    private val getUserByIdUseCase: GetUserByIdUseCase,
+    private val userRepository: UserRepository
 ) : BaseViewModel<ProfileState, ProfileEvent>() {
 
     override fun initialState() = ProfileState()
 
     init {
         loadProfile()
+        observeUserChanges()
     }
 
     override fun onEvent(event: ProfileEvent) {
@@ -42,6 +52,53 @@ class ProfileViewModel(
             ProfileEvent.SelectOpposition -> {
                 // Navigation handled by screen (CLIENT only)
             }
+            ProfileEvent.ViewTrainerInfo -> {
+                // Navigation handled by screen (CLIENT only)
+            }
+        }
+    }
+
+    /**
+     * Observa cambios en el usuario de forma reactiva
+     * Se actualiza automáticamente cuando cambia la oposición o el entrenador
+     */
+    private fun observeUserChanges() {
+        launch {
+            val userResult = getCurrentUserUseCase()
+            userResult.handleResult(
+                onSuccess = { user ->
+                    if (user != null) {
+                        // Observar cambios reactivos del usuario
+                        userRepository.observeUserProfile(user.id).collectLatest { result ->
+                            result.handleResult(
+                                onSuccess = { updatedUser ->
+                                    updateState { copy(user = updatedUser) }
+
+                                    // Cargar nombre de oposición si cambió
+                                    if (updatedUser.role == UserRole.CLIENT && updatedUser.oppositionId != null) {
+                                        loadOpposition(updatedUser.oppositionId)
+                                    } else {
+                                        updateState { copy(oppositionName = null) }
+                                    }
+
+                                    // Cargar info del entrenador si cambió
+                                    if (updatedUser.role == UserRole.CLIENT && updatedUser.trainerId != null) {
+                                        loadTrainerInfo(updatedUser.trainerId)
+                                    } else {
+                                        updateState { copy(trainer = null) }
+                                    }
+                                },
+                                onError = { _, _ ->
+                                    // Ignorar errores de observación
+                                }
+                            )
+                        }
+                    }
+                },
+                onError = { _, _ ->
+                    // Error manejado en loadProfile
+                }
+            )
         }
     }
 
@@ -57,6 +114,16 @@ class ProfileViewModel(
                             isLoading = false
                         )
                     }
+
+                    // Load opposition name if CLIENT has one configured
+                    if (user?.role == UserRole.CLIENT && user.oppositionId != null) {
+                        loadOpposition(user.oppositionId)
+                    }
+
+                    // Load trainer info if user has a trainer assigned
+                    user?.trainerId?.let { trainerId ->
+                        loadTrainerInfo(trainerId)
+                    }
                 },
                 onError = { _, message ->
                     updateState {
@@ -69,6 +136,33 @@ class ProfileViewModel(
             )
         }
     }
+
+    private suspend fun loadOpposition(oppositionId: String) {
+        val result = getOppositionByIdUseCase(oppositionId)
+        result.handleResult(
+            onSuccess = { opposition ->
+                updateState { copy(oppositionName = opposition.name) }
+            },
+            onError = { _, _ ->
+                // No mostramos error aquí, solo no se muestra el nombre
+            }
+        )
+    }
+
+    /**
+     * Load trainer information
+     */
+    private suspend fun loadTrainerInfo(trainerId: String) {
+        val result = getUserByIdUseCase(trainerId)
+        result.handleResult(
+            onSuccess = { trainer ->
+                updateState { copy(trainer = trainer) }
+            },
+            onError = { _, _ ->
+                // Silently fail, not critical for profile screen
+            }
+        )
+    }
 }
 
 /**
@@ -76,6 +170,8 @@ class ProfileViewModel(
  */
 data class ProfileState(
     val user: User? = null,
+    val oppositionName: String? = null,
+    val trainer: User? = null,  // Assigned trainer (for CLIENTs)
     val isLoading: Boolean = true,
     val error: String? = null
 ) : UiState {
@@ -93,6 +189,12 @@ data class ProfileState(
 
     val isTrainer: Boolean
         get() = userRole == UserRole.TRAINER
+
+    val hasTrainerAssigned: Boolean
+        get() = user?.hasTrainerAssigned == true
+
+    val trainerName: String
+        get() = trainer?.name ?: "Sin asignar"
 }
 
 /**
@@ -104,4 +206,5 @@ sealed class ProfileEvent : UiEvent {
     data object Logout : ProfileEvent()
     data object ManageGroups : ProfileEvent()  // TRAINER only
     data object SelectOpposition : ProfileEvent()  // CLIENT only
+    data object ViewTrainerInfo : ProfileEvent()  // CLIENT only - view assigned trainer
 }

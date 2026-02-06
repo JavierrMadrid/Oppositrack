@@ -7,6 +7,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
 import com.oppositrack.presentation.auth.login.LoginScreen
 import com.oppositrack.presentation.auth.login.LoginViewModel
 import com.oppositrack.presentation.auth.register.RegisterScreen
@@ -16,6 +17,17 @@ import com.oppositrack.presentation.dashboard.ClientDashboardViewModel
 import com.oppositrack.presentation.home.HomeScreen
 import com.oppositrack.presentation.main.MainScreen
 import com.oppositrack.presentation.main.MainViewModel
+import com.oppositrack.presentation.opposition.SelectOppositionScreen
+import com.oppositrack.presentation.opposition.SelectOppositionViewModel
+import com.oppositrack.presentation.training.select.SelectTrainingTypeScreen
+import com.oppositrack.presentation.training.select.SelectTrainingTypeViewModel
+import com.oppositrack.presentation.training.create_free.CreateFreeTrainingScreen
+import com.oppositrack.presentation.training.create_free.CreateFreeTrainingViewModel
+import com.oppositrack.presentation.training.create_test.CreateTestSimulationScreen
+import com.oppositrack.presentation.training.create_test.CreateTestSimulationViewModel
+import com.oppositrack.presentation.training.detail.TrainingDetailScreen
+import com.oppositrack.presentation.training.edit.EditTrainingScreen
+import com.oppositrack.presentation.trainer.TrainerInfoScreen
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -79,8 +91,17 @@ fun NavGraph(
             val viewModel = koinViewModel<MainViewModel>()
             MainScreen(
                 viewModel = viewModel,
-                onNavigateToTrainingDetail = { trainingId ->
-                    navController.navigate(Screen.TrainingDetail(trainingId))
+                onNavigateToSelectOpposition = {
+                    navController.navigate(Screen.SelectOpposition)
+                },
+                onNavigateToCreateTraining = {
+                    navController.navigate(Screen.SelectTrainingType)
+                },
+                onNavigateToTrainingDetail = { trainingId, isEditMode ->
+                    navController.navigate(Screen.TrainingDetail(trainingId, isEditMode))
+                },
+                onNavigateToTrainerInfo = {
+                    navController.navigate(Screen.TrainerInfo)
                 },
                 onLogout = {
                     navController.navigate(Screen.Login) {
@@ -109,8 +130,8 @@ fun NavGraph(
             ClientDashboardScreen(
                 state = state,
                 onEvent = viewModel::onEvent,
-                onNavigateToTrainingDetail = { trainingId ->
-                    navController.navigate(Screen.TrainingDetail(trainingId))
+                onNavigateToTrainingDetail = { trainingId, isEditMode ->
+                    navController.navigate(Screen.TrainingDetail(trainingId, isEditMode))
                 },
                 onNavigateToTrainingsList = {
                     navController.navigate(Screen.TrainingsList)
@@ -134,14 +155,110 @@ fun NavGraph(
             // TODO: Implement ProfileScreen
         }
 
-        // Training Detail Screen
-        composable<Screen.TrainingDetail> { backStackEntry ->
-            // TODO: Implement TrainingDetailScreen
+        // Select Opposition Screen
+        composable<Screen.SelectOpposition> {
+            val viewModel = koinViewModel<SelectOppositionViewModel>()
+            SelectOppositionScreen(
+                viewModel = viewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
+                }
+            )
         }
 
-        // Create Training Screen
+        // Training Detail Screen
+        composable<Screen.TrainingDetail> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.TrainingDetail>()
+            TrainingDetailScreen(
+                trainingId = args.trainingId,
+                isEditMode = args.isEditMode,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onNavigateToEdit = {
+                    navController.navigate(Screen.EditTraining(args.trainingId))
+                }
+            )
+        }
+
+        // Edit Training Screen
+        composable<Screen.EditTraining> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.EditTraining>()
+            EditTrainingScreen(
+                trainingId = args.trainingId,
+                onNavigateBack = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        // Create Training Screen (Legacy - redirects to SelectTrainingType)
         composable<Screen.CreateTraining> {
-            // TODO: Implement CreateTrainingScreen
+            LaunchedEffect(Unit) {
+                navController.navigate(Screen.SelectTrainingType) {
+                    popUpTo(Screen.CreateTraining) { inclusive = true }
+                }
+            }
+        }
+
+        // Select Training Type Screen
+        composable<Screen.SelectTrainingType> {
+            val viewModel = koinViewModel<SelectTrainingTypeViewModel>()
+            SelectTrainingTypeScreen(
+                viewModel = viewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onNavigateToCreateFree = {
+                    navController.navigate(Screen.CreateFreeTraining)
+                },
+                onNavigateToCreateTestSimulation = {
+                    navController.navigate(Screen.CreateTestSimulation)
+                },
+                onNavigateToSelectOpposition = {
+                    navController.navigate(Screen.SelectOpposition)
+                }
+            )
+        }
+
+        // Create Free Training Screen
+        composable<Screen.CreateFreeTraining> {
+            val viewModel = koinViewModel<CreateFreeTrainingViewModel>()
+            CreateFreeTrainingScreen(
+                viewModel = viewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onTrainingCreated = { trainingId ->
+                    // Navigate to Main screen with Calendar tab
+                    // popUpTo Main and clear back stack to avoid going back to create training
+                    navController.navigate(Screen.Main) {
+                        popUpTo(Screen.Main) {
+                            inclusive = false
+                        }
+                        launchSingleTop = true
+                    }
+                    // NO llamar onNavigateBack() aquí para no hacer popBackStack adicional
+                }
+            )
+        }
+
+        // Create Test Simulation Screen
+        composable<Screen.CreateTestSimulation> {
+            val viewModel = koinViewModel<CreateTestSimulationViewModel>()
+            CreateTestSimulationScreen(
+                viewModel = viewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onTrainingCreated = { trainingId ->
+                    // Navigate back to Main screen (will show in calendar automatically)
+                    navController.navigate(Screen.Main) {
+                        popUpTo(Screen.Main) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                }
+            )
         }
 
         // Record Result Screen
@@ -157,6 +274,15 @@ fun NavGraph(
         // Groups Screen
         composable<Screen.Groups> {
             // TODO: Implement GroupsScreen
+        }
+
+        // Trainer Info Screen
+        composable<Screen.TrainerInfo> {
+            TrainerInfoScreen(
+                onNavigateBack = {
+                    navController.popBackStack()
+                }
+            )
         }
     }
 }

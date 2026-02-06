@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.*
 import com.oppositrack.domain.model.Training
 
@@ -43,7 +44,7 @@ import com.oppositrack.domain.model.Training
 fun ClientDashboardScreen(
     state: ClientDashboardState,
     onEvent: (ClientDashboardEvent) -> Unit,
-    onNavigateToTrainingDetail: (String) -> Unit,
+    onNavigateToTrainingDetail: (String, Boolean) -> Unit,
     onNavigateToTrainingsList: () -> Unit,
     onNavigateToProgress: () -> Unit,
     onNavigateToRecordResult: () -> Unit
@@ -110,7 +111,7 @@ fun ClientDashboardScreen(
                         loadingState = state.upcomingTrainings,
                         onTrainingClick = { trainingId ->
                             onEvent(ClientDashboardEvent.NavigateToTrainingDetail(trainingId))
-                            onNavigateToTrainingDetail(trainingId)
+                            onNavigateToTrainingDetail(trainingId, false)
                         },
                         onSeeAllClick = onNavigateToTrainingsList
                     )
@@ -156,7 +157,7 @@ private fun QuickActionsCard(
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
                 QuickActionButton(
-                    icon = Icons.Default.List,
+                    icon = Icons.AutoMirrored.Filled.List,
                     label = "Entrenamientos",
                     onClick = onNavigateToTrainingsList
                 )

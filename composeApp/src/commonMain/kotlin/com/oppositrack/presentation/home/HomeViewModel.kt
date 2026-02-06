@@ -6,8 +6,14 @@ import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainingStatus
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
+import com.oppositrack.domain.usecase.training.CompleteTrainingUseCase
 import com.oppositrack.domain.usecase.training.GetMyTrainingsUseCase
+import com.oppositrack.domain.usecase.opposition.GetOppositionByIdUseCase
+import com.oppositrack.domain.repository.UserRepository
+import com.oppositrack.domain.repository.TrainingRepository
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.datetime.*
+import kotlin.time.Clock
 
 /**
  * ViewModel for Home screen (CLIENT role)
@@ -16,16 +22,23 @@ import kotlinx.datetime.*
  * - Shows today's training (Hero Section)
  * - Shows 7-day streak widget
  * - Quick actions
+ * - Observa cambios de usuario de forma reactiva
  */
 class HomeViewModel(
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
-    private val getMyTrainingsUseCase: GetMyTrainingsUseCase
+    private val getMyTrainingsUseCase: GetMyTrainingsUseCase,
+    private val getOppositionByIdUseCase: GetOppositionByIdUseCase,
+    private val completeTrainingUseCase: CompleteTrainingUseCase,
+    private val userRepository: UserRepository,
+    private val trainingRepository: TrainingRepository
 ) : BaseViewModel<HomeState, HomeEvent>() {
 
     override fun initialState() = HomeState()
 
     init {
         loadHomeData()
+        observeUserChanges()
+        observeTrainingChanges()
     }
 
     override fun onEvent(event: HomeEvent) {
@@ -33,6 +46,9 @@ class HomeViewModel(
             HomeEvent.Refresh -> loadHomeData()
             is HomeEvent.StartTraining -> {
                 // Navigation handled by screen
+            }
+            is HomeEvent.CompleteTraining -> {
+                completeTraining(event.trainingId)
             }
             HomeEvent.NavigateToCalendar -> {
                 // Navigation handled by screen
@@ -46,6 +62,97 @@ class HomeViewModel(
         }
     }
 
+    /**
+     * Observa cambios en el usuario de forma reactiva
+     * Se actualiza automáticamente cuando cambia la oposición u otros datos
+     */
+    private fun observeUserChanges() {
+        launch {
+            val userResult = getCurrentUserUseCase()
+            userResult.handleResult(
+                onSuccess = { user ->
+                    if (user != null) {
+                        // Observar cambios reactivos del usuario
+                        userRepository.observeUserProfile(user.id).collectLatest { result ->
+                            result.handleResult(
+                                onSuccess = { updatedUser ->
+                                    updateState {
+                                        copy(
+                                            userId = updatedUser.id,
+                                            userName = updatedUser.name,
+                                            oppositionId = updatedUser.oppositionId
+                                        )
+                                    }
+
+                                    // Cargar oposición si cambió
+                                    updatedUser.oppositionId?.let { oppId ->
+                                        if (oppId != state.value.oppositionId) {
+                                            loadOpposition(oppId)
+                                        }
+                                    }
+                                },
+                                onError = { _, _ ->
+                                    // Ignorar errores de observación
+                                }
+                            )
+                        }
+                    }
+                },
+                onError = { _, _ ->
+                    // Error manejado en loadHomeData
+                }
+            )
+        }
+    }
+
+    /**
+     * Observa cambios en entrenamientos de forma reactiva
+     * Se actualiza automáticamente cuando se crea/edita/elimina un entrenamiento
+     */
+    private fun observeTrainingChanges() {
+        launch {
+            val userResult = getCurrentUserUseCase()
+            userResult.handleResult(
+                onSuccess = { user ->
+                    if (user != null) {
+                        // Observar cambios reactivos de entrenamientos
+                        trainingRepository.observeTrainings(user.id).collectLatest { result ->
+                            result.handleResult(
+                                onSuccess = { trainings ->
+                                    val today = Clock.System.now()
+                                    val todayDate = today.toLocalDateTime(TimeZone.currentSystemDefault()).date
+
+                                    // Find today's training
+                                    val todayTraining = trainings.firstOrNull { training ->
+                                        val trainingDate = training.scheduledDate
+                                            .toLocalDateTime(TimeZone.currentSystemDefault()).date
+                                        trainingDate == todayDate && training.status == TrainingStatus.SCHEDULED
+                                    }
+
+                                    // Calculate 7-day streak
+                                    val streak = calculateStreak(trainings, todayDate)
+
+                                    updateState {
+                                        copy(
+                                            entrenamientoHoy = todayTraining,
+                                            racha = streak
+                                        )
+                                    }
+                                },
+                                onError = { _, _ ->
+                                    // Ignorar errores de observación
+                                }
+                            )
+                        }
+                    }
+                },
+                onError = { _, _ ->
+                    // Error manejado en loadHomeData
+                }
+            )
+        }
+    }
+
     private fun loadHomeData() {
         updateState { copy(isLoading = true, error = null) }
         launch {
@@ -54,7 +161,19 @@ class HomeViewModel(
             userResult.handleResult(
                 onSuccess = { user ->
                     if (user != null) {
-                        updateState { copy(userId = user.id, userName = user.name) }
+                        updateState {
+                            copy(
+                                userId = user.id,
+                                userName = user.name,
+                                oppositionId = user.oppositionId
+                            )
+                        }
+
+                        // Load opposition name if user has one configured
+                        user.oppositionId?.let { oppId ->
+                            loadOpposition(oppId)
+                        }
+
                         loadTrainings(user.id)
                     } else {
                         updateState {
@@ -77,6 +196,18 @@ class HomeViewModel(
         }
     }
 
+    private suspend fun loadOpposition(oppositionId: String) {
+        val result = getOppositionByIdUseCase(oppositionId)
+        result.handleResult(
+            onSuccess = { opposition ->
+                updateState { copy(oppositionName = opposition.name) }
+            },
+            onError = { _, _ ->
+                // Silently fail, not critical for home screen
+            }
+        )
+    }
+
     private suspend fun loadTrainings(userId: String) {
         val params = GetMyTrainingsUseCase.Params(
             clientId = userId,
@@ -85,9 +216,7 @@ class HomeViewModel(
         val result = getMyTrainingsUseCase(params)
         result.handleResult(
             onSuccess = { trainings ->
-                val today = kotlin.time.Clock.System.now()
-                    .toEpochMilliseconds()
-                    .let { kotlinx.datetime.Instant.fromEpochMilliseconds(it) }
+                val today = Clock.System.now()
                 val todayDate = today.toLocalDateTime(TimeZone.currentSystemDefault()).date
 
                 // Find today's training
@@ -145,6 +274,33 @@ class HomeViewModel(
 
         return streak
     }
+
+    /**
+     * Complete a training
+     */
+    private fun completeTraining(trainingId: String) {
+        launch {
+            updateState { copy(isLoading = true) }
+
+            val params = CompleteTrainingUseCase.Params(trainingId)
+            val result = completeTrainingUseCase(params)
+
+            result.handleResult(
+                onSuccess = {
+                    // Reload home data to update streak and today's training
+                    loadHomeData()
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isLoading = false,
+                            error = message ?: "Error al completar entrenamiento"
+                        )
+                    }
+                }
+            )
+        }
+    }
 }
 
 /**
@@ -153,11 +309,16 @@ class HomeViewModel(
 data class HomeState(
     val userId: String = "",
     val userName: String = "",
+    val oppositionId: String? = null,
+    val oppositionName: String? = null,
     val entrenamientoHoy: Training? = null,
     val racha: List<DayStreak> = emptyList(),
     val isLoading: Boolean = true,
     val error: String? = null
-) : UiState
+) : UiState {
+    val hasOppositionConfigured: Boolean
+        get() = oppositionId != null
+}
 
 /**
  * Events for Home screen
@@ -165,6 +326,7 @@ data class HomeState(
 sealed class HomeEvent : UiEvent {
     data object Refresh : HomeEvent()
     data class StartTraining(val trainingId: String) : HomeEvent()
+    data class CompleteTraining(val trainingId: String) : HomeEvent()
     data object NavigateToCalendar : HomeEvent()
     data object NavigateToStats : HomeEvent()
     data object NavigateToRecordResult : HomeEvent()

@@ -7,6 +7,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -15,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.components.StreakWidget
 import com.oppositrack.presentation.components.TrainingHeroCard
 import com.oppositrack.presentation.theme.ButtonShape
@@ -27,24 +30,27 @@ import org.koin.compose.viewmodel.koinViewModel
  * TRAINER: CRM view with client list
  *
  * @param isClient True if user is CLIENT, false if TRAINER
+ * @param onNavigateToSelectOpposition Optional navigation to select opposition
  * @param onNavigateToCalendar Optional navigation to calendar (for client quick actions)
  * @param onNavigateToStats Optional navigation to stats (for client quick actions)
- * @param onNavigateToRecordResult Optional navigation to record result (for client quick actions)
+ * @param onNavigateToCreateTraining Optional navigation to record result (for client quick actions)
  * @param onNavigateToTrainingDetail Optional navigation to training detail
  */
 @Composable
 fun HomeScreen(
     isClient: Boolean,
+    onNavigateToSelectOpposition: (() -> Unit)? = null,
     onNavigateToCalendar: (() -> Unit)? = null,
     onNavigateToStats: (() -> Unit)? = null,
-    onNavigateToRecordResult: (() -> Unit)? = null,
-    onNavigateToTrainingDetail: ((String) -> Unit)? = null
+    onNavigateToCreateTraining: (() -> Unit)? = null,
+    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null
 ) {
     if (isClient) {
         HomeScreenClient(
+            onNavigateToSelectOpposition = onNavigateToSelectOpposition,
             onNavigateToCalendar = onNavigateToCalendar,
             onNavigateToStats = onNavigateToStats,
-            onNavigateToRecordResult = onNavigateToRecordResult,
+            onNavigateToCreateTraining = onNavigateToCreateTraining,
             onNavigateToTrainingDetail = onNavigateToTrainingDetail
         )
     } else {
@@ -54,17 +60,22 @@ fun HomeScreen(
 
 /**
  * Home screen for CLIENT role
+ *
+ * Usa observeUserChanges() en el ViewModel para actualizaciones automáticas.
+ * No necesita triggers manuales - los cambios se propagan vía StateFlow.
  */
 @Composable
 private fun HomeScreenClient(
     viewModel: HomeViewModel = koinViewModel(),
+    onNavigateToSelectOpposition: (() -> Unit)?,
     onNavigateToCalendar: (() -> Unit)?,
     onNavigateToStats: (() -> Unit)?,
-    onNavigateToRecordResult: (() -> Unit)?,
-    onNavigateToTrainingDetail: ((String) -> Unit)?
+    onNavigateToCreateTraining: (() -> Unit)?,
+    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
+
 
     Column(
         modifier = Modifier
@@ -87,6 +98,63 @@ private fun HomeScreenClient(
                     text = "Listo para entrenar hoy?",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        // Opposition indicator
+        if (!state.isLoading) {
+            if (!state.hasOppositionConfigured) {
+                // Show configuration prompt
+                ModernCard(
+                    onClick = { onNavigateToSelectOpposition?.invoke() }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Warning,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(32.dp)
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "Configura tu oposición",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Necesitas configurar tu oposición para crear simulaciones de pruebas",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            } else if (state.oppositionName != null) {
+                // Show current opposition
+                AssistChip(
+                    onClick = { onNavigateToSelectOpposition?.invoke() },
+                    label = {
+                        Text(
+                            text = "${state.oppositionName}",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Medium
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.School,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 )
             }
         }
@@ -124,8 +192,14 @@ private fun HomeScreenClient(
             // Hero Section: Today's Training
             TrainingHeroCard(
                 training = state.entrenamientoHoy,
-                onStartClick = { trainingId ->
-                    onNavigateToTrainingDetail?.invoke(trainingId)
+                onClick = { trainingId ->
+                    // Navigate to training detail
+                    onNavigateToTrainingDetail?.invoke(trainingId, false)
+                },
+                onEditClick = null, // No mostrar botón de editar en Home
+                onCompleteClick = { trainingId ->
+                    // Complete the training
+                    viewModel.onEvent(HomeEvent.CompleteTraining(trainingId))
                 }
             )
 
@@ -165,7 +239,7 @@ private fun HomeScreenClient(
                 QuickActionButton(
                     text = "Registrar",
                     icon = Icons.Default.Add,
-                    onClick = { onNavigateToRecordResult?.invoke() },
+                    onClick = { onNavigateToCreateTraining?.invoke() },
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -190,7 +264,7 @@ private fun QuickActionButton(
         onClick = onClick,
         modifier = modifier.height(80.dp),
         shape = ButtonShape,
-        border = ButtonDefaults.outlinedButtonBorder.copy(
+        border = ButtonDefaults.outlinedButtonBorder(enabled = true).copy(
             width = 1.5.dp
         )
     ) {

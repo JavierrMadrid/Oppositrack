@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
  * Represents a type of opposition (e.g., Police, Firefighters, Civil Guard)
  */
 @Serializable
-data class OppositionType(
+data class Opposition(
     val id: String,
     val name: String,
     val description: String? = null,

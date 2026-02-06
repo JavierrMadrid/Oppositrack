@@ -125,6 +125,14 @@ class SupabaseAuthRepositoryImp : AuthRepository {
         }
     }
 
+    override suspend fun getCurrentUserId(): String? {
+        return try {
+            auth.currentSessionOrNull()?.user?.id
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     override suspend fun isAuthenticated(): Boolean {
         return try {
             auth.currentSessionOrNull() != null

@@ -2,6 +2,8 @@ package com.oppositrack.presentation.components
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.*
@@ -14,21 +16,29 @@ import com.oppositrack.domain.model.Training
 import com.oppositrack.presentation.theme.ButtonShape
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 
 /**
  * Hero card for "Today's Training"
  * Large prominent card showing the training scheduled for today
  *
  * @param training The training scheduled for today (null if rest day)
- * @param onStartClick Callback when "Empezar" button is clicked
+ * @param onClick Callback when card is clicked (to view details)
+ * @param onEditClick Callback when "Editar" button is clicked (null to hide button)
+ * @param onCompleteClick Callback when "Finalizar" button is clicked
  */
 @Composable
 fun TrainingHeroCard(
     training: Training?,
-    onStartClick: (String) -> Unit,
+    onClick: ((String) -> Unit)? = null,
+    onEditClick: ((String) -> Unit)? = null,
+    onCompleteClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     ModernCard(
+        onClick = if (training != null && onClick != null) {
+            { onClick(training.id) }
+        } else null,
         modifier = modifier.fillMaxWidth(),
         elevation = 4.dp,
         containerColor = MaterialTheme.colorScheme.primaryContainer
@@ -110,22 +120,59 @@ fun TrainingHeroCard(
                     }
                 }
 
-                // Start button
-                Button(
-                    onClick = { onStartClick(training.id) },
+                // Action buttons
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = ButtonShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    )
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(
-                        text = "Empezar",
-                        modifier = Modifier.padding(vertical = 8.dp),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    // Edit button (solo si se proporciona el callback)
+                    if (onEditClick != null) {
+                        OutlinedButton(
+                            onClick = { onEditClick(training.id) },
+                            modifier = Modifier.weight(1f),
+                            shape = ButtonShape,
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.primary
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Editar",
+                                modifier = Modifier.padding(vertical = 8.dp),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+
+                    // Complete button
+                    Button(
+                        onClick = { onCompleteClick(training.id) },
+                        modifier = if (onEditClick != null) Modifier.weight(1f) else Modifier.fillMaxWidth(),
+                        shape = ButtonShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Finalizar",
+                            modifier = Modifier.padding(vertical = 8.dp),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
         } else {
@@ -163,7 +210,7 @@ fun TrainingHeroCard(
 /**
  * Format Instant to "HH:mm" time string
  */
-private fun formatTime(instant: kotlinx.datetime.Instant): String {
+private fun formatTime(instant: Instant): String {
     val localDateTime = instant.toLocalDateTime(TimeZone.currentSystemDefault())
     val hour = localDateTime.hour.toString().padStart(2, '0')
     val minute = localDateTime.minute.toString().padStart(2, '0')

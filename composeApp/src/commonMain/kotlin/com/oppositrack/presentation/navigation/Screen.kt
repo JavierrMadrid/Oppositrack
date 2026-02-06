@@ -22,13 +22,33 @@ sealed interface Screen {
     data object Profile : Screen
 
     @Serializable
+    data object SelectOpposition : Screen
+
+    @Serializable
     data object TrainingsList : Screen
 
     @Serializable
-    data class TrainingDetail(val trainingId: String) : Screen
+    data class TrainingDetail(
+        val trainingId: String,
+        val isEditMode: Boolean = false
+    ) : Screen
 
     @Serializable
-    data object CreateTraining : Screen
+    data class EditTraining(
+        val trainingId: String
+    ) : Screen
+
+    @Serializable
+    data object CreateTraining : Screen  // Legacy - redirects to SelectTrainingType
+
+    @Serializable
+    data object SelectTrainingType : Screen
+
+    @Serializable
+    data object CreateFreeTraining : Screen
+
+    @Serializable
+    data object CreateTestSimulation : Screen
 
     @Serializable
     data object RecordResult : Screen
@@ -38,6 +58,9 @@ sealed interface Screen {
 
     @Serializable
     data object Groups : Screen
+
+    @Serializable
+    data object TrainerInfo : Screen
 
     // Main navigation tabs (with BottomBar)
     @Serializable

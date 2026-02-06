@@ -19,6 +19,7 @@ import com.oppositrack.presentation.components.TrainingCard
 import com.oppositrack.presentation.components.WeekStrip
 import com.oppositrack.presentation.theme.ButtonShape
 import kotlinx.datetime.*
+import kotlin.time.Instant
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -34,7 +35,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun CalendarScreen(
     isClient: Boolean,
-    onNavigateToTrainingDetail: ((String) -> Unit)? = null,
+    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
     onNavigateToCreateTraining: (() -> Unit)? = null
 ) {
     if (isClient) {
@@ -53,7 +54,7 @@ fun CalendarScreen(
 @Composable
 private fun CalendarScreenClient(
     viewModel: CalendarViewModel = koinViewModel(),
-    onNavigateToTrainingDetail: ((String) -> Unit)?,
+    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?,
     onNavigateToCreateTraining: (() -> Unit)?
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -225,7 +226,7 @@ private fun CalendarScreenClient(
                                 training = training,
                                 onClick = {
                                     viewModel.onEvent(CalendarEvent.NavigateToTrainingDetail(training.id))
-                                    onNavigateToTrainingDetail?.invoke(training.id)
+                                    onNavigateToTrainingDetail?.invoke(training.id, false)
                                 }
                             )
                         }

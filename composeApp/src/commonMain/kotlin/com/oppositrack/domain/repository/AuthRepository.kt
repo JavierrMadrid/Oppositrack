@@ -34,6 +34,11 @@ interface AuthRepository {
     suspend fun getCurrentUser(): Result<User?>
 
     /**
+     * Get current user ID (from auth session only, without full profile)
+     */
+    suspend fun getCurrentUserId(): String?
+
+    /**
      * Check if user is authenticated
      */
     suspend fun isAuthenticated(): Boolean

@@ -468,7 +468,7 @@ class GroupRepositoryImp : GroupRepository {
     private data class ProfileData(
         @SerialName("id") val id: String,
         @SerialName("email") val email: String,
-        @SerialName("full_name") val fullName: String? = null,
+        @SerialName("name") val fullName: String? = null,
         @SerialName("role") val role: String,
         @SerialName("subscription_type") val subscriptionType: String,
         @SerialName("profile_image_url") val profileImageUrl: String? = null,
