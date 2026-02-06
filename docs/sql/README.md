@@ -2,29 +2,66 @@
 
 Este directorio contiene todas las migraciones SQL para la base de datos de Supabase.
 
+## 🚀 Inicio Rápido
+
+### Para Bases de Datos Nuevas (Recomendado)
+
+Ejecuta el script unificado que contiene todo lo necesario:
+
+```bash
+docs/sql/00-setup-completo-unificado.sql
+```
+
+Este script incluye:
+- ✅ Esquema completo de todas las tablas
+- ✅ Todas las migraciones aplicadas (2026-02-05 y 2026-02-06)
+- ✅ Políticas RLS sin recursión infinita
+- ✅ Datos iniciales (10 oposiciones españolas)
+- ✅ Triggers y funciones de validación
+
+### Para Bases de Datos Existentes
+
+Si ya tienes una base de datos configurada, ejecuta solo las migraciones necesarias en orden:
+
+1. `migration-2026-02-05-add-missing-columns.sql`
+2. `migration-2026-02-06-add-trainer-id.sql`
+3. `fix-rls-completo-sin-recursion.sql` (si experimentas errores de recursión)
+
+---
+
 ## ⚠️ IMPORTANTE: Problema de Recursión Infinita en RLS
 
-Si al registrar o iniciar sesión con un nuevo usuario recibes el error:
+Si al registrar o iniciar sesión recibes el error:
 ```
 infinite recursion detected in policy for relation "profiles"
 ```
 
-**Solución inmediata:** Ejecuta el script:
+**Solución:** Ejecuta el script:
 ```bash
-docs/sql/fix-rls-ESPECIFICO-eliminar-politica-recursiva.sql
+docs/sql/fix-rls-completo-sin-recursion.sql
 ```
 
-Este error ocurre cuando las políticas RLS de una tabla consultan la misma tabla, creando un bucle infinito.
+Este error ocurre cuando las políticas RLS consultan la misma tabla, creando un bucle infinito.
 
 ---
 
 ## Estructura de Archivos
 
-- `supabase-schema.sql` - Esquema inicial básico
-- `supabase-complete-schema.sql` - Esquema completo con todas las tablas
-- `supabase-initial-data.sql` - Datos iniciales (oposiciones, pruebas físicas)
-- `migration-*.sql` - Migraciones incrementales
-- `fix-*.sql` - Scripts de corrección de bugs
+### Scripts Activos
+
+- `00-setup-completo-unificado.sql` - **[RECOMENDADO]** Setup completo para bases de datos nuevas
+- `migration-2026-02-05-add-missing-columns.sql` - Añade opposition_id, training_type, physical_test_id
+- `migration-2026-02-06-add-trainer-id.sql` - Añade trainer_id y relación entrenador-cliente
+- `fix-rls-completo-sin-recursion.sql` - Corrige políticas RLS problemáticas
+- `fix-update-opposition-rpc.sql` - Función RPC para actualizar oposición del usuario
+
+### Scripts Legacy (deprecated/)
+
+Estos scripts han sido consolidados en `00-setup-completo-unificado.sql`:
+- `supabase-schema.sql` - Esquema inicial básico (obsoleto)
+- `fix-rls-recursion-2026-02-05.sql` - Primera versión del fix RLS (obsoleto)
+- `fix-rls-ESPECIFICO-eliminar-politica-recursiva.sql` - Fix parcial (obsoleto)
+- `fix-rls-client-read-trainer.sql` - Causa recursión, no usar (obsoleto)
 
 ## Migraciones Disponibles
 
@@ -110,23 +147,34 @@ psql "postgresql://postgres:[password]@db.[project-ref].supabase.co:5432/postgre
 |---------|------|-------------|--------|
 | id | UUID | Primary Key | ✅ |
 | email | TEXT | Email único | ✅ |
-| full_name | TEXT | Nombre completo | ✅ |
+| name | TEXT | Nombre completo | ✅ |
 | role | TEXT | TRAINER/CLIENT | ✅ |
 | subscription_type | TEXT | Tipo de suscripción | ✅ |
 | opposition_id | UUID | Oposición objetivo (CLIENT) | ✅ |
-| **trainer_id** | **UUID** | **Entrenador asignado (CLIENT)** | ⏳ **Pendiente** |
+| trainer_id | UUID | Entrenador asignado (CLIENT) | ✅ |
 | profile_image_url | TEXT | URL imagen perfil | ✅ |
 | phone_number | TEXT | Teléfono | ✅ |
 | created_at | TIMESTAMPTZ | Fecha creación | ✅ |
 | updated_at | TIMESTAMPTZ | Última actualización | ✅ |
 | subscription_expires_at | TIMESTAMPTZ | Expiración suscripción | ✅ |
 
-## Próxima Migración Requerida
+## Esquema Completo de Tablas
 
-```bash
-# Ejecutar en Supabase
-docs/sql/migration-2026-02-06-add-trainer-id.sql
-```
+### `opposition_types`
+Tipos de oposiciones (Policía Nacional, Bomberos, etc.)
+
+### `physical_tests`
+Pruebas físicas asociadas a cada oposición con:
+- `measurement_unit`: TIME, REPETITIONS, DISTANCE, POINTS, CENTIMETERS
+- `passing_criteria`: JSONB con criterios mínimos/máximos por sexo
+
+### `trainings`
+Entrenamientos con dos tipos:
+- `FREE`: Entrenamiento personalizado libre
+- `TEST_SIMULATION`: Simulación de prueba física (requiere `physical_test_id`)
+
+### `test_results`
+Resultados de las simulaciones de pruebas físicas
 
 ## Verificación Post-Migración
 
@@ -160,7 +208,7 @@ Después de la migración, puedes probar:
 
 ```sql
 -- 1. Crear un usuario TRAINER
-INSERT INTO profiles (id, email, full_name, role, subscription_type)
+INSERT INTO profiles (id, email, name, role, subscription_type)
 VALUES (
     '00000000-0000-0000-0000-000000000001',
     'trainer@test.com',
@@ -170,7 +218,7 @@ VALUES (
 );
 
 -- 2. Crear un usuario CLIENT con trainer asignado
-INSERT INTO profiles (id, email, full_name, role, subscription_type, trainer_id)
+INSERT INTO profiles (id, email, name, role, subscription_type, trainer_id)
 VALUES (
     '00000000-0000-0000-0000-000000000002',
     'client@test.com',
@@ -181,7 +229,7 @@ VALUES (
 );
 
 -- 3. Intentar asignar un CLIENT como trainer (debe fallar)
-INSERT INTO profiles (id, email, full_name, role, subscription_type, trainer_id)
+INSERT INTO profiles (id, email, name, role, subscription_type, trainer_id)
 VALUES (
     '00000000-0000-0000-0000-000000000003',
     'client2@test.com',
