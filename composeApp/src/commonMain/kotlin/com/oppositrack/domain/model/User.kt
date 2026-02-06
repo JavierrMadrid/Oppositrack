@@ -15,6 +15,7 @@ data class User(
     val role: UserRole,
     val subscriptionType: SubscriptionType,
     val oppositionId: String? = null,  // Opposition selected by CLIENT (null if not configured)
+    val trainerId: String? = null,  // Assigned trainer for CLIENT (null if not assigned)
     val profileImageUrl: String? = null,
     val phoneNumber: String? = null,
     val createdAt: Instant,
@@ -35,6 +36,9 @@ data class User(
 
     val hasOppositionConfigured: Boolean
         get() = oppositionId != null
+
+    val hasTrainerAssigned: Boolean
+        get() = trainerId != null
 }
 
 @Serializable

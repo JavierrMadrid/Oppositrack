@@ -2,6 +2,8 @@ package com.oppositrack.presentation.components
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.*
@@ -21,12 +23,14 @@ import kotlin.time.Instant
  * Large prominent card showing the training scheduled for today
  *
  * @param training The training scheduled for today (null if rest day)
- * @param onStartClick Callback when "Empezar" button is clicked
+ * @param onEditClick Callback when "Editar" button is clicked
+ * @param onCompleteClick Callback when "Finalizar" button is clicked
  */
 @Composable
 fun TrainingHeroCard(
     training: Training?,
-    onStartClick: (String) -> Unit,
+    onEditClick: (String) -> Unit,
+    onCompleteClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     ModernCard(
@@ -111,22 +115,57 @@ fun TrainingHeroCard(
                     }
                 }
 
-                // Start button
-                Button(
-                    onClick = { onStartClick(training.id) },
+                // Action buttons
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = ButtonShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    )
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(
-                        text = "Empezar",
-                        modifier = Modifier.padding(vertical = 8.dp),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    // Edit button
+                    OutlinedButton(
+                        onClick = { onEditClick(training.id) },
+                        modifier = Modifier.weight(1f),
+                        shape = ButtonShape,
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.primary
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Editar",
+                            modifier = Modifier.padding(vertical = 8.dp),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    // Complete button
+                    Button(
+                        onClick = { onCompleteClick(training.id) },
+                        modifier = Modifier.weight(1f),
+                        shape = ButtonShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Finalizar",
+                            modifier = Modifier.padding(vertical = 8.dp),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
         } else {

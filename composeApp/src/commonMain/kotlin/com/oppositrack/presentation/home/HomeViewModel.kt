@@ -6,6 +6,7 @@ import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainingStatus
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
+import com.oppositrack.domain.usecase.training.CompleteTrainingUseCase
 import com.oppositrack.domain.usecase.training.GetMyTrainingsUseCase
 import com.oppositrack.domain.usecase.opposition.GetOppositionByIdUseCase
 import com.oppositrack.domain.repository.UserRepository
@@ -27,6 +28,7 @@ class HomeViewModel(
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val getMyTrainingsUseCase: GetMyTrainingsUseCase,
     private val getOppositionByIdUseCase: GetOppositionByIdUseCase,
+    private val completeTrainingUseCase: CompleteTrainingUseCase,
     private val userRepository: UserRepository,
     private val trainingRepository: TrainingRepository
 ) : BaseViewModel<HomeState, HomeEvent>() {
@@ -44,6 +46,9 @@ class HomeViewModel(
             HomeEvent.Refresh -> loadHomeData()
             is HomeEvent.StartTraining -> {
                 // Navigation handled by screen
+            }
+            is HomeEvent.CompleteTraining -> {
+                completeTraining(event.trainingId)
             }
             HomeEvent.NavigateToCalendar -> {
                 // Navigation handled by screen
@@ -269,6 +274,33 @@ class HomeViewModel(
 
         return streak
     }
+
+    /**
+     * Complete a training
+     */
+    private fun completeTraining(trainingId: String) {
+        launch {
+            updateState { copy(isLoading = true) }
+
+            val params = CompleteTrainingUseCase.Params(trainingId)
+            val result = completeTrainingUseCase(params)
+
+            result.handleResult(
+                onSuccess = {
+                    // Reload home data to update streak and today's training
+                    loadHomeData()
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isLoading = false,
+                            error = message ?: "Error al completar entrenamiento"
+                        )
+                    }
+                }
+            )
+        }
+    }
 }
 
 /**
@@ -294,6 +326,7 @@ data class HomeState(
 sealed class HomeEvent : UiEvent {
     data object Refresh : HomeEvent()
     data class StartTraining(val trainingId: String) : HomeEvent()
+    data class CompleteTraining(val trainingId: String) : HomeEvent()
     data object NavigateToCalendar : HomeEvent()
     data object NavigateToStats : HomeEvent()
     data object NavigateToRecordResult : HomeEvent()

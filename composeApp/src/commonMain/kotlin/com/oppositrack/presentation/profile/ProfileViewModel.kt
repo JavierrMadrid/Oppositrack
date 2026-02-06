@@ -8,6 +8,7 @@ import com.oppositrack.domain.model.User
 import com.oppositrack.domain.model.UserRole
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.opposition.GetOppositionByIdUseCase
+import com.oppositrack.domain.usecase.user.GetUserByIdUseCase
 import com.oppositrack.domain.repository.UserRepository
 import kotlinx.coroutines.flow.collectLatest
 
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.collectLatest
 class ProfileViewModel(
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val getOppositionByIdUseCase: GetOppositionByIdUseCase,
+    private val getUserByIdUseCase: GetUserByIdUseCase,
     private val userRepository: UserRepository
 ) : BaseViewModel<ProfileState, ProfileEvent>() {
 
@@ -48,6 +50,9 @@ class ProfileViewModel(
                 // Navigation handled by screen (TRAINER only)
             }
             ProfileEvent.SelectOpposition -> {
+                // Navigation handled by screen (CLIENT only)
+            }
+            ProfileEvent.ViewTrainerInfo -> {
                 // Navigation handled by screen (CLIENT only)
             }
         }
@@ -107,6 +112,11 @@ class ProfileViewModel(
                     if (user?.role == UserRole.CLIENT && user.oppositionId != null) {
                         loadOpposition(user.oppositionId)
                     }
+
+                    // Load trainer info if user has a trainer assigned
+                    user?.trainerId?.let { trainerId ->
+                        loadTrainerInfo(trainerId)
+                    }
                 },
                 onError = { _, message ->
                     updateState {
@@ -131,6 +141,21 @@ class ProfileViewModel(
             }
         )
     }
+
+    /**
+     * Load trainer information
+     */
+    private suspend fun loadTrainerInfo(trainerId: String) {
+        val result = getUserByIdUseCase(trainerId)
+        result.handleResult(
+            onSuccess = { trainer ->
+                updateState { copy(trainer = trainer) }
+            },
+            onError = { _, _ ->
+                // Silently fail, not critical for profile screen
+            }
+        )
+    }
 }
 
 /**
@@ -139,6 +164,7 @@ class ProfileViewModel(
 data class ProfileState(
     val user: User? = null,
     val oppositionName: String? = null,
+    val trainer: User? = null,  // Assigned trainer (for CLIENTs)
     val isLoading: Boolean = true,
     val error: String? = null
 ) : UiState {
@@ -156,6 +182,12 @@ data class ProfileState(
 
     val isTrainer: Boolean
         get() = userRole == UserRole.TRAINER
+
+    val hasTrainerAssigned: Boolean
+        get() = user?.hasTrainerAssigned == true
+
+    val trainerName: String
+        get() = trainer?.name ?: "Sin asignar"
 }
 
 /**
@@ -167,4 +199,5 @@ sealed class ProfileEvent : UiEvent {
     data object Logout : ProfileEvent()
     data object ManageGroups : ProfileEvent()  // TRAINER only
     data object SelectOpposition : ProfileEvent()  // CLIENT only
+    data object ViewTrainerInfo : ProfileEvent()  // CLIENT only - view assigned trainer
 }

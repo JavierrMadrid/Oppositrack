@@ -43,7 +43,7 @@ fun HomeScreen(
     onNavigateToCalendar: (() -> Unit)? = null,
     onNavigateToStats: (() -> Unit)? = null,
     onNavigateToCreateTraining: (() -> Unit)? = null,
-    onNavigateToTrainingDetail: ((String) -> Unit)? = null
+    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null
 ) {
     if (isClient) {
         HomeScreenClient(
@@ -71,7 +71,7 @@ private fun HomeScreenClient(
     onNavigateToCalendar: (() -> Unit)?,
     onNavigateToStats: (() -> Unit)?,
     onNavigateToCreateTraining: (() -> Unit)?,
-    onNavigateToTrainingDetail: ((String) -> Unit)?
+    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
@@ -192,8 +192,13 @@ private fun HomeScreenClient(
             // Hero Section: Today's Training
             TrainingHeroCard(
                 training = state.entrenamientoHoy,
-                onStartClick = { trainingId ->
-                    onNavigateToTrainingDetail?.invoke(trainingId)
+                onEditClick = { trainingId ->
+                    // Navigate to training detail in edit mode
+                    onNavigateToTrainingDetail?.invoke(trainingId, true)
+                },
+                onCompleteClick = { trainingId ->
+                    // Complete the training
+                    viewModel.onEvent(HomeEvent.CompleteTraining(trainingId))
                 }
             )
 

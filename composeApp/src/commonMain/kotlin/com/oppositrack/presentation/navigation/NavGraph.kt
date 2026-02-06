@@ -24,6 +24,7 @@ import com.oppositrack.presentation.training.create_free.CreateFreeTrainingScree
 import com.oppositrack.presentation.training.create_free.CreateFreeTrainingViewModel
 import com.oppositrack.presentation.training.create_test.CreateTestSimulationScreen
 import com.oppositrack.presentation.training.create_test.CreateTestSimulationViewModel
+import com.oppositrack.presentation.training.detail.TrainingDetailScreen
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -93,8 +94,8 @@ fun NavGraph(
                 onNavigateToCreateTraining = {
                     navController.navigate(Screen.SelectTrainingType)
                 },
-                onNavigateToTrainingDetail = { trainingId ->
-                    navController.navigate(Screen.TrainingDetail(trainingId))
+                onNavigateToTrainingDetail = { trainingId, isEditMode ->
+                    navController.navigate(Screen.TrainingDetail(trainingId, isEditMode))
                 },
                 onLogout = {
                     navController.navigate(Screen.Login) {
@@ -123,8 +124,8 @@ fun NavGraph(
             ClientDashboardScreen(
                 state = state,
                 onEvent = viewModel::onEvent,
-                onNavigateToTrainingDetail = { trainingId ->
-                    navController.navigate(Screen.TrainingDetail(trainingId))
+                onNavigateToTrainingDetail = { trainingId, isEditMode ->
+                    navController.navigate(Screen.TrainingDetail(trainingId, isEditMode))
                 },
                 onNavigateToTrainingsList = {
                     navController.navigate(Screen.TrainingsList)
@@ -161,7 +162,17 @@ fun NavGraph(
 
         // Training Detail Screen
         composable<Screen.TrainingDetail> { backStackEntry ->
-            // TODO: Implement TrainingDetailScreen
+            val args = backStackEntry.toRoute<Screen.TrainingDetail>()
+            TrainingDetailScreen(
+                trainingId = args.trainingId,
+                isEditMode = args.isEditMode,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onNavigateToEdit = {
+                    // TODO: Navigate to edit screen (future feature)
+                }
+            )
         }
 
         // Create Training Screen (Legacy - redirects to SelectTrainingType)

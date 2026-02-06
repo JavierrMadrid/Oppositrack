@@ -75,6 +75,7 @@ fun ProfileScreen(
                         onEditProfile = onEditProfile,
                         onManageGroups = onManageGroups,
                         onSelectOpposition = onSelectOpposition,
+                        onViewTrainer = onViewTrainer,
                         onLogout = onLogout
                     )
                 }
@@ -92,6 +93,7 @@ private fun ProfileContent(
     onEditProfile: (() -> Unit)?,
     onManageGroups: (() -> Unit)?,
     onSelectOpposition: (() -> Unit)?,
+    onViewTrainer: (() -> Unit)?,
     onLogout: (() -> Unit)?
 ) {
     Column(
@@ -147,6 +149,15 @@ private fun ProfileContent(
                     title = "Mi Oposición",
                     subtitle = state.oppositionName ?: "Selecciona tu oposición objetivo",
                     onClick = onSelectOpposition
+                )
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+                SettingItem(
+                    icon = Icons.Default.Person,
+                    title = "Mi Entrenador",
+                    subtitle = if (state.hasTrainerAssigned) state.trainerName else "Sin asignar",
+                    onClick = if (state.hasTrainerAssigned) onViewTrainer else null
                 )
             }
         }

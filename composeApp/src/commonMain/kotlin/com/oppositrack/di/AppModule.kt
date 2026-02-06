@@ -35,6 +35,7 @@ import com.oppositrack.domain.usecase.progress.GetAllTestsProgressUseCase
 import com.oppositrack.domain.usecase.group.JoinGroupByCodeUseCase
 import com.oppositrack.domain.usecase.group.GetMyGroupsUseCase
 import com.oppositrack.domain.usecase.user.UpdateUserOppositionUseCase
+import com.oppositrack.domain.usecase.user.GetUserByIdUseCase
 import com.oppositrack.presentation.auth.login.LoginViewModel
 import com.oppositrack.presentation.auth.register.RegisterViewModel
 import com.oppositrack.presentation.calendar.CalendarViewModel
@@ -47,6 +48,7 @@ import com.oppositrack.presentation.opposition.SelectOppositionViewModel
 import com.oppositrack.presentation.training.select.SelectTrainingTypeViewModel
 import com.oppositrack.presentation.training.create_free.CreateFreeTrainingViewModel
 import com.oppositrack.presentation.training.create_test.CreateTestSimulationViewModel
+import com.oppositrack.presentation.training.detail.TrainingDetailViewModel
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.bind
@@ -103,6 +105,7 @@ val domainModule = module {
 
     // User Use Cases
     singleOf(::UpdateUserOppositionUseCase)
+    singleOf(::GetUserByIdUseCase)
 }
 
 val presentationModule = module {
@@ -119,6 +122,16 @@ val presentationModule = module {
     viewModelOf(::SelectTrainingTypeViewModel)
     viewModelOf(::CreateFreeTrainingViewModel)
     viewModelOf(::CreateTestSimulationViewModel)
+
+    // TrainingDetailViewModel with parameters
+    factory { (trainingId: String, isEditMode: Boolean) ->
+        TrainingDetailViewModel(
+            getTrainingDetailUseCase = get(),
+            completeTrainingUseCase = get(),
+            trainingId = trainingId,
+            isEditMode = isEditMode
+        )
+    }
 }
 
 val appModules = listOf(

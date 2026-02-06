@@ -40,7 +40,7 @@ fun MainScreen(
     viewModel: MainViewModel = koinInject(),
     onNavigateToSelectOpposition: (() -> Unit)? = null,
     onNavigateToCreateTraining: (() -> Unit)? = null,
-    onNavigateToTrainingDetail: ((String) -> Unit)? = null,
+    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
     onLogout: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
