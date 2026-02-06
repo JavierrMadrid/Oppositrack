@@ -33,14 +33,6 @@ class TestResultRepositoryImp : TestResultRepository {
         notes: String?
     ): Result<TestResult> {
         return try {
-            println("=== TestResultRepository.recordTestResult START ===")
-            println("clientId: $clientId")
-            println("physicalTestId: $physicalTestId")
-            println("trainingId: $trainingId")
-            println("value: $value")
-            println("passed: $passed")
-            println("notes: $notes")
-
             val newResult = TestResultInsert(
                 clientId = clientId,
                 physicalTestId = physicalTestId,
@@ -51,8 +43,6 @@ class TestResultRepositoryImp : TestResultRepository {
                 notes = notes
             )
 
-            println("Attempting to insert into test_results table...")
-
             val resultData = postgrest
                 .from("test_results")
                 .insert(newResult) {
@@ -60,18 +50,9 @@ class TestResultRepositoryImp : TestResultRepository {
                 }
                 .decodeSingle<TestResultData>()
 
-            println("SUCCESS: Inserted test result with ID: ${resultData.id}")
-            println("=== TestResultRepository.recordTestResult END ===")
-
             Result.success(resultData.toDomain())
         } catch (e: Exception) {
-            println("ERROR in TestResultRepository.recordTestResult")
-            println("Exception type: ${e::class.simpleName}")
-            println("Exception message: ${e.message}")
-            println("Exception: $e")
-            e.printStackTrace()
-            println("=== TestResultRepository.recordTestResult END (ERROR) ===")
-            Result.error(e, "Error al registrar resultado: ${e.message}")
+            Result.error(e, "Error al registrar resultado")
         }
     }
 
@@ -293,6 +274,16 @@ class TestResultRepositoryImp : TestResultRepository {
         physicalTestId: String
     ): Result<ClientProgress> {
         return try {
+            // Get physical test info first
+            val physicalTestData = postgrest
+                .from("physical_tests")
+                .select {
+                    filter {
+                        eq("id", physicalTestId)
+                    }
+                }
+                .decodeSingle<PhysicalTestData>()
+
             // Get all test results for this client and test
             val resultsData = postgrest
                 .from("test_results")
@@ -307,25 +298,21 @@ class TestResultRepositoryImp : TestResultRepository {
 
             val testResults = resultsData.map { it.toDomain() }
 
-            if (testResults.isEmpty()) {
-                return Result.error(
-                    IllegalStateException("No results"),
-                    "No hay resultados registrados para esta prueba"
+            // If no results, return empty progress instead of error
+            val statistics = if (testResults.isEmpty()) {
+                ProgressStatistics(
+                    totalTests = 0,
+                    passedTests = 0,
+                    failedTests = 0,
+                    averageValue = 0.0,
+                    bestValue = 0.0,
+                    worstValue = 0.0,
+                    trend = ProgressTrend.INSUFFICIENT_DATA,
+                    lastUpdated = Clock.System.now()
                 )
+            } else {
+                calculateStatistics(testResults)
             }
-
-            // Get physical test info
-            val physicalTestData = postgrest
-                .from("physical_tests")
-                .select {
-                    filter {
-                        eq("id", physicalTestId)
-                    }
-                }
-                .decodeSingle<PhysicalTestData>()
-
-            // Calculate statistics
-            val statistics = calculateStatistics(testResults)
 
             val progress = ClientProgress(
                 clientId = clientId,
