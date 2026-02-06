@@ -48,7 +48,7 @@ class CompleteTrainingUseCase(
 
             // Log error but don't fail the training completion if test result recording fails
             if (testResultCreation is Result.Error) {
-                println("Warning: Failed to record test result: ${testResultCreation.error.message}")
+                println("Warning: Failed to record test result: ${testResultCreation.message}")
             }
         }
 
