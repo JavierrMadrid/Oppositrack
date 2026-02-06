@@ -27,36 +27,21 @@ class CompleteTrainingUseCase(
     )
 
     override suspend fun execute(params: Params): Result<Training> {
-        println("🔍 CompleteTrainingUseCase: Iniciando")
-        println("   Training ID: ${params.trainingId}")
-        println("   Test Result: ${params.testResult}")
-        println("   Notes: ${params.notes}")
-
         // First, complete the training
         val completionResult = trainingRepository.completeTraining(params.trainingId)
 
         if (completionResult is Result.Error) {
-            println("❌ Error al completar training: ${completionResult.message}")
             return completionResult
         }
 
         val training = (completionResult as Result.Success).data
-        println("✅ Training completado: ${training.id}")
-        println("   Es TEST_SIMULATION: ${training.isTestSimulation}")
-        println("   Physical Test ID: ${training.physicalTestId}")
 
         // If this is a TEST_SIMULATION with a result, record it
         if (training.isTestSimulation && params.testResult != null && training.physicalTestId != null) {
-            println("🔍 Guardando resultado del test...")
-
             // Calculate if the result passes the criteria
             val passed = params.passingCriteria?.let { criteria ->
                 params.testResult.passes(criteria)
             } ?: false
-
-            println("   Valor: ${params.testResult.rawValue}")
-            println("   Aprobado: $passed")
-            println("   Criterio: ${params.passingCriteria}")
 
             val testResultCreation = testResultRepository.recordTestResult(
                 clientId = training.clientId,
@@ -69,15 +54,8 @@ class CompleteTrainingUseCase(
 
             // Log error but don't fail the training completion if test result recording fails
             if (testResultCreation is Result.Error) {
-                println("❌ Error al guardar resultado: ${testResultCreation.message}")
-            } else {
-                println("✅ Resultado guardado exitosamente")
+                println("Warning: Failed to record test result: ${testResultCreation.message}")
             }
-        } else {
-            println("⚠️ No se guarda resultado:")
-            println("   isTestSimulation: ${training.isTestSimulation}")
-            println("   testResult != null: ${params.testResult != null}")
-            println("   physicalTestId != null: ${training.physicalTestId != null}")
         }
 
         return completionResult
