@@ -46,7 +46,6 @@ fun MainScreen(
     onLogout: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var selectedTab by remember { mutableStateOf(BottomNavTab.HOME) }
 
     Scaffold(
         bottomBar = {
@@ -58,9 +57,8 @@ fun MainScreen(
                     NavigationBarItem(
                         icon = { Icon(tab.icon, contentDescription = tab.title) },
                         label = { Text(tab.title) },
-                        selected = selectedTab == tab,
+                        selected = state.selectedTab == tab,
                         onClick = {
-                            selectedTab = tab
                             viewModel.onEvent(MainEvent.SelectTab(tab))
                         },
                         colors = NavigationBarItemDefaults.colors(
@@ -88,17 +86,17 @@ fun MainScreen(
                 }
                 false -> {
                     // Render tab content based on selected tab and user role
-                    when (selectedTab) {
+                    when (state.selectedTab) {
                         BottomNavTab.HOME -> {
                             when (state.userRole) {
                                 UserRole.CLIENT -> HomeScreen(
                                     isClient = true,
                                     onNavigateToSelectOpposition = onNavigateToSelectOpposition,
                                     onNavigateToCalendar = {
-                                        selectedTab = BottomNavTab.CALENDAR
+                                        viewModel.onEvent(MainEvent.SelectTab(BottomNavTab.CALENDAR))
                                     },
                                     onNavigateToStats = {
-                                        selectedTab = BottomNavTab.STATS
+                                        viewModel.onEvent(MainEvent.SelectTab(BottomNavTab.STATS))
                                     },
                                     onNavigateToCreateTraining = onNavigateToCreateTraining,
                                     onNavigateToTrainingDetail = onNavigateToTrainingDetail
