@@ -47,7 +47,8 @@ fun ProfileScreen(
     onLogout: (() -> Unit)? = null,
     onEditProfile: (() -> Unit)? = null,
     onManageGroups: (() -> Unit)? = null,
-    onSelectOpposition: (() -> Unit)? = null
+    onSelectOpposition: (() -> Unit)? = null,
+    onViewTrainer: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 

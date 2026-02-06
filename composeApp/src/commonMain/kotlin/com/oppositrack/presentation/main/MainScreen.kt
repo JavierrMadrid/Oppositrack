@@ -126,7 +126,11 @@ fun MainScreen(
                         BottomNavTab.PROFILE -> {
                             ProfileScreen(
                                 onSelectOpposition = onNavigateToSelectOpposition,
-                                onLogout = onLogout
+                                onLogout = onLogout,
+                                onViewTrainer = {
+                                    // TODO: Implement trainer detail screen
+                                    // For now, do nothing
+                                }
                             )
                         }
                     }

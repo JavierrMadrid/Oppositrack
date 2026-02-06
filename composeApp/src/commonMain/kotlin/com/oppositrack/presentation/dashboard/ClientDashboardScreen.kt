@@ -44,7 +44,7 @@ import com.oppositrack.domain.model.Training
 fun ClientDashboardScreen(
     state: ClientDashboardState,
     onEvent: (ClientDashboardEvent) -> Unit,
-    onNavigateToTrainingDetail: (String) -> Unit,
+    onNavigateToTrainingDetail: (String, Boolean) -> Unit,
     onNavigateToTrainingsList: () -> Unit,
     onNavigateToProgress: () -> Unit,
     onNavigateToRecordResult: () -> Unit
@@ -111,7 +111,7 @@ fun ClientDashboardScreen(
                         loadingState = state.upcomingTrainings,
                         onTrainingClick = { trainingId ->
                             onEvent(ClientDashboardEvent.NavigateToTrainingDetail(trainingId))
-                            onNavigateToTrainingDetail(trainingId)
+                            onNavigateToTrainingDetail(trainingId, false)
                         },
                         onSeeAllClick = onNavigateToTrainingsList
                     )
