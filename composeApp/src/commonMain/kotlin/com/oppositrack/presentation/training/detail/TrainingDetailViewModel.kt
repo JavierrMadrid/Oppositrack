@@ -3,7 +3,11 @@ package com.oppositrack.presentation.training.detail
 import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
+import com.oppositrack.domain.model.PassingCriteria
+import com.oppositrack.domain.model.PhysicalTest
+import com.oppositrack.domain.model.TestResultInput
 import com.oppositrack.domain.model.Training
+import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.usecase.training.CompleteTrainingUseCase
 import com.oppositrack.domain.usecase.training.GetTrainingDetailUseCase
 
@@ -12,12 +16,13 @@ import com.oppositrack.domain.usecase.training.GetTrainingDetailUseCase
  *
  * Features:
  * - Show training details (title, description, exercises, etc.)
- * - Complete training
+ * - Complete training (with result input for TEST_SIMULATION)
  * - Navigate to edit mode
  */
 class TrainingDetailViewModel(
     private val getTrainingDetailUseCase: GetTrainingDetailUseCase,
     private val completeTrainingUseCase: CompleteTrainingUseCase,
+    private val oppositionRepository: OppositionRepository,
     private val trainingId: String,
     private val isEditMode: Boolean
 ) : BaseViewModel<TrainingDetailState, TrainingDetailEvent>() {
@@ -33,7 +38,12 @@ class TrainingDetailViewModel(
     override fun onEvent(event: TrainingDetailEvent) {
         when (event) {
             TrainingDetailEvent.Refresh -> loadTrainingDetail()
-            TrainingDetailEvent.CompleteTraining -> completeTraining()
+            TrainingDetailEvent.CompleteTraining -> handleCompleteTraining()
+            is TrainingDetailEvent.CompleteWithResult -> completeTrainingWithResult(
+                event.result,
+                event.notes
+            )
+            TrainingDetailEvent.DismissResultDialog -> updateState { copy(showResultDialog = false) }
             TrainingDetailEvent.EditTraining -> {
                 // Navigation handled by screen
             }
@@ -57,6 +67,11 @@ class TrainingDetailViewModel(
                             isLoading = false
                         )
                     }
+
+                    // Load physical test details if this is a TEST_SIMULATION
+                    if (training.isTestSimulation && training.physicalTestId != null) {
+                        loadPhysicalTestDetails(training.physicalTestId)
+                    }
                 },
                 onError = { _, message ->
                     updateState {
@@ -70,17 +85,57 @@ class TrainingDetailViewModel(
         }
     }
 
-    /**
-     * Complete the training
-     */
-    private fun completeTraining() {
+    private fun loadPhysicalTestDetails(testId: String) {
         launch {
-            updateState { copy(isLoading = true) }
-
-            val params = CompleteTrainingUseCase.Params(trainingId)
-            val result = completeTrainingUseCase(params)
-
+            val result = oppositionRepository.getPhysicalTestById(testId)
             result.handleResult(
+                onSuccess = { physicalTest ->
+                    updateState { copy(physicalTest = physicalTest) }
+                },
+                onError = { _, _ ->
+                    // Non-critical error, just log it
+                    println("Warning: Could not load physical test details")
+                }
+            )
+        }
+    }
+
+    /**
+     * Handle complete training button click
+     * For TEST_SIMULATION, show result input dialog
+     * For FREE training, complete immediately
+     */
+    private fun handleCompleteTraining() {
+        val training = state.value.training ?: return
+
+        if (training.isTestSimulation) {
+            // Show result input dialog
+            updateState { copy(showResultDialog = true) }
+        } else {
+            // Complete immediately for FREE training
+            completeTrainingWithResult(null, null)
+        }
+    }
+
+    /**
+     * Complete the training with optional test result
+     */
+    private fun completeTrainingWithResult(
+        result: TestResultInput?,
+        notes: String?
+    ) {
+        launch {
+            updateState { copy(isLoading = true, showResultDialog = false) }
+
+            val params = CompleteTrainingUseCase.Params(
+                trainingId = trainingId,
+                testResult = result,
+                passingCriteria = state.value.physicalTest?.passingCriteriaMale, // TODO: Use correct gender
+                notes = notes
+            )
+            val useCaseResult = completeTrainingUseCase(params)
+
+            useCaseResult.handleResult(
                 onSuccess = {
                     updateState {
                         copy(
@@ -107,10 +162,12 @@ class TrainingDetailViewModel(
  */
 data class TrainingDetailState(
     val training: Training? = null,
+    val physicalTest: PhysicalTest? = null,
     val isEditMode: Boolean = false,
     val isLoading: Boolean = true,
     val error: String? = null,
-    val trainingCompleted: Boolean = false
+    val trainingCompleted: Boolean = false,
+    val showResultDialog: Boolean = false
 ) : UiState {
     val canEdit: Boolean
         get() = !isEditMode && training?.canBeEdited == true
@@ -122,6 +179,11 @@ data class TrainingDetailState(
 sealed class TrainingDetailEvent : UiEvent {
     data object Refresh : TrainingDetailEvent()
     data object CompleteTraining : TrainingDetailEvent()
+    data class CompleteWithResult(
+        val result: TestResultInput,
+        val notes: String?
+    ) : TrainingDetailEvent()
+    data object DismissResultDialog : TrainingDetailEvent()
     data object EditTraining : TrainingDetailEvent()
     data object NavigateBack : TrainingDetailEvent()
 }

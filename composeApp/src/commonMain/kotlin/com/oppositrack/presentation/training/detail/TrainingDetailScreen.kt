@@ -22,6 +22,7 @@ import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainingStatus
 import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.presentation.components.ModernCard
+import com.oppositrack.presentation.components.ResultInputDialog
 import com.oppositrack.presentation.theme.ButtonShape
 import com.oppositrack.presentation.theme.StatusCompleted
 import com.oppositrack.presentation.theme.StatusInProgress
@@ -132,6 +133,23 @@ fun TrainingDetailScreen(
                 }
             }
         }
+    }
+
+    // Show result input dialog for TEST_SIMULATION
+    if (state.showResultDialog && state.training != null && state.physicalTest != null) {
+        ResultInputDialog(
+            testName = state.physicalTest.name,
+            testUnit = state.physicalTest.measurementUnit,
+            passingCriteria = state.physicalTest.passingCriteriaMale, // TODO: Use correct gender
+            onDismiss = {
+                viewModel.onEvent(TrainingDetailEvent.DismissResultDialog)
+            },
+            onConfirm = { result, notes ->
+                viewModel.onEvent(
+                    TrainingDetailEvent.CompleteWithResult(result, notes)
+                )
+            }
+        )
     }
 }
 
