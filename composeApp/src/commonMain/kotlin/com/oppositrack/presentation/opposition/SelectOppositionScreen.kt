@@ -1,6 +1,8 @@
 package com.oppositrack.presentation.opposition
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -100,9 +102,12 @@ private fun SelectOppositionContent(
     state: SelectOppositionState,
     onEvent: (SelectOppositionEvent) -> Unit
 ) {
+    val scrollState = rememberScrollState()
+
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(scrollState)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -143,12 +148,10 @@ private fun SelectOppositionContent(
         if (state.selectedOpposition != null) {
             PhysicalTestsList(
                 tests = state.physicalTests,
+                selectedGender = state.selectedGender,
                 isLoading = state.isLoadingTests
             )
         }
-
-        // Spacer to push button to bottom
-        Spacer(modifier = Modifier.weight(1f))
 
         // Error message (if any)
         if (state.error != null && state.hasOppositions) {
@@ -367,6 +370,7 @@ private fun OppositionDropdown(
 @Composable
 private fun PhysicalTestsList(
     tests: List<PhysicalTest>,
+    selectedGender: Gender?,
     isLoading: Boolean
 ) {
     ModernCard {
@@ -404,7 +408,10 @@ private fun PhysicalTestsList(
             // Tests list
             else if (tests.isNotEmpty()) {
                 tests.forEach { test ->
-                    PhysicalTestItem(test = test)
+                    PhysicalTestItem(
+                        test = test,
+                        selectedGender = selectedGender
+                    )
                 }
             }
             // Empty state
@@ -424,7 +431,10 @@ private fun PhysicalTestsList(
  * Individual physical test item (read-only)
  */
 @Composable
-private fun PhysicalTestItem(test: PhysicalTest) {
+private fun PhysicalTestItem(
+    test: PhysicalTest,
+    selectedGender: Gender?
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -452,6 +462,24 @@ private fun PhysicalTestItem(test: PhysicalTest) {
                     text = test.description,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        // Passing criteria (if gender is selected)
+        if (selectedGender != null) {
+            val criteria = when (selectedGender) {
+                Gender.MALE -> test.passingCriteriaMale
+                Gender.FEMALE -> test.passingCriteriaFemale
+            }
+
+            if (criteria != null) {
+                Text(
+                    text = formatPassingCriteriaShort(criteria, test.measurementUnit),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.End
                 )
             }
         }
@@ -562,6 +590,59 @@ private fun getGenderDisplayName(gender: Gender): String {
     return when (gender) {
         Gender.MALE -> "Masculino"
         Gender.FEMALE -> "Femenino"
+    }
+}
+
+/**
+ * Format passing criteria in short format for list display
+ */
+private fun formatPassingCriteriaShort(criteria: com.oppositrack.domain.model.PassingCriteria, unit: com.oppositrack.domain.model.TestUnit): String {
+    return when {
+        // If target value exists, use it
+        criteria.targetValue != null -> formatTestValue(criteria.targetValue, unit)
+
+        // If only minValue exists (minimum required)
+        criteria.minValue != null -> {
+            val formatted = formatTestValue(criteria.minValue, unit)
+            when (unit) {
+                com.oppositrack.domain.model.TestUnit.TIME -> "≤ $formatted"
+                else -> "≥ $formatted"
+            }
+        }
+
+        // If only maxValue exists (maximum allowed)
+        criteria.maxValue != null -> {
+            val formatted = formatTestValue(criteria.maxValue, unit)
+            when (unit) {
+                com.oppositrack.domain.model.TestUnit.TIME -> "≥ $formatted"
+                else -> "≤ $formatted"
+            }
+        }
+
+        else -> "N/A"
+    }
+}
+
+/**
+ * Format test value based on measurement unit (short format)
+ */
+private fun formatTestValue(value: Double, unit: com.oppositrack.domain.model.TestUnit): String {
+    return when (unit) {
+        com.oppositrack.domain.model.TestUnit.TIME -> {
+            val totalSeconds = value.toInt()
+            val hours = totalSeconds / 3600
+            val minutes = (totalSeconds % 3600) / 60
+            val seconds = totalSeconds % 60
+            when {
+                hours > 0 -> "${hours}h${minutes}m"
+                minutes > 0 -> "${minutes}m${seconds}s"
+                else -> "${seconds}s"
+            }
+        }
+        com.oppositrack.domain.model.TestUnit.REPETITIONS -> "${value.toInt()}"
+        com.oppositrack.domain.model.TestUnit.DISTANCE -> "${value.toInt()}m"
+        com.oppositrack.domain.model.TestUnit.POINTS -> "${value.toInt()}pts"
+        com.oppositrack.domain.model.TestUnit.CENTIMETERS -> "${value.toInt()}cm"
     }
 }
 
