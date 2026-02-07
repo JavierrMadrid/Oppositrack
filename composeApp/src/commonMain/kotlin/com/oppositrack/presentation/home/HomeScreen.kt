@@ -200,7 +200,8 @@ private fun HomeScreenClient(
                 onCompleteClick = { trainingId ->
                     // Complete the training
                     viewModel.onEvent(HomeEvent.CompleteTraining(trainingId))
-                }
+                },
+                hasCompletedTrainings = state.hasCompletedTrainingsToday
             )
 
             // Streak Widget

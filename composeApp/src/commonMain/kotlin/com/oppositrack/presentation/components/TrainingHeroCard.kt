@@ -22,10 +22,11 @@ import kotlin.time.Instant
  * Hero card for "Today's Training"
  * Large prominent card showing the training scheduled for today
  *
- * @param training The training scheduled for today (null if rest day)
+ * @param training The training scheduled for today (null if rest day or all completed)
  * @param onClick Callback when card is clicked (to view details)
  * @param onEditClick Callback when "Editar" button is clicked (null to hide button)
  * @param onCompleteClick Callback when "Finalizar" button is clicked
+ * @param hasCompletedTrainings Whether there are completed trainings today
  */
 @Composable
 fun TrainingHeroCard(
@@ -33,6 +34,7 @@ fun TrainingHeroCard(
     onClick: ((String) -> Unit)? = null,
     onEditClick: ((String) -> Unit)? = null,
     onCompleteClick: (String) -> Unit,
+    hasCompletedTrainings: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     ModernCard(
@@ -176,28 +178,40 @@ fun TrainingHeroCard(
                 }
             }
         } else {
-            // Rest day
+            // Rest day or all trainings completed
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Default.FitnessCenter,
+                    imageVector = if (hasCompletedTrainings) Icons.Default.Check else Icons.Default.FitnessCenter,
                     contentDescription = null,
                     modifier = Modifier.size(48.dp),
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.5f)
+                    tint = if (hasCompletedTrainings) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.5f)
+                    }
                 )
 
                 Text(
-                    text = "Día de Descanso",
+                    text = if (hasCompletedTrainings) {
+                        "¡Entrenamientos Completados!"
+                    } else {
+                        "Día de Descanso"
+                    },
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
 
                 Text(
-                    text = "No tienes entrenamientos programados para hoy.\n¡Disfruta tu descanso!",
+                    text = if (hasCompletedTrainings) {
+                        "Has completado todos los entrenamientos programados para hoy.\n¡Excelente trabajo!"
+                    } else {
+                        "No tienes entrenamientos programados para hoy.\n¡Disfruta tu descanso!"
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center

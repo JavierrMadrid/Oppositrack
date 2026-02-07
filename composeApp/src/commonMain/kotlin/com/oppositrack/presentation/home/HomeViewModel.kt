@@ -122,11 +122,18 @@ class HomeViewModel(
                                     val today = Clock.System.now()
                                     val todayDate = today.toLocalDateTime(TimeZone.currentSystemDefault()).date
 
-                                    // Find today's training
+                                    // Find today's training (not completed)
                                     val todayTraining = trainings.firstOrNull { training ->
                                         val trainingDate = training.scheduledDate
                                             .toLocalDateTime(TimeZone.currentSystemDefault()).date
                                         trainingDate == todayDate && training.status == TrainingStatus.SCHEDULED
+                                    }
+
+                                    // Check if there are completed trainings today
+                                    val hasCompletedToday = trainings.any { training ->
+                                        val trainingDate = training.scheduledDate
+                                            .toLocalDateTime(TimeZone.currentSystemDefault()).date
+                                        trainingDate == todayDate && training.status == TrainingStatus.COMPLETED
                                     }
 
                                     // Calculate 7-day streak
@@ -135,7 +142,8 @@ class HomeViewModel(
                                     updateState {
                                         copy(
                                             entrenamientoHoy = todayTraining,
-                                            racha = streak
+                                            racha = streak,
+                                            hasCompletedTrainingsToday = hasCompletedToday
                                         )
                                     }
                                 },
@@ -219,11 +227,18 @@ class HomeViewModel(
                 val today = Clock.System.now()
                 val todayDate = today.toLocalDateTime(TimeZone.currentSystemDefault()).date
 
-                // Find today's training
+                // Find today's training (not completed)
                 val todayTraining = trainings.firstOrNull { training ->
                     val trainingDate = training.scheduledDate
                         .toLocalDateTime(TimeZone.currentSystemDefault()).date
                     trainingDate == todayDate && training.status == TrainingStatus.SCHEDULED
+                }
+
+                // Check if there are completed trainings today
+                val hasCompletedToday = trainings.any { training ->
+                    val trainingDate = training.scheduledDate
+                        .toLocalDateTime(TimeZone.currentSystemDefault()).date
+                    trainingDate == todayDate && training.status == TrainingStatus.COMPLETED
                 }
 
                 // Calculate 7-day streak
@@ -233,6 +248,7 @@ class HomeViewModel(
                     copy(
                         entrenamientoHoy = todayTraining,
                         racha = streak,
+                        hasCompletedTrainingsToday = hasCompletedToday,
                         isLoading = false
                     )
                 }
@@ -265,7 +281,7 @@ class HomeViewModel(
             streak.add(
                 DayStreak(
                     date = date,
-                    dayOfWeek = date.dayOfWeek.name.take(1), // L, M, X, J, V, S, D
+                    dayOfWeek = getDayOfWeekSpanishInitial(date.dayOfWeek),
                     isCompleted = hasCompletedTraining,
                     isToday = date == today
                 )
@@ -313,6 +329,7 @@ data class HomeState(
     val oppositionName: String? = null,
     val entrenamientoHoy: Training? = null,
     val racha: List<DayStreak> = emptyList(),
+    val hasCompletedTrainingsToday: Boolean = false,
     val isLoading: Boolean = true,
     val error: String? = null
 ) : UiState {
@@ -330,6 +347,22 @@ sealed class HomeEvent : UiEvent {
     data object NavigateToCalendar : HomeEvent()
     data object NavigateToStats : HomeEvent()
     data object NavigateToRecordResult : HomeEvent()
+}
+
+/**
+ * Get Spanish initial for day of week
+ */
+private fun getDayOfWeekSpanishInitial(dayOfWeek: DayOfWeek): String {
+    return when (dayOfWeek) {
+        DayOfWeek.MONDAY -> "L"      // Lunes
+        DayOfWeek.TUESDAY -> "M"     // Martes
+        DayOfWeek.WEDNESDAY -> "X"   // Miércoles
+        DayOfWeek.THURSDAY -> "J"    // Jueves
+        DayOfWeek.FRIDAY -> "V"      // Viernes
+        DayOfWeek.SATURDAY -> "S"    // Sábado
+        DayOfWeek.SUNDAY -> "D"      // Domingo
+        else -> "?"
+    }
 }
 
 /**
