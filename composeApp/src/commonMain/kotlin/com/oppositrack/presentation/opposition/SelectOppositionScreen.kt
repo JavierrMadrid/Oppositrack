@@ -163,6 +163,38 @@ private fun SelectOppositionContent(
             )
         }
 
+        // Warning when trying to change opposition with existing trainings
+        if (state.hasExistingTrainings &&
+            state.selectedOpposition != null &&
+            state.selectedOpposition.id != state.currentOppositionId) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer
+                )
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = "No puedes cambiar de oposición porque ya tienes entrenamientos registrados",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                }
+            }
+        }
+
         // Confirm button
         Button(
             onClick = { onEvent(SelectOppositionEvent.ConfirmSelection) },
