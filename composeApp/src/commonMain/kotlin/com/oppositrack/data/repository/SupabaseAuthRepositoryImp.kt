@@ -13,15 +13,59 @@ import kotlin.time.Instant
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
+import kotlinx.datetime.Instant
+
+/**
+ * Cache metrics for monitoring performance
+ */
+data class CacheMetrics(
+    var hits: Long = 0,
+    var misses: Long = 0
+) {
+    val hitRate: Double
+        get() = if (hits + misses == 0L) 0.0 else hits.toDouble() / (hits + misses)
+
+    fun recordHit() {
+        hits++
+    }
+
+    fun recordMiss() {
+        misses++
+    }
+
+    fun reset() {
+        hits = 0
+        misses = 0
+    }
+}
 
 /**
  * Real implementation of AuthRepository using Supabase
+ *
+ * CACHE STRATEGY (MVP):
+ * - In-memory cache for current user profile
+ * - TTL: 2 minutes (profiles change less frequently)
+ * - Invalidated on logout or profile updates
+ * - Includes cache metrics for monitoring
+ *
+ * TODO (Production):
+ * - Migrate to DataStore for persistence (see CACHE_MIGRATION_PLAN.md)
  */
 class SupabaseAuthRepositoryImp : AuthRepository {
 
     private val supabase = SupabaseClientProvider.client
     private val auth = supabase.auth
     private val postgrest = supabase.postgrest
+
+    // User cache with TTL
+    private var cachedUser: User? = null
+    private var cachedUserId: String? = null
+    private var userCacheTime: Instant? = null
+    private val userCacheDuration = 2.minutes
+
+    // Cache metrics
+    val cacheMetrics = CacheMetrics()
 
     override suspend fun login(email: String, password: String): Result<User> {
         return try {
@@ -103,6 +147,8 @@ class SupabaseAuthRepositoryImp : AuthRepository {
     override suspend fun logout(): Result<Unit> {
         return try {
             auth.signOut()
+            // Invalidate user cache on logout
+            invalidateUserCache()
             Result.success(Unit)
         } catch (e: Exception) {
             Result.error(e, "Error al cerrar sesión")
@@ -116,13 +162,44 @@ class SupabaseAuthRepositoryImp : AuthRepository {
             val userId = session.user?.id
                 ?: return Result.success(null)
 
+            // Check cache validity
+            val now = kotlinx.datetime.Clock.System.now()
+            if (cachedUser != null &&
+                cachedUserId == userId &&
+                userCacheTime != null &&
+                (now - userCacheTime!!) < userCacheDuration
+            ) {
+                cacheMetrics.recordHit()
+                return Result.success(cachedUser)
+            }
+
+            // Cache miss - fetch from database
+            cacheMetrics.recordMiss()
+
             return when (val profileResult = getUserProfileById(userId)) {
-                is Result.Success -> Result.success(profileResult.data.toDomainUser())
+                is Result.Success -> {
+                    val user = profileResult.data.toDomainUser()
+                    // Update cache
+                    cachedUser = user
+                    cachedUserId = userId
+                    userCacheTime = now
+                    Result.success(user)
+                }
                 is Result.Error -> Result.error(profileResult.exception, profileResult.message)
             }
         } catch (e: Exception) {
             Result.error(e, "Error al obtener usuario actual")
         }
+    }
+
+    /**
+     * Invalidate user cache
+     * Call this when user profile changes
+     */
+    fun invalidateUserCache() {
+        cachedUser = null
+        cachedUserId = null
+        userCacheTime = null
     }
 
     override suspend fun getCurrentUserId(): String? {

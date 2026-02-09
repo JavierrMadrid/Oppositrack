@@ -638,17 +638,33 @@ private fun StatsScreenTrainer() {
  */
 private fun formatValue(value: Double, testName: String): String {
     return when {
-        testName.contains("tiempo", ignoreCase = true) || testName.contains("carrera", ignoreCase = true) -> {
-            // Time format: mm:ss
-            val minutes = (value / 60).toInt()
-            val seconds = (value % 60).toInt()
-            "$minutes:${seconds.toString().padStart(2, '0')}"
+        // Time-based tests: carrera, natación, tiempo
+        testName.contains("tiempo", ignoreCase = true) ||
+        testName.contains("carrera", ignoreCase = true) ||
+        testName.contains("natación", ignoreCase = true) ||
+        testName.contains("natacion", ignoreCase = true) ||
+        testName.contains("metros", ignoreCase = true) -> {
+            // Time format: mm:ss or hh:mm:ss
+            val totalSeconds = value.toInt()
+            val hours = totalSeconds / 3600
+            val minutes = (totalSeconds % 3600) / 60
+            val seconds = totalSeconds % 60
+
+            when {
+                hours > 0 -> "$hours:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}"
+                minutes > 0 -> "$minutes:${seconds.toString().padStart(2, '0')}"
+                else -> "${seconds}s"
+            }
         }
+        // Distance tests
         testName.contains("distancia", ignoreCase = true) || testName.contains("salto", ignoreCase = true) -> {
             // Distance format: X.XX m
             "${(value * 100).toInt() / 100.0} m"
         }
-        testName.contains("repeticiones", ignoreCase = true) || testName.contains("flexiones", ignoreCase = true) -> {
+        // Repetition-based tests
+        testName.contains("repeticiones", ignoreCase = true) ||
+        testName.contains("flexiones", ignoreCase = true) ||
+        testName.contains("abdominales", ignoreCase = true) -> {
             // Count format: X reps
             "${value.toInt()} reps"
         }

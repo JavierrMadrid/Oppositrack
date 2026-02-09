@@ -21,12 +21,37 @@ import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 
 /**
+ * Cache metrics for monitoring performance
+ */
+data class CacheMetrics(
+    var hits: Long = 0,
+    var misses: Long = 0
+) {
+    val hitRate: Double
+        get() = if (hits + misses == 0L) 0.0 else hits.toDouble() / (hits + misses)
+
+    fun recordHit() {
+        hits++
+    }
+
+    fun recordMiss() {
+        misses++
+    }
+
+    fun reset() {
+        hits = 0
+        misses = 0
+    }
+}
+
+/**
  * Implementation of OppositionRepository using Supabase
  *
  * CACHE STRATEGY (MVP):
  * - In-memory cache for oppositions list
  * - TTL: 10 minutes (configurable)
  * - Manual invalidation via invalidateCache()
+ * - Includes cache metrics for monitoring
  *
  * TODO (Production):
  * - Migrate to Jetpack DataStore for persistence
@@ -43,6 +68,9 @@ class OppositionRepositoryImp : OppositionRepository {
     private var lastFetchTime: Instant? = null
     private val cacheValidityDuration = 10.minutes // Configurable
 
+    // Cache metrics
+    val cacheMetrics = CacheMetrics()
+
     override suspend fun getAllOppositions(): Result<List<Opposition>> {
         return try {
             // Check if cache is valid
@@ -50,14 +78,14 @@ class OppositionRepositoryImp : OppositionRepository {
             if (cachedOppositions != null && lastFetchTime != null) {
                 val cacheAge = now - lastFetchTime!!
                 if (cacheAge < cacheValidityDuration) {
-                    println("[CACHE] Returning cached oppositions (age: ${cacheAge.inWholeMinutes}m)")
+                    cacheMetrics.recordHit()
                     return Result.success(cachedOppositions!!)
                 }
             }
 
-            println("[CACHE] Fetching fresh oppositions from database")
+            // Cache miss - fetch fresh data
+            cacheMetrics.recordMiss()
 
-            // Fetch fresh data
             val oppositionsData = postgrest
                 .from("opposition_types")
                 .select {
@@ -78,7 +106,6 @@ class OppositionRepositoryImp : OppositionRepository {
             // Update cache
             cachedOppositions = oppositionsWithTests
             lastFetchTime = now
-            println("[CACHE] Oppositions cached (${oppositionsWithTests.size} items)")
 
             Result.success(oppositionsWithTests)
         } catch (e: Exception) {
@@ -91,7 +118,6 @@ class OppositionRepositoryImp : OppositionRepository {
      * Call this when opposition data changes (e.g., after admin updates)
      */
     fun invalidateCache() {
-        println("[CACHE] Invalidating oppositions cache")
         cachedOppositions = null
         lastFetchTime = null
     }
