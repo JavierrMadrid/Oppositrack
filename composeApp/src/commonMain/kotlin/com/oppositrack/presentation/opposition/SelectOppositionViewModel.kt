@@ -68,17 +68,25 @@ class SelectOppositionViewModel(
 
                     updateState { copy(currentUserId = currentUser.id) }
 
-                    // Check if user has trainings (to determine if opposition change is allowed)
-                    val trainingsResult = getMyTrainingsUseCase(
-                        GetMyTrainingsUseCase.Params(
-                            clientId = currentUser.id,
-                            status = null
-                        )
-                    )
+                    // Load trainings and oppositions in parallel for better performance
+                    val (trainingsResult, oppositionsResult) = kotlinx.coroutines.coroutineScope {
+                        val trainingsDeferred = kotlinx.coroutines.async {
+                            getMyTrainingsUseCase(
+                                GetMyTrainingsUseCase.Params(
+                                    clientId = currentUser.id,
+                                    status = null
+                                )
+                            )
+                        }
+                        val oppositionsDeferred = kotlinx.coroutines.async {
+                            getAllOppositionsUseCase(Unit)
+                        }
+
+                        trainingsDeferred.await() to oppositionsDeferred.await()
+                    }
+
                     val hasTrainings = trainingsResult.getOrNull()?.isNotEmpty() ?: false
 
-                    // Get all oppositions
-                    val oppositionsResult = getAllOppositionsUseCase(Unit)
                     oppositionsResult.handleResult(
                         onSuccess = { oppositions ->
                             // currentUser ya contiene datos frescos desde UserRepository

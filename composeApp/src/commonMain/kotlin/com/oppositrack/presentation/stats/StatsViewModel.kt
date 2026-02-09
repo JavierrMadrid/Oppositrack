@@ -121,28 +121,25 @@ class StatsViewModel(
     }
 
     /**
-     * Load historical results for all tests
+     * Load historical results for all tests in parallel
      */
     private fun loadHistoricalResultsForAll(clientId: String, progressList: List<TestProgress>) {
         launch {
-            val resultsByTest = mutableMapOf<String, List<TestResult>>()
+            // Use coroutineScope to run all fetches in parallel
+            val resultsByTest = kotlinx.coroutines.coroutineScope {
+                progressList.map { progress ->
+                    // Launch async task for each test
+                    async {
+                        val params = GetHistoricalResultsUseCase.Params(
+                            clientId = clientId,
+                            physicalTestId = progress.testId
+                        )
+                        val result = getHistoricalResultsUseCase(params)
 
-            // Load results for each test
-            progressList.forEach { progress ->
-                val params = GetHistoricalResultsUseCase.Params(
-                    clientId = clientId,
-                    physicalTestId = progress.testId
-                )
-                val result = getHistoricalResultsUseCase(params)
-                result.handleResult(
-                    onSuccess = { results ->
-                        resultsByTest[progress.testId] = results
-                    },
-                    onError = { _, _ ->
-                        // Continue even if one fails
-                        resultsByTest[progress.testId] = emptyList()
+                        // Return pair of testId to results
+                        progress.testId to result.getOrNull().orEmpty()
                     }
-                )
+                }.awaitAll().toMap()
             }
 
             // Update state with all data

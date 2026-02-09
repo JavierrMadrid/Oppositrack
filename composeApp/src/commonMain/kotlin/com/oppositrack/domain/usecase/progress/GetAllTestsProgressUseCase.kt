@@ -32,32 +32,38 @@ class GetAllTestsProgressUseCase(
         val testsResult = oppositionRepository.getPhysicalTestsForOpposition(params.oppositionId)
 
         return testsResult.flatMap { tests ->
-            val progressList = tests.mapNotNull { test ->
-                // Get progress for each test
-                val progressResult = testResultRepository.getClientProgressForTest(
-                    clientId = params.clientId,
-                    physicalTestId = test.id
-                )
+            // Fetch progress for all tests in parallel
+            val progressList = kotlinx.coroutines.coroutineScope {
+                tests.map { test ->
+                    // Launch async task for each test
+                    kotlinx.coroutines.async {
+                        // Get progress for each test
+                        val progressResult = testResultRepository.getClientProgressForTest(
+                            clientId = params.clientId,
+                            physicalTestId = test.id
+                        )
 
-                progressResult.getOrNull()?.let { clientProgress ->
-                    // Determine passing threshold based on gender and test type
-                    val passingThreshold = when (userGender) {
-                        Gender.MALE -> test.passingCriteriaMale?.minValue ?: test.passingCriteriaMale?.maxValue
-                        Gender.FEMALE -> test.passingCriteriaFemale?.minValue ?: test.passingCriteriaFemale?.maxValue
-                        else -> null // If gender not set, don't show threshold
+                        progressResult.getOrNull()?.let { clientProgress ->
+                            // Determine passing threshold based on gender and test type
+                            val passingThreshold = when (userGender) {
+                                Gender.MALE -> test.passingCriteriaMale?.minValue ?: test.passingCriteriaMale?.maxValue
+                                Gender.FEMALE -> test.passingCriteriaFemale?.minValue ?: test.passingCriteriaFemale?.maxValue
+                                else -> null // If gender not set, don't show threshold
+                            }
+
+                            TestProgress(
+                                testId = test.id,
+                                testName = test.name,
+                                measurementUnit = test.measurementUnit,
+                                currentValue = clientProgress.latestResult?.value ?: 0.0,
+                                bestValue = clientProgress.statistics.bestValue,
+                                totalAttempts = clientProgress.statistics.totalTests,
+                                trend = clientProgress.statistics.trend,
+                                passingThreshold = passingThreshold
+                            )
+                        }
                     }
-
-                    TestProgress(
-                        testId = test.id,
-                        testName = test.name,
-                        measurementUnit = test.measurementUnit,
-                        currentValue = clientProgress.latestResult?.value ?: 0.0,
-                        bestValue = clientProgress.statistics.bestValue,
-                        totalAttempts = clientProgress.statistics.totalTests,
-                        trend = clientProgress.statistics.trend,
-                        passingThreshold = passingThreshold
-                    )
-                }
+                }.awaitAll().filterNotNull()
             }
 
             Result.Success(progressList)
