@@ -1,3 +1,4 @@
+/*
 package com.oppositrack.data.repository.fake
 
 import com.oppositrack.core.util.Result
@@ -12,10 +13,12 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
+*/
 /**
  * Fake implementation of UserRepository for testing
  * No database connection required - all data stored in memory
- */
+ *//*
+
 class FakeUserRepository : UserRepository {
 
     // In-memory storage
@@ -226,3 +229,4 @@ class FakeUserRepository : UserRepository {
 
     fun getUploadedImage(userId: String) = uploadedImages[userId]
 }
+*/

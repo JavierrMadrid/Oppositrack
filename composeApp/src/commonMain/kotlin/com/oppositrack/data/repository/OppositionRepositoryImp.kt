@@ -13,20 +13,79 @@ import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.double
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Clock
+import kotlin.time.Instant
+
+/**
+ * Cache metrics for monitoring performance
+ */
+data class CacheMetrics(
+    var hits: Long = 0,
+    var misses: Long = 0
+) {
+    val hitRate: Double
+        get() = if (hits + misses == 0L) 0.0 else hits.toDouble() / (hits + misses)
+
+    fun recordHit() {
+        hits++
+    }
+
+    fun recordMiss() {
+        misses++
+    }
+
+    fun reset() {
+        hits = 0
+        misses = 0
+    }
+}
 
 /**
  * Implementation of OppositionRepository using Supabase
+ *
+ * CACHE STRATEGY (MVP):
+ * - In-memory cache for oppositions list
+ * - TTL: 10 minutes (configurable)
+ * - Manual invalidation via invalidateCache()
+ * - Includes cache metrics for monitoring
+ *
+ * TODO (Production):
+ * - Migrate to Jetpack DataStore for persistence
+ * - Background sync with WorkManager
+ * - Offline-first architecture
  */
 class OppositionRepositoryImp : OppositionRepository {
 
     private val supabase = SupabaseClientProvider.client
     private val postgrest = supabase.postgrest
 
+    // In-memory cache for MVP
+    private var cachedOppositions: List<Opposition>? = null
+    private var lastFetchTime: Instant? = null
+    private val cacheValidityDuration = 10.minutes // Configurable
+
+    // Cache metrics
+    val cacheMetrics = CacheMetrics()
+
     override suspend fun getAllOppositions(): Result<List<Opposition>> {
         return try {
+            // Check if cache is valid
+            val now = Clock.System.now()
+            if (cachedOppositions != null && lastFetchTime != null) {
+                val cacheAge = now - lastFetchTime!!
+                if (cacheAge < cacheValidityDuration) {
+                    cacheMetrics.recordHit()
+                    return Result.success(cachedOppositions!!)
+                }
+            }
+
+            // Cache miss - fetch fresh data
+            cacheMetrics.recordMiss()
+
             val oppositionsData = postgrest
                 .from("opposition_types")
                 .select {
@@ -44,10 +103,23 @@ class OppositionRepositoryImp : OppositionRepository {
                 loadPhysicalTestsForOpposition(opposition)
             }
 
+            // Update cache
+            cachedOppositions = oppositionsWithTests
+            lastFetchTime = now
+
             Result.success(oppositionsWithTests)
         } catch (e: Exception) {
             Result.error(e, "Error al cargar oposiciones")
         }
+    }
+
+    /**
+     * Invalidate the oppositions cache
+     * Call this when opposition data changes (e.g., after admin updates)
+     */
+    fun invalidateCache() {
+        cachedOppositions = null
+        lastFetchTime = null
     }
 
     override suspend fun getOppositionById(oppositionId: String): Result<Opposition> {
@@ -266,9 +338,9 @@ class OppositionRepositoryImp : OppositionRepository {
                 val maleJson = json["male"]?.jsonObject
                 if (maleJson != null) {
                     result["male"] = PassingCriteria(
-                        minValue = maleJson["min"]?.jsonPrimitive?.double,
-                        maxValue = maleJson["max"]?.jsonPrimitive?.double,
-                        targetValue = maleJson["target"]?.jsonPrimitive?.double
+                        minValue = maleJson["min"]?.jsonPrimitive?.doubleOrNull,
+                        maxValue = maleJson["max"]?.jsonPrimitive?.doubleOrNull,
+                        targetValue = maleJson["target"]?.jsonPrimitive?.doubleOrNull
                     )
                 } else {
                     result["male"] = null
@@ -278,14 +350,14 @@ class OppositionRepositoryImp : OppositionRepository {
                 val femaleJson = json["female"]?.jsonObject
                 if (femaleJson != null) {
                     result["female"] = PassingCriteria(
-                        minValue = femaleJson["min"]?.jsonPrimitive?.double,
-                        maxValue = femaleJson["max"]?.jsonPrimitive?.double,
-                        targetValue = femaleJson["target"]?.jsonPrimitive?.double
+                        minValue = femaleJson["min"]?.jsonPrimitive?.doubleOrNull,
+                        maxValue = femaleJson["max"]?.jsonPrimitive?.doubleOrNull,
+                        targetValue = femaleJson["target"]?.jsonPrimitive?.doubleOrNull
                     )
                 } else {
                     result["female"] = null
                 }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 // If parsing fails, return null criteria
                 result["male"] = null
                 result["female"] = null

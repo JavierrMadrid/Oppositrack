@@ -9,19 +9,38 @@ import com.oppositrack.domain.repository.AuthRepository
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.postgrest.postgrest
-import kotlin.time.Instant
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 /**
  * Real implementation of AuthRepository using Supabase
+ *
+ * CACHE STRATEGY (MVP):
+ * - In-memory cache for current user profile
+ * - TTL: 2 minutes (profiles change less frequently)
+ * - Invalidated on logout or profile updates
+ * - Includes cache metrics for monitoring
+ *
+ * TODO (Production):
+ * - Migrate to DataStore for persistence (see CACHE_MIGRATION_PLAN.md)
  */
 class SupabaseAuthRepositoryImp : AuthRepository {
 
     private val supabase = SupabaseClientProvider.client
     private val auth = supabase.auth
     private val postgrest = supabase.postgrest
+
+    // User cache with TTL
+    private var cachedUser: User? = null
+    private var cachedUserId: String? = null
+    private var userCacheTime: Instant? = null
+    private val userCacheDuration = 2.minutes
+
+    // Cache metrics
+    val cacheMetrics = CacheMetrics()
 
     override suspend fun login(email: String, password: String): Result<User> {
         return try {
@@ -103,6 +122,8 @@ class SupabaseAuthRepositoryImp : AuthRepository {
     override suspend fun logout(): Result<Unit> {
         return try {
             auth.signOut()
+            // Invalidate user cache on logout
+            invalidateUserCache()
             Result.success(Unit)
         } catch (e: Exception) {
             Result.error(e, "Error al cerrar sesión")
@@ -116,8 +137,29 @@ class SupabaseAuthRepositoryImp : AuthRepository {
             val userId = session.user?.id
                 ?: return Result.success(null)
 
+            // Check cache validity
+            val now = Clock.System.now()
+            if (cachedUser != null &&
+                cachedUserId == userId &&
+                userCacheTime != null &&
+                (now - userCacheTime!!) < userCacheDuration
+            ) {
+                cacheMetrics.recordHit()
+                return Result.success(cachedUser)
+            }
+
+            // Cache miss - fetch from database
+            cacheMetrics.recordMiss()
+
             return when (val profileResult = getUserProfileById(userId)) {
-                is Result.Success -> Result.success(profileResult.data.toDomainUser())
+                is Result.Success -> {
+                    val user = profileResult.data.toDomainUser()
+                    // Update cache
+                    cachedUser = user
+                    cachedUserId = userId
+                    userCacheTime = now
+                    Result.success(user)
+                }
                 is Result.Error -> Result.error(profileResult.exception, profileResult.message)
             }
         } catch (e: Exception) {
@@ -125,10 +167,20 @@ class SupabaseAuthRepositoryImp : AuthRepository {
         }
     }
 
+    /**
+     * Invalidate user cache
+     * Call this when user profile changes
+     */
+    fun invalidateUserCache() {
+        cachedUser = null
+        cachedUserId = null
+        userCacheTime = null
+    }
+
     override suspend fun getCurrentUserId(): String? {
         return try {
             auth.currentSessionOrNull()?.user?.id
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             null
         }
     }
@@ -136,7 +188,7 @@ class SupabaseAuthRepositoryImp : AuthRepository {
     override suspend fun isAuthenticated(): Boolean {
         return try {
             auth.currentSessionOrNull() != null
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             false
         }
     }

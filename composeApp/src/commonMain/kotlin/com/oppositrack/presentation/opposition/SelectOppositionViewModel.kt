@@ -11,6 +11,7 @@ import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.opposition.GetAllOppositionsUseCase
 import com.oppositrack.domain.usecase.opposition.GetPhysicalTestsForOppositionUseCase
 import com.oppositrack.domain.usecase.user.UpdateUserOppositionUseCase
+import com.oppositrack.domain.usecase.training.GetMyTrainingsUseCase
 
 /**
  * ViewModel for SelectOppositionScreen
@@ -24,7 +25,8 @@ class SelectOppositionViewModel(
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val getAllOppositionsUseCase: GetAllOppositionsUseCase,
     private val getPhysicalTestsForOppositionUseCase: GetPhysicalTestsForOppositionUseCase,
-    private val updateUserOppositionUseCase: UpdateUserOppositionUseCase
+    private val updateUserOppositionUseCase: UpdateUserOppositionUseCase,
+    private val getMyTrainingsUseCase: GetMyTrainingsUseCase
 ) : BaseViewModel<SelectOppositionState, SelectOppositionEvent>() {
 
     override fun initialState() = SelectOppositionState()
@@ -66,6 +68,15 @@ class SelectOppositionViewModel(
 
                     updateState { copy(currentUserId = currentUser.id) }
 
+                    // Check if user has trainings (to determine if opposition change is allowed)
+                    val trainingsResult = getMyTrainingsUseCase(
+                        GetMyTrainingsUseCase.Params(
+                            clientId = currentUser.id,
+                            status = null
+                        )
+                    )
+                    val hasTrainings = trainingsResult.getOrNull()?.isNotEmpty() ?: false
+
                     // Get all oppositions
                     val oppositionsResult = getAllOppositionsUseCase(Unit)
                     oppositionsResult.handleResult(
@@ -86,6 +97,8 @@ class SelectOppositionViewModel(
                                     selectedCategory = selectedCategory,
                                     selectedOpposition = currentOpposition,
                                     selectedGender = selectedGender,
+                                    hasExistingTrainings = hasTrainings,
+                                    currentOppositionId = currentUser.oppositionId,
                                     isLoading = false,
                                     error = null
                                 )
@@ -255,10 +268,15 @@ data class SelectOppositionState(
     val isLoadingTests: Boolean = false,
     val isSaving: Boolean = false,
     val error: String? = null,
-    val selectionConfirmed: Boolean = false
+    val selectionConfirmed: Boolean = false,
+    val hasExistingTrainings: Boolean = false,
+    val currentOppositionId: String? = null
 ) : UiState {
     val canConfirm: Boolean
-        get() = selectedOpposition != null && selectedGender != null && !isSaving
+        get() = selectedOpposition != null && selectedGender != null && !isSaving && canChangeOpposition
+
+    val canChangeOpposition: Boolean
+        get() = !hasExistingTrainings || selectedOpposition?.id == currentOppositionId
 
     val hasOppositions: Boolean
         get() = oppositions.isNotEmpty()

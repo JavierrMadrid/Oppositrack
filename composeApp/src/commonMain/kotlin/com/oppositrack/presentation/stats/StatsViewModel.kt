@@ -91,6 +91,7 @@ class StatsViewModel(
                         oppositionId = user.oppositionId
                     )
                     val progressResult = getAllTestsProgressUseCase(params)
+
                     progressResult.handleResult(
                         onSuccess = { progressList ->
                             // Load historical results for each test
@@ -162,6 +163,9 @@ class StatsViewModel(
         launch {
             updateState { copy(selectedTestId = testId, isLoading = true) }
 
+            // Find the test name from allProgress list
+            val testName = state.value.allProgress.find { it.testId == testId }?.testName ?: "Prueba"
+
             // Get current user to get clientId
             val userResult = getCurrentUserUseCase()
             userResult.handleResult(
@@ -187,7 +191,7 @@ class StatsViewModel(
                             // Convert ClientProgress to TestProgress
                             val testProgress = TestProgress(
                                 testId = testId,
-                                testName = clientProgress.physicalTestId, // TODO: Get actual test name
+                                testName = testName, // Use actual test name
                                 currentValue = clientProgress.latestResult?.value ?: 0.0,
                                 bestValue = clientProgress.statistics.bestValue,
                                 totalAttempts = clientProgress.statistics.totalTests,

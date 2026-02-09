@@ -43,6 +43,7 @@ class GetAllTestsProgressUseCase(
                     )
                 }
             }
+
             Result.Success(progressList)
         }
     }
