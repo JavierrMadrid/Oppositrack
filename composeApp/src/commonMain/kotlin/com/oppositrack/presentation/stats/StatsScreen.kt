@@ -655,7 +655,11 @@ private fun TrendsCard(
     }
 
     ModernCard(
-        containerColor = trendColor.copy(alpha = 0.1f),
+        containerColor = if (progress.trend == ProgressTrend.INSUFFICIENT_DATA) {
+            MaterialTheme.colorScheme.surfaceVariant
+        } else {
+            trendColor.copy(alpha = 0.12f)
+        },
         elevation = 2.dp
     ) {
         Row(
@@ -673,7 +677,11 @@ private fun TrendsCard(
                 Icon(
                     imageVector = trendIcon,
                     contentDescription = null,
-                    tint = trendColor,
+                    tint = if (progress.trend == ProgressTrend.INSUFFICIENT_DATA) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        trendColor
+                    },
                     modifier = Modifier.size(32.dp)
                 )
 
@@ -689,7 +697,7 @@ private fun TrendsCard(
                             text = "Datos insuficientes",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = trendColor
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     } else {
                         Text(

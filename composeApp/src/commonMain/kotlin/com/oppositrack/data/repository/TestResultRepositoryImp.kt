@@ -356,24 +356,23 @@ class TestResultRepositoryImp : TestResultRepository {
         val bestValue = values.minOrNull() ?: 0.0
         val worstValue = values.maxOrNull() ?: 0.0
 
-        // Calculate trend
+        // Calculate trend by comparing recent results with older ones
         val trend = if (testResults.size < 3) {
             ProgressTrend.INSUFFICIENT_DATA
         } else {
-            val recentResults = testResults.takeLast(3)
-            val olderResults = testResults.dropLast(3).takeLast(3)
+            // Use all results for trend calculation
+            // Compare last half with first half
+            val midPoint = testResults.size / 2
+            val recentResults = testResults.takeLast(testResults.size - midPoint)
+            val olderResults = testResults.take(midPoint)
 
-            if (olderResults.isEmpty()) {
-                ProgressTrend.INSUFFICIENT_DATA
-            } else {
-                val recentAvg = recentResults.map { it.value }.average()
-                val olderAvg = olderResults.map { it.value }.average()
+            val recentAvg = recentResults.map { it.value }.average()
+            val olderAvg = olderResults.map { it.value }.average()
 
-                when {
-                    recentAvg < olderAvg * 0.95 -> ProgressTrend.IMPROVING // Lower is better
-                    recentAvg > olderAvg * 1.05 -> ProgressTrend.DECLINING
-                    else -> ProgressTrend.STABLE
-                }
+            when {
+                recentAvg < olderAvg * 0.95 -> ProgressTrend.IMPROVING // Lower is better
+                recentAvg > olderAvg * 1.05 -> ProgressTrend.DECLINING
+                else -> ProgressTrend.STABLE
             }
         }
 
