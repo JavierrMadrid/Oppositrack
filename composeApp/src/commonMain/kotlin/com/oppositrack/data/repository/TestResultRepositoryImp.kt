@@ -299,6 +299,13 @@ class TestResultRepositoryImp : TestResultRepository {
 
             val testResults = resultsData.map { it.toDomain() }
 
+            // Parse measurement unit
+            val measurementUnit = try {
+                TestUnit.valueOf(physicalTestData.measurementUnit)
+            } catch (e: Exception) {
+                TestUnit.REPETITIONS // Default fallback
+            }
+
             // If no results, return empty progress instead of error
             val statistics = if (testResults.isEmpty()) {
                 ProgressStatistics(
@@ -312,7 +319,7 @@ class TestResultRepositoryImp : TestResultRepository {
                     lastUpdated = Clock.System.now()
                 )
             } else {
-                calculateStatistics(testResults)
+                calculateStatistics(testResults, measurementUnit)
             }
 
             val progress = ClientProgress(
@@ -344,36 +351,49 @@ class TestResultRepositoryImp : TestResultRepository {
     }
 
     /**
-     * Calculate progress statistics from test results
+     * Determine if a test is "lower is better" (time-based) or "higher is better" (reps/distance)
+     * Based on the measurement unit from the database
      */
-    private fun calculateStatistics(testResults: List<TestResult>): ProgressStatistics {
+    private fun isLowerBetter(measurementUnit: TestUnit): Boolean {
+        return when (measurementUnit) {
+            TestUnit.TIME -> true              // Lower time is better
+            TestUnit.REPETITIONS -> false      // More reps is better
+            TestUnit.DISTANCE -> false         // More distance is better (salto, lanzamiento)
+            TestUnit.CENTIMETERS -> false      // More centimeters is better (salto, flexibilidad)
+            TestUnit.POINTS -> false           // More points is better
+        }
+    }
+
+    /**
+     * Calculate progress statistics from test results with improved trend algorithm
+     */
+    private fun calculateStatistics(testResults: List<TestResult>, measurementUnit: TestUnit): ProgressStatistics {
         val totalTests = testResults.size
         val passedTests = testResults.count { it.passed }
         val failedTests = totalTests - passedTests
 
         val values = testResults.map { it.value }
         val averageValue = values.average()
-        val bestValue = values.minOrNull() ?: 0.0
-        val worstValue = values.maxOrNull() ?: 0.0
 
-        // Calculate trend by comparing recent results with older ones
+        val lowerIsBetter = isLowerBetter(measurementUnit)
+
+        val bestValue = if (lowerIsBetter) {
+            values.minOrNull() ?: 0.0
+        } else {
+            values.maxOrNull() ?: 0.0
+        }
+
+        val worstValue = if (lowerIsBetter) {
+            values.maxOrNull() ?: 0.0
+        } else {
+            values.minOrNull() ?: 0.0
+        }
+
+        // Calculate trend using linear regression for more accurate trend detection
         val trend = if (testResults.size < 3) {
             ProgressTrend.INSUFFICIENT_DATA
         } else {
-            // Use all results for trend calculation
-            // Compare last half with first half
-            val midPoint = testResults.size / 2
-            val recentResults = testResults.takeLast(testResults.size - midPoint)
-            val olderResults = testResults.take(midPoint)
-
-            val recentAvg = recentResults.map { it.value }.average()
-            val olderAvg = olderResults.map { it.value }.average()
-
-            when {
-                recentAvg < olderAvg * 0.95 -> ProgressTrend.IMPROVING // Lower is better
-                recentAvg > olderAvg * 1.05 -> ProgressTrend.DECLINING
-                else -> ProgressTrend.STABLE
-            }
+            calculateTrendWithRegression(values, lowerIsBetter)
         }
 
         return ProgressStatistics(
@@ -386,6 +406,61 @@ class TestResultRepositoryImp : TestResultRepository {
             trend = trend,
             lastUpdated = Clock.System.now()
         )
+    }
+
+    /**
+     * Calculate trend using linear regression for more accurate trend detection
+     * Returns IMPROVING/STABLE/DECLINING based on the slope of the trend line
+     */
+    private fun calculateTrendWithRegression(values: List<Double>, lowerIsBetter: Boolean): ProgressTrend {
+        val n = values.size
+
+        // Calculate linear regression: y = mx + b
+        // where x is the index (0, 1, 2, ...) and y is the value
+        val xValues = List(n) { it.toDouble() }
+        val yValues = values
+
+        val xMean = xValues.average()
+        val yMean = yValues.average()
+
+        var numerator = 0.0
+        var denominator = 0.0
+
+        for (i in 0 until n) {
+            numerator += (xValues[i] - xMean) * (yValues[i] - yMean)
+            denominator += (xValues[i] - xMean) * (xValues[i] - xMean)
+        }
+
+        val slope = if (denominator != 0.0) numerator / denominator else 0.0
+
+        // Calculate the percentage change per result
+        val percentageChangePerResult = if (yMean != 0.0) {
+            (slope / yMean) * 100
+        } else {
+            0.0
+        }
+
+        // Threshold: 2% change per result is considered significant
+        val threshold = 2.0
+
+        return when {
+            lowerIsBetter -> {
+                // For time-based tests, negative slope is improvement
+                when {
+                    percentageChangePerResult < -threshold -> ProgressTrend.IMPROVING
+                    percentageChangePerResult > threshold -> ProgressTrend.DECLINING
+                    else -> ProgressTrend.STABLE
+                }
+            }
+            else -> {
+                // For reps/distance tests, positive slope is improvement
+                when {
+                    percentageChangePerResult > threshold -> ProgressTrend.IMPROVING
+                    percentageChangePerResult < -threshold -> ProgressTrend.DECLINING
+                    else -> ProgressTrend.STABLE
+                }
+            }
+        }
     }
 
     // =========================================================================
@@ -435,6 +510,7 @@ class TestResultRepositoryImp : TestResultRepository {
         @SerialName("id") val id: String,
         @SerialName("opposition_type_id") val oppositionTypeId: String,
         @SerialName("name") val name: String,
+        @SerialName("measurement_unit") val measurementUnit: String,
         @SerialName("passing_criteria") val passingCriteria: JsonObject
     )
 }

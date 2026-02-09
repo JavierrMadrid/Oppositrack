@@ -12,6 +12,8 @@ import com.oppositrack.domain.usecase.opposition.GetAllOppositionsUseCase
 import com.oppositrack.domain.usecase.opposition.GetPhysicalTestsForOppositionUseCase
 import com.oppositrack.domain.usecase.user.UpdateUserOppositionUseCase
 import com.oppositrack.domain.usecase.training.GetMyTrainingsUseCase
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 
 /**
  * ViewModel for SelectOppositionScreen
@@ -68,17 +70,25 @@ class SelectOppositionViewModel(
 
                     updateState { copy(currentUserId = currentUser.id) }
 
-                    // Check if user has trainings (to determine if opposition change is allowed)
-                    val trainingsResult = getMyTrainingsUseCase(
-                        GetMyTrainingsUseCase.Params(
-                            clientId = currentUser.id,
-                            status = null
-                        )
-                    )
+                    // Load trainings and oppositions in parallel for better performance
+                    val (trainingsResult, oppositionsResult) = coroutineScope {
+                        val trainingsDeferred = async {
+                            getMyTrainingsUseCase(
+                                GetMyTrainingsUseCase.Params(
+                                    clientId = currentUser.id,
+                                    status = null
+                                )
+                            )
+                        }
+                        val oppositionsDeferred = async {
+                            getAllOppositionsUseCase(Unit)
+                        }
+
+                        trainingsDeferred.await() to oppositionsDeferred.await()
+                    }
+
                     val hasTrainings = trainingsResult.getOrNull()?.isNotEmpty() ?: false
 
-                    // Get all oppositions
-                    val oppositionsResult = getAllOppositionsUseCase(Unit)
                     oppositionsResult.handleResult(
                         onSuccess = { oppositions ->
                             // currentUser ya contiene datos frescos desde UserRepository

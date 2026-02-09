@@ -21,6 +21,11 @@ private val LightColorScheme = lightColorScheme(
     secondaryContainer = SecondaryVariant,
     onSecondaryContainer = OnSecondary,
 
+    tertiary = Success,  // Green for approved/success
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFD1FAE5),  // Light green background
+    onTertiaryContainer = Color(0xFF065F46),  // Dark green text
+
     background = Background,
     onBackground = OnBackground,
 
@@ -50,6 +55,11 @@ private val DarkColorScheme = darkColorScheme(
     onSecondary = OnSecondary,
     secondaryContainer = SecondaryVariant,
     onSecondaryContainer = OnSecondary,
+
+    tertiary = Success,  // Green for approved/success
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFD1FAE5),  // Light green background
+    onTertiaryContainer = Color(0xFF065F46),  // Dark green text
 
     background = Gray900,
     onBackground = Gray100,

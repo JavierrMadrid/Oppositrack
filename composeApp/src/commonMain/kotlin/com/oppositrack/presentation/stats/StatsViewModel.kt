@@ -2,6 +2,7 @@ package com.oppositrack.presentation.stats
 
 import com.oppositrack.domain.model.TestProgress
 import com.oppositrack.domain.model.TestResult
+import com.oppositrack.domain.model.TestUnit
 import com.oppositrack.domain.model.ProgressTrend
 import com.oppositrack.domain.usecase.progress.GetHistoricalResultsUseCase
 import com.oppositrack.domain.usecase.progress.GetAllTestsProgressUseCase
@@ -10,6 +11,9 @@ import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 
 /**
  * ViewModel for Statistics screen (CLIENT only)
@@ -120,28 +124,25 @@ class StatsViewModel(
     }
 
     /**
-     * Load historical results for all tests
+     * Load historical results for all tests in parallel
      */
     private fun loadHistoricalResultsForAll(clientId: String, progressList: List<TestProgress>) {
         launch {
-            val resultsByTest = mutableMapOf<String, List<TestResult>>()
+            // Use coroutineScope to run all fetches in parallel
+            val resultsByTest = coroutineScope {
+                progressList.map { progress ->
+                    // Launch async task for each test
+                    async {
+                        val params = GetHistoricalResultsUseCase.Params(
+                            clientId = clientId,
+                            physicalTestId = progress.testId
+                        )
+                        val result = getHistoricalResultsUseCase(params)
 
-            // Load results for each test
-            progressList.forEach { progress ->
-                val params = GetHistoricalResultsUseCase.Params(
-                    clientId = clientId,
-                    physicalTestId = progress.testId
-                )
-                val result = getHistoricalResultsUseCase(params)
-                result.handleResult(
-                    onSuccess = { results ->
-                        resultsByTest[progress.testId] = results
-                    },
-                    onError = { _, _ ->
-                        // Continue even if one fails
-                        resultsByTest[progress.testId] = emptyList()
+                        // Return pair of testId to results
+                        progress.testId to result.getOrNull().orEmpty()
                     }
-                )
+                }.awaitAll().toMap()
             }
 
             // Update state with all data
@@ -163,8 +164,11 @@ class StatsViewModel(
         launch {
             updateState { copy(selectedTestId = testId, isLoading = true) }
 
-            // Find the test name from allProgress list
-            val testName = state.value.allProgress.find { it.testId == testId }?.testName ?: "Prueba"
+            // Find the test from allProgress list
+            val selectedTest = state.value.allProgress.find { it.testId == testId }
+            val testName = selectedTest?.testName ?: "Prueba"
+            val measurementUnit = selectedTest?.measurementUnit ?: TestUnit.REPETITIONS
+            val passingThreshold = selectedTest?.passingThreshold
 
             // Get current user to get clientId
             val userResult = getCurrentUserUseCase()
@@ -191,11 +195,13 @@ class StatsViewModel(
                             // Convert ClientProgress to TestProgress
                             val testProgress = TestProgress(
                                 testId = testId,
-                                testName = testName, // Use actual test name
+                                testName = testName,
+                                measurementUnit = measurementUnit,
                                 currentValue = clientProgress.latestResult?.value ?: 0.0,
                                 bestValue = clientProgress.statistics.bestValue,
                                 totalAttempts = clientProgress.statistics.totalTests,
-                                trend = clientProgress.statistics.trend
+                                trend = clientProgress.statistics.trend,
+                                passingThreshold = passingThreshold
                             )
 
                             // Get historical results
