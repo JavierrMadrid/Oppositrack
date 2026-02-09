@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.ProgressTrend
 import com.oppositrack.domain.model.TestProgress
 import com.oppositrack.domain.model.TestResult
+import com.oppositrack.domain.model.TestUnit
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.components.LineChart
 import com.oppositrack.presentation.components.formatChartValue
@@ -436,6 +437,7 @@ private fun ProgressCard(
                         dataPoints = historicalResults.map { it.value },
                         lineColor = trendColor,
                         showGrid = true,
+                        passingThreshold = progress.passingThreshold,
                         minLabel = formatChartValue(progress.bestValue, progress.testName),
                         maxLabel = formatChartValue(historicalResults.maxOf { it.value }, progress.testName)
                     )
@@ -639,7 +641,11 @@ private fun TrendsCard(
 ) {
     var showExplanationDialog by remember { mutableStateOf(false) }
 
-    val consecutiveCount = calculateConsecutiveTrendCount(historicalResults, progress.trend)
+    val consecutiveCount = calculateConsecutiveTrendCount(
+        historicalResults = historicalResults,
+        currentTrend = progress.trend,
+        measurementUnit = progress.measurementUnit
+    )
 
     val (trendColor, trendIcon, trendLabel) = when (progress.trend) {
         ProgressTrend.IMPROVING -> Triple(
@@ -763,12 +769,17 @@ private fun TrendExplanationDialog(
                 )
 
                 Text(
-                    text = "• Los resultados se comparan con un umbral del 5% para determinar mejora o descenso",
+                    text = "• Se utiliza regresión lineal para detectar la dirección de tu progreso",
                     style = MaterialTheme.typography.bodyMedium
                 )
 
                 Text(
-                    text = "• Cambios menores al 5% se consideran estables",
+                    text = "• Cambios menores al 2% por prueba se consideran estables",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+
+                Text(
+                    text = "• El algoritmo diferencia entre pruebas de tiempo (menor es mejor) y repeticiones (mayor es mejor)",
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
@@ -782,11 +793,26 @@ private fun TrendExplanationDialog(
 }
 
 /**
+ * Determine if a test is "lower is better" (time-based) or "higher is better" (reps/distance)
+ * Based on the measurement unit from the database
+ */
+private fun isLowerBetter(measurementUnit: TestUnit): Boolean {
+    return when (measurementUnit) {
+        TestUnit.TIME -> true              // Lower time is better
+        TestUnit.REPETITIONS -> false      // More reps is better
+        TestUnit.DISTANCE -> false         // More distance is better (salto, lanzamiento)
+        TestUnit.CENTIMETERS -> false      // More centimeters is better (salto, flexibilidad)
+        TestUnit.POINTS -> false           // More points is better
+    }
+}
+
+/**
  * Calculate consecutive trend count from historical results
  */
 private fun calculateConsecutiveTrendCount(
     historicalResults: List<TestResult>,
-    currentTrend: ProgressTrend
+    currentTrend: ProgressTrend,
+    measurementUnit: TestUnit
 ): Int {
     if (historicalResults.size < 2 || currentTrend == ProgressTrend.INSUFFICIENT_DATA) {
         return 0
@@ -795,15 +821,27 @@ private fun calculateConsecutiveTrendCount(
     // Sort by date ascending (oldest first)
     val sortedResults = historicalResults.sortedBy { it.recordedDate }
 
+    // Determine if lower or higher is better for this test
+    val lowerIsBetter = isLowerBetter(measurementUnit)
+
     var count = 0
     // Start from the most recent result and go backwards
     for (i in sortedResults.size - 1 downTo 1) {
         val current = sortedResults[i].value
         val previous = sortedResults[i - 1].value
 
-        // For time-based tests, lower is better
-        val isImproving = current < previous * 0.95 // 5% threshold
-        val isDeclining = current > previous * 1.05
+        // Calculate if improving or declining based on test type
+        val isImproving = if (lowerIsBetter) {
+            current < previous * 0.95 // For time-based tests, lower is better
+        } else {
+            current > previous * 1.05 // For reps/distance, higher is better
+        }
+
+        val isDeclining = if (lowerIsBetter) {
+            current > previous * 1.05 // For time-based tests, higher is worse
+        } else {
+            current < previous * 0.95 // For reps/distance, lower is worse
+        }
 
         val matchesTrend = when (currentTrend) {
             ProgressTrend.IMPROVING -> isImproving

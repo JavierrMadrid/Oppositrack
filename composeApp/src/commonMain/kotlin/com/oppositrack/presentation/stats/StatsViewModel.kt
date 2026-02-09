@@ -2,6 +2,7 @@ package com.oppositrack.presentation.stats
 
 import com.oppositrack.domain.model.TestProgress
 import com.oppositrack.domain.model.TestResult
+import com.oppositrack.domain.model.TestUnit
 import com.oppositrack.domain.model.ProgressTrend
 import com.oppositrack.domain.usecase.progress.GetHistoricalResultsUseCase
 import com.oppositrack.domain.usecase.progress.GetAllTestsProgressUseCase
@@ -163,8 +164,11 @@ class StatsViewModel(
         launch {
             updateState { copy(selectedTestId = testId, isLoading = true) }
 
-            // Find the test name from allProgress list
-            val testName = state.value.allProgress.find { it.testId == testId }?.testName ?: "Prueba"
+            // Find the test from allProgress list
+            val selectedTest = state.value.allProgress.find { it.testId == testId }
+            val testName = selectedTest?.testName ?: "Prueba"
+            val measurementUnit = selectedTest?.measurementUnit ?: TestUnit.REPETITIONS
+            val passingThreshold = selectedTest?.passingThreshold
 
             // Get current user to get clientId
             val userResult = getCurrentUserUseCase()
@@ -191,11 +195,13 @@ class StatsViewModel(
                             // Convert ClientProgress to TestProgress
                             val testProgress = TestProgress(
                                 testId = testId,
-                                testName = testName, // Use actual test name
+                                testName = testName,
+                                measurementUnit = measurementUnit,
                                 currentValue = clientProgress.latestResult?.value ?: 0.0,
                                 bestValue = clientProgress.statistics.bestValue,
                                 totalAttempts = clientProgress.statistics.totalTests,
-                                trend = clientProgress.statistics.trend
+                                trend = clientProgress.statistics.trend,
+                                passingThreshold = passingThreshold
                             )
 
                             // Get historical results
