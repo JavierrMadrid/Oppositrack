@@ -11,6 +11,9 @@ import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 
 /**
  * ViewModel for Statistics screen (CLIENT only)
@@ -126,7 +129,7 @@ class StatsViewModel(
     private fun loadHistoricalResultsForAll(clientId: String, progressList: List<TestProgress>) {
         launch {
             // Use coroutineScope to run all fetches in parallel
-            val resultsByTest = kotlinx.coroutines.coroutineScope {
+            val resultsByTest = coroutineScope {
                 progressList.map { progress ->
                     // Launch async task for each test
                     async {

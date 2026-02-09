@@ -7,6 +7,9 @@ import com.oppositrack.domain.model.TestProgress
 import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.repository.TestResultRepository
 import com.oppositrack.domain.repository.UserRepository
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 
 /**
  * Use case to get progress for all physical tests in an opposition
@@ -33,10 +36,10 @@ class GetAllTestsProgressUseCase(
 
         return testsResult.flatMap { tests ->
             // Fetch progress for all tests in parallel
-            val progressList = kotlinx.coroutines.coroutineScope {
+            val progressList = coroutineScope {
                 tests.map { test ->
                     // Launch async task for each test
-                    kotlinx.coroutines.async {
+                    async {
                         // Get progress for each test
                         val progressResult = testResultRepository.getClientProgressForTest(
                             clientId = params.clientId,

@@ -12,6 +12,8 @@ import com.oppositrack.domain.usecase.opposition.GetAllOppositionsUseCase
 import com.oppositrack.domain.usecase.opposition.GetPhysicalTestsForOppositionUseCase
 import com.oppositrack.domain.usecase.user.UpdateUserOppositionUseCase
 import com.oppositrack.domain.usecase.training.GetMyTrainingsUseCase
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 
 /**
  * ViewModel for SelectOppositionScreen
@@ -69,8 +71,8 @@ class SelectOppositionViewModel(
                     updateState { copy(currentUserId = currentUser.id) }
 
                     // Load trainings and oppositions in parallel for better performance
-                    val (trainingsResult, oppositionsResult) = kotlinx.coroutines.coroutineScope {
-                        val trainingsDeferred = kotlinx.coroutines.async {
+                    val (trainingsResult, oppositionsResult) = coroutineScope {
+                        val trainingsDeferred = async {
                             getMyTrainingsUseCase(
                                 GetMyTrainingsUseCase.Params(
                                     clientId = currentUser.id,
@@ -78,7 +80,7 @@ class SelectOppositionViewModel(
                                 )
                             )
                         }
-                        val oppositionsDeferred = kotlinx.coroutines.async {
+                        val oppositionsDeferred = async {
                             getAllOppositionsUseCase(Unit)
                         }
 
