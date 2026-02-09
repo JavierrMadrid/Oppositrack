@@ -162,7 +162,7 @@ enum class BottomNavTab(
     val icon: ImageVector
 ) {
     HOME("Inicio", Icons.Default.Home),
-    CALENDAR("Calendario", Icons.Default.DateRange),
+    CALENDAR("Entrenamientos", Icons.Default.FitnessCenter),
     STATS("Estadísticas", Icons.Default.BarChart),
     PROFILE("Perfil", Icons.Default.Person)
 }

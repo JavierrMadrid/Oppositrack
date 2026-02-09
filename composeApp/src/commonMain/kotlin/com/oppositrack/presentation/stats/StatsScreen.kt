@@ -163,6 +163,15 @@ private fun StatsContent(
         // Trends card (only when filtering by specific test)
         if (state.selectedTestId != null && state.selectedTestProgress != null) {
             item {
+                Text(
+                    text = "Tendencia",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 16.dp)
+                )
+            }
+
+            item {
                 val historicalResults = state.resultsByTestId[state.selectedTestId] ?: emptyList()
                 TrendsCard(
                     progress = state.selectedTestProgress,
@@ -634,33 +643,28 @@ private fun TrendsCard(
 
     val (trendColor, trendIcon, trendLabel) = when (progress.trend) {
         ProgressTrend.IMPROVING -> Triple(
-            MaterialTheme.colorScheme.tertiary,
+            MaterialTheme.colorScheme.tertiary, // Verde
             Icons.AutoMirrored.Filled.TrendingUp,
             "mejoras consecutivas"
         )
         ProgressTrend.DECLINING -> Triple(
-            MaterialTheme.colorScheme.error,
+            MaterialTheme.colorScheme.error, // Rojo
             Icons.AutoMirrored.Filled.TrendingDown,
             "descensos consecutivos"
         )
         ProgressTrend.STABLE -> Triple(
-            MaterialTheme.colorScheme.onSurfaceVariant,
+            MaterialTheme.colorScheme.primary, // Azul
             Icons.AutoMirrored.Filled.TrendingFlat,
             "resultados estables"
         )
         ProgressTrend.INSUFFICIENT_DATA -> Triple(
-            MaterialTheme.colorScheme.outline,
+            MaterialTheme.colorScheme.onSurfaceVariant,
             Icons.Default.Info,
             "datos insuficientes"
         )
     }
 
     ModernCard(
-        containerColor = if (progress.trend == ProgressTrend.INSUFFICIENT_DATA) {
-            MaterialTheme.colorScheme.surfaceVariant
-        } else {
-            trendColor.copy(alpha = 0.12f)
-        },
         elevation = 2.dp
     ) {
         Row(
@@ -678,36 +682,24 @@ private fun TrendsCard(
                 Icon(
                     imageVector = trendIcon,
                     contentDescription = null,
-                    tint = if (progress.trend == ProgressTrend.INSUFFICIENT_DATA) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                        trendColor
-                    },
+                    tint = trendColor,
                     modifier = Modifier.size(32.dp)
                 )
 
-                Column {
+                if (progress.trend == ProgressTrend.INSUFFICIENT_DATA) {
                     Text(
-                        text = "Tendencia",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "Datos insuficientes",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
-
-                    if (progress.trend == ProgressTrend.INSUFFICIENT_DATA) {
-                        Text(
-                            text = "Datos insuficientes",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    } else {
-                        Text(
-                            text = "$consecutiveCount $trendLabel",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = trendColor
-                        )
-                    }
+                } else {
+                    Text(
+                        text = "$consecutiveCount $trendLabel",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
 
