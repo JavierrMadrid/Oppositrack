@@ -16,17 +16,48 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.time.Duration.Companion.minutes
+import kotlinx.datetime.Clock
+import kotlinx.datetime.Instant
 
 /**
  * Implementation of OppositionRepository using Supabase
+ *
+ * CACHE STRATEGY (MVP):
+ * - In-memory cache for oppositions list
+ * - TTL: 10 minutes (configurable)
+ * - Manual invalidation via invalidateCache()
+ *
+ * TODO (Production):
+ * - Migrate to Jetpack DataStore for persistence
+ * - Background sync with WorkManager
+ * - Offline-first architecture
  */
 class OppositionRepositoryImp : OppositionRepository {
 
     private val supabase = SupabaseClientProvider.client
     private val postgrest = supabase.postgrest
 
+    // In-memory cache for MVP
+    private var cachedOppositions: List<Opposition>? = null
+    private var lastFetchTime: Instant? = null
+    private val cacheValidityDuration = 10.minutes // Configurable
+
     override suspend fun getAllOppositions(): Result<List<Opposition>> {
         return try {
+            // Check if cache is valid
+            val now = Clock.System.now()
+            if (cachedOppositions != null && lastFetchTime != null) {
+                val cacheAge = now - lastFetchTime!!
+                if (cacheAge < cacheValidityDuration) {
+                    println("[CACHE] Returning cached oppositions (age: ${cacheAge.inWholeMinutes}m)")
+                    return Result.success(cachedOppositions!!)
+                }
+            }
+
+            println("[CACHE] Fetching fresh oppositions from database")
+
+            // Fetch fresh data
             val oppositionsData = postgrest
                 .from("opposition_types")
                 .select {
@@ -44,10 +75,25 @@ class OppositionRepositoryImp : OppositionRepository {
                 loadPhysicalTestsForOpposition(opposition)
             }
 
+            // Update cache
+            cachedOppositions = oppositionsWithTests
+            lastFetchTime = now
+            println("[CACHE] Oppositions cached (${oppositionsWithTests.size} items)")
+
             Result.success(oppositionsWithTests)
         } catch (e: Exception) {
             Result.error(e, "Error al cargar oposiciones")
         }
+    }
+
+    /**
+     * Invalidate the oppositions cache
+     * Call this when opposition data changes (e.g., after admin updates)
+     */
+    fun invalidateCache() {
+        println("[CACHE] Invalidating oppositions cache")
+        cachedOppositions = null
+        lastFetchTime = null
     }
 
     override suspend fun getOppositionById(oppositionId: String): Result<Opposition> {

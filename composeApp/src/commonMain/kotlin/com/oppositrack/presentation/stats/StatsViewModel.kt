@@ -124,8 +124,6 @@ class StatsViewModel(
      */
     private fun loadHistoricalResultsForAll(clientId: String, progressList: List<TestProgress>) {
         launch {
-            println("[STATS-DEBUG] loadHistoricalResultsForAll called with ${progressList.size} items")
-
             val resultsByTest = mutableMapOf<String, List<TestResult>>()
 
             // Load results for each test
@@ -147,7 +145,6 @@ class StatsViewModel(
             }
 
             // Update state with all data
-            println("[STATS-DEBUG] Updating state with allProgress.size=${progressList.size}")
             updateState {
                 copy(
                     allProgress = progressList,

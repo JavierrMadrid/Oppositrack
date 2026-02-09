@@ -275,43 +275,27 @@ class TestResultRepositoryImp : TestResultRepository {
         physicalTestId: String
     ): Result<ClientProgress> {
         return try {
-            println("[TEST-RESULT-DEBUG] Getting progress for test: $physicalTestId")
-
             // Get physical test info first
-            val physicalTestData = try {
-                postgrest
-                    .from("physical_tests")
-                    .select {
-                        filter {
-                            eq("id", physicalTestId)
-                        }
+            val physicalTestData = postgrest
+                .from("physical_tests")
+                .select {
+                    filter {
+                        eq("id", physicalTestId)
                     }
-                    .decodeSingle<PhysicalTestData>()
-            } catch (e: Exception) {
-                println("[TEST-RESULT-DEBUG] ERROR getting physical test: ${e.message}")
-                throw e
-            }
-
-            println("[TEST-RESULT-DEBUG] Physical test loaded: ${physicalTestData.name}")
+                }
+                .decodeSingle<PhysicalTestData>()
 
             // Get all test results for this client and test
-            val resultsData = try {
-                postgrest
-                    .from("test_results")
-                    .select {
-                        filter {
-                            eq("client_id", clientId)
-                            eq("physical_test_id", physicalTestId)
-                        }
-                        order(column = "recorded_date", order = Order.ASCENDING)
+            val resultsData = postgrest
+                .from("test_results")
+                .select {
+                    filter {
+                        eq("client_id", clientId)
+                        eq("physical_test_id", physicalTestId)
                     }
-                    .decodeList<TestResultData>()
-            } catch (e: Exception) {
-                println("[TEST-RESULT-DEBUG] ERROR getting test_results: ${e.message}")
-                throw e
-            }
-
-            println("[TEST-RESULT-DEBUG] Found ${resultsData.size} test results")
+                    order(column = "recorded_date", order = Order.ASCENDING)
+                }
+                .decodeList<TestResultData>()
 
             val testResults = resultsData.map { it.toDomain() }
 
@@ -339,12 +323,8 @@ class TestResultRepositoryImp : TestResultRepository {
                 statistics = statistics
             )
 
-            println("[TEST-RESULT-DEBUG] Returning progress with ${statistics.totalTests} tests")
-
             Result.success(progress)
         } catch (e: Exception) {
-            println("[TEST-RESULT-DEBUG] EXCEPTION: ${e.message}")
-            println("[TEST-RESULT-DEBUG] Exception class: ${e::class.simpleName}")
             Result.error(e, "Error al calcular progreso")
         }
     }
@@ -456,8 +436,6 @@ class TestResultRepositoryImp : TestResultRepository {
         @SerialName("id") val id: String,
         @SerialName("opposition_type_id") val oppositionTypeId: String,
         @SerialName("name") val name: String,
-        @SerialName("test_type") val testType: String,
-        @SerialName("unit") val unit: String,
         @SerialName("passing_criteria") val passingCriteria: JsonObject
     )
 }
