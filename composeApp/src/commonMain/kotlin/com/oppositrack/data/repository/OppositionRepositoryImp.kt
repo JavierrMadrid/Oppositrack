@@ -235,13 +235,7 @@ class OppositionRepositoryImp : OppositionRepository {
         val isEliminatory: Boolean = false
     ) {
         fun toDomain(): PhysicalTest {
-            println("[CRITERIA-DEBUG] Parsing criteria for test: $name")
-            println("[CRITERIA-DEBUG] Raw JSON: $passingCriteria")
-
             val criteriaMap = parsePassingCriteria(passingCriteria)
-
-            println("[CRITERIA-DEBUG] Male criteria: ${criteriaMap["male"]}")
-            println("[CRITERIA-DEBUG] Female criteria: ${criteriaMap["female"]}")
 
             return PhysicalTest(
                 id = id,
@@ -270,12 +264,11 @@ class OppositionRepositoryImp : OppositionRepository {
             try {
                 // Parse male criteria
                 val maleJson = json["male"]?.jsonObject
-                println("[CRITERIA-DEBUG] Male JSON object: $maleJson")
                 if (maleJson != null) {
                     result["male"] = PassingCriteria(
-                        minValue = maleJson["min"]?.jsonPrimitive?.double,
-                        maxValue = maleJson["max"]?.jsonPrimitive?.double,
-                        targetValue = maleJson["target"]?.jsonPrimitive?.double
+                        minValue = maleJson["min"]?.jsonPrimitive?.doubleOrNull,
+                        maxValue = maleJson["max"]?.jsonPrimitive?.doubleOrNull,
+                        targetValue = maleJson["target"]?.jsonPrimitive?.doubleOrNull
                     )
                 } else {
                     result["male"] = null
@@ -283,18 +276,16 @@ class OppositionRepositoryImp : OppositionRepository {
 
                 // Parse female criteria
                 val femaleJson = json["female"]?.jsonObject
-                println("[CRITERIA-DEBUG] Female JSON object: $femaleJson")
                 if (femaleJson != null) {
                     result["female"] = PassingCriteria(
-                        minValue = femaleJson["min"]?.jsonPrimitive?.double,
-                        maxValue = femaleJson["max"]?.jsonPrimitive?.double,
-                        targetValue = femaleJson["target"]?.jsonPrimitive?.double
+                        minValue = femaleJson["min"]?.jsonPrimitive?.doubleOrNull,
+                        maxValue = femaleJson["max"]?.jsonPrimitive?.doubleOrNull,
+                        targetValue = femaleJson["target"]?.jsonPrimitive?.doubleOrNull
                     )
                 } else {
                     result["female"] = null
                 }
             } catch (e: Exception) {
-                println("[CRITERIA-DEBUG] EXCEPTION in parsePassingCriteria: ${e.message}")
                 // If parsing fails, return null criteria
                 result["male"] = null
                 result["female"] = null

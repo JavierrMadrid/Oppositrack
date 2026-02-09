@@ -8,6 +8,7 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -274,43 +275,27 @@ class TestResultRepositoryImp : TestResultRepository {
         physicalTestId: String
     ): Result<ClientProgress> {
         return try {
-            println("[TEST-RESULT-DEBUG] Getting progress for client: $clientId, test: $physicalTestId")
-
             // Get physical test info first
-            val physicalTestData = try {
-                postgrest
-                    .from("physical_tests")
-                    .select {
-                        filter {
-                            eq("id", physicalTestId)
-                        }
+            val physicalTestData = postgrest
+                .from("physical_tests")
+                .select {
+                    filter {
+                        eq("id", physicalTestId)
                     }
-                    .decodeSingle<PhysicalTestData>()
-            } catch (e: Exception) {
-                println("[TEST-RESULT-DEBUG] Error getting physical test: ${e.message}")
-                throw e
-            }
-
-            println("[TEST-RESULT-DEBUG] Physical test found: ${physicalTestData.name}, opposition: ${physicalTestData.oppositionTypeId}")
+                }
+                .decodeSingle<PhysicalTestData>()
 
             // Get all test results for this client and test
-            val resultsData = try {
-                postgrest
-                    .from("test_results")
-                    .select {
-                        filter {
-                            eq("client_id", clientId)
-                            eq("physical_test_id", physicalTestId)
-                        }
-                        order(column = "recorded_date", order = Order.ASCENDING)
+            val resultsData = postgrest
+                .from("test_results")
+                .select {
+                    filter {
+                        eq("client_id", clientId)
+                        eq("physical_test_id", physicalTestId)
                     }
-                    .decodeList<TestResultData>()
-            } catch (e: Exception) {
-                println("[TEST-RESULT-DEBUG] Error querying test_results: ${e.message}")
-                throw e
-            }
-
-            println("[TEST-RESULT-DEBUG] Found ${resultsData.size} test results")
+                    order(column = "recorded_date", order = Order.ASCENDING)
+                }
+                .decodeList<TestResultData>()
 
             val testResults = resultsData.map { it.toDomain() }
 
@@ -338,12 +323,8 @@ class TestResultRepositoryImp : TestResultRepository {
                 statistics = statistics
             )
 
-            println("[TEST-RESULT-DEBUG] Returning progress with ${statistics.totalTests} total tests")
-
             Result.success(progress)
         } catch (e: Exception) {
-            println("[TEST-RESULT-DEBUG] EXCEPTION in getClientProgressForTest: ${e.message}")
-            println("[TEST-RESULT-DEBUG] Exception type: ${e::class.simpleName}")
             Result.error(e, "Error al calcular progreso")
         }
     }
@@ -457,6 +438,6 @@ class TestResultRepositoryImp : TestResultRepository {
         @SerialName("name") val name: String,
         @SerialName("test_type") val testType: String,
         @SerialName("unit") val unit: String,
-        @SerialName("passing_criteria") val passingCriteria: String? = null
+        @SerialName("passing_criteria") val passingCriteria: JsonObject
     )
 }

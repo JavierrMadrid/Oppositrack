@@ -86,28 +86,18 @@ class StatsViewModel(
                     }
 
                     // Get progress for all tests in user's opposition
-                    println("[STATS-DEBUG] User ID: ${user.id}")
-                    println("[STATS-DEBUG] Opposition ID: ${user.oppositionId}")
-
                     val params = GetAllTestsProgressUseCase.Params(
                         clientId = user.id,
                         oppositionId = user.oppositionId
                     )
                     val progressResult = getAllTestsProgressUseCase(params)
 
-                    println("[STATS-DEBUG] Progress result: ${progressResult is com.oppositrack.core.util.Result.Success}")
-
                     progressResult.handleResult(
                         onSuccess = { progressList ->
-                            println("[STATS-DEBUG] Progress list size: ${progressList.size}")
-                            progressList.forEach { progress ->
-                                println("[STATS-DEBUG] Test: ${progress.testName}, attempts: ${progress.totalAttempts}")
-                            }
                             // Load historical results for each test
                             loadHistoricalResultsForAll(user.id, progressList)
                         },
                         onError = { _, errorMessage ->
-                            println("[STATS-DEBUG] Error loading progress: $errorMessage")
                             updateState {
                                 copy(
                                     isLoading = false,
