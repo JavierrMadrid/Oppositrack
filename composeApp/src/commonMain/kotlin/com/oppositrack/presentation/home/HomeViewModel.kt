@@ -361,7 +361,6 @@ private fun getDayOfWeekSpanishInitial(dayOfWeek: DayOfWeek): String {
         DayOfWeek.FRIDAY -> "V"      // Viernes
         DayOfWeek.SATURDAY -> "S"    // Sábado
         DayOfWeek.SUNDAY -> "D"      // Domingo
-        else -> "?"
     }
 }
 

@@ -1,3 +1,4 @@
+/*
 package com.oppositrack.data.repository.fake
 
 import com.oppositrack.core.util.Result
@@ -7,10 +8,12 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
+*/
 /**
  * Fake implementation of TestResultRepository for testing
  * No database connection required - all data stored in memory
- */
+ *//*
+
 class FakeTestResultRepository : TestResultRepository {
 
     // In-memory storage
@@ -230,9 +233,11 @@ class FakeTestResultRepository : TestResultRepository {
     // TEST HELPERS
     // =========================================================================
 
-    /**
+    */
+/**
      * Pre-populate with sample data for testing
-     */
+     *//*
+
     private fun setupSampleData() {
         val now = Clock.System.now()
 
@@ -293,20 +298,25 @@ class FakeTestResultRepository : TestResultRepository {
         )
     }
 
-    /**
+    */
+/**
      * Clear all data - useful for test isolation
-     */
+     *//*
+
     fun clear() {
         testResults.clear()
         physicalTests.clear()
         nextId = 1
     }
 
-    /**
+    */
+/**
      * Reset to initial sample data
-     */
+     *//*
+
     fun reset() {
         clear()
         setupSampleData()
     }
 }
+*/

@@ -13,12 +13,12 @@ import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.double
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Duration.Companion.minutes
-import kotlinx.datetime.Clock
-import kotlinx.datetime.Instant
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /**
  * Cache metrics for monitoring performance
@@ -357,7 +357,7 @@ class OppositionRepositoryImp : OppositionRepository {
                 } else {
                     result["female"] = null
                 }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 // If parsing fails, return null criteria
                 result["male"] = null
                 result["female"] = null

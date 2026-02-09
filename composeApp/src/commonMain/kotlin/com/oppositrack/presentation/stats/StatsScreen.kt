@@ -1,5 +1,6 @@
 package com.oppositrack.presentation.stats
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -816,7 +817,6 @@ private fun calculateConsecutiveTrendCount(
             ProgressTrend.IMPROVING -> isImproving
             ProgressTrend.DECLINING -> isDeclining
             ProgressTrend.STABLE -> !isImproving && !isDeclining
-            else -> false
         }
 
         if (matchesTrend) {

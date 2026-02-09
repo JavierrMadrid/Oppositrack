@@ -9,36 +9,11 @@ import com.oppositrack.domain.repository.AuthRepository
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.postgrest.postgrest
-import kotlin.time.Instant
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
-import kotlinx.datetime.Instant
-
-/**
- * Cache metrics for monitoring performance
- */
-data class CacheMetrics(
-    var hits: Long = 0,
-    var misses: Long = 0
-) {
-    val hitRate: Double
-        get() = if (hits + misses == 0L) 0.0 else hits.toDouble() / (hits + misses)
-
-    fun recordHit() {
-        hits++
-    }
-
-    fun recordMiss() {
-        misses++
-    }
-
-    fun reset() {
-        hits = 0
-        misses = 0
-    }
-}
+import kotlin.time.Instant
 
 /**
  * Real implementation of AuthRepository using Supabase
@@ -163,7 +138,7 @@ class SupabaseAuthRepositoryImp : AuthRepository {
                 ?: return Result.success(null)
 
             // Check cache validity
-            val now = kotlinx.datetime.Clock.System.now()
+            val now = Clock.System.now()
             if (cachedUser != null &&
                 cachedUserId == userId &&
                 userCacheTime != null &&
@@ -205,7 +180,7 @@ class SupabaseAuthRepositoryImp : AuthRepository {
     override suspend fun getCurrentUserId(): String? {
         return try {
             auth.currentSessionOrNull()?.user?.id
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             null
         }
     }
@@ -213,7 +188,7 @@ class SupabaseAuthRepositoryImp : AuthRepository {
     override suspend fun isAuthenticated(): Boolean {
         return try {
             auth.currentSessionOrNull() != null
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             false
         }
     }
