@@ -41,14 +41,12 @@ fun WeekStrip(
         .let { Instant.fromEpochMilliseconds(it) }
         .toLocalDateTime(TimeZone.currentSystemDefault()).date
 
-    // Generate 14 days: 7 backward, today, 6 forward
     val days = (-7..6).map { offset ->
         today.plus(offset, DateTimeUnit.DAY)
     }
 
     val listState = rememberLazyListState()
 
-    // Scroll to selected date on first composition
     LaunchedEffect(selectedDate) {
         val index = days.indexOfFirst { it == selectedDate }
         if (index != -1) {
@@ -123,7 +121,6 @@ private fun DayItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        // Day of week (L, M, X, etc.)
         Text(
             text = dayOfWeek,
             style = MaterialTheme.typography.labelSmall,
@@ -136,7 +133,6 @@ private fun DayItem(
             textAlign = TextAlign.Center
         )
 
-        // Day number
         Text(
             text = date.day.toString(),
             style = MaterialTheme.typography.titleLarge,
@@ -148,19 +144,16 @@ private fun DayItem(
             textAlign = TextAlign.Center
         )
 
-        // Month abbreviation (only show on day 1 or if different from previous)
-        if (date.day == 1 || date.day <= 7) {
-            Text(
-                text = monthAbbr,
-                style = MaterialTheme.typography.labelSmall,
-                fontSize = 10.sp,
-                color = when {
-                    isSelected -> MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                },
-                textAlign = TextAlign.Center
-            )
-        }
+        Text(
+            text = monthAbbr,
+            style = MaterialTheme.typography.labelSmall,
+            fontSize = 10.sp,
+            color = when {
+                isSelected -> MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
+                else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+            },
+            textAlign = TextAlign.Center
+        )
 
         // Today indicator (small dot)
         if (isToday && !isSelected) {
