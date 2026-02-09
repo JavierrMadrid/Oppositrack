@@ -21,18 +21,30 @@ class GetAllTestsProgressUseCase(
     )
 
     override suspend fun execute(params: Params): Result<List<TestProgress>> {
+        println("[PROGRESS-DEBUG] Execute called for opposition: ${params.oppositionId}")
+
         // Get all physical tests for the opposition
         val testsResult = oppositionRepository.getPhysicalTestsForOpposition(params.oppositionId)
 
+        println("[PROGRESS-DEBUG] Tests result type: ${testsResult::class.simpleName}")
+
         return testsResult.flatMap { tests ->
+            println("[PROGRESS-DEBUG] Found ${tests.size} physical tests")
+
             val progressList = tests.mapNotNull { test ->
+                println("[PROGRESS-DEBUG] Processing test: ${test.name} (${test.id})")
+
                 // Get progress for each test
                 val progressResult = testResultRepository.getClientProgressForTest(
                     clientId = params.clientId,
                     physicalTestId = test.id
                 )
 
-                progressResult.getOrNull()?.let { clientProgress ->
+                println("[PROGRESS-DEBUG] Progress result for ${test.name}: ${progressResult::class.simpleName}")
+
+                val clientProgress = progressResult.getOrNull()
+                if (clientProgress != null) {
+                    println("[PROGRESS-DEBUG] ClientProgress found: totalTests=${clientProgress.statistics.totalTests}")
                     TestProgress(
                         testId = test.id,
                         testName = test.name,
@@ -41,8 +53,13 @@ class GetAllTestsProgressUseCase(
                         totalAttempts = clientProgress.statistics.totalTests,
                         trend = clientProgress.statistics.trend
                     )
+                } else {
+                    println("[PROGRESS-DEBUG] ClientProgress is NULL for ${test.name}")
+                    null
                 }
             }
+
+            println("[PROGRESS-DEBUG] Final progressList.size = ${progressList.size}")
 
             Result.Success(progressList)
         }
