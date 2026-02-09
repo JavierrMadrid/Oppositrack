@@ -12,6 +12,9 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -122,15 +125,6 @@ private fun StatsContent(
             }
         }
 
-        // Summary card
-        item {
-            SummaryCard(
-                improvingCount = state.improvingCount,
-                stableCount = state.stableCount,
-                decliningCount = state.decliningCount
-            )
-        }
-
         // Filter chips (if there's data)
         if (state.allProgress.isNotEmpty()) {
             item {
@@ -165,6 +159,17 @@ private fun StatsContent(
             )
         }
 
+        // Trends card (only when filtering by specific test)
+        if (state.selectedTestId != null && state.selectedTestProgress != null) {
+            item {
+                val historicalResults = state.resultsByTestId[state.selectedTestId] ?: emptyList()
+                TrendsCard(
+                    progress = state.selectedTestProgress,
+                    historicalResults = historicalResults
+                )
+            }
+        }
+
         // Historical results section
         if (state.filteredResults.isNotEmpty()) {
             item {
@@ -177,7 +182,11 @@ private fun StatsContent(
             }
 
             items(state.filteredResults.take(10)) { result ->
-                HistoricalResultCard(result = result)
+                val testName = state.selectedTestProgress?.testName ?: ""
+                HistoricalResultCard(
+                    result = result,
+                    testName = testName
+                )
             }
 
             if (state.filteredResults.size > 10) {
@@ -354,41 +363,17 @@ private fun ProgressCard(
 
     ModernCard {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Header with test name and trend
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = progress.testName,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = "${progress.totalAttempts} intentos registrados",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                // Trend badge
-                AssistChip(
-                    onClick = { },
-                    label = { Text(trendText, fontWeight = FontWeight.SemiBold) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = trendIcon,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    colors = AssistChipDefaults.assistChipColors(
-                        containerColor = trendColor.copy(alpha = 0.15f),
-                        labelColor = trendColor,
-                        leadingIconContentColor = trendColor
-                    )
+            // Header with test name
+            Column {
+                Text(
+                    text = progress.testName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "${progress.totalAttempts} intentos registrados",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
@@ -473,7 +458,8 @@ private fun ProgressCard(
  */
 @Composable
 private fun HistoricalResultCard(
-    result: TestResult
+    result: TestResult,
+    testName: String
 ) {
     ModernCard(elevation = 1.dp) {
         Row(
@@ -495,7 +481,7 @@ private fun HistoricalResultCard(
             }
 
             Text(
-                text = formatValue(result.value, ""),
+                text = formatValue(result.value, testName),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -631,6 +617,208 @@ private fun StatsScreenTrainer() {
             )
         }
     }
+}
+
+/**
+ * Trends card showing consecutive trend count
+ */
+@Composable
+private fun TrendsCard(
+    progress: TestProgress,
+    historicalResults: List<TestResult>
+) {
+    var showExplanationDialog by remember { mutableStateOf(false) }
+
+    val consecutiveCount = calculateConsecutiveTrendCount(historicalResults, progress.trend)
+
+    val (trendColor, trendIcon, trendLabel) = when (progress.trend) {
+        ProgressTrend.IMPROVING -> Triple(
+            MaterialTheme.colorScheme.tertiary,
+            Icons.AutoMirrored.Filled.TrendingUp,
+            "mejoras consecutivas"
+        )
+        ProgressTrend.DECLINING -> Triple(
+            MaterialTheme.colorScheme.error,
+            Icons.AutoMirrored.Filled.TrendingDown,
+            "descensos consecutivos"
+        )
+        ProgressTrend.STABLE -> Triple(
+            MaterialTheme.colorScheme.onSurfaceVariant,
+            Icons.AutoMirrored.Filled.TrendingFlat,
+            "resultados estables"
+        )
+        ProgressTrend.INSUFFICIENT_DATA -> Triple(
+            MaterialTheme.colorScheme.outline,
+            Icons.Default.Info,
+            "datos insuficientes"
+        )
+    }
+
+    ModernCard(
+        containerColor = trendColor.copy(alpha = 0.1f),
+        elevation = 2.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { showExplanationDialog = true },
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = trendIcon,
+                    contentDescription = null,
+                    tint = trendColor,
+                    modifier = Modifier.size(32.dp)
+                )
+
+                Column {
+                    Text(
+                        text = "Tendencia",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    if (progress.trend == ProgressTrend.INSUFFICIENT_DATA) {
+                        Text(
+                            text = "Datos insuficientes",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = trendColor
+                        )
+                    } else {
+                        Text(
+                            text = "$consecutiveCount $trendLabel",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = trendColor
+                        )
+                    }
+                }
+            }
+
+            Icon(
+                imageVector = Icons.Default.Info,
+                contentDescription = "Más información",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+
+    if (showExplanationDialog) {
+        TrendExplanationDialog(
+            onDismiss = { showExplanationDialog = false }
+        )
+    }
+}
+
+/**
+ * Dialog explaining trend calculation requirements
+ */
+@Composable
+private fun TrendExplanationDialog(
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.Default.Info,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+        },
+        title = {
+            Text(
+                text = "¿Cómo se calculan las tendencias?",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Las tendencias muestran el número de pruebas consecutivas que has mejorado, empeorado o mantenido estable.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+
+                HorizontalDivider()
+
+                Text(
+                    text = "Requisitos mínimos:",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                Text(
+                    text = "• Se necesitan al menos 3 resultados registrados para calcular tendencias",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+
+                Text(
+                    text = "• Los resultados se comparan con un umbral del 5% para determinar mejora o descenso",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+
+                Text(
+                    text = "• Cambios menores al 5% se consideran estables",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Entendido")
+            }
+        }
+    )
+}
+
+/**
+ * Calculate consecutive trend count from historical results
+ */
+private fun calculateConsecutiveTrendCount(
+    historicalResults: List<TestResult>,
+    currentTrend: ProgressTrend
+): Int {
+    if (historicalResults.size < 2 || currentTrend == ProgressTrend.INSUFFICIENT_DATA) {
+        return 0
+    }
+
+    // Sort by date ascending (oldest first)
+    val sortedResults = historicalResults.sortedBy { it.recordedDate }
+
+    var count = 0
+    // Start from the most recent result and go backwards
+    for (i in sortedResults.size - 1 downTo 1) {
+        val current = sortedResults[i].value
+        val previous = sortedResults[i - 1].value
+
+        // For time-based tests, lower is better
+        val isImproving = current < previous * 0.95 // 5% threshold
+        val isDeclining = current > previous * 1.05
+
+        val matchesTrend = when (currentTrend) {
+            ProgressTrend.IMPROVING -> isImproving
+            ProgressTrend.DECLINING -> isDeclining
+            ProgressTrend.STABLE -> !isImproving && !isDeclining
+            else -> false
+        }
+
+        if (matchesTrend) {
+            count++
+        } else {
+            break // Stop counting when trend breaks
+        }
+    }
+
+    return count
 }
 
 /**

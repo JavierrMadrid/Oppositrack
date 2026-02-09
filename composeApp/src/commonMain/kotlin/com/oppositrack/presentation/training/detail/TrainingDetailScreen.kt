@@ -378,7 +378,7 @@ private fun TrainingDetailContent(
                     Card(
                         colors = CardDefaults.cardColors(
                             containerColor = if (testResult.passed) {
-                                MaterialTheme.colorScheme.primaryContainer
+                                MaterialTheme.colorScheme.tertiaryContainer
                             } else {
                                 MaterialTheme.colorScheme.errorContainer
                             }
@@ -396,7 +396,7 @@ private fun TrainingDetailContent(
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (testResult.passed) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                    MaterialTheme.colorScheme.onTertiaryContainer
                                 } else {
                                     MaterialTheme.colorScheme.onErrorContainer
                                 }
