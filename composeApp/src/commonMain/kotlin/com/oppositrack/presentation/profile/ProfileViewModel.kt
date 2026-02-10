@@ -10,6 +10,8 @@ import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.opposition.GetOppositionByIdUseCase
 import com.oppositrack.domain.usecase.user.GetUserByIdUseCase
 import com.oppositrack.domain.repository.UserRepository
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 
 /**
@@ -115,14 +117,18 @@ class ProfileViewModel(
                         )
                     }
 
-                    // Load opposition name if CLIENT has one configured
-                    if (user?.role == UserRole.CLIENT && user.oppositionId != null) {
-                        loadOpposition(user.oppositionId)
-                    }
+                    // Load opposition and trainer in parallel for better performance
+                    coroutineScope {
+                        val oppositionDeferred = if (user?.role == UserRole.CLIENT && user.oppositionId != null) {
+                            async { loadOpposition(user.oppositionId) }
+                        } else null
 
-                    // Load trainer info if user has a trainer assigned
-                    user?.trainerId?.let { trainerId ->
-                        loadTrainerInfo(trainerId)
+                        val trainerDeferred = user?.trainerId?.let { trainerId ->
+                            async { loadTrainerInfo(trainerId) }
+                        }
+
+                        oppositionDeferred?.await()
+                        trainerDeferred?.await()
                     }
                 },
                 onError = { _, message ->

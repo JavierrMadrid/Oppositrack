@@ -18,6 +18,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /**
@@ -26,6 +27,12 @@ import kotlin.time.Instant
  *
  * Usa SharedFlow para emitir cambios de usuario sin duplicar datos.
  * Single Source of Truth: La base de datos.
+ *
+ * CACHE STRATEGY (MVP):
+ * - In-memory cache for user profiles
+ * - TTL: 2 minutes (same as AuthRepository)
+ * - Invalidated on profile updates
+ * - Includes cache metrics for monitoring
  */
 class UserRepositoryImp : UserRepository {
 
@@ -36,12 +43,33 @@ class UserRepositoryImp : UserRepository {
     // No duplica datos - solo notifica cambios
     private val _userUpdates = MutableSharedFlow<User>(replay = 0)
 
+    // User cache with TTL (2 minutes - same as AuthRepository)
+    private val userCache = mutableMapOf<String, User>()
+    private val userCacheTime = mutableMapOf<String, Instant>()
+    private val userCacheDuration = 2.minutes
+
+    // Cache metrics
+    val cacheMetrics = CacheMetrics()
+
     // =========================================================================
     // READ OPERATIONS
     // =========================================================================
 
     override suspend fun getUserById(userId: String): Result<User> {
         return try {
+            // Check cache validity
+            val now = Clock.System.now()
+            val cachedUser = userCache[userId]
+            val cacheTime = userCacheTime[userId]
+
+            if (cachedUser != null && cacheTime != null && (now - cacheTime) < userCacheDuration) {
+                cacheMetrics.recordHit()
+                return Result.success(cachedUser)
+            }
+
+            // Cache miss - fetch from database
+            cacheMetrics.recordMiss()
+
             val profileData = postgrest
                 .from("profiles")
                 .select {
@@ -51,7 +79,13 @@ class UserRepositoryImp : UserRepository {
                 }
                 .decodeSingle<ProfileData>()
 
-            Result.success(profileData.toDomain())
+            val user = profileData.toDomain()
+
+            // Update cache
+            userCache[userId] = user
+            userCacheTime[userId] = now
+
+            Result.success(user)
         } catch (e: Exception) {
             Result.error(e, "Error al cargar usuario")
         }
@@ -115,6 +149,10 @@ class UserRepositoryImp : UserRepository {
 
             val user = updatedProfile.toDomain()
 
+            // Update cache
+            userCache[userId] = user
+            userCacheTime[userId] = Clock.System.now()
+
             // Emitir evento de actualización para observadores
             _userUpdates.emit(user)
 
@@ -157,6 +195,10 @@ class UserRepositoryImp : UserRepository {
 
             val user = updatedProfile.toDomain()
 
+            // Update cache
+            userCache[userId] = user
+            userCacheTime[userId] = Clock.System.now()
+
             // Emitir evento de actualización para observadores
             _userUpdates.emit(user)
 
@@ -189,6 +231,10 @@ class UserRepositoryImp : UserRepository {
                 .decodeSingle<ProfileData>()
 
             val user = updatedProfile.toDomain()
+
+            // Update cache
+            userCache[userId] = user
+            userCacheTime[userId] = Clock.System.now()
 
             // Emitir evento de actualización para observadores
             _userUpdates.emit(user)
@@ -240,6 +286,10 @@ class UserRepositoryImp : UserRepository {
                 .decodeSingle<ProfileData>()
 
             val user = updatedProfile.toDomain()
+
+            // Update cache
+            userCache[userId] = user
+            userCacheTime[userId] = Clock.System.now()
 
             // Emitir evento de actualización para observadores
             _userUpdates.emit(user)

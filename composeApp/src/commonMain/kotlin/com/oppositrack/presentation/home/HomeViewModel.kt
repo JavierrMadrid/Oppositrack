@@ -11,6 +11,8 @@ import com.oppositrack.domain.usecase.training.GetMyTrainingsUseCase
 import com.oppositrack.domain.usecase.opposition.GetOppositionByIdUseCase
 import com.oppositrack.domain.repository.UserRepository
 import com.oppositrack.domain.repository.TrainingRepository
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.datetime.*
 import kotlin.time.Clock
@@ -177,12 +179,16 @@ class HomeViewModel(
                             )
                         }
 
-                        // Load opposition name if user has one configured
-                        user.oppositionId?.let { oppId ->
-                            loadOpposition(oppId)
-                        }
+                        // Load opposition and trainings in parallel for better performance
+                        coroutineScope {
+                            val oppositionDeferred = user.oppositionId?.let { oppId ->
+                                async { loadOpposition(oppId) }
+                            }
+                            val trainingsDeferred = async { loadTrainings(user.id) }
 
-                        loadTrainings(user.id)
+                            oppositionDeferred?.await()
+                            trainingsDeferred.await()
+                        }
                     } else {
                         updateState {
                             copy(

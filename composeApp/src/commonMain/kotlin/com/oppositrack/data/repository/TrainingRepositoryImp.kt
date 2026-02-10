@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /**
@@ -24,6 +25,13 @@ import kotlin.time.Instant
  * Single Source of Truth: La base de datos.
  *
  * Sigue el patrón reactivo establecido en UserRepositoryImp.
+ *
+ * CACHE STRATEGY (MVP):
+ * - In-memory cache for training lists
+ * - TTL: 1 minute (trainings change frequently)
+ * - Cache key: (clientId, status) for precision
+ * - Invalidated on create/update/delete operations
+ * - Includes cache metrics for monitoring
  */
 class TrainingRepositoryImp : TrainingRepository {
 
@@ -34,6 +42,15 @@ class TrainingRepositoryImp : TrainingRepository {
     // No duplica datos - solo notifica cambios por clientId
     private val _trainingUpdates = MutableSharedFlow<Pair<String, List<Training>>>(replay = 0)
 
+    // Training cache with TTL (1 minute - trainings change frequently)
+    // Cache key: "clientId:status" (e.g., "user123:SCHEDULED" or "user123:null" for all)
+    private val trainingCache = mutableMapOf<String, List<Training>>()
+    private val trainingCacheTime = mutableMapOf<String, Instant>()
+    private val trainingCacheDuration = 1.minutes
+
+    // Cache metrics
+    val cacheMetrics = CacheMetrics()
+
     // =========================================================================
     // READ OPERATIONS
     // =========================================================================
@@ -43,6 +60,22 @@ class TrainingRepositoryImp : TrainingRepository {
         status: TrainingStatus?
     ): Result<List<Training>> {
         return try {
+            // Create cache key: "clientId:status"
+            val cacheKey = "$clientId:${status?.name ?: "null"}"
+
+            // Check cache validity
+            val now = Clock.System.now()
+            val cachedTrainings = trainingCache[cacheKey]
+            val cacheTime = trainingCacheTime[cacheKey]
+
+            if (cachedTrainings != null && cacheTime != null && (now - cacheTime) < trainingCacheDuration) {
+                cacheMetrics.recordHit()
+                return Result.success(cachedTrainings)
+            }
+
+            // Cache miss - fetch from database
+            cacheMetrics.recordMiss()
+
             val trainingsData = if (status != null) {
                 postgrest
                     .from("trainings")
@@ -67,6 +100,11 @@ class TrainingRepositoryImp : TrainingRepository {
             }
 
             val trainings = trainingsData.map { loadTrainingWithDetails(it) }
+
+            // Update cache
+            trainingCache[cacheKey] = trainings
+            trainingCacheTime[cacheKey] = now
+
             Result.success(trainings)
         } catch (e: Exception) {
             Result.error(e, "Error al cargar entrenamientos del cliente")
@@ -398,7 +436,22 @@ class TrainingRepositoryImp : TrainingRepository {
      * Emite evento de actualización de entrenamientos para un cliente
      * Recarga los entrenamientos desde BD y notifica a observadores
      */
+    /**
+     * Invalidate training cache for a specific client
+     * Removes all cache entries for this client (all status filters)
+     */
+    private fun invalidateTrainingCache(clientId: String) {
+        val keysToRemove = trainingCache.keys.filter { it.startsWith("$clientId:") }
+        keysToRemove.forEach { key ->
+            trainingCache.remove(key)
+            trainingCacheTime.remove(key)
+        }
+    }
+
     private suspend fun emitTrainingUpdate(clientId: String) {
+        // Invalidate cache before fetching fresh data
+        invalidateTrainingCache(clientId)
+
         val trainingsResult = getTrainingsForClient(clientId)
         if (trainingsResult is Result.Success) {
             _trainingUpdates.emit(clientId to trainingsResult.data)
