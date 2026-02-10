@@ -151,7 +151,7 @@ private fun ProfileContent(
                 SettingItem(
                     icon = Icons.Default.PersonAdd,
                     title = "Invitar Cliente",
-                    subtitle = "Añade nuevos clientes por email",
+                    subtitle = "Invitar nuevos clientes",
                     onClick = onInviteClient
                 )
             }
