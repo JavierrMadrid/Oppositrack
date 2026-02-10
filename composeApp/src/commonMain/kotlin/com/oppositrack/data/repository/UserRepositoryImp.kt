@@ -118,6 +118,25 @@ class UserRepositoryImp : UserRepository {
         }
     }
 
+    override suspend fun getClientsByTrainerId(trainerId: String): Result<List<User>> {
+        return try {
+            val profilesData = postgrest
+                .from("profiles")
+                .select {
+                    filter {
+                        eq("trainer_id", trainerId)
+                    }
+                    order(column = "name", order = Order.ASCENDING)
+                }
+                .decodeList<ProfileData>()
+
+            val users = profilesData.map { it.toDomain() }
+            Result.success(users)
+        } catch (e: Exception) {
+            Result.error(e, "Error al cargar clientes del entrenador")
+        }
+    }
+
     // =========================================================================
     // UPDATE OPERATIONS
     // =========================================================================
