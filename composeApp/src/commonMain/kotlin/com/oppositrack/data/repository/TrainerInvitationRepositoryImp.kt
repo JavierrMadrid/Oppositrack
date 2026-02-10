@@ -256,18 +256,20 @@ class TrainerInvitationRepositoryImp : TrainerInvitationRepository {
             // Update each expired invitation
             var count = 0
             for (invitation in expiredInvitations) {
-                try {
-                    postgrest
-                        .from("trainer_invitations")
-                        .update(updates) {
-                            filter {
-                                eq("id", invitation.id)
+                invitation.id?.let { invitationId ->
+                    try {
+                        postgrest
+                            .from("trainer_invitations")
+                            .update(updates) {
+                                filter {
+                                    eq("id", invitationId)
+                                }
                             }
-                        }
-                    count++
-                } catch (e: Exception) {
-                    // Log error but continue with other invitations
-                    println("Error marking invitation ${invitation.id} as expired: ${e.message}")
+                        count++
+                    } catch (e: Exception) {
+                        // Log error but continue with other invitations
+                        println("Error marking invitation $invitationId as expired: ${e.message}")
+                    }
                 }
             }
 

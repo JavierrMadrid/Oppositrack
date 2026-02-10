@@ -93,9 +93,9 @@ class GetClientDetailUseCase(
 
                 // Wait for test results
                 val testResultsResult = testResultsDeferred.await()
-                val recentResults = if (testResultsResult is Result.Success) {
+                val recentResults = if (testResultsResult is Result.Success<List<TestResult>>) {
                     testResultsResult.data
-                        .sortedByDescending { it.recordedAt }
+                        .sortedByDescending { it.recordedDate }
                         .take(10) // Last 10 results
                 } else {
                     emptyList()
