@@ -843,22 +843,101 @@ data class ProfileState(
 
 ---
 
-## 👨‍🏫 Fase 2: Flujo Entrenador (PRIORIDAD MEDIA)
+## 👨‍🏫 Fase 2: Flujo Entrenador (EN DESARROLLO)
 
-### 12-18. Pantallas del Entrenador
+**Estado**: 🔄 En desarrollo - Fase 1 MVP
+**Branch**: `claude/trainer-mvp-iaonV`
+**Documentación completa**: Ver `docs/TRAINER_MODULE.md`
 
-**Nota**: Estas pantallas se implementarán después del flujo Cliente.
+### Resumen del Módulo Entrenador
 
-Lista resumida:
-- **TrainerDashboardScreen**: Dashboard principal del entrenador
-- **GroupsListScreen**: Lista de grupos
-- **CreateGroupScreen**: Crear nuevo grupo
-- **GroupDetailScreen**: Ver y gestionar grupo
-- **ClientsListScreen**: Lista de clientes
-- **ClientProgressScreen**: Ver progreso de un cliente (reutiliza ProgressScreen)
-- **CreateTrainingForClientScreen**: Crear entrenamiento para cliente (variante de CreateTrainingScreen)
+El módulo de entrenador permite a los usuarios con rol TRAINER:
+- Gestionar grupos de clientes
+- Invitar clientes por email
+- Ver calendario con entrenamientos de todos sus clientes
+- Acceder a listado de clientes con filtros
+- Ver progreso individual de cada cliente
 
-*Ver detalles completos en sección anterior del documento de propuesta.*
+**Alcance Fase 1 (MVP)**:
+- ✅ Gestión completa de grupos
+- ✅ Sistema de invitación de clientes
+- ✅ Calendario del entrenador
+- ✅ Listado y detalle de clientes
+- ✅ Perfil del entrenador
+
+**Excluido de Fase 1** (Futuro - Fase 2):
+- ⏳ Sistema de plantillas de entrenamientos
+- ⏳ Asignación de entrenamientos
+- ⏳ Sistema de pagos
+- ⏳ Notificaciones push
+
+---
+
+### 12. Trainer Calendar Screen ⏳
+**Ruta**: `/trainer/calendar`
+**Bottom Bar Icon**: 📅 Calendar (posición 1)
+
+Ver especificación completa en `docs/TRAINER_MODULE.md` - Pantalla 1
+
+**Resumen**: Calendario mensual con todos los entrenamientos de los clientes del entrenador, con filtros por grupo/cliente.
+
+---
+
+### 13. Trainer Clients List Screen ⏳
+**Ruta**: `/trainer/clients`
+**Bottom Bar Icon**: 👥 People (posición 2)
+
+Ver especificación completa en `docs/TRAINER_MODULE.md` - Pantalla 2
+
+**Resumen**: Listado de clientes con búsqueda, filtros (grupo/oposición), y tarjetas con progreso.
+
+---
+
+### 14. Client Detail Screen ⏳
+**Ruta**: `/trainer/clients/{clientId}`
+
+Ver especificación completa en `docs/TRAINER_MODULE.md` - Pantalla 3
+
+**Resumen**: Detalle de cliente con 3 tabs: Info Personal, Pagos (placeholder), Estadísticas.
+
+---
+
+### 15. Manage Groups Screen ⏳
+**Ruta**: `/trainer/groups`
+
+Ver especificación completa en `docs/TRAINER_MODULE.md` - Pantalla 4
+
+**Resumen**: Lista de grupos del entrenador con opción de crear/editar/eliminar.
+
+---
+
+### 16. Group Detail Screen ⏳
+**Ruta**: `/trainer/groups/{groupId}`
+
+Ver especificación completa en `docs/TRAINER_MODULE.md` - Pantalla 5
+
+**Resumen**: Detalle de grupo con lista de miembros, añadir/quitar miembros, código de invitación.
+
+---
+
+### 17. Invite Client Screen ⏳
+**Ruta**: `/trainer/invite`
+
+Ver especificación completa en `docs/TRAINER_MODULE.md` - Pantalla 6
+
+**Resumen**: Formulario para invitar clientes por email y ver invitaciones pendientes.
+
+---
+
+### 18. Trainer Profile Screen ⏳
+**Ruta**: `/trainer/profile`
+**Bottom Bar Icon**: 👤 Profile (posición 3)
+
+Ver especificación completa en `docs/TRAINER_MODULE.md` - Pantalla 7
+
+**Resumen**: Perfil adaptado para entrenador con opciones: Gestionar Grupos, Invitar Cliente, Ver Oposiciones.
+
+**Nota**: Para ver mockups completos de UI, estados, use cases y especificaciones detalladas de cada pantalla, consultar `docs/TRAINER_MODULE.md`
 
 ---
 
@@ -1201,6 +1280,6 @@ presentation/
 
 ---
 
-**Última actualización**: 2026-02-03
-**Versión**: 1.0
-**Estado**: ✅ Aprobado - Listo para implementación
+**Última actualización**: 2026-02-10
+**Versión**: 1.1
+**Estado**: ✅ Cliente completado 80% | 🔄 Entrenador en desarrollo (Fase 1 MVP)
