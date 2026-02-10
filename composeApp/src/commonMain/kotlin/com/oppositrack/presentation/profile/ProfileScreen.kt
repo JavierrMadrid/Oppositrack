@@ -40,7 +40,9 @@ import org.koin.compose.koinInject
  * @param onLogout Callback when user logs out
  * @param onEditProfile Callback to navigate to edit profile
  * @param onManageGroups Callback to navigate to manage groups (TRAINER only)
+ * @param onInviteClient Callback to navigate to invite client screen (TRAINER only)
  * @param onSelectOpposition Callback to navigate to opposition selection (CLIENT only)
+ * @param onViewTrainer Callback to view assigned trainer info (CLIENT only)
  */
 @Composable
 fun ProfileScreen(
@@ -48,6 +50,7 @@ fun ProfileScreen(
     onLogout: (() -> Unit)? = null,
     onEditProfile: (() -> Unit)? = null,
     onManageGroups: (() -> Unit)? = null,
+    onInviteClient: (() -> Unit)? = null,
     onSelectOpposition: (() -> Unit)? = null,
     onViewTrainer: (() -> Unit)? = null
 ) {
@@ -81,6 +84,7 @@ fun ProfileScreen(
                         state = state,
                         onEditProfile = onEditProfile,
                         onManageGroups = onManageGroups,
+                        onInviteClient = onInviteClient,
                         onSelectOpposition = onSelectOpposition,
                         onViewTrainer = onViewTrainer,
                         onLogout = onLogout
@@ -99,6 +103,7 @@ private fun ProfileContent(
     state: ProfileState,
     onEditProfile: (() -> Unit)?,
     onManageGroups: (() -> Unit)?,
+    onInviteClient: (() -> Unit)?,
     onSelectOpposition: (() -> Unit)?,
     onViewTrainer: (() -> Unit)?,
     onLogout: (() -> Unit)?
@@ -139,6 +144,15 @@ private fun ProfileContent(
                     title = "Gestionar Grupos",
                     subtitle = "Administra tus grupos y clientes",
                     onClick = onManageGroups
+                )
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+                SettingItem(
+                    icon = Icons.Default.Email,
+                    title = "Invitar Cliente",
+                    subtitle = "Envía invitaciones por email",
+                    onClick = onInviteClient
                 )
             }
         } else {

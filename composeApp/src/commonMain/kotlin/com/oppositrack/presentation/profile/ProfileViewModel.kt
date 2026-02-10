@@ -51,6 +51,9 @@ class ProfileViewModel(
             ProfileEvent.ManageGroups -> {
                 // Navigation handled by screen (TRAINER only)
             }
+            ProfileEvent.InviteClient -> {
+                // Navigation handled by screen (TRAINER only)
+            }
             ProfileEvent.SelectOpposition -> {
                 // Navigation handled by screen (CLIENT only)
             }
@@ -211,6 +214,7 @@ sealed class ProfileEvent : UiEvent {
     data object EditProfile : ProfileEvent()
     data object Logout : ProfileEvent()
     data object ManageGroups : ProfileEvent()  // TRAINER only
+    data object InviteClient : ProfileEvent()  // TRAINER only
     data object SelectOpposition : ProfileEvent()  // CLIENT only
     data object ViewTrainerInfo : ProfileEvent()  // CLIENT only - view assigned trainer
 }
