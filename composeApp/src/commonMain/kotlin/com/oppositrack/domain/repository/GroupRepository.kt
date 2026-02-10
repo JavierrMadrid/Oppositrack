@@ -76,4 +76,16 @@ interface GroupRepository {
      * Remove member from group
      */
     suspend fun removeMember(groupId: String, clientId: String): Result<Unit>
+
+    /**
+     * Add member to group (trainer action)
+     *
+     * Unlike joinGroup (which uses invitation code), this method allows
+     * the trainer to directly add a client to their group.
+     *
+     * @param groupId Group ID
+     * @param clientId Client ID to add
+     * @return Result with created membership or error
+     */
+    suspend fun addMemberToGroup(groupId: String, clientId: String): Result<GroupMembership>
 }
