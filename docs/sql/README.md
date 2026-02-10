@@ -91,6 +91,29 @@ Las políticas de `trainer_groups` verificaban `profiles.role`, lo que creaba un
 **Solución:**
 Eliminar verificaciones de `role` en las políticas RLS. La validación de roles ahora se hace en la capa de aplicación.
 
+### 4. migration-2026-02-10-add-trainer-invitations.sql
+**Estado**: ⏳ Pendiente de aplicar
+**Módulo**: Entrenador MVP (Fase 1)
+
+Añade:
+- Tabla `trainer_invitations` para gestionar invitaciones de entrenador a cliente
+- Campos:
+  - `trainer_id` - Entrenador que envía la invitación
+  - `client_email` - Email del cliente a invitar
+  - `invitation_code` - Código único de 8 caracteres (ej: "AB12CD34")
+  - `status` - Estado: PENDING, ACCEPTED, EXPIRED, CANCELLED
+  - `expires_at` - Expira 7 días después de creación
+  - `message` - Mensaje personalizado opcional
+- Índices optimizados para búsquedas por trainer, código, email, estado
+- Políticas RLS para trainers y clients
+- Función `mark_expired_invitations()` para job automático de expiración
+
+**Casos de uso:**
+- Entrenador invita cliente por email → genera código único
+- Cliente acepta invitación con el código → actualiza `profiles.trainer_id`
+- Sistema marca invitaciones expiradas (job automático)
+- Entrenador cancela invitación pendiente
+
 ---
 
 ## Cómo Ejecutar una Migración
