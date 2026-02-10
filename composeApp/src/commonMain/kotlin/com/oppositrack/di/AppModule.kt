@@ -68,6 +68,7 @@ import com.oppositrack.presentation.trainer.TrainerInfoViewModel
 import com.oppositrack.presentation.trainer.invite.InviteClientViewModel
 import com.oppositrack.presentation.trainer.groups.ManageGroupsViewModel
 import com.oppositrack.presentation.trainer.clients.TrainerClientsViewModel
+import com.oppositrack.presentation.trainer.calendar.TrainerCalendarViewModel
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.bind
@@ -160,6 +161,7 @@ val presentationModule = module {
     viewModelOf(::InviteClientViewModel)
     viewModelOf(::ManageGroupsViewModel)
     viewModelOf(::TrainerClientsViewModel)
+    viewModelOf(::TrainerCalendarViewModel)
 
     // TrainingDetailViewModel with parameters
     factory { (trainingId: String, isEditMode: Boolean) ->

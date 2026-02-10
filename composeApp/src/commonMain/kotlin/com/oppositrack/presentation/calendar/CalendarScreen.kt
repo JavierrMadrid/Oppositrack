@@ -18,6 +18,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.presentation.components.TrainingCard
 import com.oppositrack.presentation.components.WeekStrip
 import com.oppositrack.presentation.theme.ButtonShape
+import com.oppositrack.presentation.trainer.calendar.TrainerCalendarEvent
+import com.oppositrack.presentation.trainer.calendar.TrainerCalendarViewModel
+import com.oppositrack.domain.model.User
 import kotlinx.datetime.*
 import kotlin.time.Instant
 import org.koin.compose.viewmodel.koinViewModel
@@ -296,19 +299,213 @@ private fun DatePickerModal(
 
 /**
  * Calendar screen for TRAINER role
- * TODO: Implement grouped view by client
+ * Shows trainings for all trainer's clients, grouped by client
  */
 @Composable
-private fun CalendarScreenTrainer() {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = "Calendario Entrenador\n\n(Próximamente: Vista agrupada por cliente)",
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
+private fun CalendarScreenTrainer(
+    viewModel: TrainerCalendarViewModel = koinViewModel(),
+    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    Scaffold { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            // Header with title and month picker button
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Calendario",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold
+                )
+
+                // Month picker button
+                FilledTonalButton(
+                    onClick = { viewModel.onEvent(TrainerCalendarEvent.OpenMonthPicker) },
+                    shape = ButtonShape
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CalendarMonth,
+                        contentDescription = "Seleccionar mes",
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = formatMonthYear(state.selectedDate),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            }
+
+            // Week strip
+            WeekStrip(
+                selectedDate = state.selectedDate,
+                onDateSelected = { date ->
+                    viewModel.onEvent(TrainerCalendarEvent.SelectDate(date))
+                }
+            )
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+            // Filter chips (if filters active)
+            if (state.selectedGroup != null || state.selectedClient != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    state.selectedGroup?.let { group ->
+                        FilterChip(
+                            selected = true,
+                            onClick = { viewModel.onEvent(TrainerCalendarEvent.FilterByGroup(null)) },
+                            label = { Text("Grupo: ${group.name}") }
+                        )
+                    }
+                    state.selectedClient?.let { client ->
+                        FilterChip(
+                            selected = true,
+                            onClick = { viewModel.onEvent(TrainerCalendarEvent.FilterByClient(null)) },
+                            label = { Text("Cliente: ${client.name}") }
+                        )
+                    }
+                }
+            }
+
+            // Content
+            when {
+                state.isLoading -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                }
+
+                state.error != null -> {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer
+                        )
+                    ) {
+                        Text(
+                            text = state.error!!,
+                            modifier = Modifier.padding(16.dp),
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                }
+
+                state.filteredTrainings.isEmpty() -> {
+                    // Empty state
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CalendarMonth,
+                                contentDescription = null,
+                                modifier = Modifier.size(64.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                            )
+                            Text(
+                                text = "No hay entrenamientos",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = formatDateLong(state.selectedDate),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+
+                else -> {
+                    // Trainings list grouped by client
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        item {
+                            Text(
+                                text = formatDateLong(state.selectedDate),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(bottom = 8.dp)
+                            )
+                        }
+
+                        // Group trainings by client
+                        state.trainingsGroupedByClient.entries.forEach { (client, trainings) ->
+                            item(key = "header_${client.id}") {
+                                // Client header
+                                Text(
+                                    text = client.name,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
+                                )
+                            }
+
+                            trainings.forEach { training ->
+                                item(key = "training_${training.id}") {
+                                    TrainingCard(
+                                        training = training,
+                                        onClick = {
+                                            viewModel.onEvent(
+                                                TrainerCalendarEvent.NavigateToTrainingDetail(training.id)
+                                            )
+                                            onNavigateToTrainingDetail?.invoke(training.id, false)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Month picker dialog
+    if (state.showMonthPicker) {
+        DatePickerModal(
+            selectedDate = state.selectedDate,
+            onDateSelected = { date ->
+                viewModel.onEvent(TrainerCalendarEvent.SelectDate(date))
+            },
+            onDismiss = {
+                viewModel.onEvent(TrainerCalendarEvent.CloseMonthPicker)
+            }
         )
     }
 }
