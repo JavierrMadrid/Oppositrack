@@ -245,6 +245,41 @@ class UserRepositoryImp : UserRepository {
         }
     }
 
+    override suspend fun updateTrainer(
+        userId: String,
+        trainerId: String?
+    ): Result<User> {
+        return try {
+            val updates = buildMap<String, String?> {
+                put("trainer_id", trainerId)
+                put("updated_at", Clock.System.now().toString())
+            }
+
+            val updatedProfile = postgrest
+                .from("profiles")
+                .update(updates) {
+                    filter {
+                        eq("id", userId)
+                    }
+                    select()
+                }
+                .decodeSingle<ProfileData>()
+
+            val user = updatedProfile.toDomain()
+
+            // Update cache
+            userCache[userId] = user
+            userCacheTime[userId] = Clock.System.now()
+
+            // Emitir evento de actualización para observadores
+            _userUpdates.emit(user)
+
+            Result.success(user)
+        } catch (e: Exception) {
+            Result.error(e, "Error al actualizar entrenador: ${e.message}")
+        }
+    }
+
     // =========================================================================
     // STORAGE OPERATIONS
     // =========================================================================
