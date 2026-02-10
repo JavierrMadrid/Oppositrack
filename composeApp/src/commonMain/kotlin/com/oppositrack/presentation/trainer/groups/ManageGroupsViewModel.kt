@@ -78,16 +78,19 @@ class ManageGroupsViewModel(
             userResult.handleResult(
                 onSuccess = { user ->
                     if (user != null) {
-                        val groupsResult = getMyGroupsUseCase(user.id)
+                        val params = GetMyGroupsUseCase.Params(
+                            userId = user.id,
+                            isTrainer = true
+                        )
+                        val groupsResult = getMyGroupsUseCase(params)
                         groupsResult.handleResult(
                             onSuccess = { groups ->
-                                // Load member counts for each group in parallel
+                                // Load member counts for each group
                                 val groupsWithCounts = groups.map { group ->
                                     val membersResult = getGroupMembersUseCase(group.id)
-                                    val memberCount = if (membersResult is com.oppositrack.core.util.Result.Success) {
-                                        membersResult.data.size
-                                    } else {
-                                        0
+                                    val memberCount = when (membersResult) {
+                                        is com.oppositrack.core.util.Result.Success -> membersResult.data.size
+                                        is com.oppositrack.core.util.Result.Error -> 0
                                     }
                                     group to memberCount
                                 }

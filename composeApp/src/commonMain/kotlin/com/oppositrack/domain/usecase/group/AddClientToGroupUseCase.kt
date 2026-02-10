@@ -1,6 +1,6 @@
 package com.oppositrack.domain.usecase.group
 
-import com.oppositrack.core.usecase.UseCase
+import com.oppositrack.core.domain.ParamsUseCase
 import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.GroupMembership
 import com.oppositrack.domain.repository.GroupRepository
@@ -18,7 +18,7 @@ import com.oppositrack.domain.repository.GroupRepository
  */
 class AddClientToGroupUseCase(
     private val groupRepository: GroupRepository
-) : UseCase<AddClientToGroupUseCase.Params, GroupMembership>() {
+) : ParamsUseCase<AddClientToGroupUseCase.Params, GroupMembership>() {
 
     data class Params(
         val groupId: String,

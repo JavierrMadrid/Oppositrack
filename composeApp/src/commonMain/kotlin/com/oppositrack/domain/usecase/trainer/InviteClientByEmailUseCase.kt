@@ -1,6 +1,6 @@
 package com.oppositrack.domain.usecase.trainer
 
-import com.oppositrack.core.usecase.UseCase
+import com.oppositrack.core.domain.ParamsUseCase
 import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.InvitationStatus
 import com.oppositrack.domain.model.TrainerInvitation
@@ -25,7 +25,7 @@ import com.oppositrack.domain.repository.UserRepository
 class InviteClientByEmailUseCase(
     private val invitationRepository: TrainerInvitationRepository,
     private val userRepository: UserRepository
-) : UseCase<InviteClientByEmailUseCase.Params, TrainerInvitation>() {
+) : ParamsUseCase<InviteClientByEmailUseCase.Params, TrainerInvitation>() {
 
     data class Params(
         val trainerId: String,
