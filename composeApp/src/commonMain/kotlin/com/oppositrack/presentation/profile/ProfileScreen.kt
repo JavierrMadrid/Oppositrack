@@ -133,7 +133,7 @@ private fun ProfileContent(
             // TRAINER-specific options
             ModernCard {
                 Text(
-                    text = "Acciones de Entrenador",
+                    text = "Gestión de Clientes",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(bottom = 8.dp)
@@ -141,17 +141,17 @@ private fun ProfileContent(
 
                 SettingItem(
                     icon = Icons.Default.Groups,
-                    title = "Gestionar Grupos",
-                    subtitle = "Administra tus grupos y clientes",
+                    title = "Mis Grupos",
+                    subtitle = "Administra grupos y asigna clientes",
                     onClick = onManageGroups
                 )
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
                 SettingItem(
-                    icon = Icons.Default.Email,
+                    icon = Icons.Default.PersonAdd,
                     title = "Invitar Cliente",
-                    subtitle = "Envía invitaciones por email",
+                    subtitle = "Añade nuevos clientes por email",
                     onClick = onInviteClient
                 )
             }
@@ -319,16 +319,25 @@ private fun UserHeaderSection(
                     Icon(
                         imageVector = when (userRole) {
                             UserRole.CLIENT -> Icons.Default.Person
-                            UserRole.TRAINER -> Icons.Default.FitnessCenter
+                            UserRole.TRAINER -> Icons.Default.SportsKabaddi
                         },
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
                 },
                 colors = AssistChipDefaults.assistChipColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    leadingIconContentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    containerColor = when (userRole) {
+                        UserRole.CLIENT -> MaterialTheme.colorScheme.secondaryContainer
+                        UserRole.TRAINER -> MaterialTheme.colorScheme.primaryContainer
+                    },
+                    labelColor = when (userRole) {
+                        UserRole.CLIENT -> MaterialTheme.colorScheme.onSecondaryContainer
+                        UserRole.TRAINER -> MaterialTheme.colorScheme.onPrimaryContainer
+                    },
+                    leadingIconContentColor = when (userRole) {
+                        UserRole.CLIENT -> MaterialTheme.colorScheme.onSecondaryContainer
+                        UserRole.TRAINER -> MaterialTheme.colorScheme.onPrimaryContainer
+                    }
                 )
             )
         }
