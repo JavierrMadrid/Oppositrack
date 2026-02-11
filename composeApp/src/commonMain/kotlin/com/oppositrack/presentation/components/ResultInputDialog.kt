@@ -198,10 +198,18 @@ private fun TimeFieldInput(
     onValueChange: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var textValue by remember(value) { mutableStateOf(value.toString()) }
+
     OutlinedTextField(
-        value = value.toString(),
+        value = textValue,
         onValueChange = { newValue ->
-            newValue.toIntOrNull()?.let { onValueChange(it) }
+            // Allow empty string or valid numbers only
+            if (newValue.isEmpty() || newValue.all { it.isDigit() }) {
+                textValue = newValue
+                // Convert to Int, treating empty as 0
+                val intValue = newValue.toIntOrNull() ?: 0
+                onValueChange(intValue)
+            }
         },
         label = { Text(label) },
         modifier = modifier,
@@ -218,6 +226,10 @@ private fun RepetitionsInputSection(
     repetitionResult: TestResultInput.RepetitionResult,
     onRepetitionsChange: (TestResultInput.RepetitionResult) -> Unit
 ) {
+    var textValue by remember(repetitionResult.count) {
+        mutableStateOf(repetitionResult.count.toString())
+    }
+
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -228,10 +240,14 @@ private fun RepetitionsInputSection(
         )
 
         OutlinedTextField(
-            value = repetitionResult.count.toString(),
+            value = textValue,
             onValueChange = { newValue ->
-                newValue.toIntOrNull()?.let {
-                    onRepetitionsChange(TestResultInput.RepetitionResult(it))
+                // Allow empty string or valid numbers only
+                if (newValue.isEmpty() || newValue.all { it.isDigit() }) {
+                    textValue = newValue
+                    // Convert to Int, treating empty as 0
+                    val intValue = newValue.toIntOrNull() ?: 0
+                    onRepetitionsChange(TestResultInput.RepetitionResult(intValue))
                 }
             },
             label = { Text("Repeticiones") },
@@ -250,6 +266,10 @@ private fun DistanceInputSection(
     distanceResult: TestResultInput.DistanceResult,
     onDistanceChange: (TestResultInput.DistanceResult) -> Unit
 ) {
+    var textValue by remember(distanceResult.meters) {
+        mutableStateOf(if (distanceResult.meters == 0.0) "" else distanceResult.meters.toString())
+    }
+
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -260,17 +280,22 @@ private fun DistanceInputSection(
         )
 
         OutlinedTextField(
-            value = distanceResult.meters.toString(),
+            value = textValue,
             onValueChange = { newValue ->
-                newValue.toDoubleOrNull()?.let {
-                    onDistanceChange(TestResultInput.DistanceResult(it))
+                // Allow empty, digits, and one decimal point
+                if (newValue.isEmpty() || newValue.matches(Regex("^\\d*\\.?\\d*$"))) {
+                    textValue = newValue
+                    // Convert to Double, treating empty as 0.0
+                    val doubleValue = newValue.toDoubleOrNull() ?: 0.0
+                    onDistanceChange(TestResultInput.DistanceResult(doubleValue))
                 }
             },
             label = { Text("Metros") },
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true,
-            suffix = { Text("m") }
+            suffix = { Text("m") },
+            placeholder = { Text("0.0") }
         )
     }
 }
@@ -283,6 +308,10 @@ private fun PointsInputSection(
     pointsResult: TestResultInput.PointsResult,
     onPointsChange: (TestResultInput.PointsResult) -> Unit
 ) {
+    var textValue by remember(pointsResult.points) {
+        mutableStateOf(if (pointsResult.points == 0.0) "" else pointsResult.points.toString())
+    }
+
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -293,16 +322,21 @@ private fun PointsInputSection(
         )
 
         OutlinedTextField(
-            value = pointsResult.points.toString(),
+            value = textValue,
             onValueChange = { newValue ->
-                newValue.toDoubleOrNull()?.let {
-                    onPointsChange(TestResultInput.PointsResult(it))
+                // Allow empty, digits, and one decimal point
+                if (newValue.isEmpty() || newValue.matches(Regex("^\\d*\\.?\\d*$"))) {
+                    textValue = newValue
+                    // Convert to Double, treating empty as 0.0
+                    val doubleValue = newValue.toDoubleOrNull() ?: 0.0
+                    onPointsChange(TestResultInput.PointsResult(doubleValue))
                 }
             },
             label = { Text("Puntos") },
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            singleLine = true
+            singleLine = true,
+            placeholder = { Text("0.0") }
         )
     }
 }
@@ -315,6 +349,10 @@ private fun CentimetersInputSection(
     centimetersResult: TestResultInput.CentimetersResult,
     onCentimetersChange: (TestResultInput.CentimetersResult) -> Unit
 ) {
+    var textValue by remember(centimetersResult.centimeters) {
+        mutableStateOf(if (centimetersResult.centimeters == 0.0) "" else centimetersResult.centimeters.toString())
+    }
+
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -325,17 +363,22 @@ private fun CentimetersInputSection(
         )
 
         OutlinedTextField(
-            value = centimetersResult.centimeters.toString(),
+            value = textValue,
             onValueChange = { newValue ->
-                newValue.toDoubleOrNull()?.let {
-                    onCentimetersChange(TestResultInput.CentimetersResult(it))
+                // Allow empty, digits, and one decimal point
+                if (newValue.isEmpty() || newValue.matches(Regex("^\\d*\\.?\\d*$"))) {
+                    textValue = newValue
+                    // Convert to Double, treating empty as 0.0
+                    val doubleValue = newValue.toDoubleOrNull() ?: 0.0
+                    onCentimetersChange(TestResultInput.CentimetersResult(doubleValue))
                 }
             },
             label = { Text("Centímetros") },
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true,
-            suffix = { Text("cm") }
+            suffix = { Text("cm") },
+            placeholder = { Text("0.0") }
         )
     }
 }
