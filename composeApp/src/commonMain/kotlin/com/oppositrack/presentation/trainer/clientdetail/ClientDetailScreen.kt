@@ -1,0 +1,531 @@
+package com.oppositrack.presentation.trainer.clientdetail
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.oppositrack.domain.model.Training
+import com.oppositrack.domain.model.TestResult
+import com.oppositrack.presentation.components.ModernCard
+import com.oppositrack.presentation.components.TrainingCard
+import com.oppositrack.presentation.stats.StatsScreen
+import com.oppositrack.presentation.theme.ButtonShape
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import org.koin.compose.koinInject
+import org.koin.core.parameter.parametersOf
+
+/**
+ * Client Detail screen for TRAINER role
+ *
+ * Shows complete information about a client with 3 tabs:
+ * - Info: Personal data, groups, opposition, recent trainings
+ * - Payments: Placeholder for future payment management
+ * - Stats: Client's statistics (reuses StatsScreen)
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ClientDetailScreen(
+    clientId: String,
+    onNavigateBack: (() -> Unit)? = null,
+    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
+    viewModel: ClientDetailViewModel = koinInject { parametersOf(clientId) }
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(
+                            text = state.client?.name ?: "Cliente",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        state.client?.email?.let { email ->
+                            Text(
+                                text = email,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = { onNavigateBack?.invoke() }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Volver"
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
+            )
+        }
+    ) { paddingValues ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            when {
+                state.isLoading -> {
+                    CircularProgressIndicator(
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
+                state.error != null -> {
+                    ErrorContent(
+                        error = state.error!!,
+                        onRetry = { viewModel.onEvent(ClientDetailEvent.Refresh) }
+                    )
+                }
+                else -> {
+                    ClientDetailContent(
+                        state = state,
+                        onTabSelected = { index ->
+                            viewModel.onEvent(ClientDetailEvent.SelectTab(index))
+                        },
+                        onNavigateToTrainingDetail = onNavigateToTrainingDetail
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Main content with tabs
+ */
+@Composable
+private fun ClientDetailContent(
+    state: ClientDetailState,
+    onTabSelected: (Int) -> Unit,
+    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?
+) {
+    Column(
+        modifier = Modifier.fillMaxSize()
+    ) {
+        // Tab row
+        TabRow(
+            selectedTabIndex = state.selectedTab,
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            Tab(
+                selected = state.selectedTab == 0,
+                onClick = { onTabSelected(0) },
+                text = { Text("Información") },
+                icon = { Icon(Icons.Default.Info, contentDescription = null) }
+            )
+            Tab(
+                selected = state.selectedTab == 1,
+                onClick = { onTabSelected(1) },
+                text = { Text("Pagos") },
+                icon = { Icon(Icons.Default.Payment, contentDescription = null) }
+            )
+            Tab(
+                selected = state.selectedTab == 2,
+                onClick = { onTabSelected(2) },
+                text = { Text("Estadísticas") },
+                icon = { Icon(Icons.Default.BarChart, contentDescription = null) }
+            )
+        }
+
+        // Tab content
+        when (state.selectedTab) {
+            0 -> InfoTab(
+                state = state,
+                onNavigateToTrainingDetail = onNavigateToTrainingDetail
+            )
+            1 -> PaymentsTab()
+            2 -> StatsTab(clientId = state.clientId)
+        }
+    }
+}
+
+/**
+ * Tab 1: Personal Information
+ */
+@Composable
+private fun InfoTab(
+    state: ClientDetailState,
+    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // Personal info card
+        item {
+            ModernCard {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Text(
+                        text = "Información Personal",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    // Email
+                    InfoRow(
+                        icon = Icons.Default.Email,
+                        label = "Email",
+                        value = state.client?.email ?: "No especificado"
+                    )
+
+                    HorizontalDivider()
+
+                    // Opposition
+                    InfoRow(
+                        icon = Icons.Default.School,
+                        label = "Oposición",
+                        value = state.opposition?.name ?: "No seleccionada"
+                    )
+
+                    HorizontalDivider()
+
+                    // Groups
+                    InfoRow(
+                        icon = Icons.Default.Groups,
+                        label = "Grupos",
+                        value = if (state.groups.isEmpty()) {
+                            "Sin grupos"
+                        } else {
+                            state.groups.joinToString(", ") { it.name }
+                        }
+                    )
+
+                    HorizontalDivider()
+
+                    // Member since
+                    state.memberSince?.let { instant ->
+                        val date = instant.toLocalDateTime(TimeZone.currentSystemDefault()).date
+                        InfoRow(
+                            icon = Icons.Default.CalendarMonth,
+                            label = "Cliente desde",
+                            value = "${date.dayOfMonth}/${date.monthNumber}/${date.year}"
+                        )
+                    }
+                }
+            }
+        }
+
+        // Training progress card
+        item {
+            ModernCard {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Progreso de Entrenamientos",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = "${state.completedTrainings} / ${state.totalTrainings}",
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "entrenamientos completados",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        CircularProgressIndicator(
+                            progress = { state.progressPercentage / 100f },
+                            modifier = Modifier.size(60.dp),
+                            strokeWidth = 6.dp
+                        )
+                    }
+                }
+            }
+        }
+
+        // Recent trainings
+        if (state.upcomingTrainings.isNotEmpty()) {
+            item {
+                Text(
+                    text = "Próximos Entrenamientos",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            items(state.upcomingTrainings.take(5)) { training ->
+                TrainingCard(
+                    training = training,
+                    onClick = {
+                        onNavigateToTrainingDetail?.invoke(training.id, false)
+                    }
+                )
+            }
+        }
+
+        // Recent results
+        if (state.recentResults.isNotEmpty()) {
+            item {
+                Text(
+                    text = "Resultados Recientes",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+
+            items(state.recentResults.take(5)) { result ->
+                ModernCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = result.testName,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium
+                            )
+                            val date = result.recordedDate.toLocalDateTime(TimeZone.currentSystemDefault()).date
+                            Text(
+                                text = "${date.dayOfMonth}/${date.monthNumber}/${date.year}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        Text(
+                            text = result.formattedResult,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+        }
+
+        // Empty state if no trainings or results
+        if (state.upcomingTrainings.isEmpty() && state.recentResults.isEmpty()) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.FitnessCenter,
+                            contentDescription = null,
+                            modifier = Modifier.size(48.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                        )
+                        Text(
+                            text = "Sin actividad reciente",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Tab 2: Payments (Placeholder for Post-MVP)
+ */
+@Composable
+private fun PaymentsTab() {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Payment,
+                contentDescription = null,
+                modifier = Modifier.size(64.dp),
+                tint = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                text = "Gestión de Pagos",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = "Esta funcionalidad estará disponible próximamente.\n\n" +
+                        "Aquí podrás gestionar los pagos del cliente, " +
+                        "ver historial de transacciones y configurar planes de pago.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+/**
+ * Tab 3: Statistics (Reuse StatsScreen)
+ */
+@Composable
+private fun StatsTab(clientId: String) {
+    // Reuse the existing StatsScreen but show it for the client
+    // Note: StatsScreen should be modified to accept an optional userId parameter
+    // For now, show a placeholder
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.BarChart,
+                contentDescription = null,
+                modifier = Modifier.size(64.dp),
+                tint = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                text = "Estadísticas del Cliente",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "Aquí se mostrarán las estadísticas completas del cliente.\n\n" +
+                        "Reutilizaremos el StatsScreen existente adaptado para mostrar " +
+                        "los datos de este cliente específico.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+/**
+ * Info row component
+ */
+@Composable
+private fun InfoRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    value: String
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+            tint = MaterialTheme.colorScheme.primary
+        )
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium
+            )
+        }
+    }
+}
+
+/**
+ * Error content with retry
+ */
+@Composable
+private fun ErrorContent(
+    error: String,
+    onRetry: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = Icons.Default.Error,
+            contentDescription = null,
+            modifier = Modifier.size(64.dp),
+            tint = MaterialTheme.colorScheme.error
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text(
+            text = "Error al cargar cliente",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = error,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Button(
+            onClick = onRetry,
+            shape = ButtonShape
+        ) {
+            Icon(imageVector = Icons.Default.Refresh, contentDescription = null)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Reintentar")
+        }
+    }
+}

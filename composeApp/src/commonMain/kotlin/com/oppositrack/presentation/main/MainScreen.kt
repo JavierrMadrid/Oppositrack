@@ -38,6 +38,7 @@ import org.koin.compose.koinInject
  * @param onNavigateToTrainerInfo Callback to navigate to trainer info
  * @param onNavigateToManageGroups Callback to navigate to manage groups (TRAINER only)
  * @param onNavigateToInviteClient Callback to navigate to invite client (TRAINER only)
+ * @param onNavigateToClientDetail Callback to navigate to client detail (TRAINER only)
  * @param onLogout Callback when user logs out
  */
 @Composable
@@ -49,6 +50,7 @@ fun MainScreen(
     onNavigateToTrainerInfo: (() -> Unit)? = null,
     onNavigateToManageGroups: (() -> Unit)? = null,
     onNavigateToInviteClient: (() -> Unit)? = null,
+    onNavigateToClientDetail: ((String) -> Unit)? = null,
     onLogout: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -147,7 +149,11 @@ fun MainScreen(
                                 UserRole.TRAINER -> TrainerClientsScreen(
                                     onNavigateBack = null,
                                     onClientClick = { clientId ->
+<<<<<<< HEAD
                                         // TODO: Navigate to client detail
+=======
+                                        onNavigateToClientDetail?.invoke(clientId)
+>>>>>>> e6b3576 (feat: Implement ClientDetailScreen and role-based navigation for TRAINER)
                                     }
                                 )
                                 else -> PlaceholderContent("No disponible")

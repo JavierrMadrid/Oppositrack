@@ -69,6 +69,7 @@ import com.oppositrack.presentation.trainer.invite.InviteClientViewModel
 import com.oppositrack.presentation.trainer.groups.ManageGroupsViewModel
 import com.oppositrack.presentation.trainer.clients.TrainerClientsViewModel
 import com.oppositrack.presentation.trainer.calendar.TrainerCalendarViewModel
+import com.oppositrack.presentation.trainer.clientdetail.ClientDetailViewModel
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.bind
@@ -182,6 +183,14 @@ val presentationModule = module {
             getTrainingDetailUseCase = get(),
             updateTrainingUseCase = get(),
             trainingId = trainingId
+        )
+    }
+
+    // ClientDetailViewModel with parameters
+    factory { (clientId: String) ->
+        ClientDetailViewModel(
+            clientId = clientId,
+            getClientDetailUseCase = get()
         )
     }
 }

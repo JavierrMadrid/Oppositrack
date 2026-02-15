@@ -28,6 +28,7 @@ import com.oppositrack.presentation.training.create_test.CreateTestSimulationVie
 import com.oppositrack.presentation.training.detail.TrainingDetailScreen
 import com.oppositrack.presentation.training.edit.EditTrainingScreen
 import com.oppositrack.presentation.trainer.TrainerInfoScreen
+import com.oppositrack.presentation.trainer.clientdetail.ClientDetailScreen
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -102,6 +103,9 @@ fun NavGraph(
                 },
                 onNavigateToTrainerInfo = {
                     navController.navigate(Screen.TrainerInfo)
+                },
+                onNavigateToClientDetail = { clientId ->
+                    navController.navigate(Screen.ClientDetail(clientId))
                 },
                 onLogout = {
                     navController.navigate(Screen.Login) {
@@ -271,6 +275,20 @@ fun NavGraph(
             TrainerInfoScreen(
                 onNavigateBack = {
                     navController.popBackStack()
+                }
+            )
+        }
+
+        // Client Detail Screen
+        composable<Screen.ClientDetail> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.ClientDetail>()
+            ClientDetailScreen(
+                clientId = args.clientId,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onNavigateToTrainingDetail = { trainingId, isEditMode ->
+                    navController.navigate(Screen.TrainingDetail(trainingId, isEditMode))
                 }
             )
         }

@@ -62,6 +62,11 @@ sealed interface Screen {
     @Serializable
     data object TrainerInfo : Screen
 
+    @Serializable
+    data class ClientDetail(
+        val clientId: String
+    ) : Screen
+
     // Main navigation tabs (with BottomBar)
     @Serializable
     data object Main : Screen  // Main container with BottomBar
