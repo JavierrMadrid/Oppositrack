@@ -29,7 +29,7 @@ import com.oppositrack.presentation.training.detail.TrainingDetailScreen
 import com.oppositrack.presentation.training.edit.EditTrainingScreen
 import com.oppositrack.presentation.trainer.TrainerInfoScreen
 import com.oppositrack.presentation.trainer.clientdetail.ClientDetailScreen
-import com.oppositrack.presentation.trainer.groups.GroupDetailScreen
+import com.oppositrack.presentation.trainer.groupdetail.GroupDetailScreen
 import com.oppositrack.presentation.trainer.groups.ManageGroupsScreen
 import org.koin.compose.viewmodel.koinViewModel
 

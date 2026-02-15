@@ -18,6 +18,7 @@ import com.oppositrack.presentation.calendar.CalendarScreen
 import com.oppositrack.presentation.stats.StatsScreen
 import com.oppositrack.presentation.profile.ProfileScreen
 import com.oppositrack.presentation.trainer.clients.TrainerClientsScreen
+import com.oppositrack.presentation.trainer.templates.TrainingTemplatesScreen
 import org.koin.compose.koinInject
 
 /**
@@ -160,12 +161,7 @@ fun MainScreen(
                         BottomNavTab.TEMPLATES -> {
                             // TRAINER only tab - Training templates (Post-MVP)
                             when (state.userRole) {
-                                UserRole.TRAINER -> PlaceholderContent(
-                                    "Plantillas de Entrenamientos\n\n" +
-                                    "Aquí podrás crear y gestionar plantillas de entrenamientos " +
-                                    "preconfigurados para asignar a tus clientes.\n\n" +
-                                    "Funcionalidad disponible próximamente."
-                                )
+                                UserRole.TRAINER -> TrainingTemplatesScreen()
                                 else -> PlaceholderContent("No disponible")
                             }
                         }
