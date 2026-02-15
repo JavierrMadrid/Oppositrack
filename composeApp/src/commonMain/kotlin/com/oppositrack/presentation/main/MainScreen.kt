@@ -149,11 +149,7 @@ fun MainScreen(
                                 UserRole.TRAINER -> TrainerClientsScreen(
                                     onNavigateBack = null,
                                     onClientClick = { clientId ->
-<<<<<<< HEAD
-                                        // TODO: Navigate to client detail
-=======
                                         onNavigateToClientDetail?.invoke(clientId)
->>>>>>> e6b3576 (feat: Implement ClientDetailScreen and role-based navigation for TRAINER)
                                     }
                                 )
                                 else -> PlaceholderContent("No disponible")

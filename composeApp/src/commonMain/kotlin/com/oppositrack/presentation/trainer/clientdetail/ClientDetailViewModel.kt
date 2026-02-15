@@ -3,13 +3,11 @@ package com.oppositrack.presentation.trainer.clientdetail
 import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
-import com.oppositrack.domain.model.Opposition
 import com.oppositrack.domain.model.TestResult
 import com.oppositrack.domain.model.TrainerGroup
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.User
 import com.oppositrack.domain.usecase.trainer.GetClientDetailUseCase
-import kotlin.time.Instant
 
 /**
  * ViewModel for Client Detail screen (TRAINER view)
@@ -51,13 +49,11 @@ class ClientDetailViewModel(
                     updateState {
                         copy(
                             client = clientDetail.user,
-                            opposition = clientDetail.opposition,
                             groups = clientDetail.groups,
                             totalTrainings = clientDetail.totalTrainings,
                             completedTrainings = clientDetail.completedTrainings,
                             upcomingTrainings = clientDetail.upcomingTrainings,
                             recentResults = clientDetail.recentResults,
-                            memberSince = clientDetail.memberSince,
                             isLoading = false
                         )
                     }
@@ -81,13 +77,11 @@ class ClientDetailViewModel(
 data class ClientDetailState(
     val clientId: String,
     val client: User? = null,
-    val opposition: Opposition? = null,
     val groups: List<TrainerGroup> = emptyList(),
     val totalTrainings: Int = 0,
     val completedTrainings: Int = 0,
     val upcomingTrainings: List<Training> = emptyList(),
     val recentResults: List<TestResult> = emptyList(),
-    val memberSince: Instant? = null,
     val selectedTab: Int = 0,
     val isLoading: Boolean = true,
     val error: String? = null

@@ -191,15 +191,6 @@ private fun InfoTab(
 
                     HorizontalDivider()
 
-                    // Opposition
-                    InfoRow(
-                        icon = Icons.Default.School,
-                        label = "Oposición",
-                        value = state.opposition?.name ?: "No seleccionada"
-                    )
-
-                    HorizontalDivider()
-
                     // Groups
                     InfoRow(
                         icon = Icons.Default.Groups,
@@ -210,18 +201,6 @@ private fun InfoTab(
                             state.groups.joinToString(", ") { it.name }
                         }
                     )
-
-                    HorizontalDivider()
-
-                    // Member since
-                    state.memberSince?.let { instant ->
-                        val date = instant.toLocalDateTime(TimeZone.currentSystemDefault()).date
-                        InfoRow(
-                            icon = Icons.Default.CalendarMonth,
-                            label = "Cliente desde",
-                            value = "${date.dayOfMonth}/${date.monthNumber}/${date.year}"
-                        )
-                    }
                 }
             }
         }
@@ -307,7 +286,7 @@ private fun InfoTab(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = result.testName,
+                                text = "Test ID: ${result.physicalTestId.take(8)}",
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.Medium
                             )
@@ -319,12 +298,28 @@ private fun InfoTab(
                             )
                         }
 
-                        Text(
-                            text = result.formattedResult,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                        Column(
+                            horizontalAlignment = Alignment.End
+                        ) {
+                            Text(
+                                text = String.format("%.2f", result.value),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (result.passed) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.error
+                                }
+                            )
+                            if (result.passed) {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = "Aprobado",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
