@@ -21,7 +21,7 @@ import com.oppositrack.presentation.theme.ButtonShape
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
-import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 /**
@@ -37,9 +37,11 @@ import org.koin.core.parameter.parametersOf
 fun ClientDetailScreen(
     clientId: String,
     onNavigateBack: (() -> Unit)? = null,
-    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
-    viewModel: ClientDetailViewModel = koinInject { parametersOf(clientId) }
+    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null
 ) {
+    val viewModel = koinViewModel<ClientDetailViewModel> {
+        parametersOf(clientId)
+    }
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     Scaffold(
