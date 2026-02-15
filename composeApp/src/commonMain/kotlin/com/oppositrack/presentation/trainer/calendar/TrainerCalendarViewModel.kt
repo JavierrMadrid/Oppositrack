@@ -70,6 +70,12 @@ class TrainerCalendarViewModel(
             TrainerCalendarEvent.CloseMonthPicker -> {
                 updateState { copy(showMonthPicker = false) }
             }
+            TrainerCalendarEvent.OpenFilterDialog -> {
+                updateState { copy(showFilterDialog = true) }
+            }
+            TrainerCalendarEvent.CloseFilterDialog -> {
+                updateState { copy(showFilterDialog = false) }
+            }
             is TrainerCalendarEvent.FilterByGroup -> {
                 updateState { copy(selectedGroup = event.group) }
             }
@@ -208,6 +214,7 @@ data class TrainerCalendarState(
     val availableClients: List<User> = emptyList(),
     val availableOppositions: List<Opposition> = emptyList(),
     val showMonthPicker: Boolean = false,
+    val showFilterDialog: Boolean = false,
     val isLoading: Boolean = true,
     val error: String? = null
 ) : UiState {
@@ -287,6 +294,8 @@ sealed class TrainerCalendarEvent : UiEvent {
     data class SelectDate(val date: LocalDate) : TrainerCalendarEvent()
     data object OpenMonthPicker : TrainerCalendarEvent()
     data object CloseMonthPicker : TrainerCalendarEvent()
+    data object OpenFilterDialog : TrainerCalendarEvent()
+    data object CloseFilterDialog : TrainerCalendarEvent()
     data class FilterByGroup(val group: TrainerGroup?) : TrainerCalendarEvent()
     data class FilterByClient(val client: User?) : TrainerCalendarEvent()
     data class FilterByOpposition(val opposition: Opposition?) : TrainerCalendarEvent()

@@ -1,26 +1,34 @@
 package com.oppositrack.presentation.calendar
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.oppositrack.domain.model.Opposition
+import com.oppositrack.domain.model.User
 import com.oppositrack.presentation.components.TrainingCard
 import com.oppositrack.presentation.components.WeekStrip
 import com.oppositrack.presentation.theme.ButtonShape
 import com.oppositrack.presentation.trainer.calendar.TrainerCalendarEvent
+import com.oppositrack.presentation.trainer.calendar.TrainerCalendarState
 import com.oppositrack.presentation.trainer.calendar.TrainerCalendarViewModel
-import com.oppositrack.domain.model.User
 import kotlinx.datetime.*
 import kotlin.time.Instant
 import org.koin.compose.viewmodel.koinViewModel
@@ -314,7 +322,7 @@ private fun CalendarScreenTrainer(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            // Header with title and month picker button
+            // Header with title and action buttons
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -328,21 +336,49 @@ private fun CalendarScreenTrainer(
                     fontWeight = FontWeight.Bold
                 )
 
-                // Month picker button
-                FilledTonalButton(
-                    onClick = { viewModel.onEvent(TrainerCalendarEvent.OpenMonthPicker) },
-                    shape = ButtonShape
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.CalendarMonth,
-                        contentDescription = "Seleccionar mes",
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = formatMonthYear(state.selectedDate),
-                        style = MaterialTheme.typography.labelLarge
-                    )
+                    // Filter button with badge if filters active
+                    BadgedBox(
+                        badge = {
+                            val activeFiltersCount = listOfNotNull(
+                                state.selectedGroup,
+                                state.selectedClient,
+                                state.selectedOpposition
+                            ).size
+                            if (activeFiltersCount > 0) {
+                                Badge { Text("$activeFiltersCount") }
+                            }
+                        }
+                    ) {
+                        IconButton(
+                            onClick = { viewModel.onEvent(TrainerCalendarEvent.OpenFilterDialog) }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.FilterList,
+                                contentDescription = "Filtros"
+                            )
+                        }
+                    }
+
+                    // Month picker button
+                    FilledTonalButton(
+                        onClick = { viewModel.onEvent(TrainerCalendarEvent.OpenMonthPicker) },
+                        shape = ButtonShape
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CalendarMonth,
+                            contentDescription = "Seleccionar mes",
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = formatMonthYear(state.selectedDate),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
                 }
             }
 
@@ -357,11 +393,12 @@ private fun CalendarScreenTrainer(
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
             // Filter chips (if filters active)
-            if (state.selectedGroup != null || state.selectedClient != null) {
+            if (state.selectedGroup != null || state.selectedClient != null || state.selectedOpposition != null) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     state.selectedGroup?.let { group ->
@@ -376,6 +413,13 @@ private fun CalendarScreenTrainer(
                             selected = true,
                             onClick = { viewModel.onEvent(TrainerCalendarEvent.FilterByClient(null)) },
                             label = { Text("Cliente: ${client.name}") }
+                        )
+                    }
+                    state.selectedOpposition?.let { opposition ->
+                        FilterChip(
+                            selected = true,
+                            onClick = { viewModel.onEvent(TrainerCalendarEvent.FilterByOpposition(null)) },
+                            label = { Text("Oposición: ${opposition.name}") }
                         )
                     }
                 }
@@ -508,6 +552,28 @@ private fun CalendarScreenTrainer(
             }
         )
     }
+
+    // Filter dialog
+    if (state.showFilterDialog) {
+        TrainerCalendarFilterDialog(
+            state = state,
+            onGroupSelected = { group ->
+                viewModel.onEvent(TrainerCalendarEvent.FilterByGroup(group))
+            },
+            onClientSelected = { client ->
+                viewModel.onEvent(TrainerCalendarEvent.FilterByClient(client))
+            },
+            onOppositionSelected = { opposition ->
+                viewModel.onEvent(TrainerCalendarEvent.FilterByOpposition(opposition))
+            },
+            onClearFilters = {
+                viewModel.onEvent(TrainerCalendarEvent.ClearFilters)
+            },
+            onDismiss = {
+                viewModel.onEvent(TrainerCalendarEvent.CloseFilterDialog)
+            }
+        )
+    }
 }
 
 /**
@@ -550,4 +616,177 @@ private fun formatDateLong(date: LocalDate): String {
         Month.DECEMBER -> "diciembre"
     }
     return "${date.day} de $month de ${date.year}"
+}
+
+/**
+ * Filter dialog for trainer calendar
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TrainerCalendarFilterDialog(
+    state: TrainerCalendarState,
+    onGroupSelected: (TrainerGroup?) -> Unit,
+    onClientSelected: (User?) -> Unit,
+    onOppositionSelected: (Opposition?) -> Unit,
+    onClearFilters: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    var expandedGroup by remember { mutableStateOf(false) }
+    var expandedClient by remember { mutableStateOf(false) }
+    var expandedOpposition by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "Filtros",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                // Filter by Group
+                ExposedDropdownMenuBox(
+                    expanded = expandedGroup,
+                    onExpandedChange = { expandedGroup = it }
+                ) {
+                    OutlinedTextField(
+                        value = state.selectedGroup?.name ?: "Todos los grupos",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Grupo") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedGroup)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                    )
+
+                    ExposedDropdownMenu(
+                        expanded = expandedGroup,
+                        onDismissRequest = { expandedGroup = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Todos los grupos") },
+                            onClick = {
+                                onGroupSelected(null)
+                                expandedGroup = false
+                            }
+                        )
+                        state.availableGroups.forEach { group ->
+                            DropdownMenuItem(
+                                text = { Text(group.name) },
+                                onClick = {
+                                    onGroupSelected(group)
+                                    expandedGroup = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                // Filter by Client
+                ExposedDropdownMenuBox(
+                    expanded = expandedClient,
+                    onExpandedChange = { expandedClient = it }
+                ) {
+                    OutlinedTextField(
+                        value = state.selectedClient?.name ?: "Todos los clientes",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Cliente") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedClient)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                    )
+
+                    ExposedDropdownMenu(
+                        expanded = expandedClient,
+                        onDismissRequest = { expandedClient = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Todos los clientes") },
+                            onClick = {
+                                onClientSelected(null)
+                                expandedClient = false
+                            }
+                        )
+                        state.availableClients.forEach { client ->
+                            DropdownMenuItem(
+                                text = { Text(client.name) },
+                                onClick = {
+                                    onClientSelected(client)
+                                    expandedClient = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                // Filter by Opposition
+                ExposedDropdownMenuBox(
+                    expanded = expandedOpposition,
+                    onExpandedChange = { expandedOpposition = it }
+                ) {
+                    OutlinedTextField(
+                        value = state.selectedOpposition?.name ?: "Todas las oposiciones",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Oposición") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedOpposition)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                    )
+
+                    ExposedDropdownMenu(
+                        expanded = expandedOpposition,
+                        onDismissRequest = { expandedOpposition = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Todas las oposiciones") },
+                            onClick = {
+                                onOppositionSelected(null)
+                                expandedOpposition = false
+                            }
+                        )
+                        state.availableOppositions.forEach { opposition ->
+                            DropdownMenuItem(
+                                text = { Text(opposition.name) },
+                                onClick = {
+                                    onOppositionSelected(opposition)
+                                    expandedOpposition = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cerrar")
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = {
+                    onClearFilters()
+                    onDismiss()
+                }
+            ) {
+                Text("Limpiar filtros")
+            }
+        }
+    )
 }
