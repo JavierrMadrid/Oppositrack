@@ -188,37 +188,35 @@ fun StatsContent(
             }
         }
 
-        // Historical results section
+        // Historical results section (shows all results with scrolling)
         if (state.filteredResults.isNotEmpty()) {
             item {
-                Text(
-                    text = "Histórico de Resultados",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = 16.dp)
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Histórico de Resultados",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(top = 16.dp)
+                    )
+                    Text(
+                        text = "${state.filteredResults.size} total",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 16.dp)
+                    )
+                }
             }
 
-            items(state.filteredResults.take(10)) { result ->
+            items(state.filteredResults) { result ->
                 val testName = state.selectedTestProgress?.testName ?: ""
                 HistoricalResultCard(
                     result = result,
                     testName = testName
                 )
-            }
-
-            if (state.filteredResults.size > 10) {
-                item {
-                    Text(
-                        text = "... y ${state.filteredResults.size - 10} resultados más",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp)
-                    )
-                }
             }
         }
     }
