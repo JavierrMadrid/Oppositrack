@@ -250,17 +250,28 @@ private fun InfoTab(
             }
         }
 
-        // Recent trainings
+        // All upcoming trainings (no limit, shows full history)
         if (state.upcomingTrainings.isNotEmpty()) {
             item {
-                Text(
-                    text = "Próximos Entrenamientos",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Próximos Entrenamientos",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "${state.upcomingTrainings.size} total",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
 
-            items(state.upcomingTrainings.take(5)) { training ->
+            items(state.upcomingTrainings) { training ->
                 TrainingCard(
                     training = training,
                     onClick = {
@@ -270,18 +281,29 @@ private fun InfoTab(
             }
         }
 
-        // Recent results
+        // All recent test results (no limit, shows full history)
         if (state.recentResults.isNotEmpty()) {
             item {
-                Text(
-                    text = "Resultados Recientes",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(top = 8.dp)
-                )
+                ) {
+                    Text(
+                        text = "Resultados de Pruebas",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "${state.recentResults.size} total",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
 
-            items(state.recentResults.take(5)) { result ->
+            items(state.recentResults) { result ->
                 ModernCard {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
