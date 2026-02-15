@@ -388,7 +388,7 @@ class UserRepositoryImp : UserRepository {
     private data class ProfileData(
         @SerialName("id") val id: String,
         @SerialName("email") val email: String,
-        @SerialName("name") val fullName: String? = null,
+        @SerialName("name") val name: String? = null,
         @SerialName("role") val role: String,
         @SerialName("subscription_type") val subscriptionType: String,
         @SerialName("opposition_id") val oppositionId: String? = null,
@@ -404,7 +404,7 @@ class UserRepositoryImp : UserRepository {
             return User(
                 id = id,
                 email = email,
-                name = fullName ?: "Usuario",
+                name = name ?: "Usuario",
                 role = UserRole.valueOf(role),
                 subscriptionType = SubscriptionType.valueOf(subscriptionType),
                 oppositionId = oppositionId,

@@ -15,13 +15,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.oppositrack.domain.model.Training
-import com.oppositrack.domain.model.TestResult
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.components.TrainingCard
-import com.oppositrack.presentation.stats.StatsScreen
 import com.oppositrack.presentation.theme.ButtonShape
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
@@ -121,7 +119,7 @@ private fun ClientDetailContent(
         modifier = Modifier.fillMaxSize()
     ) {
         // Tab row
-        TabRow(
+        PrimaryTabRow(
             selectedTabIndex = state.selectedTab,
             containerColor = MaterialTheme.colorScheme.surface
         ) {
@@ -292,7 +290,7 @@ private fun InfoTab(
                             )
                             val date = result.recordedDate.toLocalDateTime(TimeZone.currentSystemDefault()).date
                             Text(
-                                text = "${date.dayOfMonth}/${date.monthNumber}/${date.year}",
+                                text = "${date.day}/${date.month.number}/${date.year}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -302,7 +300,7 @@ private fun InfoTab(
                             horizontalAlignment = Alignment.End
                         ) {
                             Text(
-                                text = String.format("%.2f", result.value),
+                                text = "%.2f".format(result.value),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = if (result.passed) {
