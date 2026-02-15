@@ -3,11 +3,13 @@ package com.oppositrack.presentation.trainer.calendar
 import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
+import com.oppositrack.domain.model.Opposition
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainerGroup
 import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.domain.model.User
 import com.oppositrack.domain.repository.GroupRepository
+import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.repository.TrainingRepository
 import com.oppositrack.domain.repository.UserRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
@@ -37,7 +39,8 @@ class TrainerCalendarViewModel(
     private val getMyGroupsUseCase: GetMyGroupsUseCase,
     private val trainingRepository: TrainingRepository,
     private val groupRepository: GroupRepository,
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val oppositionRepository: OppositionRepository
 ) : BaseViewModel<TrainerCalendarState, TrainerCalendarEvent>() {
 
     override fun initialState() = TrainerCalendarState(
@@ -73,11 +76,15 @@ class TrainerCalendarViewModel(
             is TrainerCalendarEvent.FilterByClient -> {
                 updateState { copy(selectedClient = event.client) }
             }
+            is TrainerCalendarEvent.FilterByOpposition -> {
+                updateState { copy(selectedOpposition = event.opposition) }
+            }
             TrainerCalendarEvent.ClearFilters -> {
                 updateState {
                     copy(
                         selectedGroup = null,
-                        selectedClient = null
+                        selectedClient = null,
+                        selectedOpposition = null
                     )
                 }
             }
@@ -123,10 +130,14 @@ class TrainerCalendarViewModel(
                                 )
                             )
                         }
+                        val oppositionsDeferred = async {
+                            oppositionRepository.getAllOppositions()
+                        }
 
                         val trainingsResult = trainingsDeferred.await()
                         val clientsResult = clientsDeferred.await()
                         val groupsResult = groupsDeferred.await()
+                        val oppositionsResult = oppositionsDeferred.await()
 
                         // Handle results
                         when (trainingsResult) {
@@ -145,11 +156,17 @@ class TrainerCalendarViewModel(
                                     is com.oppositrack.core.util.Result.Error -> emptyList()
                                 }
 
+                                val oppositions = when (oppositionsResult) {
+                                    is com.oppositrack.core.util.Result.Success -> oppositionsResult.data
+                                    is com.oppositrack.core.util.Result.Error -> emptyList()
+                                }
+
                                 updateState {
                                     copy(
                                         allTrainings = allTrainings,
                                         availableClients = clients,
                                         availableGroups = groups,
+                                        availableOppositions = oppositions,
                                         isLoading = false
                                     )
                                 }
@@ -186,14 +203,16 @@ data class TrainerCalendarState(
     val allTrainings: List<Training> = emptyList(),
     val selectedGroup: TrainerGroup? = null,
     val selectedClient: User? = null,
+    val selectedOpposition: Opposition? = null,
     val availableGroups: List<TrainerGroup> = emptyList(),
     val availableClients: List<User> = emptyList(),
+    val availableOppositions: List<Opposition> = emptyList(),
     val showMonthPicker: Boolean = false,
     val isLoading: Boolean = true,
     val error: String? = null
 ) : UiState {
     /**
-     * Filter trainings by selected date, group, and client
+     * Filter trainings by selected date, group, client, and opposition
      */
     val filteredTrainings: List<Training>
         get() {
@@ -216,6 +235,20 @@ data class TrainerCalendarState(
                 // Only show trainings for clients in this group
                 result = result.filter { training ->
                     training.groupId == group.id
+                }
+            }
+
+            // Filter by selected opposition
+            selectedOpposition?.let { opposition ->
+                // Build a set of client IDs that have this opposition
+                val clientIdsWithOpposition = availableClients
+                    .filter { it.oppositionId == opposition.id }
+                    .map { it.id }
+                    .toSet()
+
+                // Only show trainings for clients with this opposition
+                result = result.filter { training ->
+                    training.clientId in clientIdsWithOpposition
                 }
             }
 
@@ -256,6 +289,7 @@ sealed class TrainerCalendarEvent : UiEvent {
     data object CloseMonthPicker : TrainerCalendarEvent()
     data class FilterByGroup(val group: TrainerGroup?) : TrainerCalendarEvent()
     data class FilterByClient(val client: User?) : TrainerCalendarEvent()
+    data class FilterByOpposition(val opposition: Opposition?) : TrainerCalendarEvent()
     data object ClearFilters : TrainerCalendarEvent()
     data object Refresh : TrainerCalendarEvent()
     data class NavigateToTrainingDetail(val trainingId: String) : TrainerCalendarEvent()
