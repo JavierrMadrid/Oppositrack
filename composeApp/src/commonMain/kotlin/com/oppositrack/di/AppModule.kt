@@ -188,6 +188,7 @@ val presentationModule = module {
 
     // ClientDetailViewModel with parameters
     factory { (clientId: String) ->
+        println("DEBUG AppModule: Creating ClientDetailViewModel with clientId = '$clientId'")
         ClientDetailViewModel(
             clientId = clientId,
             getClientDetailUseCase = get()

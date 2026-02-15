@@ -282,6 +282,7 @@ fun NavGraph(
         // Client Detail Screen
         composable<Screen.ClientDetail> { backStackEntry ->
             val args = backStackEntry.toRoute<Screen.ClientDetail>()
+            println("DEBUG NavGraph: ClientDetail clientId = ${args.clientId}")
             ClientDetailScreen(
                 clientId = args.clientId,
                 onNavigateBack = {
