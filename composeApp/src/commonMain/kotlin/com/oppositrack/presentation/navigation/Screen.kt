@@ -67,6 +67,11 @@ sealed interface Screen {
         val clientId: String
     ) : Screen
 
+    @Serializable
+    data class GroupDetail(
+        val groupId: String
+    ) : Screen
+
     // Main navigation tabs (with BottomBar)
     @Serializable
     data object Main : Screen  // Main container with BottomBar

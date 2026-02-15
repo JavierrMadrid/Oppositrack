@@ -39,6 +39,7 @@ import org.koin.compose.koinInject
  * @param onNavigateToManageGroups Callback to navigate to manage groups (TRAINER only)
  * @param onNavigateToInviteClient Callback to navigate to invite client (TRAINER only)
  * @param onNavigateToClientDetail Callback to navigate to client detail (TRAINER only)
+ * @param onNavigateToGroupDetail Callback to navigate to group detail (TRAINER only)
  * @param onLogout Callback when user logs out
  */
 @Composable
@@ -51,6 +52,7 @@ fun MainScreen(
     onNavigateToManageGroups: (() -> Unit)? = null,
     onNavigateToInviteClient: (() -> Unit)? = null,
     onNavigateToClientDetail: ((String) -> Unit)? = null,
+    onNavigateToGroupDetail: ((String) -> Unit)? = null,
     onLogout: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -180,7 +182,8 @@ fun MainScreen(
                                 onLogout = onLogout,
                                 onViewTrainer = onNavigateToTrainerInfo,
                                 onManageGroups = onNavigateToManageGroups,
-                                onInviteClient = onNavigateToInviteClient
+                                onInviteClient = onNavigateToInviteClient,
+                                onNavigateToGroupDetail = onNavigateToGroupDetail
                             )
                         }
                     }

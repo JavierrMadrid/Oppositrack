@@ -1,0 +1,319 @@
+package com.oppositrack.presentation.trainer.groupdetail
+
+import com.oppositrack.core.presentation.BaseViewModel
+import com.oppositrack.core.presentation.UiEvent
+import com.oppositrack.core.presentation.UiState
+import com.oppositrack.domain.model.TrainerGroup
+import com.oppositrack.domain.model.User
+import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
+import com.oppositrack.domain.usecase.group.AddClientToGroupUseCase
+import com.oppositrack.domain.usecase.group.DeleteGroupUseCase
+import com.oppositrack.domain.usecase.group.GetGroupMembersUseCase
+import com.oppositrack.domain.usecase.group.RemoveClientFromGroupUseCase
+import com.oppositrack.domain.usecase.group.UpdateGroupUseCase
+import com.oppositrack.domain.usecase.trainer.GetTrainerClientsUseCase
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+
+/**
+ * ViewModel for Group Detail screen
+ *
+ * Allows trainers to:
+ * - View group details and members
+ * - Add/remove members
+ * - Edit group information
+ * - Delete group
+ * - Copy invitation code
+ */
+class GroupDetailViewModel(
+    private val groupId: String,
+    private val getGroupMembersUseCase: GetGroupMembersUseCase,
+    private val addClientToGroupUseCase: AddClientToGroupUseCase,
+    private val removeClientFromGroupUseCase: RemoveClientFromGroupUseCase,
+    private val updateGroupUseCase: UpdateGroupUseCase,
+    private val deleteGroupUseCase: DeleteGroupUseCase,
+    private val getTrainerClientsUseCase: GetTrainerClientsUseCase,
+    private val getCurrentUserUseCase: GetCurrentUserUseCase
+) : BaseViewModel<GroupDetailState, GroupDetailEvent>() {
+
+    override fun initialState() = GroupDetailState(groupId = groupId)
+
+    init {
+        loadGroupDetails()
+    }
+
+    override fun onEvent(event: GroupDetailEvent) {
+        when (event) {
+            is GroupDetailEvent.RemoveMember -> removeMember(event.userId)
+            GroupDetailEvent.OpenEditDialog -> {
+                updateState { copy(showEditDialog = true) }
+            }
+            GroupDetailEvent.CloseEditDialog -> {
+                updateState { copy(showEditDialog = false) }
+            }
+            is GroupDetailEvent.UpdateGroup -> updateGroup(event.name, event.description, event.maxMembers)
+            GroupDetailEvent.OpenDeleteDialog -> {
+                updateState { copy(showDeleteDialog = true) }
+            }
+            GroupDetailEvent.CloseDeleteDialog -> {
+                updateState { copy(showDeleteDialog = false) }
+            }
+            GroupDetailEvent.DeleteGroup -> deleteGroup()
+            GroupDetailEvent.OpenAddMemberDialog -> loadAvailableClients()
+            GroupDetailEvent.CloseAddMemberDialog -> {
+                updateState { copy(showAddMemberDialog = false) }
+            }
+            is GroupDetailEvent.AddMember -> addMember(event.userId)
+            GroupDetailEvent.Refresh -> loadGroupDetails()
+        }
+    }
+
+    private fun loadGroupDetails() {
+        updateState { copy(isLoading = true, error = null) }
+
+        launch {
+            val result = getGroupMembersUseCase(groupId)
+            result.handleResult(
+                onSuccess = { groupDetail ->
+                    updateState {
+                        copy(
+                            group = groupDetail.group,
+                            members = groupDetail.members,
+                            isLoading = false
+                        )
+                    }
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isLoading = false,
+                            error = message ?: "Error al cargar detalles del grupo"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    private fun loadAvailableClients() {
+        updateState { copy(showAddMemberDialog = true, isLoadingClients = true) }
+
+        launch {
+            val userResult = getCurrentUserUseCase()
+            userResult.handleResult(
+                onSuccess = { user ->
+                    if (user == null) {
+                        updateState {
+                            copy(
+                                showAddMemberDialog = false,
+                                isLoadingClients = false,
+                                error = "Usuario no autenticado"
+                            )
+                        }
+                        return@handleResult
+                    }
+
+                    coroutineScope {
+                        // Load all trainer's clients
+                        val clientsResult = getTrainerClientsUseCase(user.id)
+                        clientsResult.handleResult(
+                            onSuccess = { allClients ->
+                                // Filter out clients already in the group
+                                val currentMemberIds = state.value.members.map { it.id }.toSet()
+                                val availableClients = allClients.filter { it.id !in currentMemberIds }
+
+                                updateState {
+                                    copy(
+                                        availableClients = availableClients,
+                                        isLoadingClients = false
+                                    )
+                                }
+                            },
+                            onError = { _, message ->
+                                updateState {
+                                    copy(
+                                        isLoadingClients = false,
+                                        error = message ?: "Error al cargar clientes"
+                                    )
+                                }
+                            }
+                        )
+                    }
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            showAddMemberDialog = false,
+                            isLoadingClients = false,
+                            error = message ?: "Error al obtener usuario"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    private fun addMember(userId: String) {
+        updateState { copy(isOperating = true) }
+
+        launch {
+            val result = addClientToGroupUseCase(
+                AddClientToGroupUseCase.Params(
+                    groupId = groupId,
+                    clientId = userId
+                )
+            )
+            result.handleResult(
+                onSuccess = {
+                    updateState {
+                        copy(
+                            isOperating = false,
+                            showAddMemberDialog = false
+                        )
+                    }
+                    loadGroupDetails()
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isOperating = false,
+                            error = message ?: "Error al añadir miembro"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    private fun removeMember(userId: String) {
+        updateState { copy(isOperating = true) }
+
+        launch {
+            val result = removeClientFromGroupUseCase(
+                RemoveClientFromGroupUseCase.Params(
+                    groupId = groupId,
+                    userId = userId
+                )
+            )
+            result.handleResult(
+                onSuccess = {
+                    updateState { copy(isOperating = false) }
+                    loadGroupDetails()
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isOperating = false,
+                            error = message ?: "Error al eliminar miembro"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    private fun updateGroup(name: String, description: String?, maxMembers: Int?) {
+        if (name.isBlank()) {
+            updateState { copy(error = "El nombre no puede estar vacío") }
+            return
+        }
+
+        updateState { copy(isOperating = true) }
+
+        launch {
+            val result = updateGroupUseCase(
+                UpdateGroupUseCase.Params(
+                    groupId = groupId,
+                    name = name,
+                    description = description,
+                    maxMembers = maxMembers
+                )
+            )
+            result.handleResult(
+                onSuccess = { updatedGroup ->
+                    updateState {
+                        copy(
+                            group = updatedGroup,
+                            isOperating = false,
+                            showEditDialog = false
+                        )
+                    }
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isOperating = false,
+                            error = message ?: "Error al actualizar grupo"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    private fun deleteGroup() {
+        updateState { copy(isOperating = true) }
+
+        launch {
+            val result = deleteGroupUseCase(groupId)
+            result.handleResult(
+                onSuccess = {
+                    updateState {
+                        copy(
+                            isOperating = false,
+                            groupDeleted = true
+                        )
+                    }
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isOperating = false,
+                            showDeleteDialog = false,
+                            error = message ?: "Error al eliminar grupo"
+                        )
+                    }
+                }
+            )
+        }
+    }
+}
+
+/**
+ * State for Group Detail screen
+ */
+data class GroupDetailState(
+    val groupId: String,
+    val group: TrainerGroup? = null,
+    val members: List<User> = emptyList(),
+    val availableClients: List<User> = emptyList(),
+    val showEditDialog: Boolean = false,
+    val showDeleteDialog: Boolean = false,
+    val showAddMemberDialog: Boolean = false,
+    val isLoading: Boolean = true,
+    val isLoadingClients: Boolean = false,
+    val isOperating: Boolean = false,
+    val groupDeleted: Boolean = false,
+    val error: String? = null
+) : UiState
+
+/**
+ * Events for Group Detail screen
+ */
+sealed class GroupDetailEvent : UiEvent {
+    data class RemoveMember(val userId: String) : GroupDetailEvent()
+    data class AddMember(val userId: String) : GroupDetailEvent()
+    data object OpenEditDialog : GroupDetailEvent()
+    data object CloseEditDialog : GroupDetailEvent()
+    data class UpdateGroup(
+        val name: String,
+        val description: String?,
+        val maxMembers: Int?
+    ) : GroupDetailEvent()
+    data object OpenDeleteDialog : GroupDetailEvent()
+    data object CloseDeleteDialog : GroupDetailEvent()
+    data object DeleteGroup : GroupDetailEvent()
+    data object OpenAddMemberDialog : GroupDetailEvent()
+    data object CloseAddMemberDialog : GroupDetailEvent()
+    data object Refresh : GroupDetailEvent()
+}

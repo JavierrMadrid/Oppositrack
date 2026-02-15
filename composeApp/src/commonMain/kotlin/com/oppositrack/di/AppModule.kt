@@ -193,6 +193,20 @@ val presentationModule = module {
             getClientDetailUseCase = get()
         )
     }
+
+    // GroupDetailViewModel with parameters
+    factory { (groupId: String) ->
+        GroupDetailViewModel(
+            groupId = groupId,
+            getGroupMembersUseCase = get(),
+            addClientToGroupUseCase = get(),
+            removeClientFromGroupUseCase = get(),
+            updateGroupUseCase = get(),
+            deleteGroupUseCase = get(),
+            getTrainerClientsUseCase = get(),
+            getCurrentUserUseCase = get()
+        )
+    }
 }
 
 val appModules = listOf(

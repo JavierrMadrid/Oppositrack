@@ -29,6 +29,8 @@ import com.oppositrack.presentation.training.detail.TrainingDetailScreen
 import com.oppositrack.presentation.training.edit.EditTrainingScreen
 import com.oppositrack.presentation.trainer.TrainerInfoScreen
 import com.oppositrack.presentation.trainer.clientdetail.ClientDetailScreen
+import com.oppositrack.presentation.trainer.groups.GroupDetailScreen
+import com.oppositrack.presentation.trainer.groups.ManageGroupsScreen
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -104,8 +106,14 @@ fun NavGraph(
                 onNavigateToTrainerInfo = {
                     navController.navigate(Screen.TrainerInfo)
                 },
+                onNavigateToManageGroups = {
+                    navController.navigate(Screen.Groups)
+                },
                 onNavigateToClientDetail = { clientId ->
                     navController.navigate(Screen.ClientDetail(clientId))
+                },
+                onNavigateToGroupDetail = { groupId ->
+                    navController.navigate(Screen.GroupDetail(groupId))
                 },
                 onLogout = {
                     navController.navigate(Screen.Login) {
@@ -265,9 +273,16 @@ fun NavGraph(
             // TODO: Implement ProgressScreen
         }
 
-        // Groups Screen
+        // Groups Screen (Manage Groups for Trainers)
         composable<Screen.Groups> {
-            // TODO: Implement GroupsScreen
+            ManageGroupsScreen(
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onGroupClick = { groupId ->
+                    navController.navigate(Screen.GroupDetail(groupId))
+                }
+            )
         }
 
         // Trainer Info Screen
@@ -289,6 +304,17 @@ fun NavGraph(
                 },
                 onNavigateToTrainingDetail = { trainingId, isEditMode ->
                     navController.navigate(Screen.TrainingDetail(trainingId, isEditMode))
+                }
+            )
+        }
+
+        // Group Detail Screen
+        composable<Screen.GroupDetail> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.GroupDetail>()
+            GroupDetailScreen(
+                groupId = args.groupId,
+                onNavigateBack = {
+                    navController.popBackStack()
                 }
             )
         }
