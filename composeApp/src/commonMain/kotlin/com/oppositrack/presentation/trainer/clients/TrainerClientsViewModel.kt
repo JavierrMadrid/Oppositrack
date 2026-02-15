@@ -65,9 +65,12 @@ class TrainerClientsViewModel(
             userResult.handleResult(
                 onSuccess = { user ->
                     if (user != null) {
+                        println("🔍 [TrainerClientsVM] Current user: ${user.id} - ${user.email} - Role: ${user.role}")
+
                         coroutineScope {
                             // Load clients and groups in parallel
                             val clientsDeferred = async {
+                                println("🔍 [TrainerClientsVM] Calling getTrainerClientsUseCase with trainerId: ${user.id}")
                                 getTrainerClientsUseCase(user.id)
                             }
 
@@ -84,6 +87,11 @@ class TrainerClientsViewModel(
 
                             if (clientsResult is com.oppositrack.core.util.Result.Success) {
                                 val clients = clientsResult.data
+                                println("✅ [TrainerClientsVM] Loaded ${clients.size} clients successfully")
+                                clients.forEach { client ->
+                                    println("   - Client: ${client.id} - ${client.name} (${client.email})")
+                                }
+
                                 val groups = if (groupsResult is com.oppositrack.core.util.Result.Success) {
                                     groupsResult.data
                                 } else {
@@ -98,18 +106,23 @@ class TrainerClientsViewModel(
                                     )
                                 }
                             } else {
+                                val errorMsg = (clientsResult as com.oppositrack.core.util.Result.Error).message
+                                    ?: "Error al cargar clientes"
+                                println("❌ [TrainerClientsVM] Error loading clients: $errorMsg")
                                 updateState {
                                     copy(
                                         isLoading = false,
-                                        error = (clientsResult as com.oppositrack.core.util.Result.Error).message
-                                            ?: "Error al cargar clientes"
+                                        error = errorMsg
                                     )
                                 }
                             }
                         }
+                    } else {
+                        println("❌ [TrainerClientsVM] Current user is null!")
                     }
                 },
                 onError = { _, message ->
+                    println("❌ [TrainerClientsVM] Error getting current user: $message")
                     updateState {
                         copy(
                             isLoading = false,

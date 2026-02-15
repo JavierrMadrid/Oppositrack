@@ -120,6 +120,8 @@ class UserRepositoryImp : UserRepository {
 
     override suspend fun getClientsByTrainerId(trainerId: String): Result<List<User>> {
         return try {
+            println("🔍 [UserRepository] getClientsByTrainerId called with trainerId: $trainerId")
+
             val profilesData = postgrest
                 .from("profiles")
                 .select {
@@ -130,9 +132,16 @@ class UserRepositoryImp : UserRepository {
                 }
                 .decodeList<ProfileData>()
 
+            println("✅ [UserRepository] Found ${profilesData.size} clients for trainer $trainerId")
+            profilesData.forEach { profile ->
+                println("   - Profile: ${profile.id} - ${profile.name} (${profile.email}) - trainer_id: ${profile.trainerId}")
+            }
+
             val users = profilesData.map { it.toDomain() }
             Result.success(users)
         } catch (e: Exception) {
+            println("❌ [UserRepository] Error loading clients: ${e.message}")
+            e.printStackTrace()
             Result.error(e, "Error al cargar clientes del entrenador")
         }
     }
