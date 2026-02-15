@@ -6,6 +6,7 @@ import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.Opposition
 import com.oppositrack.domain.model.TrainerGroup
 import com.oppositrack.domain.model.User
+import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.group.GetMyGroupsUseCase
 import com.oppositrack.domain.usecase.trainer.GetTrainerClientsUseCase
@@ -18,13 +19,14 @@ import kotlinx.coroutines.coroutineScope
  * Features:
  * - List all trainer's clients (direct + from groups)
  * - Search clients by name
- * - Filter by group
+ * - Filter by group and opposition
  * - Show client summary with progress
  */
 class TrainerClientsViewModel(
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val getTrainerClientsUseCase: GetTrainerClientsUseCase,
-    private val getMyGroupsUseCase: GetMyGroupsUseCase
+    private val getMyGroupsUseCase: GetMyGroupsUseCase,
+    private val oppositionRepository: OppositionRepository
 ) : BaseViewModel<TrainerClientsState, TrainerClientsEvent>() {
 
     override fun initialState() = TrainerClientsState()
@@ -46,11 +48,27 @@ class TrainerClientsViewModel(
                     copy(selectedGroup = event.group)
                 }
             }
+            is TrainerClientsEvent.FilterByOpposition -> {
+                updateState {
+                    copy(selectedOpposition = event.opposition)
+                }
+            }
+            TrainerClientsEvent.OpenFilterDialog -> {
+                updateState {
+                    copy(showFilterDialog = true)
+                }
+            }
+            TrainerClientsEvent.CloseFilterDialog -> {
+                updateState {
+                    copy(showFilterDialog = false)
+                }
+            }
             TrainerClientsEvent.ClearFilters -> {
                 updateState {
                     copy(
                         searchQuery = "",
-                        selectedGroup = null
+                        selectedGroup = null,
+                        selectedOpposition = null
                     )
                 }
             }
@@ -68,7 +86,7 @@ class TrainerClientsViewModel(
                         println("🔍 [TrainerClientsVM] Current user: ${user.id} - ${user.email} - Role: ${user.role}")
 
                         coroutineScope {
-                            // Load clients and groups in parallel
+                            // Load clients, groups, and oppositions in parallel
                             val clientsDeferred = async {
                                 println("🔍 [TrainerClientsVM] Calling getTrainerClientsUseCase with trainerId: ${user.id}")
                                 getTrainerClientsUseCase(user.id)
@@ -82,8 +100,13 @@ class TrainerClientsViewModel(
                                 getMyGroupsUseCase(groupsParams)
                             }
 
+                            val oppositionsDeferred = async {
+                                oppositionRepository.getAllOppositions()
+                            }
+
                             val clientsResult = clientsDeferred.await()
                             val groupsResult = groupsDeferred.await()
+                            val oppositionsResult = oppositionsDeferred.await()
 
                             if (clientsResult is com.oppositrack.core.util.Result.Success) {
                                 val clients = clientsResult.data
@@ -98,10 +121,17 @@ class TrainerClientsViewModel(
                                     emptyList()
                                 }
 
+                                val oppositions = if (oppositionsResult is com.oppositrack.core.util.Result.Success) {
+                                    oppositionsResult.data
+                                } else {
+                                    emptyList()
+                                }
+
                                 updateState {
                                     copy(
                                         clients = clients,
                                         availableGroups = groups,
+                                        availableOppositions = oppositions,
                                         isLoading = false
                                     )
                                 }
@@ -142,12 +172,15 @@ data class TrainerClientsState(
     val clients: List<User> = emptyList(),
     val searchQuery: String = "",
     val selectedGroup: TrainerGroup? = null,
+    val selectedOpposition: Opposition? = null,
     val availableGroups: List<TrainerGroup> = emptyList(),
+    val availableOppositions: List<Opposition> = emptyList(),
+    val showFilterDialog: Boolean = false,
     val isLoading: Boolean = false,
     val error: String? = null
 ) : UiState {
     /**
-     * Filtered clients based on search query and selected group
+     * Filtered clients based on search query, selected group, and selected opposition
      */
     val filteredClients: List<User>
         get() {
@@ -161,9 +194,18 @@ data class TrainerClientsState(
                 }
             }
 
-            // TODO: Filter by selected group
-            // This would require loading group memberships
-            // For MVP, we'll skip this filter
+            // Filter by selected opposition
+            selectedOpposition?.let { opposition ->
+                result = result.filter { client ->
+                    client.oppositionId == opposition.id
+                }
+            }
+
+            // Filter by selected group
+            // Note: This requires checking group memberships from the server
+            // For now we keep the TODO comment as group membership filtering
+            // would need a separate backend call to get group members
+            // TODO: Implement proper group filtering once we have group memberships API
 
             return result.sortedBy { it.name }
         }
@@ -176,5 +218,8 @@ sealed class TrainerClientsEvent : UiEvent {
     data object Refresh : TrainerClientsEvent()
     data class SearchQueryChanged(val query: String) : TrainerClientsEvent()
     data class FilterByGroup(val group: TrainerGroup?) : TrainerClientsEvent()
+    data class FilterByOpposition(val opposition: Opposition?) : TrainerClientsEvent()
+    data object OpenFilterDialog : TrainerClientsEvent()
+    data object CloseFilterDialog : TrainerClientsEvent()
     data object ClearFilters : TrainerClientsEvent()
 }
