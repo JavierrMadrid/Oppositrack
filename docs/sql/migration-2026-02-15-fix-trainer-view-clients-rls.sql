@@ -1,25 +1,26 @@
 -- =============================================================================
--- MIGRATION: Fix RLS policy to allow trainers to view their clients
+-- MIGRATION v2: Fix RLS policy - Simple version without recursion
 -- =============================================================================
 -- Date: 2026-02-15
--- Issue: Trainers cannot see their clients' profiles due to missing RLS policy
+-- Issue: Previous migration caused recursion issue with EXISTS subquery
 --
--- Problem:
---   When a trainer queries profiles with trainer_id = their_id, Supabase returns
---   0 results even though the data exists in the database. This is because RLS
---   policies are blocking the query.
+-- Problem with v1:
+--   The EXISTS clause in the policy caused a recursive RLS check, preventing
+--   trainers from logging in and viewing their own profile.
 --
 -- Solution:
---   Add a SELECT policy that allows trainers to view profiles where:
---   - The profile has trainer_id = auth.uid() (their clients)
---   - The profile belongs to auth.uid() (their own profile)
+--   Simplified policy without EXISTS - just check trainer_id directly.
+--   This works because:
+--   - Trainers can view their own profile (auth.uid() = id)
+--   - Trainers can view profiles where trainer_id = their id (their clients)
+--   - Clients trying to use trainer_id = their id will find nothing (safe)
 -- =============================================================================
 
--- Drop existing policy if it exists (to avoid conflicts)
+-- Step 1: Drop the problematic policy
 DROP POLICY IF EXISTS "Trainers can view their own profile and their clients profiles" ON profiles;
 
--- Create new comprehensive policy for trainers
-CREATE POLICY "Trainers can view their own profile and their clients profiles"
+-- Step 2: Create simplified policy without recursion
+CREATE POLICY "Users can view own profile and trainers can view their clients"
 ON profiles
 FOR SELECT
 TO authenticated
@@ -27,15 +28,9 @@ USING (
     -- User can view their own profile
     auth.uid() = id
     OR
-    -- Trainers can view their clients' profiles
-    (
-        EXISTS (
-            SELECT 1 FROM profiles trainer_profile
-            WHERE trainer_profile.id = auth.uid()
-            AND trainer_profile.role = 'TRAINER'
-        )
-        AND trainer_id = auth.uid()
-    )
+    -- Users can view profiles where they are listed as the trainer
+    -- (Only trainers will have clients with trainer_id = their id)
+    trainer_id = auth.uid()
 );
 
 -- Verify the policy was created
@@ -49,22 +44,20 @@ SELECT
     qual
 FROM pg_policies
 WHERE tablename = 'profiles'
-AND policyname = 'Trainers can view their own profile and their clients profiles';
+AND policyname = 'Users can view own profile and trainers can view their clients';
 
 -- =============================================================================
 -- TESTING QUERIES
 -- =============================================================================
 
--- Test 1: Verify trainer can see their own profile
--- Replace 'trainer@test.com' with actual trainer email
--- Expected: 1 row
+-- Test 1: Verify you can see your own profile (should work for everyone)
 SELECT id, email, name, role
 FROM profiles
-WHERE email = 'trainer@test.com';
+WHERE id = auth.uid();
 
 -- Test 2: Verify trainer can see their clients
--- Run this query while logged in as trainer@test.com
--- Expected: Should return client(s) with trainer_id matching trainer's ID
+-- Run this while logged in as trainer@test.com
+-- Expected: Returns client(s) with trainer_id matching your ID
 SELECT
     id,
     email,
@@ -72,34 +65,33 @@ SELECT
     role,
     trainer_id
 FROM profiles
-WHERE trainer_id = (SELECT id FROM profiles WHERE email = 'trainer@test.com');
+WHERE trainer_id = auth.uid();
 
--- Test 3: Full test - View all clients as trainer
--- This simulates what the app does
--- Expected: Returns clients with trainer_id = current user's id
+-- Test 3: Verify all visible profiles (your own + your clients if trainer)
 SELECT
-    c.id as client_id,
-    c.email as client_email,
-    c.name as client_name,
-    c.trainer_id,
-    t.name as trainer_name
-FROM profiles c
-JOIN profiles t ON c.trainer_id = t.id
-WHERE c.trainer_id = auth.uid()
-ORDER BY c.name;
+    id,
+    email,
+    name,
+    role,
+    trainer_id
+FROM profiles
+ORDER BY name;
 
 -- =============================================================================
--- ROLLBACK (if needed)
+-- EXPLANATION
 -- =============================================================================
--- To rollback this migration, uncomment and run:
-
-/*
-DROP POLICY IF EXISTS "Trainers can view their own profile and their clients profiles" ON profiles;
-
--- Re-create original policy (if you had one)
-CREATE POLICY "Users can view their own profile"
-ON profiles
-FOR SELECT
-TO authenticated
-USING (auth.uid() = id);
-*/
+-- Why this works:
+--
+-- For TRAINERS:
+--   - Can see their own profile: auth.uid() = id ✓
+--   - Can see their clients: trainer_id = auth.uid() ✓
+--
+-- For CLIENTS:
+--   - Can see their own profile: auth.uid() = id ✓
+--   - trainer_id = auth.uid() returns nothing (clients don't have clients) ✓
+--
+-- This is safe because:
+--   - No recursion (no subqueries on profiles table)
+--   - No role checking needed (implicit from data structure)
+--   - Simple and efficient
+-- =============================================================================
