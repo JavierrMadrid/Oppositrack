@@ -22,13 +22,9 @@ class ClientDetailViewModel(
     private val getClientDetailUseCase: GetClientDetailUseCase
 ) : BaseViewModel<ClientDetailState, ClientDetailEvent>() {
 
-    override fun initialState(): ClientDetailState {
-        println("DEBUG ClientDetailViewModel: initialState() called with clientId = '$clientId'")
-        return ClientDetailState(clientId = clientId)
-    }
+    override fun initialState() = ClientDetailState(clientId = clientId)
 
     init {
-        println("DEBUG ClientDetailViewModel: init block, clientId = '$clientId'")
         loadClientDetail()
     }
 

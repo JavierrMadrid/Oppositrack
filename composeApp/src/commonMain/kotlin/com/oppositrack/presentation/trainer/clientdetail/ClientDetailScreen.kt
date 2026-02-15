@@ -39,9 +39,7 @@ fun ClientDetailScreen(
     onNavigateBack: (() -> Unit)? = null,
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null
 ) {
-    println("DEBUG ClientDetailScreen: Received clientId = '$clientId'")
     val viewModel = koinViewModel<ClientDetailViewModel> {
-        println("DEBUG ClientDetailScreen: Passing to koinViewModel clientId = '$clientId'")
         parametersOf(clientId)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
