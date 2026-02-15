@@ -8,6 +8,7 @@ import com.oppositrack.domain.usecase.progress.GetHistoricalResultsUseCase
 import com.oppositrack.domain.usecase.progress.GetAllTestsProgressUseCase
 import com.oppositrack.domain.usecase.progress.GetProgressForTestUseCase
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
+import com.oppositrack.domain.usecase.user.GetUserByIdUseCase
 import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
@@ -28,12 +29,17 @@ import kotlinx.coroutines.coroutineScope
  * - GetAllTestsProgressUseCase: Progress for all tests
  * - GetProgressForTestUseCase: Detailed progress for specific test
  * - GetHistoricalResultsUseCase: Historical test results
+ *
+ * @param clientId Optional client ID to show stats for a specific user (used by trainers)
+ *                 If null, shows stats for the current logged-in user
  */
 class StatsViewModel(
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val getAllTestsProgressUseCase: GetAllTestsProgressUseCase,
     private val getProgressForTestUseCase: GetProgressForTestUseCase,
-    private val getHistoricalResultsUseCase: GetHistoricalResultsUseCase
+    private val getHistoricalResultsUseCase: GetHistoricalResultsUseCase,
+    private val getUserByIdUseCase: GetUserByIdUseCase,
+    private val clientId: String? = null
 ) : BaseViewModel<StatsState, StatsEvent>() {
 
     override fun initialState() = StatsState()
@@ -63,38 +69,86 @@ class StatsViewModel(
         launch {
             updateState { copy(isLoading = true, error = null) }
 
-            // Get current user first
-            val userResult = getCurrentUserUseCase()
-            userResult.handleResult(
-                onSuccess = { user ->
-                    if (user == null) {
+            // If clientId is provided (trainer viewing client), use it directly
+            // Otherwise get current user (client viewing own stats)
+            if (clientId != null) {
+                // Trainer viewing client stats - get client's opposition first
+                val clientResult = getUserByIdUseCase(clientId)
+                clientResult.handleResult(
+                    onSuccess = { client ->
+                        if (client == null) {
+                            updateState {
+                                copy(
+                                    isLoading = false,
+                                    error = "Cliente no encontrado"
+                                )
+                            }
+                            return@handleResult
+                        }
+
+                        loadProgressForClient(client.id, client.oppositionId)
+                    },
+                    onError = { _, message ->
                         updateState {
                             copy(
                                 isLoading = false,
-                                error = "Usuario no autenticado"
+                                error = message ?: "Error al obtener información del cliente"
                             )
                         }
-                        return@handleResult
                     }
+                )
+            } else {
+                // Client viewing own stats - get current user
+                val userResult = getCurrentUserUseCase()
+                userResult.handleResult(
+                    onSuccess = { user ->
+                        if (user == null) {
+                            updateState {
+                                copy(
+                                    isLoading = false,
+                                    error = "Usuario no autenticado"
+                                )
+                            }
+                            return@handleResult
+                        }
 
-                    // Check if user has opposition configured
-                    if (user.oppositionId == null) {
+                        loadProgressForClient(user.id, user.oppositionId)
+                    },
+                    onError = { _, message ->
                         updateState {
                             copy(
-                                allProgress = emptyList(),
                                 isLoading = false,
-                                error = null
+                                error = message ?: "Error al obtener usuario"
                             )
                         }
-                        return@handleResult
                     }
+                )
+            }
+        }
+    }
 
-                    // Get progress for all tests in user's opposition
-                    val params = GetAllTestsProgressUseCase.Params(
-                        clientId = user.id,
-                        oppositionId = user.oppositionId
-                    )
-                    val progressResult = getAllTestsProgressUseCase(params)
+    /**
+     * Load progress for a specific client
+     */
+    private suspend fun loadProgressForClient(userId: String, oppositionId: String? = null) {
+        // Check if user has opposition configured
+        if (oppositionId == null) {
+            updateState {
+                copy(
+                    allProgress = emptyList(),
+                    isLoading = false,
+                    error = null
+                )
+            }
+            return
+        }
+
+        // Get progress for all tests in user's opposition
+        val params = GetAllTestsProgressUseCase.Params(
+            clientId = userId,
+            oppositionId = oppositionId
+        )
+        val progressResult = getAllTestsProgressUseCase(params)
 
                     progressResult.handleResult(
                         onSuccess = { progressList ->

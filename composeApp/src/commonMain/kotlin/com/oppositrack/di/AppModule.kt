@@ -154,7 +154,6 @@ val presentationModule = module {
     viewModelOf(::HomeViewModel)
     viewModelOf(::MainViewModel)
     viewModelOf(::ProfileViewModel)
-    viewModelOf(::StatsViewModel)
     viewModelOf(::SelectOppositionViewModel)
     viewModelOf(::SelectTrainingTypeViewModel)
     viewModelOf(::CreateFreeTrainingViewModel)
@@ -207,6 +206,18 @@ val presentationModule = module {
             deleteGroupUseCase = get(),
             getTrainerClientsUseCase = get(),
             getCurrentUserUseCase = get()
+        )
+    }
+
+    // StatsViewModel with optional clientId parameter
+    factory { (clientId: String?) ->
+        StatsViewModel(
+            getCurrentUserUseCase = get(),
+            getAllTestsProgressUseCase = get(),
+            getProgressForTestUseCase = get(),
+            getHistoricalResultsUseCase = get(),
+            getUserByIdUseCase = get(),
+            clientId = clientId
         )
     }
 }

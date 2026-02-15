@@ -18,6 +18,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.components.TrainingCard
 import com.oppositrack.presentation.theme.ButtonShape
+import com.oppositrack.presentation.stats.StatsViewModel
+import com.oppositrack.presentation.stats.StatsContent
+import com.oppositrack.presentation.stats.StatsErrorContent
+import com.oppositrack.presentation.stats.EmptyStateContent
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
@@ -396,42 +400,41 @@ private fun PaymentsTab() {
 }
 
 /**
- * Tab 3: Statistics (Reuse StatsScreen)
+ * Tab 3: Statistics (Reuses Stats logic for specific client)
  */
 @Composable
 private fun StatsTab(clientId: String) {
-    // Reuse the existing StatsScreen but show it for the client
-    // Note: StatsScreen should be modified to accept an optional userId parameter
-    // For now, show a placeholder
+    // Get StatsViewModel for this specific client
+    val statsViewModel = koinViewModel<StatsViewModel> {
+        parametersOf(clientId)
+    }
+    val statsState by statsViewModel.state.collectAsStateWithLifecycle()
+
+    // Use the same UI as client's stats screen
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        contentAlignment = Alignment.Center
+        modifier = Modifier.fillMaxSize()
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.BarChart,
-                contentDescription = null,
-                modifier = Modifier.size(64.dp),
-                tint = MaterialTheme.colorScheme.primary
-            )
-            Text(
-                text = "Estadísticas del Cliente",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "Aquí se mostrarán las estadísticas completas del cliente.\n\n" +
-                        "Reutilizaremos el StatsScreen existente adaptado para mostrar " +
-                        "los datos de este cliente específico.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
+        when {
+            statsState.isLoading && !statsState.hasData -> {
+                CircularProgressIndicator(
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
+            statsState.error != null && !statsState.hasData -> {
+                StatsErrorContent(
+                    error = statsState.error!!,
+                    onRetry = { statsViewModel.onEvent(com.oppositrack.presentation.stats.StatsEvent.Refresh) }
+                )
+            }
+            !statsState.hasData -> {
+                EmptyStateContent()
+            }
+            else -> {
+                StatsContent(
+                    state = statsState,
+                    onEvent = statsViewModel::onEvent
+                )
+            }
         }
     }
 }
