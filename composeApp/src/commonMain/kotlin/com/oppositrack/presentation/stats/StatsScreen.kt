@@ -188,35 +188,47 @@ fun StatsContent(
             }
         }
 
-        // Historical results section (shows all results with scrolling)
+        // Historical results section (shows all results with scrolling in limited container)
         if (state.filteredResults.isNotEmpty()) {
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(
-                        text = "Histórico de Resultados",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(top = 16.dp)
-                    )
-                    Text(
-                        text = "${state.filteredResults.size} total",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 16.dp)
-                    )
-                }
-            }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Histórico de Resultados",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(top = 16.dp)
+                        )
+                        Text(
+                            text = "${state.filteredResults.size} total",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 16.dp)
+                        )
+                    }
 
-            items(state.filteredResults) { result ->
-                val testName = state.selectedTestProgress?.testName ?: ""
-                HistoricalResultCard(
-                    result = result,
-                    testName = testName
-                )
+                    // Limit the height to avoid screen growing too much
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 600.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        state.filteredResults.forEach { result ->
+                            val testName = state.selectedTestProgress?.testName ?: ""
+                            HistoricalResultCard(
+                                result = result,
+                                testName = testName
+                            )
+                        }
+                    }
+                }
             }
         }
     }
