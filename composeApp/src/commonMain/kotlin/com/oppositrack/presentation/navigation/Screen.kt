@@ -92,6 +92,13 @@ sealed interface Screen {
         val templateId: String
     ) : Screen
 
+    // Create training directly for client (TRAINER role)
+    @Serializable
+    data class CreateTrainingForClient(
+        val clientId: String,
+        val selectedDate: String  // ISO format
+    ) : Screen
+
     // Main navigation tabs (with BottomBar)
     @Serializable
     data object Main : Screen  // Main container with BottomBar

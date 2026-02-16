@@ -10,16 +10,33 @@ import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.template.CreateTemplateUseCase
 import com.oppositrack.domain.usecase.template.GetTemplateByIdUseCase
 import com.oppositrack.domain.usecase.template.UpdateTemplateUseCase
+import com.oppositrack.domain.usecase.training.CreateTrainingUseCase
 import kotlinx.coroutines.launch
+import kotlinx.datetime.Instant
+
+/**
+ * Mode for template detail screen
+ */
+enum class DetailMode {
+    TEMPLATE,  // Create/edit reusable template
+    TRAINING   // Create training directly for a client (same exercise interface)
+}
 
 /**
  * ViewModel for Template Detail/Edit screen
+ * Supports two modes:
+ * - TEMPLATE: Creates/edits a reusable template
+ * - TRAINING: Creates a training directly for a client with detailed exercises
  */
 class TemplateDetailViewModel(
     private val templateId: String?,
+    private val mode: DetailMode = DetailMode.TEMPLATE,
+    private val clientId: String? = null,  // Required when mode = TRAINING
+    private val scheduledDate: Instant? = null,  // Required when mode = TRAINING
     private val getTemplateByIdUseCase: GetTemplateByIdUseCase,
     private val createTemplateUseCase: CreateTemplateUseCase,
     private val updateTemplateUseCase: UpdateTemplateUseCase,
+    private val createTrainingUseCase: CreateTrainingUseCase,
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val oppositionRepository: OppositionRepository
 ) : BaseViewModel<TemplateDetailState, TemplateDetailEvent>() {
@@ -32,7 +49,9 @@ class TemplateDetailViewModel(
     }
 
     override fun initialState() = TemplateDetailState(
-        isEditMode = templateId != null
+        mode = mode,
+        isEditMode = templateId != null,
+        scheduledDate = scheduledDate
     )
 
     override fun onEvent(event: TemplateDetailEvent) {
@@ -215,101 +234,176 @@ class TemplateDetailViewModel(
         viewModelScope.launch {
             updateState { copy(isSaving = true, error = null) }
 
-            // Validate
+            // Validate title/name
             if (state.value.name.isBlank()) {
                 updateState {
                     copy(
-                        error = "El nombre es requerido",
+                        error = if (mode == DetailMode.TEMPLATE) "El nombre es requerido" else "El título es requerido",
                         isSaving = false
                     )
                 }
                 return@launch
             }
 
-            if (state.value.estimatedDuration <= 0) {
-                updateState {
-                    copy(
-                        error = "La duración debe ser mayor a 0",
-                        isSaving = false
-                    )
-                }
-                return@launch
+            when (mode) {
+                DetailMode.TEMPLATE -> saveAsTemplate()
+                DetailMode.TRAINING -> saveAsTraining()
             }
+        }
+    }
 
-            getCurrentUserUseCase().onSuccess { user ->
-                if (templateId != null) {
-                    // Update existing template
-                    updateTemplateUseCase(
-                        UpdateTemplateUseCase.Params(
-                            templateId = templateId,
-                            name = state.value.name,
-                            description = state.value.description,
-                            category = state.value.category,
-                            difficulty = state.value.difficulty,
-                            estimatedDuration = state.value.estimatedDuration,
-                            exercises = state.value.exercises
-                        )
-                    ).onSuccess {
-                        updateState { copy(isSaving = false, saveSuccess = true) }
-                    }.onError { _, message ->
-                        updateState {
-                            copy(
-                                error = message ?: "Error al actualizar plantilla",
-                                isSaving = false
-                            )
-                        }
-                    }
-                } else {
-                    // Create new template
-                    createTemplateUseCase(
-                        CreateTemplateUseCase.Params(
-                            trainerId = user!!.id,
-                            name = state.value.name,
-                            description = state.value.description,
-                            category = state.value.category,
-                            difficulty = state.value.difficulty,
-                            estimatedDuration = state.value.estimatedDuration,
-                            exercises = state.value.exercises
-                        )
-                    ).onSuccess {
-                        updateState { copy(isSaving = false, saveSuccess = true) }
-                    }.onError { _, message ->
-                        updateState {
-                            copy(
-                                error = message ?: "Error al crear plantilla",
-                                isSaving = false
-                            )
-                        }
-                    }
-                }
-            }.onError { _, message ->
-                updateState {
-                    copy(
-                        error = message ?: "Error al obtener usuario",
-                        isSaving = false
+    private suspend fun saveAsTemplate() {
+        // Validate template-specific fields
+        if (state.value.estimatedDuration <= 0) {
+            updateState {
+                copy(
+                    error = "La duración debe ser mayor a 0",
+                    isSaving = false
+                )
+            }
+            return
+        }
+
+        getCurrentUserUseCase().onSuccess { user ->
+            if (templateId != null) {
+                // Update existing template
+                updateTemplateUseCase(
+                    UpdateTemplateUseCase.Params(
+                        templateId = templateId,
+                        name = state.value.name,
+                        description = state.value.description,
+                        category = state.value.category,
+                        difficulty = state.value.difficulty,
+                        estimatedDuration = state.value.estimatedDuration,
+                        exercises = state.value.exercises
                     )
+                ).onSuccess {
+                    updateState { copy(isSaving = false, saveSuccess = true) }
+                }.onError { _, message ->
+                    updateState {
+                        copy(
+                            error = message ?: "Error al actualizar plantilla",
+                            isSaving = false
+                        )
+                    }
                 }
+            } else {
+                // Create new template
+                createTemplateUseCase(
+                    CreateTemplateUseCase.Params(
+                        trainerId = user!!.id,
+                        name = state.value.name,
+                        description = state.value.description,
+                        category = state.value.category,
+                        difficulty = state.value.difficulty,
+                        estimatedDuration = state.value.estimatedDuration,
+                        exercises = state.value.exercises
+                    )
+                ).onSuccess {
+                    updateState { copy(isSaving = false, saveSuccess = true) }
+                }.onError { _, message ->
+                    updateState {
+                        copy(
+                            error = message ?: "Error al crear plantilla",
+                            isSaving = false
+                        )
+                    }
+                }
+            }
+        }.onError { _, message ->
+            updateState {
+                copy(
+                    error = message ?: "Error al obtener usuario",
+                    isSaving = false
+                )
+            }
+        }
+    }
+
+    private suspend fun saveAsTraining() {
+        // Validate training-specific requirements
+        if (clientId == null || scheduledDate == null) {
+            updateState {
+                copy(
+                    error = "Datos de cliente y fecha requeridos",
+                    isSaving = false
+                )
+            }
+            return
+        }
+
+        // Convert TemplateExercises to TrainingExerciseInput
+        val exercisesInput = state.value.exercises.map { exercise ->
+            TrainingExerciseInput(
+                physicalTestId = exercise.physicalTestId,
+                targetValue = exercise.targetValue,
+                sets = exercise.sets,
+                repetitions = exercise.repetitions,
+                notes = exercise.notes,
+                orderIndex = exercise.orderIndex
+            )
+        }
+
+        createTrainingUseCase(
+            CreateTrainingUseCase.Params(
+                clientId = clientId,
+                trainerId = null,  // Will be set by use case from current user
+                groupId = null,
+                trainingType = TrainingType.TRAINER_ASSIGNED,
+                title = state.value.name.trim(),
+                description = state.value.description.trim().ifBlank { null },
+                physicalTestId = null,
+                scheduledDate = scheduledDate,
+                exercises = exercisesInput
+            )
+        ).onSuccess { training ->
+            updateState { copy(isSaving = false, saveSuccess = true) }
+        }.onError { _, message ->
+            updateState {
+                copy(
+                    error = message ?: "Error al crear entrenamiento",
+                    isSaving = false
+                )
             }
         }
     }
 }
 
 /**
+ * Temporary input model for exercises when creating training directly
+ */
+data class TrainingExerciseInput(
+    val physicalTestId: String,
+    val targetValue: Double? = null,
+    val sets: Int? = null,
+    val repetitions: Int? = null,
+    val notes: String? = null,
+    val orderIndex: Int = 0
+)
+
+/**
  * State for Template Detail screen
+ * Supports both TEMPLATE and TRAINING modes
  */
 data class TemplateDetailState(
+    val mode: DetailMode = DetailMode.TEMPLATE,
     val isEditMode: Boolean = false,
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
     val saveSuccess: Boolean = false,
 
-    // Template fields
-    val name: String = "",
+    // Common fields (used in both modes)
+    val name: String = "",  // "name" for template, "title" for training
     val description: String = "",
+    val exercises: List<TemplateExercise> = emptyList(),
+
+    // Template-only fields (hidden when mode = TRAINING)
     val category: TemplateCategory = TemplateCategory.MIXED,
     val difficulty: TemplateDifficulty = TemplateDifficulty.INTERMEDIATE,
     val estimatedDuration: Int = 60,
-    val exercises: List<TemplateExercise> = emptyList(),
+
+    // Training-only fields (hidden when mode = TEMPLATE)
+    val scheduledDate: Instant? = null,
 
     // Add exercise dialog
     val showAddExerciseDialog: Boolean = false,

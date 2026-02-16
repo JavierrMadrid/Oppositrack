@@ -46,7 +46,11 @@ fun TemplateDetailScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = if (state.isEditMode) "Editar Plantilla" else "Nueva Plantilla",
+                        text = when {
+                            state.mode == com.oppositrack.presentation.trainer.templates.detail.DetailMode.TRAINING -> "Nuevo Entrenamiento"
+                            state.isEditMode -> "Editar Plantilla"
+                            else -> "Nueva Plantilla"
+                        },
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
@@ -216,11 +220,18 @@ private fun BasicInformationSection(
                 fontWeight = FontWeight.Bold
             )
 
-            // Name
+            // Name/Title
             OutlinedTextField(
                 value = state.name,
                 onValueChange = { onEvent(TemplateDetailEvent.NameChanged(it)) },
-                label = { Text("Nombre de la plantilla") },
+                label = {
+                    Text(
+                        if (state.mode == com.oppositrack.presentation.trainer.templates.detail.DetailMode.TRAINING)
+                            "Título del entrenamiento"
+                        else
+                            "Nombre de la plantilla"
+                    )
+                },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
@@ -235,91 +246,94 @@ private fun BasicInformationSection(
                 maxLines = 5
             )
 
-            // Category and Difficulty Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                // Category
-                var categoryExpanded by remember { mutableStateOf(false) }
-                ExposedDropdownMenuBox(
-                    expanded = categoryExpanded,
-                    onExpandedChange = { categoryExpanded = !categoryExpanded },
-                    modifier = Modifier.weight(1f)
+            // Template-only fields (category, difficulty, duration)
+            if (state.mode == com.oppositrack.presentation.trainer.templates.detail.DetailMode.TEMPLATE) {
+                // Category and Difficulty Row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedTextField(
-                        value = state.category.displayName(),
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Categoría") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
-                        modifier = Modifier
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                            .fillMaxWidth()
-                    )
-                    ExposedDropdownMenu(
+                    // Category
+                    var categoryExpanded by remember { mutableStateOf(false) }
+                    ExposedDropdownMenuBox(
                         expanded = categoryExpanded,
-                        onDismissRequest = { categoryExpanded = false }
+                        onExpandedChange = { categoryExpanded = !categoryExpanded },
+                        modifier = Modifier.weight(1f)
                     ) {
-                        TemplateCategory.entries.forEach { category ->
-                            DropdownMenuItem(
-                                text = { Text(category.displayName()) },
-                                onClick = {
-                                    onEvent(TemplateDetailEvent.CategoryChanged(category))
-                                    categoryExpanded = false
-                                }
-                            )
+                        OutlinedTextField(
+                            value = state.category.displayName(),
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Categoría") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
+                            modifier = Modifier
+                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                                .fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = categoryExpanded,
+                            onDismissRequest = { categoryExpanded = false }
+                        ) {
+                            TemplateCategory.entries.forEach { category ->
+                                DropdownMenuItem(
+                                    text = { Text(category.displayName()) },
+                                    onClick = {
+                                        onEvent(TemplateDetailEvent.CategoryChanged(category))
+                                        categoryExpanded = false
+                                    }
+                                )
+                            }
                         }
                     }
-                }
 
-                // Difficulty
-                var difficultyExpanded by remember { mutableStateOf(false) }
-                ExposedDropdownMenuBox(
-                    expanded = difficultyExpanded,
-                    onExpandedChange = { difficultyExpanded = !difficultyExpanded },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    OutlinedTextField(
-                        value = state.difficulty.displayName(),
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Dificultad") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = difficultyExpanded) },
-                        modifier = Modifier
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                            .fillMaxWidth()
-                    )
-                    ExposedDropdownMenu(
+                    // Difficulty
+                    var difficultyExpanded by remember { mutableStateOf(false) }
+                    ExposedDropdownMenuBox(
                         expanded = difficultyExpanded,
-                        onDismissRequest = { difficultyExpanded = false }
+                        onExpandedChange = { difficultyExpanded = !difficultyExpanded },
+                        modifier = Modifier.weight(1f)
                     ) {
-                        TemplateDifficulty.entries.forEach { difficulty ->
-                            DropdownMenuItem(
-                                text = { Text(difficulty.displayName()) },
-                                onClick = {
-                                    onEvent(TemplateDetailEvent.DifficultyChanged(difficulty))
-                                    difficultyExpanded = false
-                                }
-                            )
+                        OutlinedTextField(
+                            value = state.difficulty.displayName(),
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Dificultad") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = difficultyExpanded) },
+                            modifier = Modifier
+                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                                .fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = difficultyExpanded,
+                            onDismissRequest = { difficultyExpanded = false }
+                        ) {
+                            TemplateDifficulty.entries.forEach { difficulty ->
+                                DropdownMenuItem(
+                                    text = { Text(difficulty.displayName()) },
+                                    onClick = {
+                                        onEvent(TemplateDetailEvent.DifficultyChanged(difficulty))
+                                        difficultyExpanded = false
+                                    }
+                                )
+                            }
                         }
                     }
                 }
-            }
 
-            // Estimated Duration
-            OutlinedTextField(
-                value = state.estimatedDuration.toString(),
-                onValueChange = {
-                    it.toIntOrNull()?.let { duration ->
-                        onEvent(TemplateDetailEvent.DurationChanged(duration))
-                    }
-                },
-                label = { Text("Duración estimada (minutos)") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true
-            )
+                // Estimated Duration
+                OutlinedTextField(
+                    value = state.estimatedDuration.toString(),
+                    onValueChange = {
+                        it.toIntOrNull()?.let { duration ->
+                            onEvent(TemplateDetailEvent.DurationChanged(duration))
+                        }
+                    },
+                    label = { Text("Duración estimada (minutos)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+            }
         }
     }
 }
@@ -603,10 +617,34 @@ private fun AddExerciseDialog(
                     )
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+                // Target Value (and Rest Time for templates only)
+                if (state.mode == com.oppositrack.presentation.trainer.templates.detail.DetailMode.TEMPLATE) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = state.selectedTargetValue?.toString() ?: "",
+                            onValueChange = {
+                                onEvent(TemplateDetailEvent.TargetValueChanged(it.toDoubleOrNull()))
+                            },
+                            label = { Text("Objetivo") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        OutlinedTextField(
+                            value = state.selectedRestTime?.toString() ?: "",
+                            onValueChange = {
+                                onEvent(TemplateDetailEvent.RestTimeChanged(it.toIntOrNull()))
+                            },
+                            label = { Text("Descanso (s)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                } else {
+                    // Training mode: only show target value (no rest time)
                     OutlinedTextField(
                         value = state.selectedTargetValue?.toString() ?: "",
                         onValueChange = {
@@ -614,17 +652,7 @@ private fun AddExerciseDialog(
                         },
                         label = { Text("Objetivo") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    OutlinedTextField(
-                        value = state.selectedRestTime?.toString() ?: "",
-                        onValueChange = {
-                            onEvent(TemplateDetailEvent.RestTimeChanged(it.toIntOrNull()))
-                        },
-                        label = { Text("Descanso (s)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
 

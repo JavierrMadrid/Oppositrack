@@ -52,7 +52,7 @@ fun CalendarScreen(
     isClient: Boolean,
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
     onNavigateToCreateTraining: (() -> Unit)? = null,
-    onNavigateToCreateTrainingForClient: ((String, String, LocalDate) -> Unit)? = null
+    onNavigateToCreateTrainingForClient: ((String, LocalDate) -> Unit)? = null
 ) {
     if (isClient) {
         CalendarScreenClient(
@@ -604,9 +604,15 @@ private fun CalendarScreenTrainer(
             clients = state.availableClients,
             selectedDate = state.selectedDate,
             onDismiss = { showCreateTrainingDialog = false },
-            onConfirm = { clientId, trainingType ->
+            onConfirm = { clientId, creationMode ->
                 showCreateTrainingDialog = false
-                onNavigateToCreateTraining?.invoke(clientId, trainingType, state.selectedDate)
+                // For "BLANK" mode, use unified training creation screen
+                // For "TEMPLATE" mode, TODO: load and edit existing template
+                if (creationMode == "BLANK") {
+                    onNavigateToCreateTraining?.invoke(clientId, state.selectedDate)
+                } else {
+                    // TODO: Navigate to template selector, then load template for editing
+                }
             }
         )
     }
@@ -663,11 +669,10 @@ private fun CreateTrainingDialog(
     clients: List<User>,
     selectedDate: LocalDate,
     onDismiss: () -> Unit,
-    onConfirm: (clientId: String, trainingType: String) -> Unit
+    onConfirm: (clientId: String, creationMode: String) -> Unit
 ) {
     var selectedClient by remember { mutableStateOf<User?>(null) }
     var selectedCreationMode by remember { mutableStateOf<String?>(null) } // "TEMPLATE" or "BLANK"
-    var selectedType by remember { mutableStateOf<String?>(null) }
     var expandedClient by remember { mutableStateOf(false) }
 
     AlertDialog(
@@ -782,10 +787,7 @@ private fun CreateTrainingDialog(
                     }
 
                     OutlinedButton(
-                        onClick = {
-                            selectedCreationMode = "BLANK"
-                            selectedType = null // Reset type when switching to blank
-                        },
+                        onClick = { selectedCreationMode = "BLANK" },
                         modifier = Modifier.weight(1f),
                         shape = ButtonShape,
                         colors = ButtonDefaults.outlinedButtonColors(
@@ -830,98 +832,15 @@ private fun CreateTrainingDialog(
                     }
                 }
 
-                // Training type selector (only for BLANK mode)
-                if (selectedCreationMode == "BLANK") {
-                    Text(
-                        text = "Tipo de Entrenamiento",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = { selectedType = "FREE" },
-                            modifier = Modifier.weight(1f),
-                            shape = ButtonShape,
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = if (selectedType == "FREE") {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surface
-                                },
-                                contentColor = if (selectedType == "FREE") {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                }
-                            ),
-                            border = BorderStroke(
-                                width = 1.dp,
-                                color = if (selectedType == "FREE") {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.outline
-                                }
-                            )
-                        ) {
-                            Text(
-                                text = "Libre",
-                                style = MaterialTheme.typography.labelLarge,
-                                modifier = Modifier.padding(vertical = 4.dp)
-                            )
-                        }
-
-                        OutlinedButton(
-                            onClick = { selectedType = "TEST" },
-                            modifier = Modifier.weight(1f),
-                            shape = ButtonShape,
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = if (selectedType == "TEST") {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surface
-                                },
-                                contentColor = if (selectedType == "TEST") {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                }
-                            ),
-                            border = BorderStroke(
-                                width = 1.dp,
-                                color = if (selectedType == "TEST") {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.outline
-                                }
-                            )
-                        ) {
-                            Text(
-                                text = "Simulación",
-                                style = MaterialTheme.typography.labelLarge,
-                                modifier = Modifier.padding(vertical = 4.dp)
-                            )
-                        }
-                    }
-                }
             }
         },
         confirmButton = {
-            val canConfirm = selectedClient != null && (
-                selectedCreationMode == "TEMPLATE" ||
-                (selectedCreationMode == "BLANK" && selectedType != null)
-            )
+            val canConfirm = selectedClient != null && selectedCreationMode != null
 
             Button(
                 onClick = {
-                    if (selectedClient != null) {
-                        when (selectedCreationMode) {
-                            "TEMPLATE" -> onConfirm(selectedClient!!.id, "TEMPLATE")
-                            "BLANK" -> onConfirm(selectedClient!!.id, selectedType!!)
-                        }
+                    if (selectedClient != null && selectedCreationMode != null) {
+                        onConfirm(selectedClient!!.id, selectedCreationMode!!)
                     }
                 },
                 enabled = canConfirm
