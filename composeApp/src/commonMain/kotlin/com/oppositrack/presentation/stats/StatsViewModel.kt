@@ -125,7 +125,7 @@ class StatsViewModel(
                 copy(
                     allProgress = emptyList(),
                     isLoading = false,
-                    error = null
+                    error = "El cliente no tiene una oposición configurada"
                 )
             }
             return

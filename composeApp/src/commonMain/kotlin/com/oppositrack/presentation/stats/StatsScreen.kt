@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingFlat
@@ -213,11 +215,12 @@ fun StatsContent(
                         )
                     }
 
-                    // Limit the height to avoid screen growing too much
+                    // Scrollable container with limited height for historical results
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 600.dp),
+                            .heightIn(max = 400.dp)
+                            .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         state.filteredResults.forEach { result ->
