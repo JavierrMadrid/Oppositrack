@@ -665,6 +665,7 @@ private fun CreateTrainingDialog(
     onConfirm: (clientId: String, trainingType: String) -> Unit
 ) {
     var selectedClient by remember { mutableStateOf<User?>(null) }
+    var selectedCreationMode by remember { mutableStateOf<String?>(null) } // "TEMPLATE" or "BLANK"
     var selectedType by remember { mutableStateOf<String?>(null) }
     var expandedClient by remember { mutableStateOf(false) }
 
@@ -723,9 +724,9 @@ private fun CreateTrainingDialog(
                     }
                 }
 
-                // Training type selector
+                // Creation mode selector
                 Text(
-                    text = "Tipo de Entrenamiento",
+                    text = "Modo de Creación",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -735,30 +736,90 @@ private fun CreateTrainingDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     FilterChip(
-                        selected = selectedType == "FREE",
-                        onClick = { selectedType = "FREE" },
-                        label = { Text("Libre") },
+                        selected = selectedCreationMode == "TEMPLATE",
+                        onClick = { selectedCreationMode = "TEMPLATE" },
+                        label = {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text("Desde Plantilla")
+                                Text(
+                                    text = "Editable",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        },
                         modifier = Modifier.weight(1f)
                     )
                     FilterChip(
-                        selected = selectedType == "TEST",
-                        onClick = { selectedType = "TEST" },
-                        label = { Text("Simulación") },
+                        selected = selectedCreationMode == "BLANK",
+                        onClick = {
+                            selectedCreationMode = "BLANK"
+                            selectedType = null // Reset type when switching to blank
+                        },
+                        label = {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text("Desde Cero")
+                                Text(
+                                    text = "Formulario vacío",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        },
                         modifier = Modifier.weight(1f)
                     )
+                }
+
+                // Training type selector (only for BLANK mode)
+                if (selectedCreationMode == "BLANK") {
+                    Text(
+                        text = "Tipo de Entrenamiento",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = selectedType == "FREE",
+                            onClick = { selectedType = "FREE" },
+                            label = { Text("Libre") },
+                            modifier = Modifier.weight(1f)
+                        )
+                        FilterChip(
+                            selected = selectedType == "TEST",
+                            onClick = { selectedType = "TEST" },
+                            label = { Text("Simulación") },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         },
         confirmButton = {
+            val canConfirm = selectedClient != null && (
+                selectedCreationMode == "TEMPLATE" ||
+                (selectedCreationMode == "BLANK" && selectedType != null)
+            )
+
             Button(
                 onClick = {
-                    if (selectedClient != null && selectedType != null) {
-                        onConfirm(selectedClient!!.id, selectedType!!)
+                    if (selectedClient != null) {
+                        when (selectedCreationMode) {
+                            "TEMPLATE" -> onConfirm(selectedClient!!.id, "TEMPLATE")
+                            "BLANK" -> onConfirm(selectedClient!!.id, selectedType!!)
+                        }
                     }
                 },
-                enabled = selectedClient != null && selectedType != null
+                enabled = canConfirm
             ) {
-                Text("Crear")
+                Text("Continuar")
             }
         },
         dismissButton = {

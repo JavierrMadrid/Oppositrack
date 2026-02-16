@@ -248,7 +248,7 @@ private fun BasicInformationSection(
                     modifier = Modifier.weight(1f)
                 ) {
                     OutlinedTextField(
-                        value = state.category.name,
+                        value = state.category.displayName(),
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("Categoría") },
@@ -263,7 +263,7 @@ private fun BasicInformationSection(
                     ) {
                         TemplateCategory.entries.forEach { category ->
                             DropdownMenuItem(
-                                text = { Text(category.name) },
+                                text = { Text(category.displayName()) },
                                 onClick = {
                                     onEvent(TemplateDetailEvent.CategoryChanged(category))
                                     categoryExpanded = false
@@ -281,7 +281,7 @@ private fun BasicInformationSection(
                     modifier = Modifier.weight(1f)
                 ) {
                     OutlinedTextField(
-                        value = state.difficulty.name,
+                        value = state.difficulty.displayName(),
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("Dificultad") },
@@ -296,7 +296,7 @@ private fun BasicInformationSection(
                     ) {
                         TemplateDifficulty.entries.forEach { difficulty ->
                             DropdownMenuItem(
-                                text = { Text(difficulty.name) },
+                                text = { Text(difficulty.displayName()) },
                                 onClick = {
                                     onEvent(TemplateDetailEvent.DifficultyChanged(difficulty))
                                     difficultyExpanded = false
@@ -494,17 +494,60 @@ private fun AddExerciseDialog(
                     fontWeight = FontWeight.Bold
                 )
 
-                // Physical Test Selector
+                // Category Selector
+                var categoryExpanded by remember { mutableStateOf(false) }
+                ExposedDropdownMenuBox(
+                    expanded = categoryExpanded,
+                    onExpandedChange = { categoryExpanded = !categoryExpanded }
+                ) {
+                    OutlinedTextField(
+                        value = state.selectedExerciseCategory?.displayName() ?: "Todas las categorías",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Categoría") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
+                        modifier = Modifier
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                            .fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(
+                        expanded = categoryExpanded,
+                        onDismissRequest = { categoryExpanded = false }
+                    ) {
+                        // "All categories" option
+                        DropdownMenuItem(
+                            text = { Text("Todas las categorías") },
+                            onClick = {
+                                onEvent(TemplateDetailEvent.SelectExerciseCategory(null))
+                                categoryExpanded = false
+                            }
+                        )
+                        HorizontalDivider()
+                        // Category options
+                        TemplateCategory.entries.forEach { category ->
+                            DropdownMenuItem(
+                                text = { Text(category.displayName()) },
+                                onClick = {
+                                    onEvent(TemplateDetailEvent.SelectExerciseCategory(category))
+                                    categoryExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                // Physical Test Selector (filtered by category)
                 var testExpanded by remember { mutableStateOf(false) }
                 ExposedDropdownMenuBox(
                     expanded = testExpanded,
                     onExpandedChange = { testExpanded = !testExpanded }
                 ) {
                     OutlinedTextField(
-                        value = state.availablePhysicalTests.find { it.id == state.selectedPhysicalTestId }?.name ?: "",
+                        value = state.filteredExercises.find { it.id == state.selectedPhysicalTestId }?.name ?: "",
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("Ejercicio") },
+                        placeholder = { Text("Selecciona un ejercicio") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = testExpanded) },
                         modifier = Modifier
                             .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
@@ -514,14 +557,22 @@ private fun AddExerciseDialog(
                         expanded = testExpanded,
                         onDismissRequest = { testExpanded = false }
                     ) {
-                        state.availablePhysicalTests.forEach { test ->
+                        if (state.filteredExercises.isEmpty()) {
                             DropdownMenuItem(
-                                text = { Text(test.name) },
-                                onClick = {
-                                    onEvent(TemplateDetailEvent.SelectPhysicalTest(test.id))
-                                    testExpanded = false
-                                }
+                                text = { Text("No hay ejercicios disponibles", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                onClick = { },
+                                enabled = false
                             )
+                        } else {
+                            state.filteredExercises.forEach { test ->
+                                DropdownMenuItem(
+                                    text = { Text(test.name) },
+                                    onClick = {
+                                        onEvent(TemplateDetailEvent.SelectPhysicalTest(test.id))
+                                        testExpanded = false
+                                    }
+                                )
+                            }
                         }
                     }
                 }

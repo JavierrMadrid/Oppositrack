@@ -48,6 +48,17 @@ enum class TemplateDifficulty {
     ADVANCED
 }
 
+/**
+ * Display name in Spanish for TemplateDifficulty
+ */
+fun TemplateDifficulty.displayName(): String {
+    return when (this) {
+        TemplateDifficulty.BEGINNER -> "Principiante"
+        TemplateDifficulty.INTERMEDIATE -> "Intermedio"
+        TemplateDifficulty.ADVANCED -> "Avanzado"
+    }
+}
+
 @Serializable
 enum class TemplateCategory {
     CARDIO,
@@ -55,5 +66,18 @@ enum class TemplateCategory {
     FLEXIBILITY,
     TEST_SIMULATION,
     MIXED
+}
+
+/**
+ * Display name in Spanish for TemplateCategory
+ */
+fun TemplateCategory.displayName(): String {
+    return when (this) {
+        TemplateCategory.CARDIO -> "Cardio"
+        TemplateCategory.STRENGTH -> "Fuerza"
+        TemplateCategory.FLEXIBILITY -> "Flexibilidad"
+        TemplateCategory.TEST_SIMULATION -> "Simulación de Prueba"
+        TemplateCategory.MIXED -> "Mixto"
+    }
 }
 

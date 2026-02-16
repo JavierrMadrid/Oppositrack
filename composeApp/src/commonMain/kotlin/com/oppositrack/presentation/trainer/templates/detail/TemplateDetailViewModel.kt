@@ -59,6 +59,7 @@ class TemplateDetailViewModel(
                 updateState {
                     copy(
                         showAddExerciseDialog = false,
+                        selectedExerciseCategory = null,
                         selectedPhysicalTestId = null,
                         selectedTargetValue = null,
                         selectedSets = null,
@@ -67,6 +68,9 @@ class TemplateDetailViewModel(
                         selectedNotes = ""
                     )
                 }
+            }
+            is TemplateDetailEvent.SelectExerciseCategory -> {
+                updateState { copy(selectedExerciseCategory = event.category) }
             }
             is TemplateDetailEvent.SelectPhysicalTest -> {
                 updateState { copy(selectedPhysicalTestId = event.testId) }
@@ -310,6 +314,7 @@ data class TemplateDetailState(
     // Add exercise dialog
     val showAddExerciseDialog: Boolean = false,
     val availablePhysicalTests: List<PhysicalTest> = emptyList(),
+    val selectedExerciseCategory: TemplateCategory? = null,
     val selectedPhysicalTestId: String? = null,
     val selectedTargetValue: Double? = null,
     val selectedSets: Int? = null,
@@ -318,7 +323,56 @@ data class TemplateDetailState(
     val selectedNotes: String = "",
 
     val error: String? = null
-) : UiState
+) : UiState {
+    // Get unique exercises filtered by category
+    val filteredExercises: List<PhysicalTest>
+        get() {
+            val uniqueTests = availablePhysicalTests.distinctBy { it.name.trim().lowercase() }
+            return if (selectedExerciseCategory != null) {
+                uniqueTests.filter { categorizeExercise(it) == selectedExerciseCategory }
+            } else {
+                uniqueTests
+            }
+        }
+}
+
+/**
+ * Categorize exercise based on its name and characteristics
+ */
+private fun categorizeExercise(test: PhysicalTest): TemplateCategory {
+    val name = test.name.lowercase()
+
+    return when {
+        // Cardio keywords
+        name.contains("carrera") || name.contains("correr") ||
+        name.contains("natación") || name.contains("nadar") ||
+        name.contains("ciclismo") || name.contains("bici") ||
+        name.contains("remo") || name.contains("cardio") ||
+        name.contains("resistencia aeróbica") ||
+        name.contains("cooper") || name.contains("1000") ||
+        name.contains("2000") || name.contains("3000") -> TemplateCategory.CARDIO
+
+        // Strength keywords
+        name.contains("fuerza") || name.contains("press") ||
+        name.contains("dominada") || name.contains("flexion") ||
+        name.contains("sentadilla") || name.contains("peso muerto") ||
+        name.contains("levantamiento") || name.contains("curl") ||
+        name.contains("banco") || name.contains("barra") ||
+        name.contains("tracción") -> TemplateCategory.STRENGTH
+
+        // Flexibility keywords
+        name.contains("flexibilidad") || name.contains("estiramiento") ||
+        name.contains("movilidad") || name.contains("yoga") ||
+        name.contains("pilates") -> TemplateCategory.FLEXIBILITY
+
+        // Test simulation - if it's part of a physical test
+        name.contains("prueba") || name.contains("test") ||
+        name.contains("oposición") || name.contains("examen") -> TemplateCategory.TEST_SIMULATION
+
+        // Default to mixed
+        else -> TemplateCategory.MIXED
+    }
+}
 
 /**
  * Events for Template Detail screen
@@ -332,6 +386,7 @@ sealed class TemplateDetailEvent : UiEvent {
 
     data object ShowAddExerciseDialog : TemplateDetailEvent()
     data object HideAddExerciseDialog : TemplateDetailEvent()
+    data class SelectExerciseCategory(val category: TemplateCategory?) : TemplateDetailEvent()
     data class SelectPhysicalTest(val testId: String) : TemplateDetailEvent()
     data class TargetValueChanged(val value: Double?) : TemplateDetailEvent()
     data class SetsChanged(val sets: Int?) : TemplateDetailEvent()
