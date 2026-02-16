@@ -30,7 +30,7 @@ class CreateTestSimulationViewModel(
 
     override fun initialState() = CreateTestSimulationState(
         scheduledDate = preselectedDate?.let {
-            kotlinx.datetime.Instant.parse(it)
+            Instant.parse(it)
         } ?: Clock.System.now()
     )
 

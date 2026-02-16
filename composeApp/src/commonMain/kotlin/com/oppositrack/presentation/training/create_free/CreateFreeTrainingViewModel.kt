@@ -29,7 +29,7 @@ class CreateFreeTrainingViewModel(
 
     override fun initialState() = CreateFreeTrainingState(
         scheduledDate = preselectedDate?.let {
-            kotlinx.datetime.Instant.parse(it)
+            Instant.parse(it)
         } ?: Clock.System.now()
     )
 

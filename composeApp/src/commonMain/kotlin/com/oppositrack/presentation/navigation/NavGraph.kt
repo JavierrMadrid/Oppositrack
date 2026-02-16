@@ -31,6 +31,8 @@ import com.oppositrack.presentation.trainer.TrainerInfoScreen
 import com.oppositrack.presentation.trainer.clientdetail.ClientDetailScreen
 import com.oppositrack.presentation.trainer.groupdetail.GroupDetailScreen
 import com.oppositrack.presentation.trainer.groups.ManageGroupsScreen
+import kotlinx.datetime.atTime
+import kotlinx.datetime.toInstant
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
