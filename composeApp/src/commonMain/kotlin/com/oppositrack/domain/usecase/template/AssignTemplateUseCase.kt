@@ -2,16 +2,16 @@ package com.oppositrack.domain.usecase.template
 
 import com.oppositrack.core.domain.ParamsUseCase
 import com.oppositrack.core.util.Result
-import com.oppositrack.domain.model.TemplateAssignment
+import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.repository.TrainingTemplateRepository
 import kotlin.time.Instant
 
 /**
- * Use case to assign a template to clients or groups
+ * Use case to assign a template to clients or groups by creating trainings
  */
 class AssignTemplateUseCase(
     private val templateRepository: TrainingTemplateRepository
-) : ParamsUseCase<AssignTemplateUseCase.Params, List<TemplateAssignment>>() {
+) : ParamsUseCase<AssignTemplateUseCase.Params, List<Training>>() {
 
     data class Params(
         val templateId: String,
@@ -22,7 +22,7 @@ class AssignTemplateUseCase(
         val notes: String? = null
     )
 
-    override suspend fun execute(params: Params): Result<List<TemplateAssignment>> {
+    override suspend fun execute(params: Params): Result<List<Training>> {
         // Validate that at least one target is provided
         if (params.clientIds.isNullOrEmpty() && params.groupIds.isNullOrEmpty()) {
             return Result.error(

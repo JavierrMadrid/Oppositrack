@@ -8,19 +8,22 @@ import kotlinx.serialization.Serializable
  *
  * FREE: Client creates custom training with title + description
  * TEST_SIMULATION: Client simulates a physical test from their opposition
+ * TRAINER_ASSIGNED: Trainer assigns training from a template
  */
 @Serializable
 enum class TrainingType {
-    FREE,            // Entrenamiento libre personalizado
-    TEST_SIMULATION  // Simulación de prueba física de oposición
+    FREE,              // Entrenamiento libre personalizado
+    TEST_SIMULATION,   // Simulación de prueba física de oposición
+    TRAINER_ASSIGNED   // Entrenamiento asignado por entrenador desde plantilla
 }
 
 /**
  * Represents a scheduled training session
  *
- * Two types:
+ * Three types:
  * - FREE: Self-managed training with custom title and description
  * - TEST_SIMULATION: Simulation of a physical test from opposition
+ * - TRAINER_ASSIGNED: Training assigned by trainer from a template
  */
 @Serializable
 data class Training(
@@ -29,7 +32,7 @@ data class Training(
     val trainerId: String? = null,  // Null if self-managed by client
     val groupId: String? = null,
 
-    // Training type (FREE or TEST_SIMULATION)
+    // Training type (FREE, TEST_SIMULATION, or TRAINER_ASSIGNED)
     val trainingType: TrainingType,
 
     val title: String,
@@ -37,6 +40,9 @@ data class Training(
 
     // For TEST_SIMULATION: reference to the physical test being simulated
     val physicalTestId: String? = null,
+
+    // For TRAINER_ASSIGNED: reference to the template used (optional for tracking)
+    val templateId: String? = null,
 
     val scheduledDate: Instant,
     val status: TrainingStatus,

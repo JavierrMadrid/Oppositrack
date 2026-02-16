@@ -268,7 +268,7 @@ class TrainingTemplateRepositoryImp(
     }
 
     // =========================================================================
-    // ASSIGNMENT OPERATIONS
+    // ASSIGNMENT OPERATIONS (Creates Trainings directly)
     // =========================================================================
 
     override suspend fun assignTemplate(
@@ -278,53 +278,46 @@ class TrainingTemplateRepositoryImp(
         groupIds: List<String>?,
         scheduledDate: Instant,
         notes: String?
-    ): Result<List<TemplateAssignment>> {
+    ): Result<List<Training>> {
         return try {
-            val assignments = mutableListOf<TemplateAssignment>()
+            val trainings = mutableListOf<Training>()
 
-            // Create assignments for individual clients
-            clientIds?.forEach { clientId ->
-                val assignment = TemplateAssignmentInsert(
-                    templateId = templateId,
-                    trainerId = trainerId,
-                    clientId = clientId,
-                    groupId = null,
-                    scheduledDate = scheduledDate.toString(),
-                    notes = notes
-                )
+            // Get all target client IDs (direct + from groups)
+            val allClientIds = mutableSetOf<String>()
 
-                val assignmentData = postgrest
-                    .from("template_assignments")
-                    .insert(assignment) {
-                        select()
-                    }
-                    .decodeSingle<TemplateAssignmentData>()
+            // Add direct clients
+            clientIds?.let { allClientIds.addAll(it) }
 
-                assignments.add(assignmentData.toDomain())
-            }
-
-            // Create assignments for groups
+            // Add clients from groups
             groupIds?.forEach { groupId ->
-                val assignment = TemplateAssignmentInsert(
+                val membersResult = groupRepository.getGroupMembers(groupId)
+                membersResult.onSuccess { members ->
+                    allClientIds.addAll(members.map { it.id })
+                }
+            }
+
+            // Create one training for each client
+            allClientIds.forEach { clientId ->
+                val trainingResult = createTrainingFromTemplate(
                     templateId = templateId,
-                    trainerId = trainerId,
-                    clientId = null,
-                    groupId = groupId,
-                    scheduledDate = scheduledDate.toString(),
+                    clientId = clientId,
+                    scheduledDate = scheduledDate,
                     notes = notes
                 )
 
-                val assignmentData = postgrest
-                    .from("template_assignments")
-                    .insert(assignment) {
-                        select()
-                    }
-                    .decodeSingle<TemplateAssignmentData>()
-
-                assignments.add(assignmentData.toDomain())
+                trainingResult.onSuccess { training ->
+                    trainings.add(training)
+                }
             }
 
-            Result.success(assignments)
+            if (trainings.isEmpty()) {
+                Result.error(
+                    IllegalStateException("No trainings created"),
+                    "No se pudieron crear entrenamientos"
+                )
+            } else {
+                Result.success(trainings)
+            }
         } catch (e: Exception) {
             Result.error(e, "Error al asignar plantilla")
         }
@@ -377,6 +370,7 @@ class TrainingTemplateRepositoryImp(
                 title = template.name,
                 description = description,
                 physicalTestId = null,
+                templateId = templateId,
                 scheduledDate = scheduledDate,
                 exercises = trainingExercises
             )
@@ -486,35 +480,3 @@ private data class TemplateExerciseInsert(
     @SerialName("order_index") val orderIndex: Int = 0
 )
 
-@Serializable
-private data class TemplateAssignmentData(
-    val id: String,
-    @SerialName("template_id") val templateId: String,
-    @SerialName("trainer_id") val trainerId: String,
-    @SerialName("client_id") val clientId: String? = null,
-    @SerialName("group_id") val groupId: String? = null,
-    @SerialName("scheduled_date") val scheduledDate: String,
-    val notes: String? = null,
-    @SerialName("created_at") val createdAt: String
-) {
-    fun toDomain() = TemplateAssignment(
-        id = id,
-        templateId = templateId,
-        trainerId = trainerId,
-        clientId = clientId,
-        groupId = groupId,
-        scheduledDate = Instant.parse(scheduledDate),
-        notes = notes,
-        createdAt = Instant.parse(createdAt)
-    )
-}
-
-@Serializable
-private data class TemplateAssignmentInsert(
-    @SerialName("template_id") val templateId: String,
-    @SerialName("trainer_id") val trainerId: String,
-    @SerialName("client_id") val clientId: String? = null,
-    @SerialName("group_id") val groupId: String? = null,
-    @SerialName("scheduled_date") val scheduledDate: String,
-    val notes: String? = null
-)

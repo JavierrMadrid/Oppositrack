@@ -57,17 +57,3 @@ enum class TemplateCategory {
     MIXED
 }
 
-/**
- * Assignment of a template to a client or group
- */
-@Serializable
-data class TemplateAssignment(
-    val id: String,
-    val templateId: String,
-    val trainerId: String,
-    val clientId: String? = null,
-    val groupId: String? = null,
-    val scheduledDate: Instant,
-    val notes: String? = null,
-    val createdAt: Instant
-)

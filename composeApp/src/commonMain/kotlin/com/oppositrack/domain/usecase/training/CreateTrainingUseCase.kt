@@ -68,6 +68,7 @@ class CreateTrainingUseCase(
             title = params.title,
             description = params.description,
             physicalTestId = params.physicalTestId,
+            templateId = null,
             scheduledDate = params.scheduledDate,
             exercises = params.exercises
         )

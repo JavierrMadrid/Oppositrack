@@ -160,6 +160,7 @@ class TrainingRepositoryImp : TrainingRepository {
         title: String,
         description: String?,
         physicalTestId: String?,
+        templateId: String?,
         scheduledDate: Instant,
         exercises: List<TrainingExercise>
     ): Result<Training> {
@@ -173,6 +174,7 @@ class TrainingRepositoryImp : TrainingRepository {
                 title = title,
                 description = description,
                 physicalTestId = physicalTestId,
+                templateId = templateId,
                 scheduledDate = scheduledDate.toString(),
                 status = TrainingStatus.SCHEDULED.name
             )
@@ -588,6 +590,7 @@ class TrainingRepositoryImp : TrainingRepository {
         @SerialName("title") val title: String,
         @SerialName("description") val description: String? = null,
         @SerialName("physical_test_id") val physicalTestId: String? = null,
+        @SerialName("template_id") val templateId: String? = null,
         @SerialName("scheduled_date") val scheduledDate: String,
         @SerialName("status") val status: String,
         @SerialName("created_at") val createdAt: String,
@@ -608,6 +611,7 @@ class TrainingRepositoryImp : TrainingRepository {
                 title = title,
                 description = description,
                 physicalTestId = physicalTestId,
+                templateId = templateId,
                 scheduledDate = Instant.parse(scheduledDate),
                 status = TrainingStatus.valueOf(status),
                 exercises = exercises,
@@ -629,6 +633,7 @@ class TrainingRepositoryImp : TrainingRepository {
         @SerialName("title") val title: String,
         @SerialName("description") val description: String?,
         @SerialName("physical_test_id") val physicalTestId: String?,
+        @SerialName("template_id") val templateId: String?,
         @SerialName("scheduled_date") val scheduledDate: String,
         @SerialName("status") val status: String
     )

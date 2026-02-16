@@ -46,31 +46,14 @@ CREATE INDEX IF NOT EXISTS idx_template_exercises_test ON template_exercises(phy
 CREATE INDEX IF NOT EXISTS idx_template_exercises_order ON template_exercises(template_id, order_index);
 
 -- ============================================================================
--- 3. TEMPLATE_ASSIGNMENTS TABLE
+-- 3. ADD TEMPLATE_ID TO TRAININGS TABLE
 -- ============================================================================
-CREATE TABLE IF NOT EXISTS template_assignments (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    template_id UUID NOT NULL REFERENCES training_templates(id) ON DELETE CASCADE,
-    trainer_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-    client_id UUID REFERENCES profiles(id) ON DELETE CASCADE,
-    group_id UUID REFERENCES trainer_groups(id) ON DELETE CASCADE,
-    scheduled_date TIMESTAMPTZ NOT NULL,
-    notes TEXT,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
+-- Add optional template_id to trainings table to track which template was used
+ALTER TABLE trainings
+ADD COLUMN IF NOT EXISTS template_id UUID REFERENCES training_templates(id) ON DELETE SET NULL;
 
-    -- Ensure at least one of client_id or group_id is set
-    CONSTRAINT check_assignment_target CHECK (
-        (client_id IS NOT NULL AND group_id IS NULL) OR
-        (client_id IS NULL AND group_id IS NOT NULL)
-    )
-);
-
--- Indexes
-CREATE INDEX IF NOT EXISTS idx_template_assignments_template ON template_assignments(template_id);
-CREATE INDEX IF NOT EXISTS idx_template_assignments_trainer ON template_assignments(trainer_id);
-CREATE INDEX IF NOT EXISTS idx_template_assignments_client ON template_assignments(client_id);
-CREATE INDEX IF NOT EXISTS idx_template_assignments_group ON template_assignments(group_id);
-CREATE INDEX IF NOT EXISTS idx_template_assignments_date ON template_assignments(scheduled_date);
+-- Index for better query performance
+CREATE INDEX IF NOT EXISTS idx_trainings_template ON trainings(template_id);
 
 -- ============================================================================
 -- 4. ROW LEVEL SECURITY (RLS) POLICIES
@@ -79,7 +62,6 @@ CREATE INDEX IF NOT EXISTS idx_template_assignments_date ON template_assignments
 -- Enable RLS
 ALTER TABLE training_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE template_exercises ENABLE ROW LEVEL SECURITY;
-ALTER TABLE template_assignments ENABLE ROW LEVEL SECURITY;
 
 -- ============================================================================
 -- RLS POLICIES FOR TRAINING_TEMPLATES
@@ -162,53 +144,6 @@ CREATE POLICY "Trainers can delete exercises of their templates"
     );
 
 -- ============================================================================
--- RLS POLICIES FOR TEMPLATE_ASSIGNMENTS
--- ============================================================================
-
--- Trainers can view their own assignments
-CREATE POLICY "Trainers can view own assignments"
-    ON template_assignments
-    FOR SELECT
-    USING (trainer_id = auth.uid());
-
--- Clients can view assignments made to them
-CREATE POLICY "Clients can view assignments to them"
-    ON template_assignments
-    FOR SELECT
-    USING (client_id = auth.uid());
-
--- Clients can view assignments to their groups
-CREATE POLICY "Clients can view assignments to their groups"
-    ON template_assignments
-    FOR SELECT
-    USING (
-        EXISTS (
-            SELECT 1 FROM group_memberships
-            WHERE group_memberships.group_id = template_assignments.group_id
-            AND group_memberships.client_id = auth.uid()
-            AND group_memberships.status = 'ACTIVE'
-        )
-    );
-
--- Trainers can create assignments
-CREATE POLICY "Trainers can create assignments"
-    ON template_assignments
-    FOR INSERT
-    WITH CHECK (trainer_id = auth.uid());
-
--- Trainers can update their own assignments
-CREATE POLICY "Trainers can update own assignments"
-    ON template_assignments
-    FOR UPDATE
-    USING (trainer_id = auth.uid());
-
--- Trainers can delete their own assignments
-CREATE POLICY "Trainers can delete own assignments"
-    ON template_assignments
-    FOR DELETE
-    USING (trainer_id = auth.uid());
-
--- ============================================================================
 -- 5. TRIGGERS FOR UPDATED_AT
 -- ============================================================================
 
@@ -273,11 +208,9 @@ $$ LANGUAGE plpgsql;
 -- Grant permissions to authenticated users
 GRANT SELECT, INSERT, UPDATE, DELETE ON training_templates TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON template_exercises TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON template_assignments TO authenticated;
 
 GRANT USAGE ON SEQUENCE training_templates_id_seq TO authenticated;
 GRANT USAGE ON SEQUENCE template_exercises_id_seq TO authenticated;
-GRANT USAGE ON SEQUENCE template_assignments_id_seq TO authenticated;
 
 -- ============================================================================
 -- MIGRATION COMPLETE

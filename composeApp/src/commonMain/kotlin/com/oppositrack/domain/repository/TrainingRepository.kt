@@ -39,6 +39,7 @@ interface TrainingRepository {
         title: String,
         description: String?,
         physicalTestId: String?,
+        templateId: String? = null,
         scheduledDate: Instant,
         exercises: List<TrainingExercise>
     ): Result<Training>
