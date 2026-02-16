@@ -1,20 +1,29 @@
 package com.oppositrack.presentation.trainer.templates
 
+import androidx.lifecycle.viewModelScope
 import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
+import com.oppositrack.domain.model.TrainingTemplate
+import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
+import com.oppositrack.domain.usecase.template.DeleteTemplateUseCase
+import com.oppositrack.domain.usecase.template.GetTrainerTemplatesUseCase
+import kotlinx.coroutines.launch
 
 /**
  * ViewModel for Training Templates screen (TRAINER only)
  *
- * POST-MVP Feature:
- * - Create reusable training templates
- * - Assign templates to clients or groups
- * - Manage template library
- *
- * Currently shows placeholder UI for future implementation
+ * Manages reusable training templates for trainers
  */
-class TrainingTemplatesViewModel : BaseViewModel<TrainingTemplatesState, TrainingTemplatesEvent>() {
+class TrainingTemplatesViewModel(
+    private val getTrainerTemplatesUseCase: GetTrainerTemplatesUseCase,
+    private val deleteTemplateUseCase: DeleteTemplateUseCase,
+    private val getCurrentUserUseCase: GetCurrentUserUseCase
+) : BaseViewModel<TrainingTemplatesState, TrainingTemplatesEvent>() {
+
+    init {
+        loadTemplates()
+    }
 
     override fun initialState() = TrainingTemplatesState()
 
@@ -27,12 +36,63 @@ class TrainingTemplatesViewModel : BaseViewModel<TrainingTemplatesState, Trainin
                 updateState { copy(showCreateDialog = false) }
             }
             TrainingTemplatesEvent.Refresh -> {
-                // TODO: Load templates from repository
-                updateState { copy(isLoading = false) }
+                loadTemplates()
             }
             is TrainingTemplatesEvent.DeleteTemplate -> {
-                // TODO: Implement template deletion
+                deleteTemplate(event.templateId)
             }
+            is TrainingTemplatesEvent.NavigateToDetail -> {
+                // Will be handled by navigation
+            }
+        }
+    }
+
+    private fun loadTemplates() {
+        viewModelScope.launch {
+            updateState { copy(isLoading = true, error = null) }
+
+            getCurrentUserUseCase().onSuccess { user ->
+                getTrainerTemplatesUseCase(user.id).fold(
+                    onSuccess = { templates ->
+                        updateState {
+                            copy(
+                                templates = templates,
+                                isLoading = false
+                            )
+                        }
+                    },
+                    onError = { exception, message ->
+                        updateState {
+                            copy(
+                                error = message ?: "Error al cargar plantillas",
+                                isLoading = false
+                            )
+                        }
+                    }
+                )
+            }.onError { _, message ->
+                updateState {
+                    copy(
+                        error = message ?: "Error al obtener usuario",
+                        isLoading = false
+                    )
+                }
+            }
+        }
+    }
+
+    private fun deleteTemplate(templateId: String) {
+        viewModelScope.launch {
+            deleteTemplateUseCase(templateId).fold(
+                onSuccess = {
+                    loadTemplates() // Reload templates after deletion
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(error = message ?: "Error al eliminar plantilla")
+                    }
+                }
+            )
         }
     }
 }
@@ -55,31 +115,5 @@ sealed class TrainingTemplatesEvent : UiEvent {
     data object HideCreateDialog : TrainingTemplatesEvent()
     data object Refresh : TrainingTemplatesEvent()
     data class DeleteTemplate(val templateId: String) : TrainingTemplatesEvent()
-}
-
-/**
- * Placeholder data class for training templates (POST-MVP)
- * TODO: Move to domain layer when implementing backend
- */
-data class TrainingTemplate(
-    val id: String,
-    val name: String,
-    val description: String,
-    val estimatedDuration: Int, // minutes
-    val difficulty: TemplateDifficulty,
-    val category: TemplateCategory
-)
-
-enum class TemplateDifficulty {
-    BEGINNER,
-    INTERMEDIATE,
-    ADVANCED
-}
-
-enum class TemplateCategory {
-    CARDIO,
-    STRENGTH,
-    FLEXIBILITY,
-    TEST_SIMULATION,
-    MIXED
+    data class NavigateToDetail(val templateId: String?) : TrainingTemplatesEvent()
 }
