@@ -1,5 +1,6 @@
 package com.oppositrack.presentation.calendar
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -735,43 +736,98 @@ private fun CreateTrainingDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    FilterChip(
-                        selected = selectedCreationMode == "TEMPLATE",
+                    OutlinedButton(
                         onClick = { selectedCreationMode = "TEMPLATE" },
-                        label = {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text("Desde Plantilla")
-                                Text(
-                                    text = "Editable",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                        modifier = Modifier.weight(1f),
+                        shape = ButtonShape,
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (selectedCreationMode == "TEMPLATE") {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surface
+                            },
+                            contentColor = if (selectedCreationMode == "TEMPLATE") {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
                             }
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                    FilterChip(
-                        selected = selectedCreationMode == "BLANK",
+                        ),
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (selectedCreationMode == "TEMPLATE") {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outline
+                            }
+                        )
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "Desde Plantilla",
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                            Text(
+                                text = "Editable",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (selectedCreationMode == "TEMPLATE") {
+                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                    }
+
+                    OutlinedButton(
                         onClick = {
                             selectedCreationMode = "BLANK"
                             selectedType = null // Reset type when switching to blank
                         },
-                        label = {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text("Desde Cero")
-                                Text(
-                                    text = "Formulario vacío",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                        modifier = Modifier.weight(1f),
+                        shape = ButtonShape,
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (selectedCreationMode == "BLANK") {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surface
+                            },
+                            contentColor = if (selectedCreationMode == "BLANK") {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
                             }
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
+                        ),
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (selectedCreationMode == "BLANK") {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outline
+                            }
+                        )
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "Desde Cero",
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                            Text(
+                                text = "Formulario vacío",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (selectedCreationMode == "BLANK") {
+                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                    }
                 }
 
                 // Training type selector (only for BLANK mode)
@@ -786,18 +842,69 @@ private fun CreateTrainingDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        FilterChip(
-                            selected = selectedType == "FREE",
+                        OutlinedButton(
                             onClick = { selectedType = "FREE" },
-                            label = { Text("Libre") },
-                            modifier = Modifier.weight(1f)
-                        )
-                        FilterChip(
-                            selected = selectedType == "TEST",
+                            modifier = Modifier.weight(1f),
+                            shape = ButtonShape,
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = if (selectedType == "FREE") {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surface
+                                },
+                                contentColor = if (selectedType == "FREE") {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                }
+                            ),
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = if (selectedType == "FREE") {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.outline
+                                }
+                            )
+                        ) {
+                            Text(
+                                text = "Libre",
+                                style = MaterialTheme.typography.labelLarge,
+                                modifier = Modifier.padding(vertical = 4.dp)
+                            )
+                        }
+
+                        OutlinedButton(
                             onClick = { selectedType = "TEST" },
-                            label = { Text("Simulación") },
-                            modifier = Modifier.weight(1f)
-                        )
+                            modifier = Modifier.weight(1f),
+                            shape = ButtonShape,
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = if (selectedType == "TEST") {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surface
+                                },
+                                contentColor = if (selectedType == "TEST") {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                }
+                            ),
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = if (selectedType == "TEST") {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.outline
+                                }
+                            )
+                        ) {
+                            Text(
+                                text = "Simulación",
+                                style = MaterialTheme.typography.labelLarge,
+                                modifier = Modifier.padding(vertical = 4.dp)
+                            )
+                        }
                     }
                 }
             }
