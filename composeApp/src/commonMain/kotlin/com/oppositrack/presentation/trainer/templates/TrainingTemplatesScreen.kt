@@ -15,6 +15,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.oppositrack.domain.model.TemplateCategory
+import com.oppositrack.domain.model.TemplateDifficulty
+import com.oppositrack.domain.model.TrainingTemplate
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
 import org.koin.compose.koinInject
@@ -32,23 +35,21 @@ import org.koin.compose.koinInject
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrainingTemplatesScreen(
-    viewModel: TrainingTemplatesViewModel = koinInject()
+    viewModel: TrainingTemplatesViewModel = koinInject(),
+    onNavigateToDetail: (String?) -> Unit = {}
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     Scaffold(
         floatingActionButton = {
-            // Hide FAB in empty state (Post-MVP)
-            if (false) { // Will be enabled when implementing backend
-                FloatingActionButton(
-                    onClick = { viewModel.onEvent(TrainingTemplatesEvent.ShowCreateDialog) },
-                    containerColor = MaterialTheme.colorScheme.primary
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = "Crear plantilla"
-                    )
-                }
+            FloatingActionButton(
+                onClick = { onNavigateToDetail(null) },
+                containerColor = MaterialTheme.colorScheme.primary
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = "Crear plantilla"
+                )
             }
         }
     ) { paddingValues ->
@@ -76,7 +77,7 @@ fun TrainingTemplatesScreen(
                         items(state.templates) { template ->
                             TemplateCard(
                                 template = template,
-                                onTemplateClick = { /* TODO: Navigate to template detail */ },
+                                onTemplateClick = { onNavigateToDetail(template.id) },
                                 onDeleteClick = {
                                     viewModel.onEvent(TrainingTemplatesEvent.DeleteTemplate(template.id))
                                 }
@@ -181,7 +182,7 @@ private fun EmptyTemplatesContent() {
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "Esta funcionalidad estará disponible próximamente",
+                    text = "Crea tu primera plantilla usando el botón '+'",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -262,6 +263,24 @@ private fun TemplateCard(
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    // Exercise count
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.FitnessCenter,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "${template.exerciseCount} ejercicios",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
                     // Duration
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),

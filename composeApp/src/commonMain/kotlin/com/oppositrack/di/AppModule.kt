@@ -7,6 +7,7 @@ import com.oppositrack.data.repository.SupabaseAuthRepositoryImp
 import com.oppositrack.data.repository.TestResultRepositoryImp
 import com.oppositrack.data.repository.TrainerInvitationRepositoryImp
 import com.oppositrack.data.repository.TrainingRepositoryImp
+import com.oppositrack.data.repository.TrainingTemplateRepositoryImp
 import com.oppositrack.data.repository.UserRepositoryImp
 import com.oppositrack.domain.repository.AuthRepository
 import com.oppositrack.domain.repository.GroupRepository
@@ -14,6 +15,7 @@ import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.repository.TestResultRepository
 import com.oppositrack.domain.repository.TrainerInvitationRepository
 import com.oppositrack.domain.repository.TrainingRepository
+import com.oppositrack.domain.repository.TrainingTemplateRepository
 import com.oppositrack.domain.repository.UserRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.auth.LoginUseCase
@@ -50,6 +52,7 @@ import com.oppositrack.domain.usecase.trainer.GetTrainerClientsUseCase
 import com.oppositrack.domain.usecase.trainer.GetClientDetailUseCase
 import com.oppositrack.domain.usecase.user.UpdateUserOppositionUseCase
 import com.oppositrack.domain.usecase.user.GetUserByIdUseCase
+import com.oppositrack.domain.usecase.template.*
 import com.oppositrack.presentation.auth.login.LoginViewModel
 import com.oppositrack.presentation.auth.register.RegisterViewModel
 import com.oppositrack.presentation.calendar.CalendarViewModel
@@ -93,6 +96,7 @@ val dataModule = module {
     singleOf(::UserRepositoryImp) bind UserRepository::class
     singleOf(::GroupRepositoryImp) bind GroupRepository::class
     singleOf(::TrainerInvitationRepositoryImp) bind TrainerInvitationRepository::class
+    singleOf(::TrainingTemplateRepositoryImp) bind TrainingTemplateRepository::class
 }
 
 val domainModule = module {
@@ -144,6 +148,15 @@ val domainModule = module {
     // User Use Cases
     singleOf(::UpdateUserOppositionUseCase)
     singleOf(::GetUserByIdUseCase)
+
+    // Template Use Cases
+    singleOf(::GetTrainerTemplatesUseCase)
+    singleOf(::GetTemplateByIdUseCase)
+    singleOf(::CreateTemplateUseCase)
+    singleOf(::UpdateTemplateUseCase)
+    singleOf(::DeleteTemplateUseCase)
+    singleOf(::AssignTemplateUseCase)
+    singleOf(::CreateTrainingFromTemplateUseCase)
 }
 
 val presentationModule = module {
@@ -164,7 +177,15 @@ val presentationModule = module {
     viewModelOf(::ManageGroupsViewModel)
     viewModelOf(::TrainerClientsViewModel)
     viewModelOf(::TrainerCalendarViewModel)
-    viewModelOf(::TrainingTemplatesViewModel)
+
+    // TrainingTemplatesViewModel with dependencies
+    factory {
+        TrainingTemplatesViewModel(
+            getTrainerTemplatesUseCase = get(),
+            deleteTemplateUseCase = get(),
+            getCurrentUserUseCase = get()
+        )
+    }
 
     // TrainingDetailViewModel with parameters
     factory { (trainingId: String, isEditMode: Boolean) ->

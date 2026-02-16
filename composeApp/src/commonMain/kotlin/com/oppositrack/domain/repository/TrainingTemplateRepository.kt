@@ -1,0 +1,82 @@
+package com.oppositrack.domain.repository
+
+import com.oppositrack.core.util.Result
+import com.oppositrack.domain.model.*
+import kotlinx.coroutines.flow.Flow
+import kotlin.time.Instant
+
+/**
+ * Repository for training template operations
+ */
+interface TrainingTemplateRepository {
+
+    /**
+     * Get all templates for a trainer
+     */
+    suspend fun getTemplatesForTrainer(trainerId: String): Result<List<TrainingTemplate>>
+
+    /**
+     * Get template by ID
+     */
+    suspend fun getTemplateById(templateId: String): Result<TrainingTemplate>
+
+    /**
+     * Create a new template
+     */
+    suspend fun createTemplate(
+        trainerId: String,
+        name: String,
+        description: String,
+        category: TemplateCategory,
+        difficulty: TemplateDifficulty,
+        estimatedDuration: Int,
+        exercises: List<TemplateExercise>,
+        tags: List<String>
+    ): Result<TrainingTemplate>
+
+    /**
+     * Update template
+     */
+    suspend fun updateTemplate(
+        templateId: String,
+        name: String? = null,
+        description: String? = null,
+        category: TemplateCategory? = null,
+        difficulty: TemplateDifficulty? = null,
+        estimatedDuration: Int? = null,
+        exercises: List<TemplateExercise>? = null,
+        tags: List<String>? = null
+    ): Result<TrainingTemplate>
+
+    /**
+     * Delete template
+     */
+    suspend fun deleteTemplate(templateId: String): Result<Unit>
+
+    /**
+     * Assign template to client(s) or group(s)
+     */
+    suspend fun assignTemplate(
+        templateId: String,
+        trainerId: String,
+        clientIds: List<String>?,
+        groupIds: List<String>?,
+        scheduledDate: Instant,
+        notes: String?
+    ): Result<List<TemplateAssignment>>
+
+    /**
+     * Create training from template
+     */
+    suspend fun createTrainingFromTemplate(
+        templateId: String,
+        clientId: String,
+        scheduledDate: Instant,
+        notes: String?
+    ): Result<Training>
+
+    /**
+     * Observe templates for real-time updates
+     */
+    fun observeTemplates(trainerId: String): Flow<Result<List<TrainingTemplate>>>
+}
