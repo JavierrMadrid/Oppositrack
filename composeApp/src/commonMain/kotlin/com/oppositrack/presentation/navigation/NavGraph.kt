@@ -318,5 +318,42 @@ fun NavGraph(
                 }
             )
         }
+
+        // Template List Screen (TRAINER)
+        composable<Screen.TemplateList> {
+            val viewModel = koinViewModel<com.oppositrack.presentation.template.list.TemplateListViewModel>()
+            com.oppositrack.presentation.template.list.TemplateListScreen(
+                viewModel = viewModel,
+                onNavigateToCreateTemplate = {
+                    // TODO: Navigate to create template screen when implemented
+                },
+                onNavigateToTemplateDetail = { templateId ->
+                    // TODO: Navigate to template detail screen when implemented
+                },
+                onNavigateToAssignTemplate = { templateId ->
+                    navController.navigate(Screen.AssignTemplate(templateId))
+                },
+                onNavigateBack = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        // Assign Template Screen (TRAINER)
+        composable<Screen.AssignTemplate> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.AssignTemplate>()
+            val viewModel = koinViewModel<com.oppositrack.presentation.template.assign.AssignTemplateViewModel>(
+                parameters = { org.koin.core.parameter.parametersOf(args.templateId) }
+            )
+            com.oppositrack.presentation.template.assign.AssignTemplateScreen(
+                viewModel = viewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onAssignmentSuccess = {
+                    navController.popBackStack()
+                }
+            )
+        }
     }
 }

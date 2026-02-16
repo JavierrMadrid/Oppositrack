@@ -72,6 +72,15 @@ sealed interface Screen {
         val groupId: String
     ) : Screen
 
+    // Template screens (TRAINER role)
+    @Serializable
+    data object TemplateList : Screen
+
+    @Serializable
+    data class AssignTemplate(
+        val templateId: String
+    ) : Screen
+
     // Main navigation tabs (with BottomBar)
     @Serializable
     data object Main : Screen  // Main container with BottomBar

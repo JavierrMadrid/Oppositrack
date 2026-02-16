@@ -5,7 +5,7 @@ import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.template.AssignTemplateUseCase
 import com.oppositrack.domain.usecase.template.GetTemplateByIdUseCase
 import com.oppositrack.domain.usecase.trainer.GetTrainerClientsUseCase
-import com.oppositrack.domain.usecase.trainer.GetTrainerGroupsUseCase
+import com.oppositrack.domain.usecase.group.GetMyGroupsUseCase
 import kotlinx.datetime.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atTime
@@ -20,7 +20,7 @@ class AssignTemplateViewModel(
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val getTemplateByIdUseCase: GetTemplateByIdUseCase,
     private val getTrainerClientsUseCase: GetTrainerClientsUseCase,
-    private val getTrainerGroupsUseCase: GetTrainerGroupsUseCase,
+    private val getMyGroupsUseCase: GetMyGroupsUseCase,
     private val assignTemplateUseCase: AssignTemplateUseCase
 ) : BaseViewModel<AssignTemplateState, AssignTemplateEvent>() {
 
@@ -110,7 +110,12 @@ class AssignTemplateViewModel(
                         )
 
                         // Load groups
-                        val groupsResult = getTrainerGroupsUseCase(user.id)
+                        val groupsResult = getMyGroupsUseCase(
+                            GetMyGroupsUseCase.Params(
+                                userId = user.id,
+                                isTrainer = true
+                            )
+                        )
                         groupsResult.handleResult(
                             onSuccess = { groups ->
                                 updateState { copy(groups = groups) }
