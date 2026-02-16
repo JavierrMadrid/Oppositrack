@@ -43,13 +43,15 @@ import org.koin.compose.viewmodel.koinViewModel
  *
  * @param isClient True if user is CLIENT, false if TRAINER
  * @param onNavigateToTrainingDetail Optional callback to navigate to training detail
- * @param onNavigateToCreateTraining Optional callback to navigate to create training
+ * @param onNavigateToCreateTraining Optional callback to navigate to create training (CLIENT only)
+ * @param onNavigateToCreateTrainingForClient Optional callback to navigate to create training for a specific client (TRAINER only)
  */
 @Composable
 fun CalendarScreen(
     isClient: Boolean,
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
-    onNavigateToCreateTraining: (() -> Unit)? = null
+    onNavigateToCreateTraining: (() -> Unit)? = null,
+    onNavigateToCreateTrainingForClient: ((String, String, LocalDate) -> Unit)? = null
 ) {
     if (isClient) {
         CalendarScreenClient(
@@ -57,7 +59,10 @@ fun CalendarScreen(
             onNavigateToCreateTraining = onNavigateToCreateTraining
         )
     } else {
-        CalendarScreenTrainer()
+        CalendarScreenTrainer(
+            onNavigateToTrainingDetail = onNavigateToTrainingDetail,
+            onNavigateToCreateTraining = onNavigateToCreateTrainingForClient
+        )
     }
 }
 
@@ -314,11 +319,26 @@ private fun DatePickerModal(
 @Composable
 private fun CalendarScreenTrainer(
     viewModel: TrainerCalendarViewModel = koinViewModel(),
-    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null
+    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
+    onNavigateToCreateTraining: ((String, String, LocalDate) -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var showCreateTrainingDialog by remember { mutableStateOf(false) }
 
-    Scaffold { paddingValues ->
+    Scaffold(
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = { showCreateTrainingDialog = true },
+                containerColor = MaterialTheme.colorScheme.primary,
+                shape = ButtonShape
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = "Añadir entrenamiento"
+                )
+            }
+        }
+    ) { paddingValues ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -576,6 +596,19 @@ private fun CalendarScreenTrainer(
             }
         )
     }
+
+    // Create Training Dialog
+    if (showCreateTrainingDialog) {
+        CreateTrainingDialog(
+            clients = state.availableClients,
+            selectedDate = state.selectedDate,
+            onDismiss = { showCreateTrainingDialog = false },
+            onConfirm = { clientId, trainingType ->
+                showCreateTrainingDialog = false
+                onNavigateToCreateTraining?.invoke(clientId, trainingType, state.selectedDate)
+            }
+        )
+    }
 }
 
 /**
@@ -618,6 +651,122 @@ private fun formatDateLong(date: LocalDate): String {
         Month.DECEMBER -> "diciembre"
     }
     return "${date.day} de $month de ${date.year}"
+}
+
+/**
+ * Dialog for creating a training for a client
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CreateTrainingDialog(
+    clients: List<User>,
+    selectedDate: LocalDate,
+    onDismiss: () -> Unit,
+    onConfirm: (clientId: String, trainingType: String) -> Unit
+) {
+    var selectedClient by remember { mutableStateOf<User?>(null) }
+    var selectedType by remember { mutableStateOf<String?>(null) }
+    var expandedClient by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "Añadir Entrenamiento",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    text = "Fecha: ${formatDateLong(selectedDate)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                // Client selector
+                ExposedDropdownMenuBox(
+                    expanded = expandedClient,
+                    onExpandedChange = { expandedClient = it }
+                ) {
+                    OutlinedTextField(
+                        value = selectedClient?.name ?: "",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Cliente") },
+                        placeholder = { Text("Selecciona un cliente") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedClient)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                    )
+
+                    ExposedDropdownMenu(
+                        expanded = expandedClient,
+                        onDismissRequest = { expandedClient = false }
+                    ) {
+                        clients.forEach { client ->
+                            DropdownMenuItem(
+                                text = { Text(client.name) },
+                                onClick = {
+                                    selectedClient = client
+                                    expandedClient = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                // Training type selector
+                Text(
+                    text = "Tipo de Entrenamiento",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = selectedType == "FREE",
+                        onClick = { selectedType = "FREE" },
+                        label = { Text("Libre") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
+                        selected = selectedType == "TEST",
+                        onClick = { selectedType = "TEST" },
+                        label = { Text("Simulación") },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (selectedClient != null && selectedType != null) {
+                        onConfirm(selectedClient!!.id, selectedType!!)
+                    }
+                },
+                enabled = selectedClient != null && selectedType != null
+            ) {
+                Text("Crear")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar")
+            }
+        }
+    )
 }
 
 /**

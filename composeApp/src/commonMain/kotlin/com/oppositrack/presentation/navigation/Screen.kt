@@ -45,10 +45,16 @@ sealed interface Screen {
     data object SelectTrainingType : Screen
 
     @Serializable
-    data object CreateFreeTraining : Screen
+    data class CreateFreeTraining(
+        val clientId: String? = null,
+        val selectedDate: String? = null
+    ) : Screen
 
     @Serializable
-    data object CreateTestSimulation : Screen
+    data class CreateTestSimulation(
+        val clientId: String? = null,
+        val selectedDate: String? = null
+    ) : Screen
 
     @Serializable
     data object RecordResult : Screen
@@ -75,6 +81,11 @@ sealed interface Screen {
     // Template screens (TRAINER role)
     @Serializable
     data object TemplateList : Screen
+
+    @Serializable
+    data class TemplateDetail(
+        val templateId: String? = null
+    ) : Screen
 
     @Serializable
     data class AssignTemplate(

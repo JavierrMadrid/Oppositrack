@@ -16,13 +16,22 @@ import kotlin.time.Instant
  * - Title (required)
  * - Description (optional)
  * - Scheduled date (required)
+ *
+ * @param preselectedClientId Optional client ID (used when trainer creates training for client)
+ * @param preselectedDate Optional date in ISO format (used when creating from calendar)
  */
 class CreateFreeTrainingViewModel(
+    private val preselectedClientId: String? = null,
+    private val preselectedDate: String? = null,
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val createTrainingUseCase: CreateTrainingUseCase
 ) : BaseViewModel<CreateFreeTrainingState, CreateFreeTrainingEvent>() {
 
-    override fun initialState() = CreateFreeTrainingState()
+    override fun initialState() = CreateFreeTrainingState(
+        scheduledDate = preselectedDate?.let {
+            kotlinx.datetime.Instant.parse(it)
+        } ?: Clock.System.now()
+    )
 
     init {
         loadUserInfo()
@@ -44,6 +53,13 @@ class CreateFreeTrainingViewModel(
     }
 
     private fun loadUserInfo() {
+        // If trainer is creating training for a client, use preselected client ID
+        if (preselectedClientId != null) {
+            updateState { copy(clientId = preselectedClientId) }
+            return
+        }
+
+        // Otherwise, load current user (client creating own training)
         launch {
             val userResult = getCurrentUserUseCase()
             userResult.handleResult(

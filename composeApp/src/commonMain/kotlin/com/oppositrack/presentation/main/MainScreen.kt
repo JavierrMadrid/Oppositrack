@@ -35,13 +35,15 @@ import org.koin.compose.koinInject
  *
  * @param viewModel MainViewModel
  * @param onNavigateToSelectOpposition Callback to navigate to opposition selection
- * @param onNavigateToCreateTraining Callback to navigate to create training
+ * @param onNavigateToCreateTraining Callback to navigate to create training (CLIENT)
+ * @param onNavigateToCreateTrainingForClient Callback to navigate to create training for client (TRAINER)
  * @param onNavigateToTrainingDetail Callback to navigate to training detail
  * @param onNavigateToTrainerInfo Callback to navigate to trainer info
  * @param onNavigateToManageGroups Callback to navigate to manage groups (TRAINER only)
  * @param onNavigateToInviteClient Callback to navigate to invite client (TRAINER only)
  * @param onNavigateToClientDetail Callback to navigate to client detail (TRAINER only)
  * @param onNavigateToGroupDetail Callback to navigate to group detail (TRAINER only)
+ * @param onNavigateToTemplateDetail Callback to navigate to template detail (TRAINER only)
  * @param onLogout Callback when user logs out
  */
 @Composable
@@ -49,12 +51,14 @@ fun MainScreen(
     viewModel: MainViewModel = koinInject(),
     onNavigateToSelectOpposition: (() -> Unit)? = null,
     onNavigateToCreateTraining: (() -> Unit)? = null,
+    onNavigateToCreateTrainingForClient: ((String, String, kotlinx.datetime.LocalDate) -> Unit)? = null,
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
     onNavigateToTrainerInfo: (() -> Unit)? = null,
     onNavigateToManageGroups: (() -> Unit)? = null,
     onNavigateToInviteClient: (() -> Unit)? = null,
     onNavigateToClientDetail: ((String) -> Unit)? = null,
     onNavigateToGroupDetail: ((String) -> Unit)? = null,
+    onNavigateToTemplateDetail: ((String?) -> Unit)? = null,
     onLogout: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -142,7 +146,10 @@ fun MainScreen(
                                 )
                                 UserRole.TRAINER -> CalendarScreen(
                                     isClient = false,
-                                    onNavigateToTrainingDetail = onNavigateToTrainingDetail
+                                    onNavigateToTrainingDetail = onNavigateToTrainingDetail,
+                                    onNavigateToCreateTrainingForClient = { clientId, trainingType, selectedDate ->
+                                        onNavigateToCreateTrainingForClient?.invoke(clientId, trainingType, selectedDate)
+                                    }
                                 )
                                 else -> PlaceholderContent("Cargando...")
                             }
@@ -160,9 +167,13 @@ fun MainScreen(
                             }
                         }
                         BottomNavTab.TEMPLATES -> {
-                            // TRAINER only tab - Training templates (Post-MVP)
+                            // TRAINER only tab - Training templates
                             when (state.userRole) {
-                                UserRole.TRAINER -> TrainingTemplatesScreen()
+                                UserRole.TRAINER -> TrainingTemplatesScreen(
+                                    onNavigateToDetail = { templateId ->
+                                        onNavigateToTemplateDetail?.invoke(templateId)
+                                    }
+                                )
                                 else -> PlaceholderContent("No disponible")
                             }
                         }

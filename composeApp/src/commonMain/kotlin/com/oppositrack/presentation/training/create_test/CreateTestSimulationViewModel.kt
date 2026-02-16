@@ -16,14 +16,23 @@ import kotlin.time.Clock
  *
  * Loads user's opposition and its physical tests,
  * allows selecting a test to simulate, and creates a TEST_SIMULATION training.
+ *
+ * @param preselectedClientId Optional client ID (used when trainer creates training for client)
+ * @param preselectedDate Optional date in ISO format (used when creating from calendar)
  */
 class CreateTestSimulationViewModel(
+    private val preselectedClientId: String? = null,
+    private val preselectedDate: String? = null,
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val getPhysicalTestsForOppositionUseCase: GetPhysicalTestsForOppositionUseCase,
     private val createTrainingUseCase: CreateTrainingUseCase
 ) : BaseViewModel<CreateTestSimulationState, CreateTestSimulationEvent>() {
 
-    override fun initialState() = CreateTestSimulationState()
+    override fun initialState() = CreateTestSimulationState(
+        scheduledDate = preselectedDate?.let {
+            kotlinx.datetime.Instant.parse(it)
+        } ?: Clock.System.now()
+    )
 
     init {
         loadData()
@@ -55,7 +64,45 @@ class CreateTestSimulationViewModel(
         updateState { copy(isLoading = true, error = null) }
 
         launch {
-            // Load current user (ahora devuelve datos frescos desde UserRepository)
+            // If trainer is creating training for a client, use preselected client ID
+            if (preselectedClientId != null) {
+                // For now, we'll load the trainer's current user to get their opposition
+                // In the future, this should load the client's opposition from UserRepository
+                val userResult = getCurrentUserUseCase()
+                userResult.handleResult(
+                    onSuccess = { user ->
+                        if (user == null || user.oppositionId == null) {
+                            updateState {
+                                copy(
+                                    isLoading = false,
+                                    error = "El cliente debe tener una oposición configurada"
+                                )
+                            }
+                            return@handleResult
+                        }
+
+                        updateState {
+                            copy(
+                                clientId = preselectedClientId,
+                                oppositionId = user.oppositionId
+                            )
+                        }
+
+                        loadPhysicalTests(user.oppositionId)
+                    },
+                    onError = { _, message ->
+                        updateState {
+                            copy(
+                                isLoading = false,
+                                error = message ?: "Error al cargar datos"
+                            )
+                        }
+                    }
+                )
+                return@launch
+            }
+
+            // Load current user (client creating own training)
             val userResult = getCurrentUserUseCase()
             userResult.handleResult(
                 onSuccess = { user ->
