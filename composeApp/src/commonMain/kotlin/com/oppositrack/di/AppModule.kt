@@ -42,6 +42,7 @@ import com.oppositrack.domain.usecase.group.CreateGroupUseCase
 import com.oppositrack.domain.usecase.group.UpdateGroupUseCase
 import com.oppositrack.domain.usecase.group.DeleteGroupUseCase
 import com.oppositrack.domain.usecase.group.GetGroupMembersUseCase
+import com.oppositrack.domain.usecase.group.GetGroupByIdUseCase
 import com.oppositrack.domain.usecase.group.AddClientToGroupUseCase
 import com.oppositrack.domain.usecase.group.RemoveClientFromGroupUseCase
 import com.oppositrack.domain.usecase.trainer.InviteClientByEmailUseCase
@@ -134,6 +135,7 @@ val domainModule = module {
     singleOf(::UpdateGroupUseCase)
     singleOf(::DeleteGroupUseCase)
     singleOf(::GetGroupMembersUseCase)
+    singleOf(::GetGroupByIdUseCase)
     singleOf(::AddClientToGroupUseCase)
     singleOf(::RemoveClientFromGroupUseCase)
 

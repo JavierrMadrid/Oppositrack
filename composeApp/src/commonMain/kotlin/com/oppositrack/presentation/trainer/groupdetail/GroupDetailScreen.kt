@@ -51,7 +51,7 @@ fun GroupDetailScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = state.group?.name ?: "Grupo",
+                        text = if (state.group != null) "Grupo: ${state.group.name}" else "Grupo",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
