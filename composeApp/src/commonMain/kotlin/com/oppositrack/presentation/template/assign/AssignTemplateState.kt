@@ -1,7 +1,7 @@
 package com.oppositrack.presentation.template.assign
 
 import com.oppositrack.core.presentation.UiState
-import com.oppositrack.domain.model.ClientProfile
+import com.oppositrack.domain.model.User
 import com.oppositrack.domain.model.TrainerGroup
 import com.oppositrack.domain.model.TrainingTemplate
 import kotlinx.datetime.LocalDate
@@ -12,7 +12,7 @@ import kotlinx.datetime.LocalTime
  */
 data class AssignTemplateState(
     val template: TrainingTemplate? = null,
-    val clients: List<ClientProfile> = emptyList(),
+    val clients: List<User> = emptyList(),
     val groups: List<TrainerGroup> = emptyList(),
     val selectedClientIds: Set<String> = emptySet(),
     val selectedGroupIds: Set<String> = emptySet(),

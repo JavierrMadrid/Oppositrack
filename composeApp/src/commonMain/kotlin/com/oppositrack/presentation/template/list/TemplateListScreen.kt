@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -15,9 +16,7 @@ import androidx.compose.ui.unit.dp
 import com.oppositrack.domain.model.TemplateCategory
 import com.oppositrack.domain.model.TemplateDifficulty
 import com.oppositrack.domain.model.TrainingTemplate
-import com.oppositrack.presentation.components.EmptyState
 import com.oppositrack.presentation.components.ModernCard
-import com.oppositrack.presentation.components.ModernTopAppBar
 
 /**
  * Template List Screen (TRAINER role)
@@ -36,17 +35,18 @@ fun TemplateListScreen(
 
     Scaffold(
         topBar = {
-            ModernTopAppBar(
-                title = "Plantillas de Entrenamiento",
-                onNavigationClick = onNavigateBack
+            TopAppBar(
+                title = { Text("Plantillas de Entrenamiento") },
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
+                    }
+                }
             )
         },
         floatingActionButton = {
             FloatingActionButton(
-                onClick = {
-                    viewModel.onEvent(TemplateListEvent.NavigateToCreateTemplate)
-                    onNavigateToCreateTemplate()
-                },
+                onClick = onNavigateToCreateTemplate,
                 containerColor = MaterialTheme.colorScheme.primary
             ) {
                 Icon(
@@ -140,14 +140,30 @@ fun TemplateListScreen(
                 // Empty state
                 if (!state.isLoading && state.templates.isEmpty()) {
                     item {
-                        EmptyState(
-                            icon = Icons.Default.FitnessCenter,
-                            title = "No hay plantillas",
-                            description = "Crea tu primera plantilla de entrenamiento",
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(32.dp)
-                        )
+                                .padding(32.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.FitnessCenter,
+                                contentDescription = null,
+                                modifier = Modifier.size(64.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "No hay plantillas",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Crea tu primera plantilla de entrenamiento",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
 

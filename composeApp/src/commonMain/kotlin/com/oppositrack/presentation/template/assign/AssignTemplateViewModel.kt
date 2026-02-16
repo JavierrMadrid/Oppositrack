@@ -6,11 +6,11 @@ import com.oppositrack.domain.usecase.template.AssignTemplateUseCase
 import com.oppositrack.domain.usecase.template.GetTemplateByIdUseCase
 import com.oppositrack.domain.usecase.trainer.GetTrainerClientsUseCase
 import com.oppositrack.domain.usecase.group.GetMyGroupsUseCase
-import kotlinx.datetime.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atTime
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 
 /**
  * ViewModel for Assign Template screen (TRAINER role)
@@ -89,11 +89,13 @@ class AssignTemplateViewModel(
                 onSuccess = { template ->
                     updateState { copy(template = template) }
                 },
-                onError = { error ->
-                    updateState { copy(error = error, isLoading = false) }
-                    return@launch
+                onError = { _, message ->
+                    updateState { copy(error = message, isLoading = false) }
                 }
             )
+
+            // Only continue if template loaded successfully
+            if (state.value.template == null) return@launch
 
             // Get current user
             val userResult = getCurrentUserUseCase()
@@ -106,7 +108,7 @@ class AssignTemplateViewModel(
                             onSuccess = { clients ->
                                 updateState { copy(clients = clients) }
                             },
-                            onError = { }
+                            onError = { _, _ -> }
                         )
 
                         // Load groups
@@ -120,21 +122,23 @@ class AssignTemplateViewModel(
                             onSuccess = { groups ->
                                 updateState { copy(groups = groups) }
                             },
-                            onError = { }
+                            onError = { _, _ -> }
                         )
                     }
                 },
-                onError = { error ->
-                    updateState { copy(error = error) }
+                onError = { _, message ->
+                    updateState { copy(error = message) }
                 }
             )
 
             // Set default date and time to now
-            val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+            val now = kotlin.time.Clock.System.now()
+            val localNow = Instant.fromEpochMilliseconds(now.toEpochMilliseconds())
+                .toLocalDateTime(TimeZone.currentSystemDefault())
             updateState {
                 copy(
-                    selectedDate = now.date,
-                    selectedTime = now.time,
+                    selectedDate = localNow.date,
+                    selectedTime = localNow.time,
                     isLoading = false
                 )
             }
@@ -164,8 +168,8 @@ class AssignTemplateViewModel(
                 onSuccess = { user ->
                     if (user != null) {
                         // Create scheduled instant
-                        val scheduledInstant = currentState.selectedDate!!
-                            .atTime(currentState.selectedTime!!)
+                        val scheduledInstant = currentState.selectedDate
+                            .atTime(currentState.selectedTime)
                             .toInstant(TimeZone.currentSystemDefault())
 
                         // Execute assignment
@@ -185,11 +189,11 @@ class AssignTemplateViewModel(
                                 // Success - navigation handled by screen
                                 updateState { copy(isAssigning = false) }
                             },
-                            onError = { error ->
+                            onError = { _, message ->
                                 updateState {
                                     copy(
                                         isAssigning = false,
-                                        error = error
+                                        error = message
                                     )
                                 }
                             }
@@ -203,11 +207,11 @@ class AssignTemplateViewModel(
                         }
                     }
                 },
-                onError = { error ->
+                onError = { _, message ->
                     updateState {
                         copy(
                             isAssigning = false,
-                            error = error
+                            error = message
                         )
                     }
                 }

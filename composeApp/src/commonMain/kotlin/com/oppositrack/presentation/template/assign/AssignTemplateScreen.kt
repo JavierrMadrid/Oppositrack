@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -11,13 +12,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.oppositrack.domain.model.ClientProfile
+import com.oppositrack.domain.model.User
 import com.oppositrack.domain.model.TrainerGroup
 import com.oppositrack.presentation.components.ModernCard
-import com.oppositrack.presentation.components.ModernTopAppBar
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.atTime
 import kotlinx.datetime.toInstant
 
@@ -45,9 +47,13 @@ fun AssignTemplateScreen(
 
     Scaffold(
         topBar = {
-            ModernTopAppBar(
-                title = "Asignar Plantilla",
-                onNavigationClick = onNavigateBack
+            TopAppBar(
+                title = { Text("Asignar Plantilla") },
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
+                    }
+                }
             )
         }
     ) { paddingValues ->
@@ -323,7 +329,7 @@ private fun DateTimeSection(
 
 @Composable
 private fun ClientCheckboxItem(
-    client: ClientProfile,
+    client: User,
     isSelected: Boolean,
     onToggle: () -> Unit
 ) {
@@ -338,17 +344,15 @@ private fun ClientCheckboxItem(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = client.fullName,
+                    text = client.name,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium
                 )
-                client.email?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                Text(
+                    text = client.email,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             Checkbox(
@@ -415,7 +419,7 @@ private fun DatePickerModal(
         confirmButton = {
             TextButton(onClick = {
                 datePickerState.selectedDateMillis?.let { millis ->
-                    val instant = kotlin.time.Instant.fromEpochMilliseconds(millis)
+                    val instant = Instant.fromEpochMilliseconds(millis)
                     val date = instant.toLocalDateTime(TimeZone.currentSystemDefault()).date
                     onDateSelected(date)
                 }

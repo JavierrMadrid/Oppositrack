@@ -10,7 +10,7 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -70,7 +70,7 @@ class TrainingTemplateRepositoryImp(
                 .decodeSingle<TrainingTemplateData>()
 
             // Load exercises
-            val exercises = getExercisesForTemplate(templateId).getOrElse { emptyList() }
+            val exercises = getExercisesForTemplate(templateId).getOrNull() ?: emptyList()
 
             Result.success(templateData.toDomain(exercises))
         } catch (e: Exception) {
@@ -237,7 +237,7 @@ class TrainingTemplateRepositoryImp(
                 }
             } else {
                 // Fetch existing exercises
-                getExercisesForTemplate(templateId).getOrElse { emptyList() }
+                getExercisesForTemplate(templateId).getOrNull() ?: emptyList()
             }
 
             Result.success(templateData.toDomain(updatedExercises))
@@ -417,8 +417,12 @@ private data class TrainingTemplateData(
         estimatedDuration = estimatedDuration,
         exercises = exercises,
         tags = tags,
-        createdAt = Instant.parse(createdAt),
-        updatedAt = Instant.parse(updatedAt)
+        createdAt = Instant.fromEpochMilliseconds(
+            Instant.parse(createdAt).toEpochMilliseconds()
+        ),
+        updatedAt = Instant.fromEpochMilliseconds(
+            Instant.parse(updatedAt).toEpochMilliseconds()
+        )
     )
 }
 

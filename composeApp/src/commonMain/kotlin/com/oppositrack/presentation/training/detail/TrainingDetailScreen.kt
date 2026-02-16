@@ -191,6 +191,7 @@ private fun TrainingDetailContent(
                         text = when (training.trainingType) {
                             TrainingType.FREE -> "Entrenamiento Libre"
                             TrainingType.TEST_SIMULATION -> "Simulación de Prueba"
+                            TrainingType.TRAINER_ASSIGNED -> "Asignado por Entrenador"
                         },
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         style = MaterialTheme.typography.labelMedium,
@@ -573,9 +574,9 @@ private fun formatTestResultValue(value: Double, unit: com.oppositrack.domain.mo
             }.trim()
         }
         com.oppositrack.domain.model.TestUnit.REPETITIONS -> "${value.toInt()} repeticiones"
-        com.oppositrack.domain.model.TestUnit.DISTANCE -> String.format("%.2f m", value)
-        com.oppositrack.domain.model.TestUnit.POINTS -> String.format("%.1f puntos", value)
-        com.oppositrack.domain.model.TestUnit.CENTIMETERS -> String.format("%.0f cm", value)
+        com.oppositrack.domain.model.TestUnit.DISTANCE -> "${(value * 100).toInt() / 100.0} m"
+        com.oppositrack.domain.model.TestUnit.POINTS -> "${(value * 10).toInt() / 10.0} puntos"
+        com.oppositrack.domain.model.TestUnit.CENTIMETERS -> "${value.toInt()} cm"
     }
 }
 

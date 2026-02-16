@@ -64,11 +64,11 @@ class TemplateListViewModel(
                                     )
                                 }
                             },
-                            onError = { error ->
+                            onError = { _, message ->
                                 updateState {
                                     copy(
                                         isLoading = false,
-                                        error = error
+                                        error = message
                                     )
                                 }
                             }
@@ -82,11 +82,11 @@ class TemplateListViewModel(
                         }
                     }
                 },
-                onError = { error ->
+                onError = { _, message ->
                     updateState {
                         copy(
                             isLoading = false,
-                            error = error
+                            error = message
                         )
                     }
                 }
@@ -107,8 +107,8 @@ class TemplateListViewModel(
                     // Reload templates after deletion
                     loadTemplates()
                 },
-                onError = { error ->
-                    updateState { copy(error = error) }
+                onError = { _, message ->
+                    updateState { copy(error = message) }
                 }
             )
         }
