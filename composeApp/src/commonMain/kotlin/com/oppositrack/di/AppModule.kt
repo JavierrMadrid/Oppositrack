@@ -223,6 +223,7 @@ val presentationModule = module {
     factory { (groupId: String) ->
         GroupDetailViewModel(
             groupId = groupId,
+            getGroupByIdUseCase = get(),
             getGroupMembersUseCase = get(),
             addClientToGroupUseCase = get(),
             removeClientFromGroupUseCase = get(),
@@ -233,8 +234,11 @@ val presentationModule = module {
         )
     }
 
-    // StatsViewModel with optional clientId parameter
-    factory { (clientId: String?) ->
+    // StatsViewModel - default for client viewing own stats
+    viewModelOf(::StatsViewModel)
+
+    // StatsViewModel with clientId parameter for trainer viewing client stats
+    factory { (clientId: String) ->
         StatsViewModel(
             getCurrentUserUseCase = get(),
             getAllTestsProgressUseCase = get(),

@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingFlat
@@ -34,7 +32,6 @@ import com.oppositrack.presentation.components.formatChartValue
 import com.oppositrack.presentation.theme.ButtonShape
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import kotlin.time.Instant
@@ -54,9 +51,11 @@ fun StatsScreen(
     clientId: String? = null
 ) {
     if (isClient) {
-        // Get ViewModel with optional clientId
-        val viewModel = koinViewModel<StatsViewModel> {
-            parametersOf(clientId)
+        // Get ViewModel with or without clientId
+        val viewModel = if (clientId != null) {
+            koinViewModel<StatsViewModel> { parametersOf(clientId) }
+        } else {
+            koinViewModel<StatsViewModel>()
         }
         StatsScreenClient(viewModel = viewModel)
     } else {
@@ -115,6 +114,9 @@ fun StatsContent(
     state: StatsState,
     onEvent: (StatsEvent) -> Unit
 ) {
+    // State for pagination (how many results to show) - starts with 10
+    var resultsToShow by remember { mutableStateOf(10) }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -190,48 +192,81 @@ fun StatsContent(
             }
         }
 
-        // Historical results section (shows all results with scrolling in limited container)
+        // Historical results section (with pagination - best practice)
         if (state.filteredResults.isNotEmpty()) {
             item {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Histórico de Resultados",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(top = 16.dp)
-                        )
-                        Text(
-                            text = "${state.filteredResults.size} total",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 16.dp)
-                        )
-                    }
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 8.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant
+                )
+            }
 
-                    // Scrollable container with limited height for historical results
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 400.dp)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        state.filteredResults.forEach { result ->
-                            val testName = state.selectedTestProgress?.testName ?: ""
-                            HistoricalResultCard(
-                                result = result,
-                                testName = testName
-                            )
-                        }
-                    }
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Histórico de Resultados",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "${state.filteredResults.size} total",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
+            }
+        }
+
+        // Show paginated results (best practice for large lists)
+        val displayedResults = state.filteredResults.take(resultsToShow)
+        val hasMoreResults = state.filteredResults.size > resultsToShow
+
+        // Historical results list (integrated in main LazyColumn)
+        items(
+            items = displayedResults,
+            key = { it.id }
+        ) { result ->
+            val testName = state.selectedTestProgress?.testName ?: ""
+            HistoricalResultCard(
+                result = result,
+                testName = testName
+            )
+        }
+
+        // "Load More" button if there are more results
+        if (hasMoreResults) {
+            item {
+                OutlinedButton(
+                    onClick = {
+                        resultsToShow += 10 // Load 10 more each time
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    shape = ButtonShape,
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.primary
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ExpandMore,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Cargar más (${state.filteredResults.size - resultsToShow} restantes)")
+                }
+            }
+        }
+
+        // Add bottom spacing after historical results
+        if (state.filteredResults.isNotEmpty()) {
+            item {
+                Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }

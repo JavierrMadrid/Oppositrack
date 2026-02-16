@@ -419,7 +419,7 @@ class GroupRepositoryImp : GroupRepository {
                         }
                     }
                     .decodeSingle<GroupMembershipData>()
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 null
             }
 

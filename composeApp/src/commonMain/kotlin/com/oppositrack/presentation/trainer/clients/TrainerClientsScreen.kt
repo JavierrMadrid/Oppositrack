@@ -334,7 +334,7 @@ private fun ClientCard(
                             tint = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = "Oposición configurada",
+                            text = client.oppositionName ?: "Oposición configurada",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
