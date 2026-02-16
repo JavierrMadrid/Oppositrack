@@ -1,3 +1,4 @@
+/*
 package com.oppositrack.data.repository.fake
 
 import com.oppositrack.core.util.Result
@@ -8,10 +9,12 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
+*/
 /**
  * Fake implementation of GroupRepository for testing
  * No database connection required - all data stored in memory
- */
+ *//*
+
 class FakeGroupRepository : GroupRepository {
 
     // In-memory storage
@@ -377,3 +380,4 @@ class FakeGroupRepository : GroupRepository {
         it.groupId == groupId && it.status == MembershipStatus.ACTIVE
     }
 }
+*/

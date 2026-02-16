@@ -67,6 +67,7 @@ import com.oppositrack.presentation.training.edit.EditTrainingViewModel
 import com.oppositrack.presentation.trainer.TrainerInfoViewModel
 import com.oppositrack.presentation.trainer.invite.InviteClientViewModel
 import com.oppositrack.presentation.trainer.groups.ManageGroupsViewModel
+import com.oppositrack.presentation.trainer.groupdetail.GroupDetailViewModel
 import com.oppositrack.presentation.trainer.clients.TrainerClientsViewModel
 import com.oppositrack.presentation.trainer.calendar.TrainerCalendarViewModel
 import com.oppositrack.presentation.trainer.clientdetail.ClientDetailViewModel
@@ -214,7 +215,6 @@ val presentationModule = module {
         StatsViewModel(
             getCurrentUserUseCase = get(),
             getAllTestsProgressUseCase = get(),
-            getProgressForTestUseCase = get(),
             getHistoricalResultsUseCase = get(),
             getUserByIdUseCase = get(),
             clientId = clientId

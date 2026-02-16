@@ -285,10 +285,11 @@ private fun InfoTab(
         if (state.recentResults.isNotEmpty()) {
             item {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(top = 8.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "Resultados de Pruebas",
@@ -328,7 +329,7 @@ private fun InfoTab(
                             horizontalAlignment = Alignment.End
                         ) {
                             Text(
-                                text = "%.2f".format(result.value),
+                                text = result.value.toString(),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = if (result.passed) {

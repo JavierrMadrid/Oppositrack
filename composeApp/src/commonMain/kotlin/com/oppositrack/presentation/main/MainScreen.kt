@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.LibraryBooks
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -178,8 +179,7 @@ fun MainScreen(
                                 onLogout = onLogout,
                                 onViewTrainer = onNavigateToTrainerInfo,
                                 onManageGroups = onNavigateToManageGroups,
-                                onInviteClient = onNavigateToInviteClient,
-                                onNavigateToGroupDetail = onNavigateToGroupDetail
+                                onInviteClient = onNavigateToInviteClient
                             )
                         }
                     }
@@ -218,7 +218,7 @@ enum class BottomNavTab(
     HOME("Inicio", Icons.Default.Home),
     CALENDAR("Calendario", Icons.Default.CalendarMonth),
     CLIENTS("Clientes", Icons.Default.People),
-    TEMPLATES("Plantillas", Icons.Default.LibraryBooks),
+    TEMPLATES("Plantillas", Icons.AutoMirrored.Default.LibraryBooks),
     STATS("Estadísticas", Icons.Default.BarChart),
     PROFILE("Perfil", Icons.Default.Person)
 }

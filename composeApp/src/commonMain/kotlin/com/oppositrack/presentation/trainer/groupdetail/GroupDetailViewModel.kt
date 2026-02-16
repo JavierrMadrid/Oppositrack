@@ -12,7 +12,6 @@ import com.oppositrack.domain.usecase.group.GetGroupMembersUseCase
 import com.oppositrack.domain.usecase.group.RemoveClientFromGroupUseCase
 import com.oppositrack.domain.usecase.group.UpdateGroupUseCase
 import com.oppositrack.domain.usecase.trainer.GetTrainerClientsUseCase
-import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
 /**
@@ -74,11 +73,10 @@ class GroupDetailViewModel(
         launch {
             val result = getGroupMembersUseCase(groupId)
             result.handleResult(
-                onSuccess = { groupDetail ->
+                onSuccess = { members ->
                     updateState {
                         copy(
-                            group = groupDetail.group,
-                            members = groupDetail.members,
+                            members = members,
                             isLoading = false
                         )
                     }
@@ -192,7 +190,7 @@ class GroupDetailViewModel(
             val result = removeClientFromGroupUseCase(
                 RemoveClientFromGroupUseCase.Params(
                     groupId = groupId,
-                    userId = userId
+                    clientId = userId
                 )
             )
             result.handleResult(
