@@ -83,7 +83,7 @@ class UserRepositoryImp : UserRepository {
             val oppositionName = if (profileData.oppositionId != null) {
                 try {
                     val opposition = postgrest
-                        .from("oppositions")
+                        .from("opposition_types")
                         .select {
                             filter {
                                 eq("id", profileData.oppositionId)
@@ -154,7 +154,7 @@ class UserRepositoryImp : UserRepository {
                 val oppositionName = if (profile.oppositionId != null) {
                     try {
                         val opposition = postgrest
-                            .from("oppositions")
+                            .from("opposition_types")
                             .select {
                                 filter {
                                     eq("id", profile.oppositionId)
@@ -163,7 +163,7 @@ class UserRepositoryImp : UserRepository {
                             .decodeSingle<OppositionNameData>()
                         opposition.name
                     } catch (_: Exception) {
-                        null // If opposition not found, return null
+                        null
                     }
                 } else {
                     null

@@ -9,6 +9,7 @@ import com.oppositrack.domain.repository.TrainingRepository
 import com.oppositrack.domain.repository.UserRepository
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.datetime.*
 import kotlin.time.Clock
 
 /**
@@ -16,7 +17,7 @@ import kotlin.time.Clock
  *
  * Returns comprehensive client information including:
  * - User profile
- * - Training statistics (total, completed)
+ * - Training statistics (weekly: current week Monday-Sunday)
  * - Upcoming trainings
  * - Recent test results
  * - Groups membership
@@ -35,8 +36,8 @@ class GetClientDetailUseCase(
      */
     data class ClientDetail(
         val user: User,
-        val totalTrainings: Int,
-        val completedTrainings: Int,
+        val totalTrainings: Int, // Total trainings THIS WEEK
+        val completedTrainings: Int, // Completed trainings THIS WEEK
         val upcomingTrainings: List<Training>,
         val recentResults: List<TestResult>,
         val groups: List<TrainerGroup>
@@ -67,19 +68,48 @@ class GetClientDetailUseCase(
                         "Error al cargar datos del cliente"
                     )
                 }
-                val user = (userResult as Result.Success).data
+                val user = (userResult as Result.Success<User>).data
 
                 // Wait for trainings
                 val trainingsResult = trainingsDeferred.await()
-                val allTrainings = if (trainingsResult is Result.Success) {
+                val allTrainings = if (trainingsResult is Result.Success<List<Training>>) {
                     trainingsResult.data
                 } else {
-                    emptyList()
+                    emptyList<Training>()
                 }
 
-                // Calculate training statistics
-                val totalTrainings = allTrainings.size
-                val completedTrainings = allTrainings.count { it.status == TrainingStatus.COMPLETED }
+                // Get current week range (Monday to Sunday)
+                val currentTime = Clock.System.now()
+                val localNow = currentTime.toLocalDateTime(TimeZone.currentSystemDefault())
+                val today = localNow.date
+
+                // Calculate the start of the week (Monday)
+                val dayOfWeek = today.dayOfWeek
+                val daysFromMonday = when (dayOfWeek) {
+                    DayOfWeek.MONDAY -> 0
+                    DayOfWeek.TUESDAY -> 1
+                    DayOfWeek.WEDNESDAY -> 2
+                    DayOfWeek.THURSDAY -> 3
+                    DayOfWeek.FRIDAY -> 4
+                    DayOfWeek.SATURDAY -> 5
+                    DayOfWeek.SUNDAY -> 6
+                }
+
+                val weekStartDate = today.minus(daysFromMonday, DateTimeUnit.DAY)
+                val weekEndDate = weekStartDate.plus(6, DateTimeUnit.DAY)
+
+                // Convert to Instant for comparison
+                val weekStart = weekStartDate.atStartOfDayIn(TimeZone.currentSystemDefault())
+                val weekEnd = weekEndDate.plus(1, DateTimeUnit.DAY).atStartOfDayIn(TimeZone.currentSystemDefault())
+
+                // Filter trainings for current week (Monday to Sunday)
+                val weekTrainings = allTrainings.filter { training ->
+                    training.scheduledDate >= weekStart && training.scheduledDate < weekEnd
+                }
+
+                // Calculate weekly training statistics
+                val totalTrainings = weekTrainings.size
+                val completedTrainings = weekTrainings.count { it.status == TrainingStatus.COMPLETED }
 
                 // Get upcoming trainings (scheduled or in progress, ordered by date)
                 val now = Clock.System.now()
@@ -103,10 +133,10 @@ class GetClientDetailUseCase(
 
                 // Wait for groups
                 val groupsResult = groupsDeferred.await()
-                val groups = if (groupsResult is Result.Success) {
+                val groups = if (groupsResult is Result.Success<List<TrainerGroup>>) {
                     groupsResult.data
                 } else {
-                    emptyList()
+                    emptyList<TrainerGroup>()
                 }
 
                 // Build client detail

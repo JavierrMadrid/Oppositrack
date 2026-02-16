@@ -83,6 +83,59 @@
 
 ---
 
+### 5. Filtros con Dropdowns en lugar de RadioButtons
+
+**Problema**: Con muchas oposiciones, los RadioButtons ocupaban demasiado espacio vertical y no cabían en la pantalla
+
+**Solución**: **ExposedDropdownMenu (Combos desplegables)**
+
+**Mejoras**:
+- ✅ **Espacio optimizado**: Los filtros ocupan solo 2 campos en lugar de listas largas
+- ✅ **Escalable**: Funciona igual con 5 o 50 oposiciones
+- ✅ **Mejor UX**: Interfaz más limpia y organizada
+- ✅ **Visual claro**: Check icon (✓) en la opción seleccionada
+- ✅ **Material Design 3**: Usa el componente oficial `ExposedDropdownMenuBox`
+
+**Antes** (RadioButtons):
+```
+Por Grupo
+○ Todos los grupos
+○ Policias
+○ Bomberos
+○ Otro grupo...
+
+Por Oposición  
+○ Todas las oposiciones
+○ Policía Nacional
+○ Bomberos  
+○ Guardia Civil
+... (muchas más, scroll infinito)
+```
+
+**Ahora** (Dropdowns):
+```
+Por Grupo
+┌─────────────────────┐
+│ Policias          ▼ │  ← Dropdown compacto
+└─────────────────────┘
+
+Por Oposición
+┌─────────────────────┐
+│ Policía Nacional  ▼ │  ← Dropdown compacto
+└─────────────────────┘
+```
+
+**Beneficios**:
+- Ocupa ~80% menos espacio vertical
+- Más fácil de usar con muchas opciones
+- Cierre automático al seleccionar
+- Indicador visual de selección actual
+
+**Archivos modificados**:
+- `presentation/trainer/clients/TrainerClientsScreen.kt`
+
+---
+
 ## 📊 Comparativa: Scroll Independiente vs Paginación
 
 | Aspecto | Scroll Independiente ❌ | Paginación ✅ |
@@ -242,6 +295,19 @@ Cuando se implemente:
 - [ ] Verificar que aparece el placeholder de "Entrenamientos Asignados"
 - [ ] Ir a pestaña "Estadísticas"
 - [ ] Verificar que las estadísticas se cargan correctamente
+
+### 4. Filtros con Dropdowns
+- [ ] Login como entrenador
+- [ ] Ir a "Clientes"
+- [ ] Click en icono de filtro (🔽)
+- [ ] Verificar que aparecen 2 dropdowns (Grupo y Oposición)
+- [ ] Click en dropdown "Por Grupo"
+- [ ] Verificar que se despliega la lista de grupos
+- [ ] Seleccionar un grupo
+- [ ] Verificar que el dropdown se cierra automáticamente
+- [ ] Verificar que se muestra el check (✓) en la opción seleccionada
+- [ ] Repetir con el dropdown "Por Oposición"
+- [ ] Verificar que funciona con muchas oposiciones (scroll automático en el menú)
 
 ---
 
