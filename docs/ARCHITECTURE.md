@@ -1,8 +1,8 @@
 # 🏗️ Arquitectura de Oppositrack
 
-**Actualizado**: 2026-02-04
-**Versión**: 2.0
-**Estado**: Backend 100% completado, UI 20% completado
+**Actualizado**: 2026-02-10
+**Versión**: 2.1
+**Estado**: Backend 100% completado, UI Cliente 80% completado, UI Entrenador 0% (en desarrollo)
 
 ---
 
@@ -25,14 +25,26 @@
 Oppositrack es una aplicación móvil multiplataforma (Android/iOS) para la preparación de oposiciones físicas en España. Permite a entrenadores gestionar grupos de clientes, crear entrenamientos personalizados, registrar resultados de pruebas físicas y hacer seguimiento del progreso.
 
 ### Características Principales
+
+#### Módulo Cliente (80% completado)
 - ✅ Gestión de entrenamientos personalizados
 - ✅ Seguimiento de progreso y resultados
-- ✅ Sistema de grupos para entrenadores
 - ✅ 10 oposiciones predefinidas (Policía, Bomberos, Guardia Civil, etc.)
 - ✅ Registro de pruebas físicas con 40+ tests predefinidos
-- ✅ Estadísticas y tendencias de progreso
+- ✅ Estadísticas y tendencias de progreso con regresión lineal
 - ✅ Sistema de comentarios en entrenamientos
 - ✅ Upload de archivos adjuntos (imágenes, videos, PDFs)
+- ✅ Cache inteligente (2 min User, 1 min Training, 10 min Opposition)
+- ✅ Carga paralela de datos para optimización de rendimiento
+
+#### Módulo Entrenador (En desarrollo - Fase 1)
+- 🔄 Sistema de grupos para entrenadores
+- 🔄 Invitación de clientes por email
+- 🔄 Calendario con entrenamientos de todos los clientes
+- 🔄 Listado de clientes con filtros
+- 🔄 Detalle de cliente con estadísticas individuales
+- ⏳ Sistema de plantillas de entrenamientos (Fase 2)
+- ⏳ Asignación de entrenamientos a clientes/grupos (Fase 2)
 
 ---
 

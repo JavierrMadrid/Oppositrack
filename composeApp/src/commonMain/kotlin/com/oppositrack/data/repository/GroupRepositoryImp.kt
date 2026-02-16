@@ -372,6 +372,86 @@ class GroupRepositoryImp : GroupRepository {
         }
     }
 
+    override suspend fun addMemberToGroup(
+        groupId: String,
+        clientId: String
+    ): Result<GroupMembership> {
+        return try {
+            // Get group to verify existence and check capacity
+            val groupData = postgrest
+                .from("trainer_groups")
+                .select {
+                    filter {
+                        eq("id", groupId)
+                        eq("is_active", true)
+                    }
+                }
+                .decodeSingle<TrainerGroupData>()
+
+            // Check if group has space
+            val currentMembers = postgrest
+                .from("group_memberships")
+                .select {
+                    filter {
+                        eq("group_id", groupId)
+                        eq("status", "ACTIVE")
+                    }
+                }
+                .decodeList<GroupMembershipData>()
+
+            groupData.maxMembers?.let { max ->
+                if (currentMembers.size >= max) {
+                    return Result.error(
+                        IllegalStateException("Group is full"),
+                        "El grupo está completo"
+                    )
+                }
+            }
+
+            // Check if already a member
+            val existingMembership = try {
+                postgrest
+                    .from("group_memberships")
+                    .select {
+                        filter {
+                            eq("group_id", groupId)
+                            eq("client_id", clientId)
+                        }
+                    }
+                    .decodeSingle<GroupMembershipData>()
+            } catch (e: Exception) {
+                null
+            }
+
+            if (existingMembership != null) {
+                return Result.error(
+                    IllegalStateException("Already a member"),
+                    "El cliente ya es miembro de este grupo"
+                )
+            }
+
+            // Create membership
+            val newMembership = GroupMembershipInsert(
+                groupId = groupId,
+                clientId = clientId,
+                oppositionTypeId = groupData.oppositionTypeId,
+                role = GroupRole.MEMBER.name,
+                status = MembershipStatus.ACTIVE.name
+            )
+
+            val membershipData = postgrest
+                .from("group_memberships")
+                .insert(newMembership) {
+                    select()
+                }
+                .decodeSingle<GroupMembershipData>()
+
+            Result.success(membershipData.toDomain())
+        } catch (e: Exception) {
+            Result.error(e, "Error al añadir miembro al grupo")
+        }
+    }
+
     // =========================================================================
     // HELPER FUNCTIONS
     // =========================================================================

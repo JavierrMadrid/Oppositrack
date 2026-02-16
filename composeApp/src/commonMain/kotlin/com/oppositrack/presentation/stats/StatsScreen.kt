@@ -33,6 +33,8 @@ import com.oppositrack.presentation.theme.ButtonShape
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 import kotlin.time.Instant
 
 /**
@@ -42,14 +44,18 @@ import kotlin.time.Instant
  * TRAINER: Client selector dropdown + comparative/individual graphs (TODO: Sprint 4)
  *
  * @param isClient True if user is CLIENT, false if TRAINER
- * @param viewModel StatsViewModel (CLIENT only)
+ * @param clientId Optional client ID to show stats for (used when trainer views client detail)
  */
 @Composable
 fun StatsScreen(
     isClient: Boolean,
-    viewModel: StatsViewModel = koinInject()
+    clientId: String? = null
 ) {
     if (isClient) {
+        // Get ViewModel with optional clientId
+        val viewModel = koinViewModel<StatsViewModel> {
+            parametersOf(clientId)
+        }
         StatsScreenClient(viewModel = viewModel)
     } else {
         StatsScreenTrainer()
@@ -79,7 +85,7 @@ private fun StatsScreenClient(
                     )
                 }
                 state.error != null && !state.hasData -> {
-                    ErrorContent(
+                    StatsErrorContent(
                         error = state.error!!,
                         onRetry = { viewModel.onEvent(StatsEvent.Refresh) }
                     )
@@ -100,9 +106,10 @@ private fun StatsScreenClient(
 
 /**
  * Main stats content
+ * Made public so it can be reused in ClientDetailScreen for trainers
  */
 @Composable
-private fun StatsContent(
+fun StatsContent(
     state: StatsState,
     onEvent: (StatsEvent) -> Unit
 ) {
@@ -181,37 +188,35 @@ private fun StatsContent(
             }
         }
 
-        // Historical results section
+        // Historical results section (shows all results with scrolling)
         if (state.filteredResults.isNotEmpty()) {
             item {
-                Text(
-                    text = "Histórico de Resultados",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = 16.dp)
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Histórico de Resultados",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(top = 16.dp)
+                    )
+                    Text(
+                        text = "${state.filteredResults.size} total",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 16.dp)
+                    )
+                }
             }
 
-            items(state.filteredResults.take(10)) { result ->
+            items(state.filteredResults) { result ->
                 val testName = state.selectedTestProgress?.testName ?: ""
                 HistoricalResultCard(
                     result = result,
                     testName = testName
                 )
-            }
-
-            if (state.filteredResults.size > 10) {
-                item {
-                    Text(
-                        text = "... y ${state.filteredResults.size - 10} resultados más",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp)
-                    )
-                }
             }
         }
     }
@@ -504,9 +509,10 @@ private fun HistoricalResultCard(
 
 /**
  * Empty state when no progress data
+ * Made public so it can be reused in ClientDetailScreen for trainers
  */
 @Composable
-private fun EmptyStateContent() {
+fun EmptyStateContent() {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -550,9 +556,10 @@ private fun EmptyStateContent() {
 
 /**
  * Error content with retry
+ * Made public so it can be reused in ClientDetailScreen for trainers
  */
 @Composable
-private fun ErrorContent(
+fun StatsErrorContent(
     error: String,
     onRetry: () -> Unit
 ) {

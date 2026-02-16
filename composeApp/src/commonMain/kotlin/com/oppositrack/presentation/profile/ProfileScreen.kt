@@ -40,7 +40,9 @@ import org.koin.compose.koinInject
  * @param onLogout Callback when user logs out
  * @param onEditProfile Callback to navigate to edit profile
  * @param onManageGroups Callback to navigate to manage groups (TRAINER only)
+ * @param onInviteClient Callback to navigate to invite client screen (TRAINER only)
  * @param onSelectOpposition Callback to navigate to opposition selection (CLIENT only)
+ * @param onViewTrainer Callback to view assigned trainer info (CLIENT only)
  */
 @Composable
 fun ProfileScreen(
@@ -48,6 +50,7 @@ fun ProfileScreen(
     onLogout: (() -> Unit)? = null,
     onEditProfile: (() -> Unit)? = null,
     onManageGroups: (() -> Unit)? = null,
+    onInviteClient: (() -> Unit)? = null,
     onSelectOpposition: (() -> Unit)? = null,
     onViewTrainer: (() -> Unit)? = null
 ) {
@@ -81,6 +84,7 @@ fun ProfileScreen(
                         state = state,
                         onEditProfile = onEditProfile,
                         onManageGroups = onManageGroups,
+                        onInviteClient = onInviteClient,
                         onSelectOpposition = onSelectOpposition,
                         onViewTrainer = onViewTrainer,
                         onLogout = onLogout
@@ -99,6 +103,7 @@ private fun ProfileContent(
     state: ProfileState,
     onEditProfile: (() -> Unit)?,
     onManageGroups: (() -> Unit)?,
+    onInviteClient: (() -> Unit)?,
     onSelectOpposition: (() -> Unit)?,
     onViewTrainer: (() -> Unit)?,
     onLogout: (() -> Unit)?
@@ -128,7 +133,7 @@ private fun ProfileContent(
             // TRAINER-specific options
             ModernCard {
                 Text(
-                    text = "Acciones de Entrenador",
+                    text = "Gestión de Clientes",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(bottom = 8.dp)
@@ -136,9 +141,18 @@ private fun ProfileContent(
 
                 SettingItem(
                     icon = Icons.Default.Groups,
-                    title = "Gestionar Grupos",
-                    subtitle = "Administra tus grupos y clientes",
+                    title = "Mis Grupos",
+                    subtitle = "Administra grupos y asigna clientes",
                     onClick = onManageGroups
+                )
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+                SettingItem(
+                    icon = Icons.Default.PersonAdd,
+                    title = "Invitar Cliente",
+                    subtitle = "Invitar nuevos clientes",
+                    onClick = onInviteClient
                 )
             }
         } else {
@@ -305,16 +319,25 @@ private fun UserHeaderSection(
                     Icon(
                         imageVector = when (userRole) {
                             UserRole.CLIENT -> Icons.Default.Person
-                            UserRole.TRAINER -> Icons.Default.FitnessCenter
+                            UserRole.TRAINER -> Icons.Default.SportsKabaddi
                         },
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
                 },
                 colors = AssistChipDefaults.assistChipColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    leadingIconContentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    containerColor = when (userRole) {
+                        UserRole.CLIENT -> MaterialTheme.colorScheme.secondaryContainer
+                        UserRole.TRAINER -> MaterialTheme.colorScheme.primaryContainer
+                    },
+                    labelColor = when (userRole) {
+                        UserRole.CLIENT -> MaterialTheme.colorScheme.onSecondaryContainer
+                        UserRole.TRAINER -> MaterialTheme.colorScheme.onPrimaryContainer
+                    },
+                    leadingIconContentColor = when (userRole) {
+                        UserRole.CLIENT -> MaterialTheme.colorScheme.onSecondaryContainer
+                        UserRole.TRAINER -> MaterialTheme.colorScheme.onPrimaryContainer
+                    }
                 )
             )
         }

@@ -5,13 +5,17 @@ import com.oppositrack.data.repository.GroupRepositoryImp
 import com.oppositrack.data.repository.OppositionRepositoryImp
 import com.oppositrack.data.repository.SupabaseAuthRepositoryImp
 import com.oppositrack.data.repository.TestResultRepositoryImp
+import com.oppositrack.data.repository.TrainerInvitationRepositoryImp
 import com.oppositrack.data.repository.TrainingRepositoryImp
+import com.oppositrack.data.repository.TrainingTemplateRepositoryImp
 import com.oppositrack.data.repository.UserRepositoryImp
 import com.oppositrack.domain.repository.AuthRepository
 import com.oppositrack.domain.repository.GroupRepository
 import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.repository.TestResultRepository
+import com.oppositrack.domain.repository.TrainerInvitationRepository
 import com.oppositrack.domain.repository.TrainingRepository
+import com.oppositrack.domain.repository.TrainingTemplateRepository
 import com.oppositrack.domain.repository.UserRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.auth.LoginUseCase
@@ -34,8 +38,21 @@ import com.oppositrack.domain.usecase.progress.GetHistoricalResultsUseCase
 import com.oppositrack.domain.usecase.progress.GetAllTestsProgressUseCase
 import com.oppositrack.domain.usecase.group.JoinGroupByCodeUseCase
 import com.oppositrack.domain.usecase.group.GetMyGroupsUseCase
+import com.oppositrack.domain.usecase.group.CreateGroupUseCase
+import com.oppositrack.domain.usecase.group.UpdateGroupUseCase
+import com.oppositrack.domain.usecase.group.DeleteGroupUseCase
+import com.oppositrack.domain.usecase.group.GetGroupMembersUseCase
+import com.oppositrack.domain.usecase.group.AddClientToGroupUseCase
+import com.oppositrack.domain.usecase.group.RemoveClientFromGroupUseCase
+import com.oppositrack.domain.usecase.trainer.InviteClientByEmailUseCase
+import com.oppositrack.domain.usecase.trainer.GetPendingInvitationsUseCase
+import com.oppositrack.domain.usecase.trainer.AcceptTrainerInvitationUseCase
+import com.oppositrack.domain.usecase.trainer.CancelInvitationUseCase
+import com.oppositrack.domain.usecase.trainer.GetTrainerClientsUseCase
+import com.oppositrack.domain.usecase.trainer.GetClientDetailUseCase
 import com.oppositrack.domain.usecase.user.UpdateUserOppositionUseCase
 import com.oppositrack.domain.usecase.user.GetUserByIdUseCase
+import com.oppositrack.domain.usecase.template.*
 import com.oppositrack.presentation.auth.login.LoginViewModel
 import com.oppositrack.presentation.auth.register.RegisterViewModel
 import com.oppositrack.presentation.calendar.CalendarViewModel
@@ -51,6 +68,13 @@ import com.oppositrack.presentation.training.create_test.CreateTestSimulationVie
 import com.oppositrack.presentation.training.detail.TrainingDetailViewModel
 import com.oppositrack.presentation.training.edit.EditTrainingViewModel
 import com.oppositrack.presentation.trainer.TrainerInfoViewModel
+import com.oppositrack.presentation.trainer.invite.InviteClientViewModel
+import com.oppositrack.presentation.trainer.groups.ManageGroupsViewModel
+import com.oppositrack.presentation.trainer.groupdetail.GroupDetailViewModel
+import com.oppositrack.presentation.trainer.clients.TrainerClientsViewModel
+import com.oppositrack.presentation.trainer.calendar.TrainerCalendarViewModel
+import com.oppositrack.presentation.trainer.clientdetail.ClientDetailViewModel
+import com.oppositrack.presentation.trainer.templates.TrainingTemplatesViewModel
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.bind
@@ -71,6 +95,8 @@ val dataModule = module {
     singleOf(::TestResultRepositoryImp) bind TestResultRepository::class
     singleOf(::UserRepositoryImp) bind UserRepository::class
     singleOf(::GroupRepositoryImp) bind GroupRepository::class
+    singleOf(::TrainerInvitationRepositoryImp) bind TrainerInvitationRepository::class
+    singleOf(::TrainingTemplateRepositoryImp) bind TrainingTemplateRepository::class
 }
 
 val domainModule = module {
@@ -104,10 +130,33 @@ val domainModule = module {
     // Group Use Cases
     singleOf(::JoinGroupByCodeUseCase)
     singleOf(::GetMyGroupsUseCase)
+    singleOf(::CreateGroupUseCase)
+    singleOf(::UpdateGroupUseCase)
+    singleOf(::DeleteGroupUseCase)
+    singleOf(::GetGroupMembersUseCase)
+    singleOf(::AddClientToGroupUseCase)
+    singleOf(::RemoveClientFromGroupUseCase)
+
+    // Trainer Use Cases
+    singleOf(::InviteClientByEmailUseCase)
+    singleOf(::GetPendingInvitationsUseCase)
+    singleOf(::AcceptTrainerInvitationUseCase)
+    singleOf(::CancelInvitationUseCase)
+    singleOf(::GetTrainerClientsUseCase)
+    singleOf(::GetClientDetailUseCase)
 
     // User Use Cases
     singleOf(::UpdateUserOppositionUseCase)
     singleOf(::GetUserByIdUseCase)
+
+    // Template Use Cases
+    singleOf(::GetTrainerTemplatesUseCase)
+    singleOf(::GetTemplateByIdUseCase)
+    singleOf(::CreateTemplateUseCase)
+    singleOf(::UpdateTemplateUseCase)
+    singleOf(::DeleteTemplateUseCase)
+    singleOf(::AssignTemplateUseCase)
+    singleOf(::CreateTrainingFromTemplateUseCase)
 }
 
 val presentationModule = module {
@@ -119,12 +168,24 @@ val presentationModule = module {
     viewModelOf(::HomeViewModel)
     viewModelOf(::MainViewModel)
     viewModelOf(::ProfileViewModel)
-    viewModelOf(::StatsViewModel)
     viewModelOf(::SelectOppositionViewModel)
     viewModelOf(::SelectTrainingTypeViewModel)
     viewModelOf(::CreateFreeTrainingViewModel)
     viewModelOf(::CreateTestSimulationViewModel)
     viewModelOf(::TrainerInfoViewModel)
+    viewModelOf(::InviteClientViewModel)
+    viewModelOf(::ManageGroupsViewModel)
+    viewModelOf(::TrainerClientsViewModel)
+    viewModelOf(::TrainerCalendarViewModel)
+
+    // TrainingTemplatesViewModel with dependencies
+    factory {
+        TrainingTemplatesViewModel(
+            getTrainerTemplatesUseCase = get(),
+            deleteTemplateUseCase = get(),
+            getCurrentUserUseCase = get()
+        )
+    }
 
     // TrainingDetailViewModel with parameters
     factory { (trainingId: String, isEditMode: Boolean) ->
@@ -145,6 +206,39 @@ val presentationModule = module {
             getTrainingDetailUseCase = get(),
             updateTrainingUseCase = get(),
             trainingId = trainingId
+        )
+    }
+
+    // ClientDetailViewModel with parameters
+    factory { (clientId: String) ->
+        ClientDetailViewModel(
+            clientId = clientId,
+            getClientDetailUseCase = get()
+        )
+    }
+
+    // GroupDetailViewModel with parameters
+    factory { (groupId: String) ->
+        GroupDetailViewModel(
+            groupId = groupId,
+            getGroupMembersUseCase = get(),
+            addClientToGroupUseCase = get(),
+            removeClientFromGroupUseCase = get(),
+            updateGroupUseCase = get(),
+            deleteGroupUseCase = get(),
+            getTrainerClientsUseCase = get(),
+            getCurrentUserUseCase = get()
+        )
+    }
+
+    // StatsViewModel with optional clientId parameter
+    factory { (clientId: String?) ->
+        StatsViewModel(
+            getCurrentUserUseCase = get(),
+            getAllTestsProgressUseCase = get(),
+            getHistoricalResultsUseCase = get(),
+            getUserByIdUseCase = get(),
+            clientId = clientId
         )
     }
 }

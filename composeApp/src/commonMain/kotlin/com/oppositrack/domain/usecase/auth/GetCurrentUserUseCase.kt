@@ -10,8 +10,8 @@ import com.oppositrack.domain.repository.UserRepository
  * Use case to get the current authenticated user
  *
  * Obtiene el ID del usuario desde AuthRepository (sesión),
- * y luego los datos completos y frescos desde UserRepository (base de datos).
- * Esto garantiza que siempre se devuelven datos actualizados.
+ * y luego los datos completos desde UserRepository.
+ * UserRepository usa cache con TTL de 2 minutos para optimizar rendimiento.
  */
 class GetCurrentUserUseCase(
     private val authRepository: AuthRepository,
@@ -23,7 +23,7 @@ class GetCurrentUserUseCase(
         val userId = authRepository.getCurrentUserId()
             ?: return Result.success(null)
 
-        // Obtener datos frescos desde UserRepository
+        // Obtener datos del usuario (con cache de 2 minutos)
         return userRepository.getUserById(userId)
     }
 }

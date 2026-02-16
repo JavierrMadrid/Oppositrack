@@ -55,4 +55,25 @@ interface UserRepository {
      * Search users by name or email (for trainers to find clients)
      */
     suspend fun searchUsers(query: String, limit: Int = 20): Result<List<User>>
+
+    /**
+     * Update user's trainer (CLIENT only)
+     *
+     * Used when client accepts trainer invitation
+     *
+     * @param userId Client user ID
+     * @param trainerId Trainer user ID (null to remove trainer)
+     * @return Result with updated user or error
+     */
+    suspend fun updateTrainer(userId: String, trainerId: String?): Result<User>
+
+    /**
+     * Get all clients for a specific trainer (TRAINER only)
+     *
+     * Returns all users where user.trainerId == trainerId
+     *
+     * @param trainerId Trainer user ID
+     * @return Result with list of client users or error
+     */
+    suspend fun getClientsByTrainerId(trainerId: String): Result<List<User>>
 }

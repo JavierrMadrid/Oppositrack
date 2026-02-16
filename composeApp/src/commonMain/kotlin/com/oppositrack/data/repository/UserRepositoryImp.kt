@@ -18,6 +18,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /**
@@ -26,6 +27,12 @@ import kotlin.time.Instant
  *
  * Usa SharedFlow para emitir cambios de usuario sin duplicar datos.
  * Single Source of Truth: La base de datos.
+ *
+ * CACHE STRATEGY (MVP):
+ * - In-memory cache for user profiles
+ * - TTL: 2 minutes (same as AuthRepository)
+ * - Invalidated on profile updates
+ * - Includes cache metrics for monitoring
  */
 class UserRepositoryImp : UserRepository {
 
@@ -36,12 +43,33 @@ class UserRepositoryImp : UserRepository {
     // No duplica datos - solo notifica cambios
     private val _userUpdates = MutableSharedFlow<User>(replay = 0)
 
+    // User cache with TTL (2 minutes - same as AuthRepository)
+    private val userCache = mutableMapOf<String, User>()
+    private val userCacheTime = mutableMapOf<String, Instant>()
+    private val userCacheDuration = 2.minutes
+
+    // Cache metrics
+    val cacheMetrics = CacheMetrics()
+
     // =========================================================================
     // READ OPERATIONS
     // =========================================================================
 
     override suspend fun getUserById(userId: String): Result<User> {
         return try {
+            // Check cache validity
+            val now = Clock.System.now()
+            val cachedUser = userCache[userId]
+            val cacheTime = userCacheTime[userId]
+
+            if (cachedUser != null && cacheTime != null && (now - cacheTime) < userCacheDuration) {
+                cacheMetrics.recordHit()
+                return Result.success(cachedUser)
+            }
+
+            // Cache miss - fetch from database
+            cacheMetrics.recordMiss()
+
             val profileData = postgrest
                 .from("profiles")
                 .select {
@@ -51,7 +79,13 @@ class UserRepositoryImp : UserRepository {
                 }
                 .decodeSingle<ProfileData>()
 
-            Result.success(profileData.toDomain())
+            val user = profileData.toDomain()
+
+            // Update cache
+            userCache[userId] = user
+            userCacheTime[userId] = now
+
+            Result.success(user)
         } catch (e: Exception) {
             Result.error(e, "Error al cargar usuario")
         }
@@ -81,6 +115,34 @@ class UserRepositoryImp : UserRepository {
             Result.success(users)
         } catch (e: Exception) {
             Result.error(e, "Error al buscar usuarios")
+        }
+    }
+
+    override suspend fun getClientsByTrainerId(trainerId: String): Result<List<User>> {
+        return try {
+            println("🔍 [UserRepository] getClientsByTrainerId called with trainerId: $trainerId")
+
+            val profilesData = postgrest
+                .from("profiles")
+                .select {
+                    filter {
+                        eq("trainer_id", trainerId)
+                    }
+                    order(column = "name", order = Order.ASCENDING)
+                }
+                .decodeList<ProfileData>()
+
+            println("✅ [UserRepository] Found ${profilesData.size} clients for trainer $trainerId")
+            profilesData.forEach { profile ->
+                println("   - Profile: ${profile.id} - ${profile.name} (${profile.email}) - trainer_id: ${profile.trainerId}")
+            }
+
+            val users = profilesData.map { it.toDomain() }
+            Result.success(users)
+        } catch (e: Exception) {
+            println("❌ [UserRepository] Error loading clients: ${e.message}")
+            e.printStackTrace()
+            Result.error(e, "Error al cargar clientes del entrenador")
         }
     }
 
@@ -114,6 +176,10 @@ class UserRepositoryImp : UserRepository {
                 .decodeSingle<ProfileData>()
 
             val user = updatedProfile.toDomain()
+
+            // Update cache
+            userCache[userId] = user
+            userCacheTime[userId] = Clock.System.now()
 
             // Emitir evento de actualización para observadores
             _userUpdates.emit(user)
@@ -157,6 +223,10 @@ class UserRepositoryImp : UserRepository {
 
             val user = updatedProfile.toDomain()
 
+            // Update cache
+            userCache[userId] = user
+            userCacheTime[userId] = Clock.System.now()
+
             // Emitir evento de actualización para observadores
             _userUpdates.emit(user)
 
@@ -190,12 +260,51 @@ class UserRepositoryImp : UserRepository {
 
             val user = updatedProfile.toDomain()
 
+            // Update cache
+            userCache[userId] = user
+            userCacheTime[userId] = Clock.System.now()
+
             // Emitir evento de actualización para observadores
             _userUpdates.emit(user)
 
             Result.success(user)
         } catch (e: Exception) {
             Result.error(e, "Error al actualizar oposición: ${e.message}")
+        }
+    }
+
+    override suspend fun updateTrainer(
+        userId: String,
+        trainerId: String?
+    ): Result<User> {
+        return try {
+            val updates = buildMap<String, String?> {
+                put("trainer_id", trainerId)
+                put("updated_at", Clock.System.now().toString())
+            }
+
+            val updatedProfile = postgrest
+                .from("profiles")
+                .update(updates) {
+                    filter {
+                        eq("id", userId)
+                    }
+                    select()
+                }
+                .decodeSingle<ProfileData>()
+
+            val user = updatedProfile.toDomain()
+
+            // Update cache
+            userCache[userId] = user
+            userCacheTime[userId] = Clock.System.now()
+
+            // Emitir evento de actualización para observadores
+            _userUpdates.emit(user)
+
+            Result.success(user)
+        } catch (e: Exception) {
+            Result.error(e, "Error al actualizar entrenador: ${e.message}")
         }
     }
 
@@ -241,6 +350,10 @@ class UserRepositoryImp : UserRepository {
 
             val user = updatedProfile.toDomain()
 
+            // Update cache
+            userCache[userId] = user
+            userCacheTime[userId] = Clock.System.now()
+
             // Emitir evento de actualización para observadores
             _userUpdates.emit(user)
 
@@ -275,7 +388,7 @@ class UserRepositoryImp : UserRepository {
     private data class ProfileData(
         @SerialName("id") val id: String,
         @SerialName("email") val email: String,
-        @SerialName("name") val fullName: String? = null,
+        @SerialName("name") val name: String? = null,
         @SerialName("role") val role: String,
         @SerialName("subscription_type") val subscriptionType: String,
         @SerialName("opposition_id") val oppositionId: String? = null,
@@ -291,7 +404,7 @@ class UserRepositoryImp : UserRepository {
             return User(
                 id = id,
                 email = email,
-                name = fullName ?: "Usuario",
+                name = name ?: "Usuario",
                 role = UserRole.valueOf(role),
                 subscriptionType = SubscriptionType.valueOf(subscriptionType),
                 oppositionId = oppositionId,

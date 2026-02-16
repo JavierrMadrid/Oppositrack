@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.LibraryBooks
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -17,6 +18,8 @@ import com.oppositrack.presentation.home.HomeScreen
 import com.oppositrack.presentation.calendar.CalendarScreen
 import com.oppositrack.presentation.stats.StatsScreen
 import com.oppositrack.presentation.profile.ProfileScreen
+import com.oppositrack.presentation.trainer.clients.TrainerClientsScreen
+import com.oppositrack.presentation.trainer.templates.TrainingTemplatesScreen
 import org.koin.compose.koinInject
 
 /**
@@ -24,7 +27,8 @@ import org.koin.compose.koinInject
  * Shows different content based on user role (CLIENT/TRAINER) and selected tab
  *
  * Features:
- * - 4 tabs: Home, Calendar, Stats, Profile
+ * - CLIENT: 4 tabs (Home, Calendar, Stats, Profile)
+ * - TRAINER: 4 tabs (Calendar, Clients, Templates, Profile)
  * - Persistent BottomBar
  * - Dynamic content based on user role
  * - Material3 NavigationBar
@@ -34,6 +38,10 @@ import org.koin.compose.koinInject
  * @param onNavigateToCreateTraining Callback to navigate to create training
  * @param onNavigateToTrainingDetail Callback to navigate to training detail
  * @param onNavigateToTrainerInfo Callback to navigate to trainer info
+ * @param onNavigateToManageGroups Callback to navigate to manage groups (TRAINER only)
+ * @param onNavigateToInviteClient Callback to navigate to invite client (TRAINER only)
+ * @param onNavigateToClientDetail Callback to navigate to client detail (TRAINER only)
+ * @param onNavigateToGroupDetail Callback to navigate to group detail (TRAINER only)
  * @param onLogout Callback when user logs out
  */
 @Composable
@@ -43,9 +51,29 @@ fun MainScreen(
     onNavigateToCreateTraining: (() -> Unit)? = null,
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
     onNavigateToTrainerInfo: (() -> Unit)? = null,
+    onNavigateToManageGroups: (() -> Unit)? = null,
+    onNavigateToInviteClient: (() -> Unit)? = null,
+    onNavigateToClientDetail: ((String) -> Unit)? = null,
+    onNavigateToGroupDetail: ((String) -> Unit)? = null,
     onLogout: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    // Get tabs based on user role
+    val availableTabs = when (state.userRole) {
+        UserRole.TRAINER -> listOf(
+            BottomNavTab.CALENDAR,
+            BottomNavTab.CLIENTS,
+            BottomNavTab.TEMPLATES,
+            BottomNavTab.PROFILE
+        )
+        else -> listOf(
+            BottomNavTab.HOME,
+            BottomNavTab.CALENDAR,
+            BottomNavTab.STATS,
+            BottomNavTab.PROFILE
+        )
+    }
 
     Scaffold(
         bottomBar = {
@@ -53,7 +81,7 @@ fun MainScreen(
                 containerColor = MaterialTheme.colorScheme.surface,
                 tonalElevation = 3.dp
             ) {
-                BottomNavTab.entries.forEach { tab ->
+                availableTabs.forEach { tab ->
                     NavigationBarItem(
                         icon = { Icon(tab.icon, contentDescription = tab.title) },
                         label = { Text(tab.title) },
@@ -112,8 +140,30 @@ fun MainScreen(
                                     onNavigateToTrainingDetail = onNavigateToTrainingDetail,
                                     onNavigateToCreateTraining = onNavigateToCreateTraining
                                 )
-                                UserRole.TRAINER -> CalendarScreen(isClient = false)
+                                UserRole.TRAINER -> CalendarScreen(
+                                    isClient = false,
+                                    onNavigateToTrainingDetail = onNavigateToTrainingDetail
+                                )
                                 else -> PlaceholderContent("Cargando...")
+                            }
+                        }
+                        BottomNavTab.CLIENTS -> {
+                            // TRAINER only tab
+                            when (state.userRole) {
+                                UserRole.TRAINER -> TrainerClientsScreen(
+                                    onNavigateBack = null,
+                                    onClientClick = { clientId ->
+                                        onNavigateToClientDetail?.invoke(clientId)
+                                    }
+                                )
+                                else -> PlaceholderContent("No disponible")
+                            }
+                        }
+                        BottomNavTab.TEMPLATES -> {
+                            // TRAINER only tab - Training templates (Post-MVP)
+                            when (state.userRole) {
+                                UserRole.TRAINER -> TrainingTemplatesScreen()
+                                else -> PlaceholderContent("No disponible")
                             }
                         }
                         BottomNavTab.STATS -> {
@@ -127,7 +177,9 @@ fun MainScreen(
                             ProfileScreen(
                                 onSelectOpposition = onNavigateToSelectOpposition,
                                 onLogout = onLogout,
-                                onViewTrainer = onNavigateToTrainerInfo
+                                onViewTrainer = onNavigateToTrainerInfo,
+                                onManageGroups = onNavigateToManageGroups,
+                                onInviteClient = onNavigateToInviteClient
                             )
                         }
                     }
@@ -156,13 +208,17 @@ private fun PlaceholderContent(message: String) {
 
 /**
  * Bottom navigation tabs enum
+ * CLIENT tabs: HOME, CALENDAR, STATS, PROFILE
+ * TRAINER tabs: CALENDAR, CLIENTS, TEMPLATES, PROFILE
  */
 enum class BottomNavTab(
     val title: String,
     val icon: ImageVector
 ) {
     HOME("Inicio", Icons.Default.Home),
-    CALENDAR("Entrenamientos", Icons.Default.FitnessCenter),
+    CALENDAR("Calendario", Icons.Default.CalendarMonth),
+    CLIENTS("Clientes", Icons.Default.People),
+    TEMPLATES("Plantillas", Icons.AutoMirrored.Default.LibraryBooks),
     STATS("Estadísticas", Icons.Default.BarChart),
     PROFILE("Perfil", Icons.Default.Person)
 }

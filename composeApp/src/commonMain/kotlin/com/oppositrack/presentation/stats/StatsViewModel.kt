@@ -6,8 +6,8 @@ import com.oppositrack.domain.model.TestUnit
 import com.oppositrack.domain.model.ProgressTrend
 import com.oppositrack.domain.usecase.progress.GetHistoricalResultsUseCase
 import com.oppositrack.domain.usecase.progress.GetAllTestsProgressUseCase
-import com.oppositrack.domain.usecase.progress.GetProgressForTestUseCase
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
+import com.oppositrack.domain.usecase.user.GetUserByIdUseCase
 import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
@@ -28,12 +28,16 @@ import kotlinx.coroutines.coroutineScope
  * - GetAllTestsProgressUseCase: Progress for all tests
  * - GetProgressForTestUseCase: Detailed progress for specific test
  * - GetHistoricalResultsUseCase: Historical test results
+ *
+ * @param clientId Optional client ID to show stats for a specific user (used by trainers)
+ *                 If null, shows stats for the current logged-in user
  */
 class StatsViewModel(
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val getAllTestsProgressUseCase: GetAllTestsProgressUseCase,
-    private val getProgressForTestUseCase: GetProgressForTestUseCase,
-    private val getHistoricalResultsUseCase: GetHistoricalResultsUseCase
+    private val getHistoricalResultsUseCase: GetHistoricalResultsUseCase,
+    private val getUserByIdUseCase: GetUserByIdUseCase,
+    private val clientId: String? = null
 ) : BaseViewModel<StatsState, StatsEvent>() {
 
     override fun initialState() = StatsState()
@@ -63,64 +67,91 @@ class StatsViewModel(
         launch {
             updateState { copy(isLoading = true, error = null) }
 
-            // Get current user first
-            val userResult = getCurrentUserUseCase()
-            userResult.handleResult(
-                onSuccess = { user ->
-                    if (user == null) {
+            // If clientId is provided (trainer viewing client), use it directly
+            // Otherwise get current user (client viewing own stats)
+            if (clientId != null) {
+                // Trainer viewing client stats - get client's opposition first
+                val clientResult = getUserByIdUseCase(clientId)
+                clientResult.handleResult(
+                    onSuccess = { client ->
+                        loadProgressForClient(client.id, client.oppositionId)
+                    },
+                    onError = { _, message ->
                         updateState {
                             copy(
                                 isLoading = false,
-                                error = "Usuario no autenticado"
+                                error = message ?: "Error al obtener información del cliente"
                             )
                         }
-                        return@handleResult
                     }
-
-                    // Check if user has opposition configured
-                    if (user.oppositionId == null) {
-                        updateState {
-                            copy(
-                                allProgress = emptyList(),
-                                isLoading = false,
-                                error = null
-                            )
-                        }
-                        return@handleResult
-                    }
-
-                    // Get progress for all tests in user's opposition
-                    val params = GetAllTestsProgressUseCase.Params(
-                        clientId = user.id,
-                        oppositionId = user.oppositionId
-                    )
-                    val progressResult = getAllTestsProgressUseCase(params)
-
-                    progressResult.handleResult(
-                        onSuccess = { progressList ->
-                            // Load historical results for each test
-                            loadHistoricalResultsForAll(user.id, progressList)
-                        },
-                        onError = { _, errorMessage ->
+                )
+            } else {
+                // Client viewing own stats - get current user
+                val userResult = getCurrentUserUseCase()
+                userResult.handleResult(
+                    onSuccess = { user ->
+                        if (user == null) {
                             updateState {
                                 copy(
                                     isLoading = false,
-                                    error = errorMessage ?: "Error al cargar progreso"
+                                    error = "Usuario no autenticado"
                                 )
                             }
+                            return@handleResult
                         }
-                    )
-                },
-                onError = { _, errorMessage ->
-                    updateState {
-                        copy(
-                            isLoading = false,
-                            error = errorMessage ?: "Error al obtener usuario"
-                        )
+
+                        loadProgressForClient(user.id, user.oppositionId)
+                    },
+                    onError = { _, message ->
+                        updateState {
+                            copy(
+                                isLoading = false,
+                                error = message ?: "Error al obtener usuario"
+                            )
+                        }
                     }
-                }
-            )
+                )
+            }
         }
+    }
+
+    /**
+     * Load progress for a specific client
+     */
+    private suspend fun loadProgressForClient(userId: String, oppositionId: String? = null) {
+        // Check if user has opposition configured
+        if (oppositionId == null) {
+            updateState {
+                copy(
+                    allProgress = emptyList(),
+                    isLoading = false,
+                    error = null
+                )
+            }
+            return
+        }
+
+        // Get progress for all tests in user's opposition
+        val params = GetAllTestsProgressUseCase.Params(
+            clientId = userId,
+            oppositionId = oppositionId
+        )
+        val progressResult = getAllTestsProgressUseCase(params)
+
+        progressResult.handleResult(
+            onSuccess = { progressList ->
+                // Load historical results for each test
+                loadHistoricalResultsForAll(userId, progressList)
+            },
+            onError = { _, errorMessage ->
+                updateState {
+                    copy(
+                        isLoading = false,
+                        error = errorMessage ?: "Error al cargar progreso"
+                    )
+                }
+            }
+        )
     }
 
     /**
@@ -161,95 +192,28 @@ class StatsViewModel(
      * Select a specific test to view detailed progress
      */
     private fun selectTest(testId: String) {
-        launch {
-            updateState { copy(selectedTestId = testId, isLoading = true) }
+        // Find the test from allProgress list
+        val selectedTest = state.value.allProgress.find { it.testId == testId }
 
-            // Find the test from allProgress list
-            val selectedTest = state.value.allProgress.find { it.testId == testId }
-            val testName = selectedTest?.testName ?: "Prueba"
-            val measurementUnit = selectedTest?.measurementUnit ?: TestUnit.REPETITIONS
-            val passingThreshold = selectedTest?.passingThreshold
+        if (selectedTest != null) {
+            // Get historical results for this test from cached data
+            val historicalResults = state.value.resultsByTestId[testId].orEmpty()
 
-            // Get current user to get clientId
-            val userResult = getCurrentUserUseCase()
-            userResult.handleResult(
-                onSuccess = { user ->
-                    if (user == null) {
-                        updateState {
-                            copy(
-                                isLoading = false,
-                                error = "Usuario no autenticado"
-                            )
-                        }
-                        return@handleResult
-                    }
-
-                    // Get detailed progress for the selected test
-                    val progressParams = GetProgressForTestUseCase.Params(
-                        clientId = user.id,
-                        physicalTestId = testId
-                    )
-                    val result = getProgressForTestUseCase(progressParams)
-                    result.handleResult(
-                        onSuccess = { clientProgress ->
-                            // Convert ClientProgress to TestProgress
-                            val testProgress = TestProgress(
-                                testId = testId,
-                                testName = testName,
-                                measurementUnit = measurementUnit,
-                                currentValue = clientProgress.latestResult?.value ?: 0.0,
-                                bestValue = clientProgress.statistics.bestValue,
-                                totalAttempts = clientProgress.statistics.totalTests,
-                                trend = clientProgress.statistics.trend,
-                                passingThreshold = passingThreshold
-                            )
-
-                            // Get historical results
-                            val historyParams = GetHistoricalResultsUseCase.Params(
-                                clientId = user.id,
-                                physicalTestId = testId
-                            )
-                            val historyResult = getHistoricalResultsUseCase(historyParams)
-                            historyResult.handleResult(
-                                onSuccess = { results ->
-                                    updateState {
-                                        copy(
-                                            selectedTestProgress = testProgress,
-                                            historicalResults = results,
-                                            isLoading = false
-                                        )
-                                    }
-                                },
-                                onError = { _, errorMessage ->
-                                    updateState {
-                                        copy(
-                                            selectedTestProgress = testProgress,
-                                            historicalResults = emptyList(),
-                                            isLoading = false
-                                        )
-                                    }
-                                }
-                            )
-                        },
-                        onError = { _, errorMessage ->
-                            updateState {
-                                copy(
-                                    isLoading = false,
-                                    error = errorMessage ?: "Error al cargar progreso del test"
-                                )
-                            }
-                        }
-                    )
-                },
-                onError = { _, errorMessage ->
-                    updateState {
-                        copy(
-                            isLoading = false,
-                            error = errorMessage ?: "Error al obtener usuario"
-                        )
-                    }
-                }
-            )
+            updateState {
+                copy(
+                    selectedTestId = testId,
+                    selectedTestProgress = selectedTest,
+                    historicalResults = historicalResults,
+                    isLoading = false
+                )
+            }
+        } else {
+            updateState {
+                copy(
+                    selectedTestId = null,
+                    error = "Test no encontrado"
+                )
+            }
         }
     }
 

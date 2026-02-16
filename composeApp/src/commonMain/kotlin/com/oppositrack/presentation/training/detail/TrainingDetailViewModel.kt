@@ -14,6 +14,8 @@ import com.oppositrack.domain.repository.TestResultRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.training.CompleteTrainingUseCase
 import com.oppositrack.domain.usecase.training.GetTrainingDetailUseCase
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 
 /**
  * ViewModel for Training Detail screen
@@ -62,8 +64,17 @@ class TrainingDetailViewModel(
     private fun loadTrainingDetail() {
         updateState { copy(isLoading = true, error = null) }
         launch {
-            // Load user gender first
-            val userResult = getCurrentUserUseCase()
+            // Load user and training in parallel for better performance
+            val (userResult, trainingResult) = coroutineScope {
+                val userDeferred = async { getCurrentUserUseCase() }
+                val trainingDeferred = async {
+                    val params = GetTrainingDetailUseCase.Params(trainingId = trainingId)
+                    getTrainingDetailUseCase(params)
+                }
+                userDeferred.await() to trainingDeferred.await()
+            }
+
+            // Update user gender
             userResult.handleResult(
                 onSuccess = { user ->
                     updateState { copy(userGender = user?.gender) }
@@ -73,10 +84,7 @@ class TrainingDetailViewModel(
                 }
             )
 
-            val params = GetTrainingDetailUseCase.Params(trainingId = trainingId)
-            val result = getTrainingDetailUseCase(params)
-
-            result.handleResult(
+            trainingResult.handleResult(
                 onSuccess = { training ->
                     updateState {
                         copy(
@@ -85,14 +93,19 @@ class TrainingDetailViewModel(
                         )
                     }
 
-                    // Load physical test details if this is a TEST_SIMULATION
-                    if (training.isTestSimulation && training.physicalTestId != null) {
-                        loadPhysicalTestDetails(training.physicalTestId)
-                    }
+                    // Load physical test and test result in parallel if applicable
+                    if (training.isTestSimulation) {
+                        coroutineScope {
+                            val physicalTestDeferred = training.physicalTestId?.let { testId ->
+                                async { loadPhysicalTestDetails(testId) }
+                            }
+                            val testResultDeferred = if (training.isCompleted) {
+                                async { loadTestResult(training.id) }
+                            } else null
 
-                    // Load test result if training is completed and has a result
-                    if (training.isTestSimulation && training.isCompleted) {
-                        loadTestResult(training.id)
+                            physicalTestDeferred?.await()
+                            testResultDeferred?.await()
+                        }
                     }
                 },
                 onError = { _, message ->

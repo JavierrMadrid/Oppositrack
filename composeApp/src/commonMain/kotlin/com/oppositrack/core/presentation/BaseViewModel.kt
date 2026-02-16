@@ -16,8 +16,8 @@ import kotlinx.coroutines.launch
  */
 abstract class BaseViewModel<State : UiState, Event : UiEvent> : ViewModel() {
 
-    private val _state = MutableStateFlow(initialState())
-    val state: StateFlow<State> = _state.asStateFlow()
+    private val _state by lazy { MutableStateFlow(initialState()) }
+    val state: StateFlow<State> by lazy { _state.asStateFlow() }
 
     protected abstract fun initialState(): State
 

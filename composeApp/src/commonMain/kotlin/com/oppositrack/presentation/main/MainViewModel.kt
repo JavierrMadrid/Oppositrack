@@ -42,11 +42,18 @@ class MainViewModel(
             result.handleResult(
                 onSuccess = { user ->
                     if (user != null) {
+                        // Set initial tab based on user role
+                        val initialTab = when (user.role) {
+                            UserRole.TRAINER -> BottomNavTab.CALENDAR
+                            UserRole.CLIENT -> BottomNavTab.HOME
+                        }
+
                         updateState {
                             copy(
                                 userRole = user.role,
                                 userId = user.id,
                                 userName = user.name,
+                                selectedTab = initialTab,
                                 isLoading = false
                             )
                         }
@@ -66,12 +73,15 @@ class MainViewModel(
 
 /**
  * State for Main screen
+ * Initial tab is set based on user role:
+ * - CLIENT: HOME
+ * - TRAINER: CALENDAR
  */
 data class MainState(
     val userRole: UserRole? = null,
     val userId: String = "",
     val userName: String = "",
-    val selectedTab: BottomNavTab = BottomNavTab.HOME,
+    val selectedTab: BottomNavTab = BottomNavTab.HOME, // Default, will be updated based on role
     val isLoading: Boolean = true
 ) : UiState
 
