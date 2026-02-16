@@ -1,0 +1,606 @@
+package com.oppositrack.presentation.trainer.templates.detail
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.oppositrack.domain.model.*
+import com.oppositrack.presentation.components.ModernCard
+import com.oppositrack.presentation.theme.ButtonShape
+import org.koin.compose.koinInject
+import org.koin.core.parameter.parametersOf
+
+/**
+ * Screen for creating or editing a training template
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TemplateDetailScreen(
+    templateId: String? = null,
+    viewModel: TemplateDetailViewModel = koinInject { parametersOf(templateId) },
+    onNavigateBack: () -> Unit = {}
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    // Handle save success
+    LaunchedEffect(state.saveSuccess) {
+        if (state.saveSuccess) {
+            onNavigateBack()
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = if (state.isEditMode) "Editar Plantilla" else "Nueva Plantilla",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Volver"
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
+            )
+        },
+        floatingActionButton = {
+            if (!state.isSaving) {
+                FloatingActionButton(
+                    onClick = { viewModel.onEvent(TemplateDetailEvent.SaveTemplate) },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    shape = ButtonShape
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Save,
+                        contentDescription = "Guardar"
+                    )
+                }
+            }
+        }
+    ) { paddingValues ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            when {
+                state.isLoading -> {
+                    CircularProgressIndicator(
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
+                else -> {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        // Basic Information Section
+                        item {
+                            BasicInformationSection(
+                                state = state,
+                                onEvent = viewModel::onEvent
+                            )
+                        }
+
+                        // Exercises Section
+                        item {
+                            ExercisesHeader(
+                                exerciseCount = state.exercises.size,
+                                onAddClick = { viewModel.onEvent(TemplateDetailEvent.ShowAddExerciseDialog) }
+                            )
+                        }
+
+                        items(
+                            items = state.exercises,
+                            key = { "${it.physicalTestId}_${it.orderIndex}" }
+                        ) { exercise ->
+                            ExerciseCard(
+                                exercise = exercise,
+                                physicalTest = state.availablePhysicalTests.find { it.id == exercise.physicalTestId },
+                                canMoveUp = state.exercises.indexOf(exercise) > 0,
+                                canMoveDown = state.exercises.indexOf(exercise) < state.exercises.size - 1,
+                                onMoveUp = { viewModel.onEvent(TemplateDetailEvent.MoveExerciseUp(exercise.id)) },
+                                onMoveDown = { viewModel.onEvent(TemplateDetailEvent.MoveExerciseDown(exercise.id)) },
+                                onRemove = { viewModel.onEvent(TemplateDetailEvent.RemoveExercise(exercise.id)) }
+                            )
+                        }
+
+                        // Empty state for exercises
+                        if (state.exercises.isEmpty()) {
+                            item {
+                                EmptyExercisesState()
+                            }
+                        }
+
+                        // Extra space for FAB
+                        item {
+                            Spacer(modifier = Modifier.height(80.dp))
+                        }
+                    }
+                }
+            }
+
+            // Error snackbar
+            state.error?.let { error ->
+                Snackbar(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(16.dp),
+                    action = {
+                        TextButton(onClick = { /* Dismiss handled automatically */ }) {
+                            Text("OK")
+                        }
+                    }
+                ) {
+                    Text(error)
+                }
+            }
+
+            // Loading overlay when saving
+            if (state.isSaving) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Surface(
+                        modifier = Modifier.size(100.dp),
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 8.dp
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            CircularProgressIndicator()
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text("Guardando...")
+                        }
+                    }
+                }
+            }
+        }
+
+        // Add Exercise Dialog
+        if (state.showAddExerciseDialog) {
+            AddExerciseDialog(
+                state = state,
+                onEvent = viewModel::onEvent,
+                onDismiss = { viewModel.onEvent(TemplateDetailEvent.HideAddExerciseDialog) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun BasicInformationSection(
+    state: TemplateDetailState,
+    onEvent: (TemplateDetailEvent) -> Unit
+) {
+    ModernCard {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                text = "Información Básica",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+
+            // Name
+            OutlinedTextField(
+                value = state.name,
+                onValueChange = { onEvent(TemplateDetailEvent.NameChanged(it)) },
+                label = { Text("Nombre de la plantilla") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+
+            // Description
+            OutlinedTextField(
+                value = state.description,
+                onValueChange = { onEvent(TemplateDetailEvent.DescriptionChanged(it)) },
+                label = { Text("Descripción") },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 3,
+                maxLines = 5
+            )
+
+            // Category and Difficulty Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // Category
+                var categoryExpanded by remember { mutableStateOf(false) }
+                ExposedDropdownMenuBox(
+                    expanded = categoryExpanded,
+                    onExpandedChange = { categoryExpanded = !categoryExpanded },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    OutlinedTextField(
+                        value = state.category.name,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Categoría") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
+                        modifier = Modifier
+                            .menuAnchor()
+                            .fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(
+                        expanded = categoryExpanded,
+                        onDismissRequest = { categoryExpanded = false }
+                    ) {
+                        TemplateCategory.entries.forEach { category ->
+                            DropdownMenuItem(
+                                text = { Text(category.name) },
+                                onClick = {
+                                    onEvent(TemplateDetailEvent.CategoryChanged(category))
+                                    categoryExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                // Difficulty
+                var difficultyExpanded by remember { mutableStateOf(false) }
+                ExposedDropdownMenuBox(
+                    expanded = difficultyExpanded,
+                    onExpandedChange = { difficultyExpanded = !difficultyExpanded },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    OutlinedTextField(
+                        value = state.difficulty.name,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Dificultad") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = difficultyExpanded) },
+                        modifier = Modifier
+                            .menuAnchor()
+                            .fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(
+                        expanded = difficultyExpanded,
+                        onDismissRequest = { difficultyExpanded = false }
+                    ) {
+                        TemplateDifficulty.entries.forEach { difficulty ->
+                            DropdownMenuItem(
+                                text = { Text(difficulty.name) },
+                                onClick = {
+                                    onEvent(TemplateDetailEvent.DifficultyChanged(difficulty))
+                                    difficultyExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Estimated Duration
+            OutlinedTextField(
+                value = state.estimatedDuration.toString(),
+                onValueChange = {
+                    it.toIntOrNull()?.let { duration ->
+                        onEvent(TemplateDetailEvent.DurationChanged(duration))
+                    }
+                },
+                label = { Text("Duración estimada (minutos)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+        }
+    }
+}
+
+@Composable
+private fun ExercisesHeader(
+    exerciseCount: Int,
+    onAddClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "Ejercicios ($exerciseCount)",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+        )
+        OutlinedButton(
+            onClick = onAddClick,
+            shape = ButtonShape
+        ) {
+            Icon(
+                imageVector = Icons.Default.Add,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text("Añadir")
+        }
+    }
+}
+
+@Composable
+private fun ExerciseCard(
+    exercise: TemplateExercise,
+    physicalTest: PhysicalTest?,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+    onRemove: () -> Unit
+) {
+    ModernCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = physicalTest?.name ?: "Ejercicio desconocido",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+
+                // Exercise details
+                val details = buildList {
+                    exercise.sets?.let { add("$it series") }
+                    exercise.repetitions?.let { add("$it reps") }
+                    exercise.restTime?.let { add("${it}s descanso") }
+                    exercise.targetValue?.let { add("${it} ${physicalTest?.measurementUnit ?: ""}") }
+                }
+                if (details.isNotEmpty()) {
+                    Text(
+                        text = details.joinToString(" • "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                exercise.notes?.let { notes ->
+                    Text(
+                        text = notes,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            // Actions
+            Row {
+                IconButton(
+                    onClick = onMoveUp,
+                    enabled = canMoveUp
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.KeyboardArrowUp,
+                        contentDescription = "Mover arriba"
+                    )
+                }
+                IconButton(
+                    onClick = onMoveDown,
+                    enabled = canMoveDown
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.KeyboardArrowDown,
+                        contentDescription = "Mover abajo"
+                    )
+                }
+                IconButton(onClick = onRemove) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "Eliminar",
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyExercisesState() {
+    ModernCard {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.FitnessCenter,
+                contentDescription = null,
+                modifier = Modifier.size(48.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = "Sin ejercicios",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = "Añade ejercicios a tu plantilla",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AddExerciseDialog(
+    state: TemplateDetailState,
+    onEvent: (TemplateDetailEvent) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss
+    ) {
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            tonalElevation = 6.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    text = "Añadir Ejercicio",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+
+                // Physical Test Selector
+                var testExpanded by remember { mutableStateOf(false) }
+                ExposedDropdownMenuBox(
+                    expanded = testExpanded,
+                    onExpandedChange = { testExpanded = !testExpanded }
+                ) {
+                    OutlinedTextField(
+                        value = state.availablePhysicalTests.find { it.id == state.selectedPhysicalTestId }?.name ?: "",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Ejercicio") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = testExpanded) },
+                        modifier = Modifier
+                            .menuAnchor()
+                            .fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(
+                        expanded = testExpanded,
+                        onDismissRequest = { testExpanded = false }
+                    ) {
+                        state.availablePhysicalTests.forEach { test ->
+                            DropdownMenuItem(
+                                text = { Text(test.name) },
+                                onClick = {
+                                    onEvent(TemplateDetailEvent.SelectPhysicalTest(test.id))
+                                    testExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                // Optional fields in 2 columns
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = state.selectedSets?.toString() ?: "",
+                        onValueChange = {
+                            onEvent(TemplateDetailEvent.SetsChanged(it.toIntOrNull()))
+                        },
+                        label = { Text("Series") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    OutlinedTextField(
+                        value = state.selectedRepetitions?.toString() ?: "",
+                        onValueChange = {
+                            onEvent(TemplateDetailEvent.RepetitionsChanged(it.toIntOrNull()))
+                        },
+                        label = { Text("Reps") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = state.selectedTargetValue?.toString() ?: "",
+                        onValueChange = {
+                            onEvent(TemplateDetailEvent.TargetValueChanged(it.toDoubleOrNull()))
+                        },
+                        label = { Text("Objetivo") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    OutlinedTextField(
+                        value = state.selectedRestTime?.toString() ?: "",
+                        onValueChange = {
+                            onEvent(TemplateDetailEvent.RestTimeChanged(it.toIntOrNull()))
+                        },
+                        label = { Text("Descanso (s)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                OutlinedTextField(
+                    value = state.selectedNotes,
+                    onValueChange = { onEvent(TemplateDetailEvent.NotesChanged(it)) },
+                    label = { Text("Notas (opcional)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2
+                )
+
+                // Dialog Actions
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text("Cancelar")
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = { onEvent(TemplateDetailEvent.AddExercise) },
+                        enabled = state.selectedPhysicalTestId != null
+                    ) {
+                        Text("Añadir")
+                    }
+                }
+            }
+        }
+    }
+}

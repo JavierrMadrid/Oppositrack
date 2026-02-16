@@ -76,6 +76,7 @@ import com.oppositrack.presentation.trainer.clients.TrainerClientsViewModel
 import com.oppositrack.presentation.trainer.calendar.TrainerCalendarViewModel
 import com.oppositrack.presentation.trainer.clientdetail.ClientDetailViewModel
 import com.oppositrack.presentation.trainer.templates.TrainingTemplatesViewModel
+import com.oppositrack.presentation.trainer.templates.detail.TemplateDetailViewModel
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.bind
@@ -186,6 +187,18 @@ val presentationModule = module {
             getTrainerTemplatesUseCase = get(),
             deleteTemplateUseCase = get(),
             getCurrentUserUseCase = get()
+        )
+    }
+
+    // TemplateDetailViewModel with optional template ID parameter
+    factory { (templateId: String?) ->
+        TemplateDetailViewModel(
+            templateId = templateId,
+            getTemplateByIdUseCase = get(),
+            createTemplateUseCase = get(),
+            updateTemplateUseCase = get(),
+            getCurrentUserUseCase = get(),
+            oppositionRepository = get()
         )
     }
 
