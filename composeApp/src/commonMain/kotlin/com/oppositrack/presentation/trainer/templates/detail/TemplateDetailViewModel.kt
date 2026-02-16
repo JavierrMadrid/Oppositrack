@@ -117,29 +117,26 @@ class TemplateDetailViewModel(
         viewModelScope.launch {
             updateState { copy(isLoading = true) }
 
-            getTemplateByIdUseCase(templateId!!).fold(
-                onSuccess = { template ->
-                    updateState {
-                        copy(
-                            name = template.name,
-                            description = template.description,
-                            category = template.category,
-                            difficulty = template.difficulty,
-                            estimatedDuration = template.estimatedDuration,
-                            exercises = template.exercises,
-                            isLoading = false
-                        )
-                    }
-                },
-                onError = { _, message ->
-                    updateState {
-                        copy(
-                            error = message ?: "Error al cargar plantilla",
-                            isLoading = false
-                        )
-                    }
+            getTemplateByIdUseCase(templateId!!).onSuccess { template ->
+                updateState {
+                    copy(
+                        name = template.name,
+                        description = template.description,
+                        category = template.category,
+                        difficulty = template.difficulty,
+                        estimatedDuration = template.estimatedDuration,
+                        exercises = template.exercises,
+                        isLoading = false
+                    )
                 }
-            )
+            }.onError { _, message ->
+                updateState {
+                    copy(
+                        error = message ?: "Error al cargar plantilla",
+                        isLoading = false
+                    )
+                }
+            }
         }
     }
 
@@ -248,24 +245,21 @@ class TemplateDetailViewModel(
                             estimatedDuration = state.value.estimatedDuration,
                             exercises = state.value.exercises
                         )
-                    ).fold(
-                        onSuccess = {
-                            updateState { copy(isSaving = false, saveSuccess = true) }
-                        },
-                        onError = { _, message ->
-                            updateState {
-                                copy(
-                                    error = message ?: "Error al actualizar plantilla",
-                                    isSaving = false
-                                )
-                            }
+                    ).onSuccess {
+                        updateState { copy(isSaving = false, saveSuccess = true) }
+                    }.onError { _, message ->
+                        updateState {
+                            copy(
+                                error = message ?: "Error al actualizar plantilla",
+                                isSaving = false
+                            )
                         }
-                    )
+                    }
                 } else {
                     // Create new template
                     createTemplateUseCase(
                         CreateTemplateUseCase.Params(
-                            trainerId = user.id,
+                            trainerId = user!!.id,
                             name = state.value.name,
                             description = state.value.description,
                             category = state.value.category,
@@ -273,18 +267,22 @@ class TemplateDetailViewModel(
                             estimatedDuration = state.value.estimatedDuration,
                             exercises = state.value.exercises
                         )
-                    ).fold(
-                        onSuccess = {
-                            updateState { copy(isSaving = false, saveSuccess = true) }
-                        },
-                        onError = { _, message ->
-                            updateState {
-                                copy(
-                                    error = message ?: "Error al crear plantilla",
-                                    isSaving = false
-                                )
-                            }
+                    ).onSuccess {
+                        updateState { copy(isSaving = false, saveSuccess = true) }
+                    }.onError { _, message ->
+                        updateState {
+                            copy(
+                                error = message ?: "Error al crear plantilla",
+                                isSaving = false
+                            )
                         }
+                    }
+                }
+            }.onError { _, message ->
+                updateState {
+                    copy(
+                        error = message ?: "Error al obtener usuario",
+                        isSaving = false
                     )
                 }
             }

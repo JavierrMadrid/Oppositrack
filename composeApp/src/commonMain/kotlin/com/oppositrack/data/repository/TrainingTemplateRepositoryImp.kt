@@ -277,15 +277,15 @@ class TrainingTemplateRepositoryImp(
         }
     }
 
-    override fun observeTemplates(trainerId: String): Flow<Result<List<TrainingTemplate>>> {
-        return flow {
-            emit(getTemplatesForTrainer(trainerId))
-        }.onStart {
-            _templateUpdates
-                .filter { it.first == trainerId }
-                .collect { (_, templates) ->
-                    emit(Result.success(templates))
-                }
+    override fun observeTemplates(trainerId: String): Flow<Result<List<TrainingTemplate>>> = flow {
+        // Emitir el resultado inicial
+        emit(getTemplatesForTrainer(trainerId))
+
+        // Observar cambios futuros
+        _templateUpdates.collect { (updatedTrainerId, templates) ->
+            if (updatedTrainerId == trainerId) {
+                emit(Result.success(templates))
+            }
         }
     }
 

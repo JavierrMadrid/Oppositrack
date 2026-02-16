@@ -52,24 +52,21 @@ class TrainingTemplatesViewModel(
             updateState { copy(isLoading = true, error = null) }
 
             getCurrentUserUseCase().onSuccess { user ->
-                getTrainerTemplatesUseCase(user.id).fold(
-                    onSuccess = { templates ->
-                        updateState {
-                            copy(
-                                templates = templates,
-                                isLoading = false
-                            )
-                        }
-                    },
-                    onError = { exception, message ->
-                        updateState {
-                            copy(
-                                error = message ?: "Error al cargar plantillas",
-                                isLoading = false
-                            )
-                        }
+                getTrainerTemplatesUseCase(user!!.id).onSuccess { templates ->
+                    updateState {
+                        copy(
+                            templates = templates,
+                            isLoading = false
+                        )
                     }
-                )
+                }.onError { _, message ->
+                    updateState {
+                        copy(
+                            error = message ?: "Error al cargar plantillas",
+                            isLoading = false
+                        )
+                    }
+                }
             }.onError { _, message ->
                 updateState {
                     copy(
@@ -83,16 +80,13 @@ class TrainingTemplatesViewModel(
 
     private fun deleteTemplate(templateId: String) {
         viewModelScope.launch {
-            deleteTemplateUseCase(templateId).fold(
-                onSuccess = {
-                    loadTemplates() // Reload templates after deletion
-                },
-                onError = { _, message ->
-                    updateState {
-                        copy(error = message ?: "Error al eliminar plantilla")
-                    }
+            deleteTemplateUseCase(templateId).onSuccess {
+                loadTemplates() // Reload templates after deletion
+            }.onError { _, message ->
+                updateState {
+                    copy(error = message ?: "Error al eliminar plantilla")
                 }
-            )
+            }
         }
     }
 }
