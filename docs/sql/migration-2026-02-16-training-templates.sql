@@ -209,8 +209,7 @@ $$ LANGUAGE plpgsql;
 GRANT SELECT, INSERT, UPDATE, DELETE ON training_templates TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON template_exercises TO authenticated;
 
-GRANT USAGE ON SEQUENCE training_templates_id_seq TO authenticated;
-GRANT USAGE ON SEQUENCE template_exercises_id_seq TO authenticated;
+-- Note: No sequences needed because we use gen_random_uuid() for UUIDs
 
 -- ============================================================================
 -- MIGRATION COMPLETE
