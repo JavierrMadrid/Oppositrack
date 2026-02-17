@@ -139,14 +139,14 @@ fun NavGraph(
                 onNavigateToTemplateDetail = { templateId ->
                     navController.navigate(Screen.TemplateDetail(templateId))
                 },
-                onNavigateToSelectTemplate = { clientId, selectedDate ->
+                onNavigateToSelectTemplate = { clientId, groupId, selectedDate ->
                     // Convert LocalDate to ISO string
                     val instant = selectedDate
                         .atTime(12, 0)
                         .toInstant(kotlinx.datetime.TimeZone.currentSystemDefault())
                     val dateString = instant.toString()
 
-                    navController.navigate(Screen.TemplateList(clientId, dateString))
+                    navController.navigate(Screen.TemplateList(clientId, groupId, dateString))
                 },
                 onLogout = {
                     navController.navigate(Screen.Login) {
@@ -421,12 +421,13 @@ fun NavGraph(
                     navController.navigate(Screen.TemplateDetail(null))
                 },
                 onNavigateToTemplateDetail = { templateId ->
-                    // If we have client context, navigate to edit training (based on template)
+                    // If we have client or group context, navigate to edit training (based on template)
                     // Otherwise, just view/edit the template itself
-                    if (args.clientId != null && args.selectedDate != null) {
+                    if ((args.clientId != null || args.groupId != null) && args.selectedDate != null) {
                         navController.navigate(
                             Screen.CreateTrainingForClient(
                                 clientId = args.clientId,
+                                groupId = args.groupId,
                                 selectedDate = args.selectedDate,
                                 templateId = templateId
                             )
@@ -483,9 +484,10 @@ fun NavGraph(
             )
         }
 
-        // Create Training Directly for Client (TRAINER)
+        // Create Training Directly for Client or Group (TRAINER)
         // Uses the template screen in TRAINING mode
         // Can optionally load a template as base (templateId)
+        // Supports both individual clients and groups (creates for all members)
         composable<Screen.CreateTrainingForClient> { backStackEntry ->
             val args = backStackEntry.toRoute<Screen.CreateTrainingForClient>()
             val scheduledDate = Instant.parse(args.selectedDate)
@@ -494,7 +496,8 @@ fun NavGraph(
                     org.koin.core.parameter.parametersOf(
                         args.templateId,  // templateId (can be null for blank training)
                         com.oppositrack.presentation.trainer.templates.detail.DetailMode.TRAINING,
-                        args.clientId,
+                        args.clientId,    // clientId (for individual client)
+                        args.groupId,     // groupId (for group - creates for all members)
                         scheduledDate
                     )
                 }

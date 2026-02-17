@@ -7,6 +7,7 @@ import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.*
 import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
+import com.oppositrack.domain.usecase.group.GetGroupMembersUseCase
 import com.oppositrack.domain.usecase.template.CreateTemplateUseCase
 import com.oppositrack.domain.usecase.template.GetTemplateByIdUseCase
 import com.oppositrack.domain.usecase.template.UpdateTemplateUseCase
@@ -26,17 +27,19 @@ enum class DetailMode {
  * ViewModel for Template Detail/Edit screen
  * Supports two modes:
  * - TEMPLATE: Creates/edits a reusable template
- * - TRAINING: Creates a training directly for a client with detailed exercises
+ * - TRAINING: Creates a training directly for a client or group with detailed exercises
  */
 class TemplateDetailViewModel(
     private val templateId: String?,
     private val mode: DetailMode = DetailMode.TEMPLATE,
-    private val clientId: String? = null,  // Required when mode = TRAINING
+    private val clientId: String? = null,  // For individual client (mode = TRAINING)
+    private val groupId: String? = null,   // For group - creates trainings for all members (mode = TRAINING)
     private val scheduledDate: Instant? = null,  // Required when mode = TRAINING
     private val getTemplateByIdUseCase: GetTemplateByIdUseCase,
     private val createTemplateUseCase: CreateTemplateUseCase,
     private val updateTemplateUseCase: UpdateTemplateUseCase,
     private val createTrainingUseCase: CreateTrainingUseCase,
+    private val getGroupMembersUseCase: GetGroupMembersUseCase,
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val oppositionRepository: OppositionRepository
 ) : BaseViewModel<TemplateDetailState, TemplateDetailEvent>() {
@@ -316,10 +319,10 @@ class TemplateDetailViewModel(
 
     private suspend fun saveAsTraining() {
         // Validate training-specific requirements
-        if (clientId == null || scheduledDate == null) {
+        if ((clientId == null && groupId == null) || scheduledDate == null) {
             updateState {
                 copy(
-                    error = "Datos de cliente y fecha requeridos",
+                    error = "Datos de cliente/grupo y fecha requeridos",
                     isSaving = false
                 )
             }
@@ -339,16 +342,26 @@ class TemplateDetailViewModel(
             )
         }
 
+        // If it's a group, create trainings for all members
+        if (groupId != null) {
+            createTrainingsForGroup(groupId, exercisesList)
+        } else {
+            // Single client
+            createTrainingForClient(clientId!!, exercisesList)
+        }
+    }
+
+    private suspend fun createTrainingForClient(targetClientId: String, exercisesList: List<TrainingExercise>) {
         createTrainingUseCase(
             CreateTrainingUseCase.Params(
-                clientId = clientId,
+                clientId = targetClientId,
                 trainerId = null,  // Will be set by use case from current user
                 groupId = null,
                 trainingType = TrainingType.TRAINER_ASSIGNED,
                 title = state.value.name.trim(),
                 description = state.value.description.trim().ifBlank { null },
                 physicalTestId = null,
-                scheduledDate = scheduledDate,
+                scheduledDate = scheduledDate!!,
                 exercises = exercisesList
             )
         ).onSuccess { _ ->
@@ -357,6 +370,69 @@ class TemplateDetailViewModel(
             updateState {
                 copy(
                     error = message ?: "Error al crear entrenamiento",
+                    isSaving = false
+                )
+            }
+        }
+    }
+
+    private suspend fun createTrainingsForGroup(targetGroupId: String, exercisesList: List<TrainingExercise>) {
+        // Get all members of the group
+        getGroupMembersUseCase(targetGroupId).onSuccess { members ->
+            if (members.isEmpty()) {
+                updateState {
+                    copy(
+                        error = "El grupo no tiene miembros",
+                        isSaving = false
+                    )
+                }
+                return
+            }
+
+            // Create a training for each member
+            var successCount = 0
+            var errorOccurred = false
+
+            members.forEach { member ->
+                createTrainingUseCase(
+                    CreateTrainingUseCase.Params(
+                        clientId = member.id,
+                        trainerId = null,  // Will be set by use case from current user
+                        groupId = targetGroupId,
+                        trainingType = TrainingType.TRAINER_ASSIGNED,
+                        title = state.value.name.trim(),
+                        description = state.value.description.trim().ifBlank { null },
+                        physicalTestId = null,
+                        scheduledDate = scheduledDate!!,
+                        exercises = exercisesList
+                    )
+                ).onSuccess { _ ->
+                    successCount++
+                }.onError { _, message ->
+                    errorOccurred = true
+                }
+            }
+
+            if (errorOccurred) {
+                updateState {
+                    copy(
+                        error = "Se crearon $successCount de ${members.size} entrenamientos. Algunos fallaron.",
+                        isSaving = false,
+                        saveSuccess = successCount > 0
+                    )
+                }
+            } else {
+                updateState {
+                    copy(
+                        isSaving = false,
+                        saveSuccess = true
+                    )
+                }
+            }
+        }.onError { _, message ->
+            updateState {
+                copy(
+                    error = message ?: "Error al obtener miembros del grupo",
                     isSaving = false
                 )
             }

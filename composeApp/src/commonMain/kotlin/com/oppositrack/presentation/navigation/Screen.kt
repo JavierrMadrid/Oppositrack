@@ -86,8 +86,9 @@ sealed interface Screen {
     // Template screens (TRAINER role)
     @Serializable
     data class TemplateList(
-        val clientId: String? = null,
-        val selectedDate: String? = null  // ISO format - context for creating training from template
+        val clientId: String? = null,       // For individual client context
+        val groupId: String? = null,        // For group context
+        val selectedDate: String? = null    // ISO format - context for creating training from template
     ) : Screen
 
     @Serializable
@@ -100,12 +101,13 @@ sealed interface Screen {
         val templateId: String
     ) : Screen
 
-    // Create training directly for client (TRAINER role)
+    // Create training directly for client or group (TRAINER role)
     @Serializable
     data class CreateTrainingForClient(
-        val clientId: String,
-        val selectedDate: String,  // ISO format
-        val templateId: String? = null  // Optional template to base training on
+        val clientId: String? = null,       // For individual client
+        val groupId: String? = null,        // For group (creates for all members)
+        val selectedDate: String,           // ISO format
+        val templateId: String? = null      // Optional template to base training on
     ) : Screen
 
     // Main navigation tabs (with BottomBar)

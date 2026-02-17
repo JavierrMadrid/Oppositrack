@@ -61,7 +61,7 @@ fun MainScreen(
     onNavigateToClientDetail: ((String) -> Unit)? = null,
     onNavigateToGroupDetail: ((String) -> Unit)? = null,
     onNavigateToTemplateDetail: ((String?) -> Unit)? = null,
-    onNavigateToSelectTemplate: ((String, LocalDate) -> Unit)? = null,
+    onNavigateToSelectTemplate: ((String?, String?, LocalDate) -> Unit)? = null,  // clientId, groupId, date
     onLogout: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -153,8 +153,8 @@ fun MainScreen(
                                     onNavigateToCreateTrainingForClient = { clientId, trainingType, selectedDate ->
                                         onNavigateToCreateTrainingForClient?.invoke(clientId, trainingType, selectedDate)
                                     },
-                                    onNavigateToSelectTemplate = { clientId, selectedDate ->
-                                        onNavigateToSelectTemplate?.invoke(clientId, selectedDate)
+                                    onNavigateToSelectTemplate = { clientId, groupId, selectedDate ->
+                                        onNavigateToSelectTemplate?.invoke(clientId, groupId, selectedDate)
                                     }
                                 )
                                 else -> PlaceholderContent("Cargando...")

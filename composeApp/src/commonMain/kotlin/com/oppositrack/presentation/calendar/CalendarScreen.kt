@@ -54,7 +54,7 @@ fun CalendarScreen(
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
     onNavigateToCreateTraining: (() -> Unit)? = null,
     onNavigateToCreateTrainingForClient: ((String, String, LocalDate) -> Unit)? = null,
-    onNavigateToSelectTemplate: ((String, LocalDate) -> Unit)? = null
+    onNavigateToSelectTemplate: ((String?, String?, LocalDate) -> Unit)? = null  // clientId, groupId, date
 ) {
     if (isClient) {
         CalendarScreenClient(
@@ -325,7 +325,7 @@ private fun CalendarScreenTrainer(
     viewModel: TrainerCalendarViewModel = koinViewModel(),
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
     onNavigateToCreateTraining: ((String, String, LocalDate) -> Unit)? = null,
-    onNavigateToSelectTemplate: ((String, LocalDate) -> Unit)? = null
+    onNavigateToSelectTemplate: ((String?, String?, LocalDate) -> Unit)? = null  // clientId, groupId, date
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showCreateTrainingDialog by remember { mutableStateOf(false) }
@@ -621,15 +621,14 @@ private fun CalendarScreenTrainer(
             onTemplateSelected = { clientId ->
                 showCreateTrainingDialog = false
                 // Navigate to template list to select a template for this client
-                onNavigateToSelectTemplate?.invoke(clientId, state.selectedDate)
+                // Will then go to edit screen with client context
+                onNavigateToSelectTemplate?.invoke(clientId, null, state.selectedDate)
             },
             onGroupTemplateSelected = { groupId ->
                 showCreateTrainingDialog = false
-                // For groups, navigate to template list without client context
-                // User will then select template and use AssignTemplateScreen
-                // Pre-selecting the group would require passing groupId through navigation
-                // For now, navigate to template list and let user select the group manually
-                onNavigateToSelectTemplate?.invoke("", null)  // No client context
+                // For groups, navigate to template list with group context
+                // Will then go to edit screen and create trainings for all members
+                onNavigateToSelectTemplate?.invoke(null, groupId, state.selectedDate)
             }
         )
     }
