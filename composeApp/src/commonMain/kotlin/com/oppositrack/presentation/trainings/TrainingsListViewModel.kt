@@ -5,6 +5,7 @@ import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainingStatus
+import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.training.GetMyTrainingsUseCase
 import com.oppositrack.domain.usecase.training.CompleteTrainingUseCase
 
@@ -13,6 +14,7 @@ import com.oppositrack.domain.usecase.training.CompleteTrainingUseCase
  * Manages the list of trainings for a client with filtering by status
  */
 class TrainingsListViewModel(
+    private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val getMyTrainingsUseCase: GetMyTrainingsUseCase,
     private val completeTrainingUseCase: CompleteTrainingUseCase
 ) : BaseViewModel<TrainingsListState, TrainingsListEvent>() {
@@ -47,15 +49,47 @@ class TrainingsListViewModel(
         updateState { copy(isLoading = !isRefreshing, isRefreshing = false) }
 
         launch {
-            val result = getMyTrainingsUseCase(Unit)
-            result.handleResult(
-                onSuccess = { trainings ->
-                    updateState {
-                        copy(
-                            allTrainings = trainings,
-                            filteredTrainings = filterTrainingsByStatus(trainings, selectedFilter),
-                            isLoading = false,
-                            error = null
+            // First, get current user to obtain clientId
+            val currentUserResult = getCurrentUserUseCase()
+            currentUserResult.handleResult(
+                onSuccess = { user ->
+                    if (user == null) {
+                        updateState {
+                            copy(
+                                isLoading = false,
+                                error = "Usuario no encontrado"
+                            )
+                        }
+                        return@handleResult
+                    }
+
+                    // Now load trainings for this client
+                    launch {
+                        val result = getMyTrainingsUseCase(
+                            GetMyTrainingsUseCase.Params(
+                                clientId = user.id,
+                                status = null // Load all statuses, we filter locally
+                            )
+                        )
+                        result.handleResult(
+                            onSuccess = { trainings ->
+                                updateState {
+                                    copy(
+                                        allTrainings = trainings,
+                                        filteredTrainings = filterTrainingsByStatus(trainings, selectedFilter),
+                                        isLoading = false,
+                                        error = null
+                                    )
+                                }
+                            },
+                            onError = { _, message ->
+                                updateState {
+                                    copy(
+                                        isLoading = false,
+                                        error = message ?: "Error al cargar entrenamientos"
+                                    )
+                                }
+                            }
                         )
                     }
                 },
@@ -63,7 +97,7 @@ class TrainingsListViewModel(
                     updateState {
                         copy(
                             isLoading = false,
-                            error = message ?: "Error al cargar entrenamientos"
+                            error = message ?: "Error al obtener usuario actual"
                         )
                     }
                 }
