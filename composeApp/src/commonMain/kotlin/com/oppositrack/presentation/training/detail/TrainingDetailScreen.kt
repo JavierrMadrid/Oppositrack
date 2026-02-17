@@ -148,7 +148,8 @@ fun TrainingDetailScreen(
             ResultInputDialog(
                 testName = physicalTest.name,
                 testUnit = physicalTest.measurementUnit,
-                passingCriteria = physicalTest.passingCriteriaMale, // TODO: Use correct gender
+                physicalTest = physicalTest,
+                userGender = state.userGender,
                 onDismiss = {
                     viewModel.onEvent(TrainingDetailEvent.DismissResultDialog)
                 },

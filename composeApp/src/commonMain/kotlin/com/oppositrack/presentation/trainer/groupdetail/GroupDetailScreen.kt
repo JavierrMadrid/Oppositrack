@@ -10,6 +10,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -271,6 +273,7 @@ private fun GroupDetailContent(
  */
 @Composable
 private fun GroupInfoCard(group: com.oppositrack.domain.model.TrainerGroup) {
+    val clipboardManager = LocalClipboardManager.current
     var showCopiedSnackbar by remember { mutableStateOf(false) }
 
     ModernCard {
@@ -328,7 +331,7 @@ private fun GroupInfoCard(group: com.oppositrack.domain.model.TrainerGroup) {
 
                     IconButton(
                         onClick = {
-                            // TODO: Copy to clipboard
+                            clipboardManager.setText(AnnotatedString(group.invitationCode))
                             showCopiedSnackbar = true
                         }
                     ) {

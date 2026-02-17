@@ -10,7 +10,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.oppositrack.domain.model.Gender
 import com.oppositrack.domain.model.PassingCriteria
+import com.oppositrack.domain.model.PhysicalTest
 import com.oppositrack.domain.model.TestResultInput
 import com.oppositrack.domain.model.TestUnit
 import com.oppositrack.domain.model.formatResult
@@ -19,15 +21,35 @@ import com.oppositrack.domain.model.passes
 /**
  * Dialog for inputting test results
  * Shows different input UIs based on the measurement unit
+ *
+ * @param testName Name of the physical test
+ * @param testUnit Measurement unit for the test
+ * @param physicalTest Optional physical test with gender-specific criteria
+ * @param userGender User's gender for selecting appropriate passing criteria
+ * @param passingCriteria Deprecated: Use physicalTest + userGender instead
+ * @param onDismiss Callback when dialog is dismissed
+ * @param onConfirm Callback when result is confirmed
  */
 @Composable
 fun ResultInputDialog(
     testName: String,
     testUnit: TestUnit,
-    passingCriteria: PassingCriteria?,
+    physicalTest: PhysicalTest? = null,
+    userGender: Gender? = null,
+    passingCriteria: PassingCriteria? = null,
     onDismiss: () -> Unit,
     onConfirm: (TestResultInput, String?) -> Unit
 ) {
+    // Select appropriate passing criteria based on gender
+    val effectiveCriteria = when {
+        physicalTest != null && userGender != null -> {
+            when (userGender) {
+                Gender.MALE -> physicalTest.passingCriteriaMale
+                Gender.FEMALE -> physicalTest.passingCriteriaFemale
+            }
+        }
+        else -> passingCriteria
+    }
     var resultInput by remember {
         mutableStateOf<TestResultInput>(
             when (testUnit) {
@@ -89,8 +111,8 @@ fun ResultInputDialog(
                 }
 
                 // Passing indicator
-                if (passingCriteria != null) {
-                    val passed = resultInput.passes(passingCriteria)
+                if (effectiveCriteria != null) {
+                    val passed = resultInput.passes(effectiveCriteria)
                     Card(
                         colors = CardDefaults.cardColors(
                             containerColor = if (passed) {
