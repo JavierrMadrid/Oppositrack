@@ -20,6 +20,7 @@ import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainingStatus
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.viewmodel.koinViewModel
@@ -141,7 +142,7 @@ private fun StatusFilterTabs(
     completedCount: Int,
     missedCount: Int
 ) {
-    TabRow(
+    SecondaryTabRow(
         selectedTabIndex = when (selectedStatus) {
             TrainingStatus.SCHEDULED -> 0
             TrainingStatus.COMPLETED -> 1
@@ -443,5 +444,5 @@ private fun formatTrainingDate(training: Training): String {
     val hourFormatted = String.format("%02d", time.hour)
     val minuteFormatted = String.format("%02d", time.minute)
 
-    return "$dayOfWeek, ${date.dayOfMonth} $month • $hourFormatted:$minuteFormatted"
+    return "$dayOfWeek, ${date.day} $month • $hourFormatted:$minuteFormatted"
 }
