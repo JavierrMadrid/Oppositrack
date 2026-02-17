@@ -45,6 +45,7 @@ import org.koin.compose.koinInject
  * @param onNavigateToClientDetail Callback to navigate to client detail (TRAINER only)
  * @param onNavigateToGroupDetail Callback to navigate to group detail (TRAINER only)
  * @param onNavigateToTemplateDetail Callback to navigate to template detail (TRAINER only)
+ * @param onNavigateToSelectTemplate Callback to navigate to template selection for client (TRAINER only)
  * @param onLogout Callback when user logs out
  */
 @Composable
@@ -60,6 +61,7 @@ fun MainScreen(
     onNavigateToClientDetail: ((String) -> Unit)? = null,
     onNavigateToGroupDetail: ((String) -> Unit)? = null,
     onNavigateToTemplateDetail: ((String?) -> Unit)? = null,
+    onNavigateToSelectTemplate: ((String, LocalDate) -> Unit)? = null,
     onLogout: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -150,6 +152,9 @@ fun MainScreen(
                                     onNavigateToTrainingDetail = onNavigateToTrainingDetail,
                                     onNavigateToCreateTrainingForClient = { clientId, trainingType, selectedDate ->
                                         onNavigateToCreateTrainingForClient?.invoke(clientId, trainingType, selectedDate)
+                                    },
+                                    onNavigateToSelectTemplate = { clientId, selectedDate ->
+                                        onNavigateToSelectTemplate?.invoke(clientId, selectedDate)
                                     }
                                 )
                                 else -> PlaceholderContent("Cargando...")

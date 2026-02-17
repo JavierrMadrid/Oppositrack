@@ -31,6 +31,10 @@ import com.oppositrack.presentation.trainer.TrainerInfoScreen
 import com.oppositrack.presentation.trainer.clientdetail.ClientDetailScreen
 import com.oppositrack.presentation.trainer.groupdetail.GroupDetailScreen
 import com.oppositrack.presentation.trainer.groups.ManageGroupsScreen
+import com.oppositrack.presentation.result.RecordResultScreen
+import com.oppositrack.presentation.result.RecordResultViewModel
+import com.oppositrack.domain.model.TestUnit
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.datetime.atTime
 import kotlinx.datetime.toInstant
 import org.koin.compose.viewmodel.koinViewModel
@@ -133,6 +137,15 @@ fun NavGraph(
                 onNavigateToTemplateDetail = { templateId ->
                     navController.navigate(Screen.TemplateDetail(templateId))
                 },
+                onNavigateToSelectTemplate = { clientId, selectedDate ->
+                    // Convert LocalDate to ISO string
+                    val instant = selectedDate
+                        .atTime(12, 0)
+                        .toInstant(kotlinx.datetime.TimeZone.currentSystemDefault())
+                    val dateString = instant.toString()
+
+                    navController.navigate(Screen.TemplateList(clientId, dateString))
+                },
                 onLogout = {
                     navController.navigate(Screen.Login) {
                         popUpTo(0) { inclusive = true }
@@ -170,7 +183,9 @@ fun NavGraph(
                     navController.navigate(Screen.Progress)
                 },
                 onNavigateToRecordResult = {
-                    navController.navigate(Screen.RecordResult)
+                    // TODO: Implement physical test selector dialog before navigating
+                    // navController.navigate(Screen.RecordResult(...))
+                    // For now, this navigation is disabled until we add a selector
                 }
             )
         }
@@ -181,8 +196,14 @@ fun NavGraph(
         }
 
         // Profile Screen
+        // NOTE: ProfileScreen is now embedded in MainScreen as a BottomNavBar tab
+        // This route is kept for backwards compatibility but redirects to Main
         composable<Screen.Profile> {
-            // TODO: Implement ProfileScreen
+            LaunchedEffect(Unit) {
+                navController.navigate(Screen.Main) {
+                    popUpTo(Screen.Profile) { inclusive = true }
+                }
+            }
         }
 
         // Select Opposition Screen
@@ -288,8 +309,29 @@ fun NavGraph(
         }
 
         // Record Result Screen
-        composable<Screen.RecordResult> {
-            // TODO: Implement RecordResultScreen
+        composable<Screen.RecordResult> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.RecordResult>()
+            val testUnit = TestUnit.valueOf(args.testUnit)
+
+            val viewModel = koinViewModel<RecordResultViewModel>(
+                parameters = {
+                    org.koin.core.parameter.parametersOf(
+                        args.physicalTestId,
+                        args.testName,
+                        testUnit,
+                        args.trainingId
+                    )
+                }
+            )
+            val state by viewModel.state.collectAsStateWithLifecycle()
+
+            RecordResultScreen(
+                state = state,
+                onEvent = viewModel::onEvent,
+                onNavigateBack = {
+                    navController.popBackStack()
+                }
+            )
         }
 
         // Progress Screen
@@ -344,15 +386,24 @@ fun NavGraph(
         }
 
         // Template List Screen (TRAINER)
-        composable<Screen.TemplateList> {
+        composable<Screen.TemplateList> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.TemplateList>()
             val viewModel = koinViewModel<com.oppositrack.presentation.template.list.TemplateListViewModel>()
+
             com.oppositrack.presentation.template.list.TemplateListScreen(
                 viewModel = viewModel,
                 onNavigateToCreateTemplate = {
-                    // TODO: Navigate to create template screen when implemented
+                    navController.navigate(Screen.TemplateDetail(null))
                 },
                 onNavigateToTemplateDetail = { templateId ->
-                    // TODO: Navigate to template detail screen when implemented
+                    // If we have client context, navigate to AssignTemplate directly
+                    // Otherwise, just view/edit the template
+                    if (args.clientId != null && args.selectedDate != null) {
+                        navController.navigate(Screen.AssignTemplate(templateId))
+                        // TODO: In AssignTemplate, auto-select the client and use the date context
+                    } else {
+                        navController.navigate(Screen.TemplateDetail(templateId))
+                    }
                 },
                 onNavigateToAssignTemplate = { templateId ->
                     navController.navigate(Screen.AssignTemplate(templateId))

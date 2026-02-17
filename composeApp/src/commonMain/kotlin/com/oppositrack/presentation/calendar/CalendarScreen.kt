@@ -46,13 +46,15 @@ import org.koin.compose.viewmodel.koinViewModel
  * @param onNavigateToTrainingDetail Optional callback to navigate to training detail
  * @param onNavigateToCreateTraining Optional callback to navigate to create training (CLIENT only)
  * @param onNavigateToCreateTrainingForClient Optional callback to navigate to create training for a specific client (TRAINER only)
+ * @param onNavigateToSelectTemplate Optional callback to navigate to template selection for client (TRAINER only)
  */
 @Composable
 fun CalendarScreen(
     isClient: Boolean,
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
     onNavigateToCreateTraining: (() -> Unit)? = null,
-    onNavigateToCreateTrainingForClient: ((String, String, LocalDate) -> Unit)? = null
+    onNavigateToCreateTrainingForClient: ((String, String, LocalDate) -> Unit)? = null,
+    onNavigateToSelectTemplate: ((String, LocalDate) -> Unit)? = null
 ) {
     if (isClient) {
         CalendarScreenClient(
@@ -62,7 +64,8 @@ fun CalendarScreen(
     } else {
         CalendarScreenTrainer(
             onNavigateToTrainingDetail = onNavigateToTrainingDetail,
-            onNavigateToCreateTraining = onNavigateToCreateTrainingForClient
+            onNavigateToCreateTraining = onNavigateToCreateTrainingForClient,
+            onNavigateToSelectTemplate = onNavigateToSelectTemplate
         )
     }
 }
@@ -321,7 +324,8 @@ private fun DatePickerModal(
 private fun CalendarScreenTrainer(
     viewModel: TrainerCalendarViewModel = koinViewModel(),
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
-    onNavigateToCreateTraining: ((String, String, LocalDate) -> Unit)? = null
+    onNavigateToCreateTraining: ((String, String, LocalDate) -> Unit)? = null,
+    onNavigateToSelectTemplate: ((String, LocalDate) -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showCreateTrainingDialog by remember { mutableStateOf(false) }
@@ -614,9 +618,7 @@ private fun CalendarScreenTrainer(
             onTemplateSelected = { clientId ->
                 showCreateTrainingDialog = false
                 // Navigate to template list to select a template for this client
-                // TODO: Implement navigation to template selection screen
-                // This should pass clientId and selectedDate as context
-                println("DEBUG: Navigate to template selection for client: $clientId on date: $state.selectedDate")
+                onNavigateToSelectTemplate?.invoke(clientId, state.selectedDate)
             }
         )
     }

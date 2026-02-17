@@ -57,7 +57,12 @@ sealed interface Screen {
     ) : Screen
 
     @Serializable
-    data object RecordResult : Screen
+    data class RecordResult(
+        val physicalTestId: String,
+        val testName: String,
+        val testUnit: String,  // TestUnit serialized as string
+        val trainingId: String? = null
+    ) : Screen
 
     @Serializable
     data object Progress : Screen
@@ -80,7 +85,10 @@ sealed interface Screen {
 
     // Template screens (TRAINER role)
     @Serializable
-    data object TemplateList : Screen
+    data class TemplateList(
+        val clientId: String? = null,
+        val selectedDate: String? = null  // ISO format - context for creating training from template
+    ) : Screen
 
     @Serializable
     data class TemplateDetail(

@@ -79,6 +79,8 @@ import com.oppositrack.presentation.trainer.templates.TrainingTemplatesViewModel
 import com.oppositrack.presentation.trainer.templates.detail.TemplateDetailViewModel
 import com.oppositrack.presentation.template.list.TemplateListViewModel
 import com.oppositrack.presentation.template.assign.AssignTemplateViewModel
+import com.oppositrack.presentation.result.RecordResultViewModel
+import com.oppositrack.domain.model.TestUnit
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.bind
@@ -279,6 +281,17 @@ val presentationModule = module {
             getTrainerClientsUseCase = get(),
             getMyGroupsUseCase = get(),
             assignTemplateUseCase = get()
+        )
+    }
+
+    // RecordResultViewModel with parameters
+    factory { (physicalTestId: String, testName: String, testUnit: TestUnit, trainingId: String?) ->
+        RecordResultViewModel(
+            recordTestResultUseCase = get(),
+            physicalTestId = physicalTestId,
+            testName = testName,
+            testUnit = testUnit,
+            trainingId = trainingId
         )
     }
 }
