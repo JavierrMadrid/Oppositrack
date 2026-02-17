@@ -186,7 +186,6 @@ class AssignTemplateViewModel(
 
                         result.handleResult(
                             onSuccess = {
-                                // Success - navigation handled by screen
                                 updateState { copy(isAssigning = false) }
                             },
                             onError = { _, message ->

@@ -289,7 +289,8 @@ class TrainingTemplateRepositoryImp(
             // Add clients from groups
             groupIds?.forEach { groupId ->
                 val membersResult = groupRepository.getGroupMembers(groupId)
-                membersResult.onSuccess { members ->
+                if (membersResult.isSuccess) {
+                    val members = membersResult.getOrNull() ?: emptyList()
                     allClientIds.addAll(members.map { it.id })
                 }
             }
@@ -303,8 +304,11 @@ class TrainingTemplateRepositoryImp(
                     notes = notes
                 )
 
-                trainingResult.onSuccess { training ->
-                    trainings.add(training)
+                if (trainingResult.isSuccess) {
+                    val training = trainingResult.getOrNull()
+                    if (training != null) {
+                        trainings.add(training)
+                    }
                 }
             }
 
@@ -317,6 +321,8 @@ class TrainingTemplateRepositoryImp(
                 Result.success(trainings)
             }
         } catch (e: Exception) {
+            println("❌ Error al asignar plantilla: ${e.message}")
+            e.printStackTrace()
             Result.error(e, "Error al asignar plantilla")
         }
     }
