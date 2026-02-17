@@ -514,7 +514,13 @@ fun NavGraph(
                 templateId = args.templateId,
                 viewModel = viewModel,
                 onNavigateBack = {
-                    navController.popBackStack()
+                    // For training creation, navigate back to calendar (Main screen)
+                    // Clear back stack up to Main to avoid going through template list
+                    navController.navigate(Screen.Main) {
+                        popUpTo(Screen.Main) {
+                            inclusive = false
+                        }
+                    }
                 }
             )
         }

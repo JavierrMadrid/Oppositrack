@@ -250,6 +250,10 @@ class FakeTrainingRepository : TrainingRepository {
         emit(getTrainingsForClient(clientId))
     }
 
+    override fun observeTrainingsForTrainer(trainerId: String): Flow<Result<List<Training>>> = flow {
+        emit(getTrainingsForTrainer(trainerId))
+    }
+
     // =========================================================================
     // HELPER FUNCTIONS
     // =========================================================================

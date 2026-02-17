@@ -42,6 +42,10 @@ class TrainingRepositoryImp : TrainingRepository {
     // No duplica datos - solo notifica cambios por clientId
     private val _trainingUpdates = MutableSharedFlow<Pair<String, List<Training>>>(replay = 0)
 
+    // SharedFlow para emitir eventos de cambios en entrenamientos del entrenador
+    // No duplica datos - solo notifica cambios por trainerId
+    private val _trainerTrainingUpdates = MutableSharedFlow<Pair<String, List<Training>>>(replay = 0)
+
     // Training cache with TTL (1 minute - trainings change frequently)
     // Cache key: "clientId:status" (e.g., "user123:SCHEDULED" or "user123:null" for all)
     private val trainingCache = mutableMapOf<String, List<Training>>()
@@ -207,8 +211,13 @@ class TrainingRepositoryImp : TrainingRepository {
 
             val training = loadTrainingWithDetails(createdTraining)
 
-            // Emitir evento de actualización para observadores
+            // Emitir evento de actualización para observadores (client)
             emitTrainingUpdate(clientId)
+
+            // Emitir evento de actualización para observadores (trainer)
+            if (trainerId != null) {
+                emitTrainerTrainingUpdate(trainerId)
+            }
 
             Result.success(training)
         } catch (e: Exception) {
@@ -286,8 +295,13 @@ class TrainingRepositoryImp : TrainingRepository {
 
             val training = loadTrainingWithDetails(updatedTraining)
 
-            // Emitir evento de actualización para observadores
+            // Emitir evento de actualización para observadores (client)
             emitTrainingUpdate(training.clientId)
+
+            // Emitir evento de actualización para observadores (trainer)
+            if (training.trainerId != null) {
+                emitTrainerTrainingUpdate(training.trainerId)
+            }
 
             Result.success(training)
         } catch (e: Exception) {
@@ -308,10 +322,13 @@ class TrainingRepositoryImp : TrainingRepository {
 
     override suspend fun deleteTraining(trainingId: String): Result<Unit> {
         return try {
-            // Obtener clientId antes de eliminar para emitir actualización
+            // Obtener clientId y trainerId antes de eliminar para emitir actualización
             val trainingResult = getTrainingById(trainingId)
             val clientId = if (trainingResult is Result.Success) {
                 trainingResult.data.clientId
+            } else null
+            val trainerId = if (trainingResult is Result.Success) {
+                trainingResult.data.trainerId
             } else null
 
             postgrest
@@ -324,6 +341,9 @@ class TrainingRepositoryImp : TrainingRepository {
 
             // Emitir actualización si tenemos el clientId
             clientId?.let { emitTrainingUpdate(it) }
+
+            // Emitir actualización si tenemos el trainerId
+            trainerId?.let { emitTrainerTrainingUpdate(it) }
 
             Result.success(Unit)
         } catch (e: Exception) {
@@ -430,6 +450,19 @@ class TrainingRepositoryImp : TrainingRepository {
             }
     }
 
+    override fun observeTrainingsForTrainer(trainerId: String): Flow<Result<List<Training>>> {
+        // Retorna Flow que emite el valor actual + cualquier actualización futura
+        return _trainerTrainingUpdates
+            .filter { it.first == trainerId }
+            .map { Result.success(it.second) }
+            .onStart {
+                val initialTrainings = getTrainingsForTrainer(trainerId)
+                if (initialTrainings is Result.Success) {
+                    emit(initialTrainings)
+                }
+            }
+    }
+
     // =========================================================================
     // PRIVATE HELPER METHODS
     // =========================================================================
@@ -457,6 +490,13 @@ class TrainingRepositoryImp : TrainingRepository {
         val trainingsResult = getTrainingsForClient(clientId)
         if (trainingsResult is Result.Success) {
             _trainingUpdates.emit(clientId to trainingsResult.data)
+        }
+    }
+
+    private suspend fun emitTrainerTrainingUpdate(trainerId: String) {
+        val trainingsResult = getTrainingsForTrainer(trainerId)
+        if (trainingsResult is Result.Success) {
+            _trainerTrainingUpdates.emit(trainerId to trainingsResult.data)
         }
     }
 

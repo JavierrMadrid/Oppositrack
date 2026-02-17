@@ -17,6 +17,7 @@ import com.oppositrack.domain.usecase.group.GetMyGroupsUseCase
 import com.oppositrack.domain.usecase.trainer.GetTrainerClientsUseCase
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -52,6 +53,7 @@ class TrainerCalendarViewModel(
 
     init {
         loadData()
+        observeTrainingChanges()
     }
 
     override fun onEvent(event: TrainerCalendarEvent) {
@@ -100,6 +102,46 @@ class TrainerCalendarViewModel(
             is TrainerCalendarEvent.NavigateToTrainingDetail -> {
                 // Navigation handled by screen
             }
+        }
+    }
+
+    /**
+     * Observa cambios en entrenamientos de forma reactiva
+     * Se actualiza automáticamente cuando se crea/edita/elimina un entrenamiento
+     */
+    private fun observeTrainingChanges() {
+        launch {
+            val userResult = getCurrentUserUseCase()
+            userResult.handleResult(
+                onSuccess = { user ->
+                    if (user != null) {
+                        // Observar cambios reactivos de entrenamientos del entrenador
+                        trainingRepository.observeTrainingsForTrainer(user.id).collectLatest { result ->
+                            result.handleResult(
+                                onSuccess = { allTrainings ->
+                                    // Filtrar entrenamientos FREE (personales de clientes)
+                                    val filtered = allTrainings.filter {
+                                        it.trainingType != TrainingType.FREE
+                                    }
+
+                                    updateState {
+                                        copy(
+                                            allTrainings = filtered,
+                                            isLoading = false
+                                        )
+                                    }
+                                },
+                                onError = { _, _ ->
+                                    // Ignorar errores de observación
+                                }
+                            )
+                        }
+                    }
+                },
+                onError = { _, _ ->
+                    // Error manejado en loadData
+                }
+            )
         }
     }
 
