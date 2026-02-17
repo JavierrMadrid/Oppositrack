@@ -54,7 +54,7 @@ interface TrainingTemplateRepository {
     suspend fun deleteTemplate(templateId: String): Result<Unit>
 
     /**
-     * Assign template to client(s) or group(s)
+     * Assign template to client(s) or group(s) by creating trainings directly
      */
     suspend fun assignTemplate(
         templateId: String,
@@ -63,7 +63,7 @@ interface TrainingTemplateRepository {
         groupIds: List<String>?,
         scheduledDate: Instant,
         notes: String?
-    ): Result<List<TemplateAssignment>>
+    ): Result<List<Training>>
 
     /**
      * Create training from template

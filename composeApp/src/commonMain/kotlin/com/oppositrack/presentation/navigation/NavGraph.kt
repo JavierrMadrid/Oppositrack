@@ -31,6 +31,8 @@ import com.oppositrack.presentation.trainer.TrainerInfoScreen
 import com.oppositrack.presentation.trainer.clientdetail.ClientDetailScreen
 import com.oppositrack.presentation.trainer.groupdetail.GroupDetailScreen
 import com.oppositrack.presentation.trainer.groups.ManageGroupsScreen
+import kotlinx.datetime.atTime
+import kotlinx.datetime.toInstant
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -92,6 +94,8 @@ fun NavGraph(
         // Main Screen with BottomBar (NEW NAVIGATION)
         composable<Screen.Main> {
             val viewModel = koinViewModel<MainViewModel>()
+            val mainState by viewModel.state.collectAsStateWithLifecycle()
+
             MainScreen(
                 viewModel = viewModel,
                 onNavigateToSelectOpposition = {
@@ -99,6 +103,16 @@ fun NavGraph(
                 },
                 onNavigateToCreateTraining = {
                     navController.navigate(Screen.SelectTrainingType)
+                },
+                onNavigateToCreateTrainingForClient = { clientId, trainingType, selectedDate ->
+                    // Convert LocalDate to Instant at start of day in UTC
+                    val instant = selectedDate
+                        .atTime(12, 0)
+                        .toInstant(kotlinx.datetime.TimeZone.currentSystemDefault())
+                    val dateString = instant.toString()
+
+                    // Navigate to unified training creation screen (uses template screen in TRAINING mode)
+                    navController.navigate(Screen.CreateTrainingForClient(clientId, dateString))
                 },
                 onNavigateToTrainingDetail = { trainingId, isEditMode ->
                     navController.navigate(Screen.TrainingDetail(trainingId, isEditMode))
@@ -114,6 +128,9 @@ fun NavGraph(
                 },
                 onNavigateToGroupDetail = { groupId ->
                     navController.navigate(Screen.GroupDetail(groupId))
+                },
+                onNavigateToTemplateDetail = { templateId ->
+                    navController.navigate(Screen.TemplateDetail(templateId))
                 },
                 onLogout = {
                     navController.navigate(Screen.Login) {
@@ -222,10 +239,10 @@ fun NavGraph(
                     navController.popBackStack()
                 },
                 onNavigateToCreateFree = {
-                    navController.navigate(Screen.CreateFreeTraining)
+                    navController.navigate(Screen.CreateFreeTraining())
                 },
                 onNavigateToCreateTestSimulation = {
-                    navController.navigate(Screen.CreateTestSimulation)
+                    navController.navigate(Screen.CreateTestSimulation())
                 },
                 onNavigateToSelectOpposition = {
                     navController.navigate(Screen.SelectOpposition)
@@ -234,31 +251,37 @@ fun NavGraph(
         }
 
         // Create Free Training Screen
-        composable<Screen.CreateFreeTraining> {
-            val viewModel = koinViewModel<CreateFreeTrainingViewModel>()
+        composable<Screen.CreateFreeTraining> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.CreateFreeTraining>()
+            val viewModel = koinViewModel<CreateFreeTrainingViewModel>(
+                parameters = { org.koin.core.parameter.parametersOf(args.clientId, args.selectedDate) }
+            )
             CreateFreeTrainingScreen(
                 viewModel = viewModel,
                 onNavigateBack = {
                     navController.popBackStack()
                 },
                 onTrainingCreated = { trainingId ->
-                    // Pop back stack until SelectTrainingType (inclusive) to go back to calendar
-                    navController.popBackStack(Screen.SelectTrainingType, inclusive = true)
+                    // Pop back stack to main screen
+                    navController.popBackStack(Screen.Main, inclusive = false)
                 }
             )
         }
 
         // Create Test Simulation Screen
-        composable<Screen.CreateTestSimulation> {
-            val viewModel = koinViewModel<CreateTestSimulationViewModel>()
+        composable<Screen.CreateTestSimulation> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.CreateTestSimulation>()
+            val viewModel = koinViewModel<CreateTestSimulationViewModel>(
+                parameters = { org.koin.core.parameter.parametersOf(args.clientId, args.selectedDate) }
+            )
             CreateTestSimulationScreen(
                 viewModel = viewModel,
                 onNavigateBack = {
                     navController.popBackStack()
                 },
                 onTrainingCreated = { trainingId ->
-                    // Pop back stack until SelectTrainingType (inclusive) to go back to calendar
-                    navController.popBackStack(Screen.SelectTrainingType, inclusive = true)
+                    // Pop back stack to main screen
+                    navController.popBackStack(Screen.Main, inclusive = false)
                 }
             )
         }
@@ -313,6 +336,89 @@ fun NavGraph(
             val args = backStackEntry.toRoute<Screen.GroupDetail>()
             GroupDetailScreen(
                 groupId = args.groupId,
+                onNavigateBack = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        // Template List Screen (TRAINER)
+        composable<Screen.TemplateList> {
+            val viewModel = koinViewModel<com.oppositrack.presentation.template.list.TemplateListViewModel>()
+            com.oppositrack.presentation.template.list.TemplateListScreen(
+                viewModel = viewModel,
+                onNavigateToCreateTemplate = {
+                    // TODO: Navigate to create template screen when implemented
+                },
+                onNavigateToTemplateDetail = { templateId ->
+                    // TODO: Navigate to template detail screen when implemented
+                },
+                onNavigateToAssignTemplate = { templateId ->
+                    navController.navigate(Screen.AssignTemplate(templateId))
+                },
+                onNavigateBack = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        // Template Detail Screen (TRAINER) - Create/Edit Template
+        composable<Screen.TemplateDetail> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.TemplateDetail>()
+            val viewModel = koinViewModel<com.oppositrack.presentation.trainer.templates.detail.TemplateDetailViewModel>(
+                parameters = {
+                    org.koin.core.parameter.parametersOf(
+                        args.templateId,
+                        com.oppositrack.presentation.trainer.templates.detail.DetailMode.TEMPLATE,
+                        null,  // clientId
+                        null   // scheduledDate
+                    )
+                }
+            )
+            com.oppositrack.presentation.trainer.templates.detail.TemplateDetailScreen(
+                templateId = args.templateId,
+                viewModel = viewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        // Assign Template Screen (TRAINER)
+        composable<Screen.AssignTemplate> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.AssignTemplate>()
+            val viewModel = koinViewModel<com.oppositrack.presentation.template.assign.AssignTemplateViewModel>(
+                parameters = { org.koin.core.parameter.parametersOf(args.templateId) }
+            )
+            com.oppositrack.presentation.template.assign.AssignTemplateScreen(
+                viewModel = viewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onAssignmentSuccess = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        // Create Training Directly for Client (TRAINER)
+        // Uses the template screen in TRAINING mode
+        composable<Screen.CreateTrainingForClient> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.CreateTrainingForClient>()
+            val scheduledDate = kotlinx.datetime.Instant.parse(args.selectedDate)
+            val viewModel = koinViewModel<com.oppositrack.presentation.trainer.templates.detail.TemplateDetailViewModel>(
+                parameters = {
+                    org.koin.core.parameter.parametersOf(
+                        null,  // templateId
+                        com.oppositrack.presentation.trainer.templates.detail.DetailMode.TRAINING,
+                        args.clientId,
+                        scheduledDate
+                    )
+                }
+            )
+            com.oppositrack.presentation.trainer.templates.detail.TemplateDetailScreen(
+                templateId = null,
+                viewModel = viewModel,
                 onNavigateBack = {
                     navController.popBackStack()
                 }

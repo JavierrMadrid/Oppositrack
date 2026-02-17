@@ -22,9 +22,6 @@ import com.oppositrack.presentation.stats.StatsViewModel
 import com.oppositrack.presentation.stats.StatsContent
 import com.oppositrack.presentation.stats.StatsErrorContent
 import com.oppositrack.presentation.stats.EmptyStateContent
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.number
-import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -195,6 +192,15 @@ private fun InfoTab(
 
                     HorizontalDivider()
 
+                    // Opposition
+                    InfoRow(
+                        icon = Icons.Default.School,
+                        label = "Oposición",
+                        value = state.client?.oppositionName ?: "Sin configurar"
+                    )
+
+                    HorizontalDivider()
+
                     // Groups
                     InfoRow(
                         icon = Icons.Default.Groups,
@@ -209,17 +215,28 @@ private fun InfoTab(
             }
         }
 
-        // Training progress card
+        // Weekly training progress card
         item {
             ModernCard {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(
-                        text = "Progreso de Entrenamientos",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Progreso Semanal",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "Lun - Dom",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -234,7 +251,7 @@ private fun InfoTab(
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = "entrenamientos completados",
+                                text = "entrenamientos completados esta semana",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -281,79 +298,41 @@ private fun InfoTab(
             }
         }
 
-        // All recent test results (no limit, shows full history)
-        if (state.recentResults.isNotEmpty()) {
-            item {
+        // TODO: Últimos 10 entrenamientos asignados por el entrenador
+        // Esta funcionalidad se implementará cuando esté lista la asignación de entrenamientos
+        item {
+            ModernCard(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+            ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Resultados de Pruebas",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                    Icon(
+                        imageVector = Icons.Default.Info,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(32.dp)
                     )
-                    Text(
-                        text = "${state.recentResults.size} total",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            items(state.recentResults) { result ->
-                ModernCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Test ID: ${result.physicalTestId.take(8)}",
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium
-                            )
-                            val date = result.recordedDate.toLocalDateTime(TimeZone.currentSystemDefault()).date
-                            Text(
-                                text = "${date.day}/${date.month.number}/${date.year}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        Column(
-                            horizontalAlignment = Alignment.End
-                        ) {
-                            Text(
-                                text = result.value.toString(),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = if (result.passed) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.error
-                                }
-                            )
-                            if (result.passed) {
-                                Icon(
-                                    imageVector = Icons.Default.CheckCircle,
-                                    contentDescription = "Aprobado",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Entrenamientos Asignados",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "Aquí aparecerán los 10 últimos entrenamientos que has asignado a este cliente",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
         }
 
         // Empty state if no trainings or results
-        if (state.upcomingTrainings.isEmpty() && state.recentResults.isEmpty()) {
+        if (state.upcomingTrainings.isEmpty()) {
             item {
                 Box(
                     modifier = Modifier

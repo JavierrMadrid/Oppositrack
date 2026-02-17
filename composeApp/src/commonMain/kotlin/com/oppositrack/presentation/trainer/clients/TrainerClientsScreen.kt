@@ -334,7 +334,7 @@ private fun ClientCard(
                             tint = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = "Oposición configurada",
+                            text = client.oppositionName ?: "Oposición configurada",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -447,6 +447,7 @@ private fun ErrorContent(
  * Filter dialog for clients
  */
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 private fun FilterDialog(
     selectedGroup: TrainerGroup?,
     selectedOpposition: Opposition?,
@@ -456,6 +457,9 @@ private fun FilterDialog(
     onOppositionSelected: (Opposition?) -> Unit,
     onDismiss: () -> Unit
 ) {
+    var groupExpanded by remember { mutableStateOf(false) }
+    var oppositionExpanded by remember { mutableStateOf(false) }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -463,86 +467,148 @@ private fun FilterDialog(
         },
         text = {
             Column(
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Group filter
+                // Group filter dropdown
                 Text(
                     text = "Por Grupo",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold
                 )
-                Column {
-                    // "Todos" option
-                    Row(
+
+                ExposedDropdownMenuBox(
+                    expanded = groupExpanded,
+                    onExpandedChange = { groupExpanded = it }
+                ) {
+                    OutlinedTextField(
+                        value = selectedGroup?.name ?: "Todos los grupos",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Grupo") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = groupExpanded)
+                        },
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = selectedGroup == null,
-                            onClick = { onGroupSelected(null) }
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Todos los grupos")
-                    }
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                    )
 
-                    // Group options
-                    availableGroups.forEach { group ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = selectedGroup?.id == group.id,
-                                onClick = { onGroupSelected(group) }
+                    ExposedDropdownMenu(
+                        expanded = groupExpanded,
+                        onDismissRequest = { groupExpanded = false }
+                    ) {
+                        // "Todos" option
+                        DropdownMenuItem(
+                            text = { Text("Todos los grupos") },
+                            onClick = {
+                                onGroupSelected(null)
+                                groupExpanded = false
+                            },
+                            leadingIcon = {
+                                if (selectedGroup == null) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        )
+
+                        HorizontalDivider()
+
+                        // Group options
+                        availableGroups.forEach { group ->
+                            DropdownMenuItem(
+                                text = { Text(group.name) },
+                                onClick = {
+                                    onGroupSelected(group)
+                                    groupExpanded = false
+                                },
+                                leadingIcon = {
+                                    if (selectedGroup?.id == group.id) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(group.name)
                         }
                     }
                 }
 
-                HorizontalDivider()
-
-                // Opposition filter
+                // Opposition filter dropdown
                 Text(
                     text = "Por Oposición",
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 8.dp)
                 )
-                Column {
-                    // "Todas" option
-                    Row(
+
+                ExposedDropdownMenuBox(
+                    expanded = oppositionExpanded,
+                    onExpandedChange = { oppositionExpanded = it }
+                ) {
+                    OutlinedTextField(
+                        value = selectedOpposition?.name ?: "Todas las oposiciones",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Oposición") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = oppositionExpanded)
+                        },
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = selectedOpposition == null,
-                            onClick = { onOppositionSelected(null) }
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Todas las oposiciones")
-                    }
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                    )
 
-                    // Opposition options
-                    availableOppositions.forEach { opposition ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = selectedOpposition?.id == opposition.id,
-                                onClick = { onOppositionSelected(opposition) }
+                    ExposedDropdownMenu(
+                        expanded = oppositionExpanded,
+                        onDismissRequest = { oppositionExpanded = false }
+                    ) {
+                        // "Todas" option
+                        DropdownMenuItem(
+                            text = { Text("Todas las oposiciones") },
+                            onClick = {
+                                onOppositionSelected(null)
+                                oppositionExpanded = false
+                            },
+                            leadingIcon = {
+                                if (selectedOpposition == null) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        )
+
+                        HorizontalDivider()
+
+                        // Opposition options
+                        availableOppositions.forEach { opposition ->
+                            DropdownMenuItem(
+                                text = { Text(opposition.name) },
+                                onClick = {
+                                    onOppositionSelected(opposition)
+                                    oppositionExpanded = false
+                                },
+                                leadingIcon = {
+                                    if (selectedOpposition?.id == opposition.id) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(opposition.name)
                         }
                     }
                 }

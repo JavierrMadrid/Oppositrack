@@ -79,7 +79,26 @@ class UserRepositoryImp : UserRepository {
                 }
                 .decodeSingle<ProfileData>()
 
-            val user = profileData.toDomain()
+            // Load opposition name if user has one
+            val oppositionName = if (profileData.oppositionId != null) {
+                try {
+                    val opposition = postgrest
+                        .from("opposition_types")
+                        .select {
+                            filter {
+                                eq("id", profileData.oppositionId)
+                            }
+                        }
+                        .decodeSingle<OppositionNameData>()
+                    opposition.name
+                } catch (_: Exception) {
+                    null
+                }
+            } else {
+                null
+            }
+
+            val user = profileData.toDomain(oppositionName)
 
             // Update cache
             userCache[userId] = user
@@ -120,8 +139,6 @@ class UserRepositoryImp : UserRepository {
 
     override suspend fun getClientsByTrainerId(trainerId: String): Result<List<User>> {
         return try {
-            println("🔍 [UserRepository] getClientsByTrainerId called with trainerId: $trainerId")
-
             val profilesData = postgrest
                 .from("profiles")
                 .select {
@@ -132,16 +149,31 @@ class UserRepositoryImp : UserRepository {
                 }
                 .decodeList<ProfileData>()
 
-            println("✅ [UserRepository] Found ${profilesData.size} clients for trainer $trainerId")
-            profilesData.forEach { profile ->
-                println("   - Profile: ${profile.id} - ${profile.name} (${profile.email}) - trainer_id: ${profile.trainerId}")
+            // Map to users and fetch opposition names for those who have one
+            val users = profilesData.map { profile ->
+                val oppositionName = if (profile.oppositionId != null) {
+                    try {
+                        val opposition = postgrest
+                            .from("opposition_types")
+                            .select {
+                                filter {
+                                    eq("id", profile.oppositionId)
+                                }
+                            }
+                            .decodeSingle<OppositionNameData>()
+                        opposition.name
+                    } catch (_: Exception) {
+                        null
+                    }
+                } else {
+                    null
+                }
+
+                profile.toDomain(oppositionName)
             }
 
-            val users = profilesData.map { it.toDomain() }
             Result.success(users)
         } catch (e: Exception) {
-            println("❌ [UserRepository] Error loading clients: ${e.message}")
-            e.printStackTrace()
             Result.error(e, "Error al cargar clientes del entrenador")
         }
     }
@@ -385,6 +417,12 @@ class UserRepositoryImp : UserRepository {
     // =========================================================================
 
     @Serializable
+    private data class OppositionNameData(
+        @SerialName("id") val id: String,
+        @SerialName("name") val name: String
+    )
+
+    @Serializable
     private data class ProfileData(
         @SerialName("id") val id: String,
         @SerialName("email") val email: String,
@@ -400,7 +438,7 @@ class UserRepositoryImp : UserRepository {
         @SerialName("updated_at") val updatedAt: String,
         @SerialName("subscription_expires_at") val subscriptionExpiresAt: String? = null
     ) {
-        fun toDomain(): User {
+        fun toDomain(oppositionName: String? = null): User {
             return User(
                 id = id,
                 email = email,
@@ -408,6 +446,7 @@ class UserRepositoryImp : UserRepository {
                 role = UserRole.valueOf(role),
                 subscriptionType = SubscriptionType.valueOf(subscriptionType),
                 oppositionId = oppositionId,
+                oppositionName = oppositionName,
                 gender = gender?.let { com.oppositrack.domain.model.Gender.valueOf(it) },
                 trainerId = trainerId,
                 profileImageUrl = profileImageUrl,

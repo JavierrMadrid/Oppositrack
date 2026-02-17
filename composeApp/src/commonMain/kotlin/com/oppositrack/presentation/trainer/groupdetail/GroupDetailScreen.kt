@@ -50,8 +50,9 @@ fun GroupDetailScreen(
         topBar = {
             TopAppBar(
                 title = {
+                    val group = state.group
                     Text(
-                        text = state.group?.name ?: "Grupo",
+                        text = if (group != null) "Grupo: ${group.name}" else "Grupo",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )

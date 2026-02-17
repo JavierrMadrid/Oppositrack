@@ -9,6 +9,7 @@ import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.group.AddClientToGroupUseCase
 import com.oppositrack.domain.usecase.group.DeleteGroupUseCase
 import com.oppositrack.domain.usecase.group.GetGroupMembersUseCase
+import com.oppositrack.domain.usecase.group.GetGroupByIdUseCase
 import com.oppositrack.domain.usecase.group.RemoveClientFromGroupUseCase
 import com.oppositrack.domain.usecase.group.UpdateGroupUseCase
 import com.oppositrack.domain.usecase.trainer.GetTrainerClientsUseCase
@@ -26,6 +27,7 @@ import kotlinx.coroutines.coroutineScope
  */
 class GroupDetailViewModel(
     private val groupId: String,
+    private val getGroupByIdUseCase: GetGroupByIdUseCase,
     private val getGroupMembersUseCase: GetGroupMembersUseCase,
     private val addClientToGroupUseCase: AddClientToGroupUseCase,
     private val removeClientFromGroupUseCase: RemoveClientFromGroupUseCase,
@@ -71,21 +73,37 @@ class GroupDetailViewModel(
         updateState { copy(isLoading = true, error = null) }
 
         launch {
-            val result = getGroupMembersUseCase(groupId)
-            result.handleResult(
-                onSuccess = { members ->
-                    updateState {
-                        copy(
-                            members = members,
-                            isLoading = false
-                        )
-                    }
+            // Load group information
+            val groupResult = getGroupByIdUseCase(groupId)
+            groupResult.handleResult(
+                onSuccess = { group ->
+                    // Load group members
+                    val membersResult = getGroupMembersUseCase(groupId)
+                    membersResult.handleResult(
+                        onSuccess = { members ->
+                            updateState {
+                                copy(
+                                    group = group,
+                                    members = members,
+                                    isLoading = false
+                                )
+                            }
+                        },
+                        onError = { _, message ->
+                            updateState {
+                                copy(
+                                    isLoading = false,
+                                    error = message ?: "Error al cargar miembros del grupo"
+                                )
+                            }
+                        }
+                    )
                 },
                 onError = { _, message ->
                     updateState {
                         copy(
                             isLoading = false,
-                            error = message ?: "Error al cargar detalles del grupo"
+                            error = message ?: "Error al cargar información del grupo"
                         )
                     }
                 }

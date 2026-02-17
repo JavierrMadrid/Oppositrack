@@ -42,6 +42,7 @@ import com.oppositrack.domain.usecase.group.CreateGroupUseCase
 import com.oppositrack.domain.usecase.group.UpdateGroupUseCase
 import com.oppositrack.domain.usecase.group.DeleteGroupUseCase
 import com.oppositrack.domain.usecase.group.GetGroupMembersUseCase
+import com.oppositrack.domain.usecase.group.GetGroupByIdUseCase
 import com.oppositrack.domain.usecase.group.AddClientToGroupUseCase
 import com.oppositrack.domain.usecase.group.RemoveClientFromGroupUseCase
 import com.oppositrack.domain.usecase.trainer.InviteClientByEmailUseCase
@@ -75,6 +76,9 @@ import com.oppositrack.presentation.trainer.clients.TrainerClientsViewModel
 import com.oppositrack.presentation.trainer.calendar.TrainerCalendarViewModel
 import com.oppositrack.presentation.trainer.clientdetail.ClientDetailViewModel
 import com.oppositrack.presentation.trainer.templates.TrainingTemplatesViewModel
+import com.oppositrack.presentation.trainer.templates.detail.TemplateDetailViewModel
+import com.oppositrack.presentation.template.list.TemplateListViewModel
+import com.oppositrack.presentation.template.assign.AssignTemplateViewModel
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.bind
@@ -134,6 +138,7 @@ val domainModule = module {
     singleOf(::UpdateGroupUseCase)
     singleOf(::DeleteGroupUseCase)
     singleOf(::GetGroupMembersUseCase)
+    singleOf(::GetGroupByIdUseCase)
     singleOf(::AddClientToGroupUseCase)
     singleOf(::RemoveClientFromGroupUseCase)
 
@@ -187,6 +192,22 @@ val presentationModule = module {
         )
     }
 
+    // TemplateDetailViewModel with optional parameters for both template and training modes
+    factory { (templateId: String?, mode: com.oppositrack.presentation.trainer.templates.detail.DetailMode, clientId: String?, scheduledDate: kotlinx.datetime.Instant?) ->
+        TemplateDetailViewModel(
+            templateId = templateId,
+            mode = mode,
+            clientId = clientId,
+            scheduledDate = scheduledDate,
+            getTemplateByIdUseCase = get(),
+            createTemplateUseCase = get(),
+            updateTemplateUseCase = get(),
+            createTrainingUseCase = get(),
+            getCurrentUserUseCase = get(),
+            oppositionRepository = get()
+        )
+    }
+
     // TrainingDetailViewModel with parameters
     factory { (trainingId: String, isEditMode: Boolean) ->
         TrainingDetailViewModel(
@@ -221,6 +242,7 @@ val presentationModule = module {
     factory { (groupId: String) ->
         GroupDetailViewModel(
             groupId = groupId,
+            getGroupByIdUseCase = get(),
             getGroupMembersUseCase = get(),
             addClientToGroupUseCase = get(),
             removeClientFromGroupUseCase = get(),
@@ -231,14 +253,31 @@ val presentationModule = module {
         )
     }
 
-    // StatsViewModel with optional clientId parameter
-    factory { (clientId: String?) ->
+    // StatsViewModel - default for client viewing own stats
+    viewModelOf(::StatsViewModel)
+
+    // StatsViewModel with clientId parameter for trainer viewing client stats
+    factory { (clientId: String) ->
         StatsViewModel(
             getCurrentUserUseCase = get(),
             getAllTestsProgressUseCase = get(),
             getHistoricalResultsUseCase = get(),
             getUserByIdUseCase = get(),
             clientId = clientId
+        )
+    }
+
+    // Template management ViewModels
+    viewModelOf(::TemplateListViewModel)
+
+    factory { (templateId: String) ->
+        AssignTemplateViewModel(
+            templateId = templateId,
+            getCurrentUserUseCase = get(),
+            getTemplateByIdUseCase = get(),
+            getTrainerClientsUseCase = get(),
+            getMyGroupsUseCase = get(),
+            assignTemplateUseCase = get()
         )
     }
 }

@@ -1,5 +1,6 @@
 package com.oppositrack.presentation.calendar
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -43,13 +44,15 @@ import org.koin.compose.viewmodel.koinViewModel
  *
  * @param isClient True if user is CLIENT, false if TRAINER
  * @param onNavigateToTrainingDetail Optional callback to navigate to training detail
- * @param onNavigateToCreateTraining Optional callback to navigate to create training
+ * @param onNavigateToCreateTraining Optional callback to navigate to create training (CLIENT only)
+ * @param onNavigateToCreateTrainingForClient Optional callback to navigate to create training for a specific client (TRAINER only)
  */
 @Composable
 fun CalendarScreen(
     isClient: Boolean,
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
-    onNavigateToCreateTraining: (() -> Unit)? = null
+    onNavigateToCreateTraining: (() -> Unit)? = null,
+    onNavigateToCreateTrainingForClient: ((String, LocalDate) -> Unit)? = null
 ) {
     if (isClient) {
         CalendarScreenClient(
@@ -57,7 +60,10 @@ fun CalendarScreen(
             onNavigateToCreateTraining = onNavigateToCreateTraining
         )
     } else {
-        CalendarScreenTrainer()
+        CalendarScreenTrainer(
+            onNavigateToTrainingDetail = onNavigateToTrainingDetail,
+            onNavigateToCreateTraining = onNavigateToCreateTrainingForClient
+        )
     }
 }
 
@@ -314,11 +320,26 @@ private fun DatePickerModal(
 @Composable
 private fun CalendarScreenTrainer(
     viewModel: TrainerCalendarViewModel = koinViewModel(),
-    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null
+    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
+    onNavigateToCreateTraining: ((String, String, LocalDate) -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var showCreateTrainingDialog by remember { mutableStateOf(false) }
 
-    Scaffold { paddingValues ->
+    Scaffold(
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = { showCreateTrainingDialog = true },
+                containerColor = MaterialTheme.colorScheme.primary,
+                shape = ButtonShape
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = "Añadir entrenamiento"
+                )
+            }
+        }
+    ) { paddingValues ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -576,6 +597,25 @@ private fun CalendarScreenTrainer(
             }
         )
     }
+
+    // Create Training Dialog
+    if (showCreateTrainingDialog) {
+        CreateTrainingDialog(
+            clients = state.availableClients,
+            selectedDate = state.selectedDate,
+            onDismiss = { showCreateTrainingDialog = false },
+            onConfirm = { clientId, creationMode ->
+                showCreateTrainingDialog = false
+                // For "BLANK" mode, use unified training creation screen
+                // For "TEMPLATE" mode, TODO: load and edit existing template
+                if (creationMode == "BLANK") {
+                    onNavigateToCreateTraining?.invoke(clientId, state.selectedDate)
+                } else {
+                    // TODO: Navigate to template selector, then load template for editing
+                }
+            }
+        )
+    }
 }
 
 /**
@@ -618,6 +658,202 @@ private fun formatDateLong(date: LocalDate): String {
         Month.DECEMBER -> "diciembre"
     }
     return "${date.day} de $month de ${date.year}"
+}
+
+/**
+ * Dialog for creating a training for a client
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CreateTrainingDialog(
+    clients: List<User>,
+    selectedDate: LocalDate,
+    onDismiss: () -> Unit,
+    onConfirm: (clientId: String, creationMode: String) -> Unit
+) {
+    var selectedClient by remember { mutableStateOf<User?>(null) }
+    var selectedCreationMode by remember { mutableStateOf<String?>(null) } // "TEMPLATE" or "BLANK"
+    var expandedClient by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "Añadir Entrenamiento",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    text = "Fecha: ${formatDateLong(selectedDate)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                // Client selector
+                ExposedDropdownMenuBox(
+                    expanded = expandedClient,
+                    onExpandedChange = { expandedClient = it }
+                ) {
+                    OutlinedTextField(
+                        value = selectedClient?.name ?: "",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Cliente") },
+                        placeholder = { Text("Selecciona un cliente") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedClient)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                    )
+
+                    ExposedDropdownMenu(
+                        expanded = expandedClient,
+                        onDismissRequest = { expandedClient = false }
+                    ) {
+                        clients.forEach { client ->
+                            DropdownMenuItem(
+                                text = { Text(client.name) },
+                                onClick = {
+                                    selectedClient = client
+                                    expandedClient = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                // Creation mode selector
+                Text(
+                    text = "Modo de Creación",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { selectedCreationMode = "TEMPLATE" },
+                        modifier = Modifier.weight(1f),
+                        shape = ButtonShape,
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (selectedCreationMode == "TEMPLATE") {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surface
+                            },
+                            contentColor = if (selectedCreationMode == "TEMPLATE") {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
+                        ),
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (selectedCreationMode == "TEMPLATE") {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outline
+                            }
+                        )
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "Desde Plantilla",
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                            Text(
+                                text = "Editable",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (selectedCreationMode == "TEMPLATE") {
+                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = { selectedCreationMode = "BLANK" },
+                        modifier = Modifier.weight(1f),
+                        shape = ButtonShape,
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (selectedCreationMode == "BLANK") {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surface
+                            },
+                            contentColor = if (selectedCreationMode == "BLANK") {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
+                        ),
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (selectedCreationMode == "BLANK") {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outline
+                            }
+                        )
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "Desde Cero",
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                            Text(
+                                text = "Formulario vacío",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (selectedCreationMode == "BLANK") {
+                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                    }
+                }
+
+            }
+        },
+        confirmButton = {
+            val canConfirm = selectedClient != null && selectedCreationMode != null
+
+            Button(
+                onClick = {
+                    if (selectedClient != null && selectedCreationMode != null) {
+                        onConfirm(selectedClient!!.id, selectedCreationMode!!)
+                    }
+                },
+                enabled = canConfirm
+            ) {
+                Text("Continuar")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar")
+            }
+        }
+    )
 }
 
 /**
