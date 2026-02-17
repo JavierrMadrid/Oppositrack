@@ -83,6 +83,7 @@ import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.bind
 import org.koin.dsl.module
+import kotlin.time.Instant
 
 /**
  * Koin modules for dependency injection
@@ -193,7 +194,7 @@ val presentationModule = module {
     }
 
     // TemplateDetailViewModel with optional parameters for both template and training modes
-    factory { (templateId: String?, mode: com.oppositrack.presentation.trainer.templates.detail.DetailMode, clientId: String?, scheduledDate: kotlinx.datetime.Instant?) ->
+    factory { (templateId: String?, mode: com.oppositrack.presentation.trainer.templates.detail.DetailMode, clientId: String?, scheduledDate: Instant?) ->
         TemplateDetailViewModel(
             templateId = templateId,
             mode = mode,

@@ -33,7 +33,6 @@ data class TemplateExercise(
     val id: String,
     val templateId: String,
     val physicalTestId: String,  // References PhysicalTest
-    val targetValue: Double? = null,
     val sets: Int? = null,
     val repetitions: Int? = null,
     val restTime: Int? = null, // seconds

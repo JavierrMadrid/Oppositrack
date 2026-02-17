@@ -20,6 +20,7 @@ import com.oppositrack.presentation.stats.StatsScreen
 import com.oppositrack.presentation.profile.ProfileScreen
 import com.oppositrack.presentation.trainer.clients.TrainerClientsScreen
 import com.oppositrack.presentation.trainer.templates.TrainingTemplatesScreen
+import kotlinx.datetime.LocalDate
 import org.koin.compose.koinInject
 
 /**
@@ -51,7 +52,7 @@ fun MainScreen(
     viewModel: MainViewModel = koinInject(),
     onNavigateToSelectOpposition: (() -> Unit)? = null,
     onNavigateToCreateTraining: (() -> Unit)? = null,
-    onNavigateToCreateTrainingForClient: ((String, String, kotlinx.datetime.LocalDate) -> Unit)? = null,
+    onNavigateToCreateTrainingForClient: ((String, String, LocalDate) -> Unit)? = null,
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
     onNavigateToTrainerInfo: (() -> Unit)? = null,
     onNavigateToManageGroups: (() -> Unit)? = null,
