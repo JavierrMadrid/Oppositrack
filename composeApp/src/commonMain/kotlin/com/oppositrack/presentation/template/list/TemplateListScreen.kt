@@ -167,7 +167,7 @@ fun TemplateListScreen(
                     }
                 }
 
-                // Templates list
+                // Templates list grouped by category
                 val filteredTemplates = state.templates.filter { template ->
                     val matchesSearch = state.searchQuery.isBlank() ||
                             template.name.contains(state.searchQuery, ignoreCase = true) ||
@@ -179,21 +179,37 @@ fun TemplateListScreen(
                     matchesSearch && matchesCategory
                 }
 
-                items(filteredTemplates) { template ->
-                    TemplateCard(
-                        template = template,
-                        onCardClick = {
-                            viewModel.onEvent(TemplateListEvent.NavigateToTemplateDetail(template.id))
-                            onNavigateToTemplateDetail(template.id)
-                        },
-                        onAssignClick = {
-                            viewModel.onEvent(TemplateListEvent.NavigateToAssignTemplate(template.id))
-                            onNavigateToAssignTemplate(template.id)
-                        },
-                        onDeleteClick = {
-                            viewModel.onEvent(TemplateListEvent.DeleteTemplate(template.id))
-                        }
-                    )
+                // Group templates by category
+                val groupedTemplates = filteredTemplates.groupBy { it.category }
+
+                groupedTemplates.forEach { (category, templates) ->
+                    item(key = "category_${category.name}") {
+                        // Category header
+                        Text(
+                            text = category.displayName(),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                        )
+                    }
+
+                    items(templates, key = { template -> template.id }) { template ->
+                        TemplateCard(
+                            template = template,
+                            onCardClick = {
+                                viewModel.onEvent(TemplateListEvent.NavigateToTemplateDetail(template.id))
+                                onNavigateToTemplateDetail(template.id)
+                            },
+                            onAssignClick = {
+                                viewModel.onEvent(TemplateListEvent.NavigateToAssignTemplate(template.id))
+                                onNavigateToAssignTemplate(template.id)
+                            },
+                            onDeleteClick = {
+                                viewModel.onEvent(TemplateListEvent.DeleteTemplate(template.id))
+                            }
+                        )
+                    }
                 }
 
                 // Bottom spacer for FAB

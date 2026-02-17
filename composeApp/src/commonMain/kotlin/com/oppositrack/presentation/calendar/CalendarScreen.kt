@@ -607,12 +607,16 @@ private fun CalendarScreenTrainer(
             onConfirm = { clientId, creationMode ->
                 showCreateTrainingDialog = false
                 // For "BLANK" mode, use unified training creation screen
-                // For "TEMPLATE" mode, TODO: load and edit existing template
                 if (creationMode == "BLANK") {
                     onNavigateToCreateTraining?.invoke(clientId, "", state.selectedDate)
-                } else {
-                    // TODO: Navigate to template selector, then load template for editing
                 }
+            },
+            onTemplateSelected = { clientId ->
+                showCreateTrainingDialog = false
+                // Navigate to template list to select a template for this client
+                // TODO: Implement navigation to template selection screen
+                // This should pass clientId and selectedDate as context
+                println("DEBUG: Navigate to template selection for client: $clientId on date: $state.selectedDate")
             }
         )
     }
@@ -669,7 +673,8 @@ private fun CreateTrainingDialog(
     clients: List<User>,
     selectedDate: LocalDate,
     onDismiss: () -> Unit,
-    onConfirm: (clientId: String, creationMode: String) -> Unit
+    onConfirm: (clientId: String, creationMode: String) -> Unit,
+    onTemplateSelected: (clientId: String) -> Unit
 ) {
     var selectedClient by remember { mutableStateOf<User?>(null) }
     var selectedCreationMode by remember { mutableStateOf<String?>(null) } // "TEMPLATE" or "BLANK"
@@ -737,13 +742,13 @@ private fun CreateTrainingDialog(
                     fontWeight = FontWeight.SemiBold
                 )
 
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     OutlinedButton(
                         onClick = { selectedCreationMode = "TEMPLATE" },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.fillMaxWidth(),
                         shape = ButtonShape,
                         colors = ButtonDefaults.outlinedButtonColors(
                             containerColor = if (selectedCreationMode == "TEMPLATE") {
@@ -766,29 +771,15 @@ private fun CreateTrainingDialog(
                             }
                         )
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.padding(vertical = 8.dp)
-                        ) {
-                            Text(
-                                text = "Desde Plantilla",
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                            Text(
-                                text = "Editable",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (selectedCreationMode == "TEMPLATE") {
-                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                            )
-                        }
+                        Text(
+                            text = "Plantilla",
+                            style = MaterialTheme.typography.labelLarge
+                        )
                     }
 
                     OutlinedButton(
                         onClick = { selectedCreationMode = "BLANK" },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.fillMaxWidth(),
                         shape = ButtonShape,
                         colors = ButtonDefaults.outlinedButtonColors(
                             containerColor = if (selectedCreationMode == "BLANK") {
@@ -811,24 +802,10 @@ private fun CreateTrainingDialog(
                             }
                         )
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.padding(vertical = 8.dp)
-                        ) {
-                            Text(
-                                text = "Desde Cero",
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                            Text(
-                                text = "Formulario vacío",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (selectedCreationMode == "BLANK") {
-                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                            )
-                        }
+                        Text(
+                            text = "Desde Cero",
+                            style = MaterialTheme.typography.labelLarge
+                        )
                     }
                 }
 
@@ -840,7 +817,11 @@ private fun CreateTrainingDialog(
             Button(
                 onClick = {
                     if (selectedClient != null && selectedCreationMode != null) {
-                        onConfirm(selectedClient!!.id, selectedCreationMode!!)
+                        if (selectedCreationMode == "TEMPLATE") {
+                            onTemplateSelected(selectedClient!!.id)
+                        } else {
+                            onConfirm(selectedClient!!.id, selectedCreationMode!!)
+                        }
                     }
                 },
                 enabled = canConfirm
