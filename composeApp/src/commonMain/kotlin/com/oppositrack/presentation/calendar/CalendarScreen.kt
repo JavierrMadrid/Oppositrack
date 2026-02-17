@@ -606,6 +606,7 @@ private fun CalendarScreenTrainer(
     if (showCreateTrainingDialog) {
         CreateTrainingDialog(
             clients = state.availableClients,
+            groups = state.availableGroups,
             selectedDate = state.selectedDate,
             onDismiss = { showCreateTrainingDialog = false },
             onConfirm = { clientId, creationMode ->
@@ -667,20 +668,24 @@ private fun formatDateLong(date: LocalDate): String {
 }
 
 /**
- * Dialog for creating a training for a client
+ * Dialog for creating a training for a client or group
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CreateTrainingDialog(
     clients: List<User>,
+    groups: List<TrainerGroup>,
     selectedDate: LocalDate,
     onDismiss: () -> Unit,
     onConfirm: (clientId: String, creationMode: String) -> Unit,
     onTemplateSelected: (clientId: String) -> Unit
 ) {
+    var assignmentType by remember { mutableStateOf<String?>(null) } // "CLIENT" or "GROUP"
     var selectedClient by remember { mutableStateOf<User?>(null) }
+    var selectedGroup by remember { mutableStateOf<TrainerGroup?>(null) }
     var selectedCreationMode by remember { mutableStateOf<String?>(null) } // "TEMPLATE" or "BLANK"
     var expandedClient by remember { mutableStateOf(false) }
+    var expandedGroup by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -702,40 +707,136 @@ private fun CreateTrainingDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                // Client selector
-                ExposedDropdownMenuBox(
-                    expanded = expandedClient,
-                    onExpandedChange = { expandedClient = it }
-                ) {
-                    OutlinedTextField(
-                        value = selectedClient?.name ?: "",
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Cliente") },
-                        placeholder = { Text("Selecciona un cliente") },
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedClient)
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                    )
+                // Assignment type selector
+                Text(
+                    text = "Asignar a",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
 
-                    ExposedDropdownMenu(
-                        expanded = expandedClient,
-                        onDismissRequest = { expandedClient = false }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            assignmentType = "CLIENT"
+                            selectedGroup = null
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = ButtonShape,
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (assignmentType == "CLIENT") {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surface
+                            },
+                            contentColor = if (assignmentType == "CLIENT") {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
+                        ),
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (assignmentType == "CLIENT") {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outline
+                            }
+                        )
                     ) {
-                        clients.forEach { client ->
-                            DropdownMenuItem(
-                                text = { Text(client.name) },
-                                onClick = {
-                                    selectedClient = client
-                                    expandedClient = false
-                                }
+                        Text(
+                            text = "Cliente",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            assignmentType = "GROUP"
+                            selectedClient = null
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = ButtonShape,
+                        enabled = false,  // Temporarily disabled - coming soon
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (assignmentType == "GROUP") {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surface
+                            },
+                            contentColor = if (assignmentType == "GROUP") {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        ),
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (assignmentType == "GROUP") {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outline
+                            }
+                        )
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "Grupo",
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                            Text(
+                                text = "(Próximamente)",
+                                style = MaterialTheme.typography.labelSmall
                             )
                         }
                     }
                 }
+
+                // Client selector (shown when CLIENT is selected)
+                if (assignmentType == "CLIENT") {
+                    ExposedDropdownMenuBox(
+                        expanded = expandedClient,
+                        onExpandedChange = { expandedClient = it }
+                    ) {
+                        OutlinedTextField(
+                            value = selectedClient?.name ?: "",
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Cliente") },
+                            placeholder = { Text("Selecciona un cliente") },
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedClient)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                        )
+
+                        ExposedDropdownMenu(
+                            expanded = expandedClient,
+                            onDismissRequest = { expandedClient = false }
+                        ) {
+                            clients.forEach { client ->
+                                DropdownMenuItem(
+                                    text = { Text(client.name) },
+                                    onClick = {
+                                        selectedClient = client
+                                        expandedClient = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Group selector (disabled for now - coming soon)
+                // When enabled, will show group dropdown here
 
                 // Creation mode selector
                 Text(
@@ -814,14 +915,18 @@ private fun CreateTrainingDialog(
             }
         },
         confirmButton = {
-            val canConfirm = selectedClient != null && selectedCreationMode != null
+            // For now, only CLIENT is supported (GROUP is disabled)
+            val canConfirm = assignmentType == "CLIENT" && selectedClient != null && selectedCreationMode != null
 
             Button(
                 onClick = {
                     if (selectedClient != null && selectedCreationMode != null) {
                         if (selectedCreationMode == "TEMPLATE") {
+                            // Navigate to template list with client context
+                            // Will then go to edit screen for individual customization
                             onTemplateSelected(selectedClient!!.id)
                         } else {
+                            // Create blank training for this client
                             onConfirm(selectedClient!!.id, selectedCreationMode!!)
                         }
                     }
