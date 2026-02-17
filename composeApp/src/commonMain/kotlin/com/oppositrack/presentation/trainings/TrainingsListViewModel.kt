@@ -1,12 +1,12 @@
 package com.oppositrack.presentation.trainings
 
-import androidx.lifecycle.viewModelScope
 import com.oppositrack.core.presentation.BaseViewModel
+import com.oppositrack.core.presentation.UiEvent
+import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainingStatus
 import com.oppositrack.domain.usecase.training.GetMyTrainingsUseCase
 import com.oppositrack.domain.usecase.training.CompleteTrainingUseCase
-import kotlinx.coroutines.launch
 
 /**
  * ViewModel for TrainingsListScreen
@@ -21,7 +21,7 @@ class TrainingsListViewModel(
         loadTrainings()
     }
 
-    override fun createInitialState(): TrainingsListState {
+    override fun initialState(): TrainingsListState {
         return TrainingsListState(
             allTrainings = emptyList(),
             filteredTrainings = emptyList(),
@@ -44,10 +44,11 @@ class TrainingsListViewModel(
     }
 
     private fun loadTrainings() {
-        viewModelScope.launch {
-            updateState { copy(isLoading = !isRefreshing, isRefreshing = false) }
+        updateState { copy(isLoading = !isRefreshing, isRefreshing = false) }
 
-            getMyTrainingsUseCase().fold(
+        launch {
+            val result = getMyTrainingsUseCase(Unit)
+            result.handleResult(
                 onSuccess = { trainings ->
                     updateState {
                         copy(
@@ -58,11 +59,11 @@ class TrainingsListViewModel(
                         )
                     }
                 },
-                onFailure = { error ->
+                onError = { _, message ->
                     updateState {
                         copy(
                             isLoading = false,
-                            error = error.message ?: "Error al cargar entrenamientos"
+                            error = message ?: "Error al cargar entrenamientos"
                         )
                     }
                 }
@@ -88,19 +89,22 @@ class TrainingsListViewModel(
     }
 
     private fun completeTraining(trainingId: String) {
-        viewModelScope.launch {
-            updateState { copy(isLoading = true) }
+        updateState { copy(isLoading = true) }
 
-            completeTrainingUseCase(trainingId).fold(
+        launch {
+            val result = completeTrainingUseCase(
+                CompleteTrainingUseCase.Params(trainingId = trainingId)
+            )
+            result.handleResult(
                 onSuccess = {
                     // Reload trainings to reflect changes
                     loadTrainings()
                 },
-                onFailure = { error ->
+                onError = { _, message ->
                     updateState {
                         copy(
                             isLoading = false,
-                            error = error.message ?: "Error al completar entrenamiento"
+                            error = message ?: "Error al completar entrenamiento"
                         )
                     }
                 }
@@ -119,12 +123,12 @@ data class TrainingsListState(
     val isLoading: Boolean,
     val error: String?,
     val isRefreshing: Boolean
-)
+) : UiState
 
 /**
  * Events for TrainingsListScreen
  */
-sealed interface TrainingsListEvent {
+sealed interface TrainingsListEvent : UiEvent {
     data class FilterByStatus(val status: TrainingStatus) : TrainingsListEvent
     data object Refresh : TrainingsListEvent
     data class CompleteTraining(val trainingId: String) : TrainingsListEvent

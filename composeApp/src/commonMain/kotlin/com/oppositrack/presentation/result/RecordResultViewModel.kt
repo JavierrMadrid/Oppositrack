@@ -1,13 +1,13 @@
 package com.oppositrack.presentation.result
 
-import androidx.lifecycle.viewModelScope
 import com.oppositrack.core.presentation.BaseViewModel
+import com.oppositrack.core.presentation.UiEvent
+import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.TestResultInput
 import com.oppositrack.domain.model.TestUnit
 import com.oppositrack.domain.model.createEmptyInput
 import com.oppositrack.domain.model.formatResult
 import com.oppositrack.domain.usecase.progress.RecordTestResultUseCase
-import kotlinx.coroutines.launch
 
 /**
  * ViewModel for RecordResultScreen
@@ -21,7 +21,7 @@ class RecordResultViewModel(
     private val trainingId: String? = null
 ) : BaseViewModel<RecordResultState, RecordResultEvent>() {
 
-    override fun createInitialState(): RecordResultState {
+    override fun initialState(): RecordResultState {
         return RecordResultState(
             physicalTestId = physicalTestId,
             testName = testName,
@@ -105,7 +105,7 @@ class RecordResultViewModel(
     }
 
     private fun saveResult() {
-        val currentState = currentState
+        val currentState = state.value
         val rawValue = currentState.resultInput.rawValue
 
         // Validate input
@@ -116,9 +116,9 @@ class RecordResultViewModel(
             return
         }
 
-        viewModelScope.launch {
-            updateState { copy(isLoading = true, error = null) }
+        updateState { copy(isLoading = true, error = null) }
 
+        launch {
             val result = recordTestResultUseCase(
                 RecordTestResultUseCase.Params(
                     clientId = "", // Will be resolved from auth context in use case/repository
@@ -130,7 +130,7 @@ class RecordResultViewModel(
                 )
             )
 
-            result.fold(
+            result.handleResult(
                 onSuccess = {
                     updateState {
                         copy(
@@ -140,11 +140,11 @@ class RecordResultViewModel(
                         )
                     }
                 },
-                onFailure = { error ->
+                onError = { _, message ->
                     updateState {
                         copy(
                             isLoading = false,
-                            error = error.message ?: "Error al guardar el resultado"
+                            error = message ?: "Error al guardar el resultado"
                         )
                     }
                 }
@@ -153,7 +153,7 @@ class RecordResultViewModel(
     }
 
     fun getFormattedResult(): String {
-        return currentState.resultInput.formatResult()
+        return state.value.resultInput.formatResult()
     }
 }
 
@@ -171,12 +171,12 @@ data class RecordResultState(
     val isLoading: Boolean,
     val error: String?,
     val success: Boolean
-)
+) : UiState
 
 /**
  * Events for RecordResultScreen
  */
-sealed interface RecordResultEvent {
+sealed interface RecordResultEvent : UiEvent {
     data class UpdateTimeResult(
         val hours: Int,
         val minutes: Int,
