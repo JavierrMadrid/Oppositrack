@@ -52,7 +52,7 @@ fun CalendarScreen(
     isClient: Boolean,
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
     onNavigateToCreateTraining: (() -> Unit)? = null,
-    onNavigateToCreateTrainingForClient: ((String, LocalDate) -> Unit)? = null
+    onNavigateToCreateTrainingForClient: ((String, String, LocalDate) -> Unit)? = null
 ) {
     if (isClient) {
         CalendarScreenClient(
@@ -609,7 +609,7 @@ private fun CalendarScreenTrainer(
                 // For "BLANK" mode, use unified training creation screen
                 // For "TEMPLATE" mode, TODO: load and edit existing template
                 if (creationMode == "BLANK") {
-                    onNavigateToCreateTraining?.invoke(clientId, state.selectedDate)
+                    onNavigateToCreateTraining?.invoke(clientId, "", state.selectedDate)
                 } else {
                     // TODO: Navigate to template selector, then load template for editing
                 }

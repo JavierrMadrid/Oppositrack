@@ -5,7 +5,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 
 /**
- * Events for Assign Template screen
+ * Events for AssignTemplateScreen
  */
 sealed class AssignTemplateEvent : UiEvent {
     data class ToggleClient(val clientId: String) : AssignTemplateEvent()
@@ -13,9 +13,11 @@ sealed class AssignTemplateEvent : UiEvent {
     data class SelectDate(val date: LocalDate) : AssignTemplateEvent()
     data class SelectTime(val time: LocalTime) : AssignTemplateEvent()
     data class UpdateNotes(val notes: String) : AssignTemplateEvent()
+
     data object OpenDatePicker : AssignTemplateEvent()
     data object CloseDatePicker : AssignTemplateEvent()
     data object OpenTimePicker : AssignTemplateEvent()
     data object CloseTimePicker : AssignTemplateEvent()
     data object AssignTemplate : AssignTemplateEvent()
 }
+

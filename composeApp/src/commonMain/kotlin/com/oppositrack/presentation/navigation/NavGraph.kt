@@ -34,6 +34,7 @@ import com.oppositrack.presentation.trainer.groups.ManageGroupsScreen
 import kotlinx.datetime.atTime
 import kotlinx.datetime.toInstant
 import org.koin.compose.viewmodel.koinViewModel
+import kotlin.time.Instant
 
 /**
  * Navigation graph for the app
@@ -405,7 +406,7 @@ fun NavGraph(
         // Uses the template screen in TRAINING mode
         composable<Screen.CreateTrainingForClient> { backStackEntry ->
             val args = backStackEntry.toRoute<Screen.CreateTrainingForClient>()
-            val scheduledDate = kotlinx.datetime.Instant.parse(args.selectedDate)
+            val scheduledDate = Instant.parse(args.selectedDate)
             val viewModel = koinViewModel<com.oppositrack.presentation.trainer.templates.detail.TemplateDetailViewModel>(
                 parameters = {
                     org.koin.core.parameter.parametersOf(

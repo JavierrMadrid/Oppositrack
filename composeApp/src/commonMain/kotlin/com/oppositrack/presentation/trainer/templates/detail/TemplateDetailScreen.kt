@@ -401,7 +401,6 @@ private fun ExerciseCard(
                     exercise.sets?.let { add("$it series") }
                     exercise.repetitions?.let { add("$it reps") }
                     exercise.restTime?.let { add("${it}s descanso") }
-                    exercise.targetValue?.let { add("${it} ${physicalTest?.measurementUnit ?: ""}") }
                 }
                 if (details.isNotEmpty()) {
                     Text(
@@ -617,41 +616,15 @@ private fun AddExerciseDialog(
                     )
                 }
 
-                // Target Value (and Rest Time for templates only)
+                // Rest time (only for templates)
                 if (state.mode == com.oppositrack.presentation.trainer.templates.detail.DetailMode.TEMPLATE) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = state.selectedTargetValue?.toString() ?: "",
-                            onValueChange = {
-                                onEvent(TemplateDetailEvent.TargetValueChanged(it.toDoubleOrNull()))
-                            },
-                            label = { Text("Objetivo") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier.weight(1f)
-                        )
-
-                        OutlinedTextField(
-                            value = state.selectedRestTime?.toString() ?: "",
-                            onValueChange = {
-                                onEvent(TemplateDetailEvent.RestTimeChanged(it.toIntOrNull()))
-                            },
-                            label = { Text("Descanso (s)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                } else {
-                    // Training mode: only show target value (no rest time)
                     OutlinedTextField(
-                        value = state.selectedTargetValue?.toString() ?: "",
+                        value = state.selectedRestTime?.toString() ?: "",
                         onValueChange = {
-                            onEvent(TemplateDetailEvent.TargetValueChanged(it.toDoubleOrNull()))
+                            onEvent(TemplateDetailEvent.RestTimeChanged(it.toIntOrNull()))
                         },
-                        label = { Text("Objetivo") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        label = { Text("Descanso (s)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
