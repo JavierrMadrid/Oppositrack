@@ -198,16 +198,18 @@ val presentationModule = module {
     }
 
     // TemplateDetailViewModel with optional parameters for both template and training modes
-    factory { (templateId: String?, mode: com.oppositrack.presentation.trainer.templates.detail.DetailMode, clientId: String?, scheduledDate: Instant?) ->
+    factory { (templateId: String?, mode: com.oppositrack.presentation.trainer.templates.detail.DetailMode, clientId: String?, groupId: String?, scheduledDate: Instant?) ->
         TemplateDetailViewModel(
             templateId = templateId,
             mode = mode,
             clientId = clientId,
+            groupId = groupId,
             scheduledDate = scheduledDate,
             getTemplateByIdUseCase = get(),
             createTemplateUseCase = get(),
             updateTemplateUseCase = get(),
             createTrainingUseCase = get(),
+            getGroupMembersUseCase = get(),
             getCurrentUserUseCase = get(),
             oppositionRepository = get()
         )

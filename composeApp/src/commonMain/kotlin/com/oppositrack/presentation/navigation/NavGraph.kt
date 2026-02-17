@@ -119,7 +119,14 @@ fun NavGraph(
                     val dateString = instant.toString()
 
                     // Navigate to unified training creation screen (uses template screen in TRAINING mode)
-                    navController.navigate(Screen.CreateTrainingForClient(clientId, dateString))
+                    navController.navigate(
+                        Screen.CreateTrainingForClient(
+                            clientId = clientId,
+                            groupId = null,
+                            selectedDate = dateString,
+                            templateId = null
+                        )
+                    )
                 },
                 onNavigateToTrainingDetail = { trainingId, isEditMode ->
                     navController.navigate(Screen.TrainingDetail(trainingId, isEditMode))
@@ -454,6 +461,7 @@ fun NavGraph(
                         args.templateId,
                         com.oppositrack.presentation.trainer.templates.detail.DetailMode.TEMPLATE,
                         null,  // clientId
+                        null,  // groupId
                         null   // scheduledDate
                     )
                 }
