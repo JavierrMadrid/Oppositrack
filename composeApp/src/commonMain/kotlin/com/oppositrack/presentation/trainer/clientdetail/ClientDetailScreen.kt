@@ -298,36 +298,24 @@ private fun InfoTab(
             }
         }
 
-        // TODO: Últimos 10 entrenamientos asignados por el entrenador
-        // Esta funcionalidad se implementará cuando esté lista la asignación de entrenamientos
-        item {
-            ModernCard(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Info,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(32.dp)
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Entrenamientos Asignados",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "Aquí aparecerán los 10 últimos entrenamientos que has asignado a este cliente",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+        // Recent assigned trainings section
+        if (state.recentAssignedTrainings.isNotEmpty()) {
+            item {
+                Text(
+                    text = "Últimos Entrenamientos (${state.recentAssignedTrainings.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+
+            items(state.recentAssignedTrainings) { training ->
+                TrainingCard(
+                    training = training,
+                    onClick = {
+                        onNavigateToTrainingDetail?.invoke(training.id, false)
                     }
-                }
+                )
             }
         }
 

@@ -6,6 +6,7 @@ import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.Opposition
 import com.oppositrack.domain.model.TrainerGroup
 import com.oppositrack.domain.model.User
+import com.oppositrack.domain.repository.GroupRepository
 import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.group.GetMyGroupsUseCase
@@ -26,7 +27,8 @@ class TrainerClientsViewModel(
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val getTrainerClientsUseCase: GetTrainerClientsUseCase,
     private val getMyGroupsUseCase: GetMyGroupsUseCase,
-    private val oppositionRepository: OppositionRepository
+    private val oppositionRepository: OppositionRepository,
+    private val groupRepository: GroupRepository
 ) : BaseViewModel<TrainerClientsState, TrainerClientsEvent>() {
 
     override fun initialState() = TrainerClientsState()
@@ -47,6 +49,9 @@ class TrainerClientsViewModel(
                 updateState {
                     copy(selectedGroup = event.group)
                 }
+                // Load group members when group filter is applied
+                event.group?.let { loadGroupMembers(it.id) }
+                    ?: updateState { copy(groupMembers = emptyList()) }
             }
             is TrainerClientsEvent.FilterByOpposition -> {
                 updateState {
@@ -163,6 +168,24 @@ class TrainerClientsViewModel(
             )
         }
     }
+
+    /**
+     * Load members of a specific group for filtering
+     */
+    private fun loadGroupMembers(groupId: String) {
+        launch {
+            val result = groupRepository.getGroupMembers(groupId)
+            result.handleResult(
+                onSuccess = { members ->
+                    updateState { copy(groupMembers = members) }
+                },
+                onError = { _, message ->
+                    println("⚠️ [TrainerClientsVM] Could not load group members: $message")
+                    updateState { copy(groupMembers = emptyList()) }
+                }
+            )
+        }
+    }
 }
 
 /**
@@ -173,6 +196,7 @@ data class TrainerClientsState(
     val searchQuery: String = "",
     val selectedGroup: TrainerGroup? = null,
     val selectedOpposition: Opposition? = null,
+    val groupMembers: List<User> = emptyList(), // Members of selected group
     val availableGroups: List<TrainerGroup> = emptyList(),
     val availableOppositions: List<Opposition> = emptyList(),
     val showFilterDialog: Boolean = false,
@@ -202,10 +226,12 @@ data class TrainerClientsState(
             }
 
             // Filter by selected group
-            // Note: This requires checking group memberships from the server
-            // For now we keep the TODO comment as group membership filtering
-            // would need a separate backend call to get group members
-            // TODO: Implement proper group filtering once we have group memberships API
+            if (selectedGroup != null && groupMembers.isNotEmpty()) {
+                val memberIds = groupMembers.map { it.id }.toSet()
+                result = result.filter { client ->
+                    memberIds.contains(client.id)
+                }
+            }
 
             return result.sortedBy { it.name }
         }
