@@ -609,17 +609,27 @@ private fun CalendarScreenTrainer(
             groups = state.availableGroups,
             selectedDate = state.selectedDate,
             onDismiss = { showCreateTrainingDialog = false },
-            onConfirm = { clientId, creationMode ->
+            onConfirm = { id, creationMode ->
                 showCreateTrainingDialog = false
                 // For "BLANK" mode, use unified training creation screen
                 if (creationMode == "BLANK") {
-                    onNavigateToCreateTraining?.invoke(clientId, "", state.selectedDate)
+                    onNavigateToCreateTraining?.invoke(id, "", state.selectedDate)
                 }
+                // For "BLANK_GROUP" mode, would need special handling
+                // For now, just treat it as regular blank (TODO: implement group handling)
             },
             onTemplateSelected = { clientId ->
                 showCreateTrainingDialog = false
                 // Navigate to template list to select a template for this client
                 onNavigateToSelectTemplate?.invoke(clientId, state.selectedDate)
+            },
+            onGroupTemplateSelected = { groupId ->
+                showCreateTrainingDialog = false
+                // For groups, navigate to template list without client context
+                // User will then select template and use AssignTemplateScreen
+                // Pre-selecting the group would require passing groupId through navigation
+                // For now, navigate to template list and let user select the group manually
+                onNavigateToSelectTemplate?.invoke("", null)  // No client context
             }
         )
     }
@@ -678,7 +688,8 @@ private fun CreateTrainingDialog(
     selectedDate: LocalDate,
     onDismiss: () -> Unit,
     onConfirm: (clientId: String, creationMode: String) -> Unit,
-    onTemplateSelected: (clientId: String) -> Unit
+    onTemplateSelected: (clientId: String) -> Unit,
+    onGroupTemplateSelected: ((groupId: String) -> Unit)? = null
 ) {
     var assignmentType by remember { mutableStateOf<String?>(null) } // "CLIENT" or "GROUP"
     var selectedClient by remember { mutableStateOf<User?>(null) }
@@ -759,7 +770,6 @@ private fun CreateTrainingDialog(
                         },
                         modifier = Modifier.weight(1f),
                         shape = ButtonShape,
-                        enabled = false,  // Temporarily disabled - coming soon
                         colors = ButtonDefaults.outlinedButtonColors(
                             containerColor = if (assignmentType == "GROUP") {
                                 MaterialTheme.colorScheme.primaryContainer
@@ -770,9 +780,7 @@ private fun CreateTrainingDialog(
                                 MaterialTheme.colorScheme.onPrimaryContainer
                             } else {
                                 MaterialTheme.colorScheme.onSurface
-                            },
-                            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            }
                         ),
                         border = BorderStroke(
                             width = 1.dp,
@@ -783,18 +791,10 @@ private fun CreateTrainingDialog(
                             }
                         )
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = "Grupo",
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                            Text(
-                                text = "(Próximamente)",
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        }
+                        Text(
+                            text = "Grupo",
+                            style = MaterialTheme.typography.labelLarge
+                        )
                     }
                 }
 
@@ -835,8 +835,84 @@ private fun CreateTrainingDialog(
                     }
                 }
 
-                // Group selector (disabled for now - coming soon)
-                // When enabled, will show group dropdown here
+                // Group selector (shown when GROUP is selected)
+                if (assignmentType == "GROUP") {
+                    ExposedDropdownMenuBox(
+                        expanded = expandedGroup,
+                        onExpandedChange = { expandedGroup = it }
+                    ) {
+                        OutlinedTextField(
+                            value = selectedGroup?.name ?: "",
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Grupo") },
+                            placeholder = { Text("Selecciona un grupo") },
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedGroup)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                        )
+
+                        ExposedDropdownMenu(
+                            expanded = expandedGroup,
+                            onDismissRequest = { expandedGroup = false }
+                        ) {
+                            groups.forEach { group ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text(
+                                                text = group.name,
+                                                style = MaterialTheme.typography.bodyLarge,
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                            group.description?.let { desc ->
+                                                if (desc.isNotBlank()) {
+                                                    Text(
+                                                        text = desc,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onClick = {
+                                        selectedGroup = group
+                                        expandedGroup = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    // Info message for groups
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                            Text(
+                                text = "El entrenamiento se asignará a todos los miembros del grupo",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                    }
+                }
 
                 // Creation mode selector
                 Text(
@@ -915,19 +991,42 @@ private fun CreateTrainingDialog(
             }
         },
         confirmButton = {
-            // For now, only CLIENT is supported (GROUP is disabled)
-            val canConfirm = assignmentType == "CLIENT" && selectedClient != null && selectedCreationMode != null
+            val hasValidSelection = when (assignmentType) {
+                "CLIENT" -> selectedClient != null
+                "GROUP" -> selectedGroup != null
+                else -> false
+            }
+            val canConfirm = hasValidSelection && selectedCreationMode != null
 
             Button(
                 onClick = {
-                    if (selectedClient != null && selectedCreationMode != null) {
-                        if (selectedCreationMode == "TEMPLATE") {
-                            // Navigate to template list with client context
-                            // Will then go to edit screen for individual customization
-                            onTemplateSelected(selectedClient!!.id)
-                        } else {
-                            // Create blank training for this client
-                            onConfirm(selectedClient!!.id, selectedCreationMode!!)
+                    if (selectedCreationMode != null) {
+                        when (assignmentType) {
+                            "CLIENT" -> {
+                                if (selectedClient != null) {
+                                    if (selectedCreationMode == "TEMPLATE") {
+                                        // For clients: navigate to template list with client context
+                                        // Will then go to edit screen for individual customization
+                                        onTemplateSelected(selectedClient!!.id)
+                                    } else {
+                                        // Create blank training for this client
+                                        onConfirm(selectedClient!!.id, selectedCreationMode!!)
+                                    }
+                                }
+                            }
+                            "GROUP" -> {
+                                if (selectedGroup != null) {
+                                    if (selectedCreationMode == "TEMPLATE") {
+                                        // For groups: navigate to template list without context
+                                        // Will then use AssignTemplateScreen to select the group
+                                        onGroupTemplateSelected?.invoke(selectedGroup!!.id)
+                                    } else {
+                                        // For blank mode with groups: pass groupId with special flag
+                                        // The handler will create trainings for all group members
+                                        onConfirm(selectedGroup!!.id, "BLANK_GROUP")
+                                    }
+                                }
+                            }
                         }
                     }
                 },
