@@ -33,6 +33,8 @@ import com.oppositrack.presentation.trainer.groupdetail.GroupDetailScreen
 import com.oppositrack.presentation.trainer.groups.ManageGroupsScreen
 import com.oppositrack.presentation.result.RecordResultScreen
 import com.oppositrack.presentation.result.RecordResultViewModel
+import com.oppositrack.presentation.trainings.TrainingsListScreen
+import com.oppositrack.presentation.trainings.TrainingsListViewModel
 import com.oppositrack.domain.model.TestUnit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.datetime.atTime
@@ -192,7 +194,20 @@ fun NavGraph(
 
         // Trainings List Screen
         composable<Screen.TrainingsList> {
-            // TODO: Implement TrainingsListScreen
+            val viewModel = koinViewModel<TrainingsListViewModel>()
+
+            TrainingsListScreen(
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onNavigateToTrainingDetail = { trainingId, isEditMode ->
+                    navController.navigate(Screen.TrainingDetail(trainingId, isEditMode))
+                },
+                onNavigateToCreateTraining = {
+                    navController.navigate(Screen.SelectTrainingType)
+                },
+                viewModel = viewModel
+            )
         }
 
         // Profile Screen

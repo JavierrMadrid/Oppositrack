@@ -80,6 +80,7 @@ import com.oppositrack.presentation.trainer.templates.detail.TemplateDetailViewM
 import com.oppositrack.presentation.template.list.TemplateListViewModel
 import com.oppositrack.presentation.template.assign.AssignTemplateViewModel
 import com.oppositrack.presentation.result.RecordResultViewModel
+import com.oppositrack.presentation.trainings.TrainingsListViewModel
 import com.oppositrack.domain.model.TestUnit
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModelOf
@@ -185,6 +186,7 @@ val presentationModule = module {
     viewModelOf(::ManageGroupsViewModel)
     viewModelOf(::TrainerClientsViewModel)
     viewModelOf(::TrainerCalendarViewModel)
+    viewModelOf(::TrainingsListViewModel)
 
     // TrainingTemplatesViewModel with dependencies
     factory {

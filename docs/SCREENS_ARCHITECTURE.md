@@ -313,9 +313,10 @@ data class ClientDashboardState(
 
 ---
 
-### 6. TrainingsListScreen (NUEVA)
+### 6. TrainingsListScreen ✅ (IMPLEMENTADA)
 **Ruta**: `/client/trainings`
 **Propósito**: Ver todos los entrenamientos del cliente
+**Implementación**: 2026-02-17
 
 #### UI
 ```
@@ -1280,6 +1281,33 @@ presentation/
 
 ---
 
-**Última actualización**: 2026-02-10
-**Versión**: 1.1
-**Estado**: ✅ Cliente completado 80% | 🔄 Entrenador en desarrollo (Fase 1 MVP)
+**Última actualización**: 2026-02-17
+**Versión**: 1.2
+**Estado**: ✅ Cliente completado 85% | 🔄 Entrenador en desarrollo (Fase 1 MVP)
+
+## 📈 Resumen de Implementación (2026-02-17)
+
+### Pantallas Cliente Completadas:
+- ✅ LoginScreen
+- ✅ RegisterScreen
+- ✅ SelectOppositionScreen
+- ✅ MainScreen (con BottomBar - Home, Calendar, Stats, Profile)
+- ✅ HomeScreen
+- ✅ CalendarScreen
+- ✅ **TrainingsListScreen** (nuevo - 2026-02-17)
+- ✅ SelectTrainingTypeScreen
+- ✅ CreateFreeTrainingScreen
+- ✅ CreateTestSimulationScreen
+- ✅ TrainingDetailScreen
+- ✅ EditTrainingScreen
+- ✅ **RecordResultScreen** (nuevo - 2026-02-17)
+- ✅ StatsScreen (ProgressScreen)
+- ✅ ProfileScreen
+
+### Pantallas Cliente Pendientes:
+- ⏳ CreateTrainingScreen (versión unificada - pendiente)
+
+### Mejoras Recientes:
+- 🔗 Navegación completa de plantillas conectada
+- 📊 Sistema de registro de resultados implementado
+- 📋 Lista de entrenamientos con filtros por estado
