@@ -44,6 +44,7 @@ import org.koin.core.parameter.parametersOf
  * @param isEditMode Whether the screen is opened in edit mode (from HomeScreen)
  * @param onNavigateBack Callback to navigate back
  * @param onNavigateToEdit Callback to navigate to edit mode (if not already in edit mode)
+ * @param onNavigateToRecordResult Callback to navigate to record result screen
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,7 +52,8 @@ fun TrainingDetailScreen(
     trainingId: String,
     isEditMode: Boolean,
     onNavigateBack: () -> Unit,
-    onNavigateToEdit: (() -> Unit)? = null
+    onNavigateToEdit: (() -> Unit)? = null,
+    onNavigateToRecordResult: ((String, String, String, String) -> Unit)? = null // (physicalTestId, testName, testUnit, trainingId)
 ) {
     val viewModel = koinViewModel<TrainingDetailViewModel> {
         parametersOf(trainingId, isEditMode)
@@ -131,6 +133,8 @@ fun TrainingDetailScreen(
                         physicalTest = state.physicalTest,
                         testResult = state.testResult,
                         userGender = state.userGender,
+                        exerciseTests = state.exerciseTests,
+                        onRecordResult = onNavigateToRecordResult,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -167,6 +171,8 @@ private fun TrainingDetailContent(
     physicalTest: com.oppositrack.domain.model.PhysicalTest?,
     testResult: com.oppositrack.domain.model.TestResult?,
     userGender: com.oppositrack.domain.model.Gender?,
+    exerciseTests: Map<String, com.oppositrack.domain.model.PhysicalTest>,
+    onRecordResult: ((String, String, String, String) -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
@@ -296,15 +302,19 @@ private fun TrainingDetailContent(
                     HorizontalDivider()
 
                     training.exercises.forEachIndexed { index, exercise ->
+                        val physicalTestInfo = exerciseTests[exercise.physicalTestId]
+
                         Column(
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
+                            // Exercise title
                             Text(
-                                text = "${index + 1}. Ejercicio ${exercise.physicalTestId}",
+                                text = "${index + 1}. ${physicalTestInfo?.name ?: "Ejercicio ${exercise.physicalTestId}"}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Medium
                             )
 
+                            // Sets and reps
                             if (exercise.sets != null || exercise.repetitions != null) {
                                 Text(
                                     text = buildString {
@@ -319,12 +329,37 @@ private fun TrainingDetailContent(
                                 )
                             }
 
+                            // Notes
                             if (!exercise.notes.isNullOrBlank()) {
                                 Text(
                                     text = exercise.notes,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                            }
+
+                            // Record result button
+                            if (physicalTestInfo != null && onRecordResult != null) {
+                                FilledTonalButton(
+                                    onClick = {
+                                        onRecordResult(
+                                            exercise.physicalTestId,
+                                            physicalTestInfo.name,
+                                            physicalTestInfo.measurementUnit.name,
+                                            training.id
+                                        )
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = ButtonShape
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.FitnessCenter,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Registrar resultado")
+                                }
                             }
                         }
 

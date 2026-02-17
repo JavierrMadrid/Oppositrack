@@ -107,6 +107,11 @@ class TrainingDetailViewModel(
                             testResultDeferred?.await()
                         }
                     }
+
+                    // Load physical tests for all exercises (for FREE trainings)
+                    if (training.exercises.isNotEmpty()) {
+                        loadExercisePhysicalTests(training.exercises.map { it.physicalTestId })
+                    }
                 },
                 onError = { _, message ->
                     updateState {
@@ -132,6 +137,27 @@ class TrainingDetailViewModel(
                     println("Warning: Could not load physical test details")
                 }
             )
+        }
+    }
+
+    private fun loadExercisePhysicalTests(physicalTestIds: List<String>) {
+        launch {
+            val testsMap = mutableMapOf<String, PhysicalTest>()
+
+            physicalTestIds.forEach { testId ->
+                val result = oppositionRepository.getPhysicalTestById(testId)
+                result.handleResult(
+                    onSuccess = { physicalTest ->
+                        testsMap[testId] = physicalTest
+                    },
+                    onError = { _, _ ->
+                        // Non-critical error, continue loading others
+                        println("Warning: Could not load physical test $testId")
+                    }
+                )
+            }
+
+            updateState { copy(exerciseTests = testsMap) }
         }
     }
 
@@ -236,6 +262,7 @@ data class TrainingDetailState(
     val physicalTest: PhysicalTest? = null,
     val testResult: TestResult? = null,
     val userGender: Gender? = null,
+    val exerciseTests: Map<String, PhysicalTest> = emptyMap(), // physicalTestId -> PhysicalTest
     val isEditMode: Boolean = false,
     val isLoading: Boolean = true,
     val error: String? = null,

@@ -1311,3 +1311,4 @@ presentation/
 - 🔗 Navegación completa de plantillas conectada
 - 📊 Sistema de registro de resultados implementado
 - 📋 Lista de entrenamientos con filtros por estado
+- ✅ Navegación desde TrainingDetail a RecordResult (ciclo completo cerrado)

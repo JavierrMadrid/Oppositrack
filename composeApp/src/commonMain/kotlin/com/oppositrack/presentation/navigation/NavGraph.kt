@@ -243,6 +243,16 @@ fun NavGraph(
                 },
                 onNavigateToEdit = {
                     navController.navigate(Screen.EditTraining(args.trainingId))
+                },
+                onNavigateToRecordResult = { physicalTestId, testName, testUnit, trainingId ->
+                    navController.navigate(
+                        Screen.RecordResult(
+                            physicalTestId = physicalTestId,
+                            testName = testName,
+                            testUnit = testUnit,
+                            trainingId = trainingId
+                        )
+                    )
                 }
             )
         }
