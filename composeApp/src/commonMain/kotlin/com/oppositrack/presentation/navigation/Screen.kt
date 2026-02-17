@@ -104,7 +104,8 @@ sealed interface Screen {
     @Serializable
     data class CreateTrainingForClient(
         val clientId: String,
-        val selectedDate: String  // ISO format
+        val selectedDate: String,  // ISO format
+        val templateId: String? = null  // Optional template to base training on
     ) : Screen
 
     // Main navigation tabs (with BottomBar)

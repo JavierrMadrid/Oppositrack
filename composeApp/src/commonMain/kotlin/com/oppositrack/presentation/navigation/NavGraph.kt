@@ -421,11 +421,16 @@ fun NavGraph(
                     navController.navigate(Screen.TemplateDetail(null))
                 },
                 onNavigateToTemplateDetail = { templateId ->
-                    // If we have client context, navigate to AssignTemplate directly
-                    // Otherwise, just view/edit the template
+                    // If we have client context, navigate to edit training (based on template)
+                    // Otherwise, just view/edit the template itself
                     if (args.clientId != null && args.selectedDate != null) {
-                        navController.navigate(Screen.AssignTemplate(templateId))
-                        // TODO: In AssignTemplate, auto-select the client and use the date context
+                        navController.navigate(
+                            Screen.CreateTrainingForClient(
+                                clientId = args.clientId,
+                                selectedDate = args.selectedDate,
+                                templateId = templateId
+                            )
+                        )
                     } else {
                         navController.navigate(Screen.TemplateDetail(templateId))
                     }
@@ -480,13 +485,14 @@ fun NavGraph(
 
         // Create Training Directly for Client (TRAINER)
         // Uses the template screen in TRAINING mode
+        // Can optionally load a template as base (templateId)
         composable<Screen.CreateTrainingForClient> { backStackEntry ->
             val args = backStackEntry.toRoute<Screen.CreateTrainingForClient>()
             val scheduledDate = Instant.parse(args.selectedDate)
             val viewModel = koinViewModel<com.oppositrack.presentation.trainer.templates.detail.TemplateDetailViewModel>(
                 parameters = {
                     org.koin.core.parameter.parametersOf(
-                        null,  // templateId
+                        args.templateId,  // templateId (can be null for blank training)
                         com.oppositrack.presentation.trainer.templates.detail.DetailMode.TRAINING,
                         args.clientId,
                         scheduledDate
@@ -494,7 +500,7 @@ fun NavGraph(
                 }
             )
             com.oppositrack.presentation.trainer.templates.detail.TemplateDetailScreen(
-                templateId = null,
+                templateId = args.templateId,
                 viewModel = viewModel,
                 onNavigateBack = {
                     navController.popBackStack()
