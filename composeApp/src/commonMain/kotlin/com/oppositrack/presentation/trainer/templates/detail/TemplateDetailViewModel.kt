@@ -352,24 +352,44 @@ class TemplateDetailViewModel(
     }
 
     private suspend fun createTrainingForClient(targetClientId: String, exercisesList: List<TrainingExercise>) {
-        createTrainingUseCase(
-            CreateTrainingUseCase.Params(
-                clientId = targetClientId,
-                trainerId = null,  // Will be set by use case from current user
-                groupId = null,
-                trainingType = TrainingType.TRAINER_ASSIGNED,
-                title = state.value.name.trim(),
-                description = state.value.description.trim().ifBlank { null },
-                physicalTestId = null,
-                scheduledDate = scheduledDate!!,
-                exercises = exercisesList
-            )
-        ).onSuccess { _ ->
-            updateState { copy(isSaving = false, saveSuccess = true) }
+        // Get current user (trainer) first
+        getCurrentUserUseCase().onSuccess { user ->
+            if (user == null) {
+                updateState {
+                    copy(
+                        error = "No se pudo obtener el usuario actual",
+                        isSaving = false
+                    )
+                }
+                return
+            }
+
+            createTrainingUseCase(
+                CreateTrainingUseCase.Params(
+                    clientId = targetClientId,
+                    trainerId = user.id,  // Set trainer ID from current user
+                    groupId = null,
+                    trainingType = TrainingType.TRAINER_ASSIGNED,
+                    title = state.value.name.trim(),
+                    description = state.value.description.trim().ifBlank { null },
+                    physicalTestId = null,
+                    scheduledDate = scheduledDate!!,
+                    exercises = exercisesList
+                )
+            ).onSuccess { _ ->
+                updateState { copy(isSaving = false, saveSuccess = true) }
+            }.onError { _, message ->
+                updateState {
+                    copy(
+                        error = message ?: "Error al crear entrenamiento",
+                        isSaving = false
+                    )
+                }
+            }
         }.onError { _, message ->
             updateState {
                 copy(
-                    error = message ?: "Error al crear entrenamiento",
+                    error = message ?: "Error al obtener usuario",
                     isSaving = false
                 )
             }
@@ -377,62 +397,82 @@ class TemplateDetailViewModel(
     }
 
     private suspend fun createTrainingsForGroup(targetGroupId: String, exercisesList: List<TrainingExercise>) {
-        // Get all members of the group
-        getGroupMembersUseCase(targetGroupId).onSuccess { members ->
-            if (members.isEmpty()) {
+        // Get current user first to set trainerId
+        getCurrentUserUseCase().onSuccess { user ->
+            if (user == null) {
                 updateState {
                     copy(
-                        error = "El grupo no tiene miembros",
+                        error = "No se pudo obtener el usuario actual",
                         isSaving = false
                     )
                 }
                 return
             }
 
-            // Create a training for each member
-            var successCount = 0
-            var errorOccurred = false
-
-            members.forEach { member ->
-                createTrainingUseCase(
-                    CreateTrainingUseCase.Params(
-                        clientId = member.id,
-                        trainerId = null,  // Will be set by use case from current user
-                        groupId = targetGroupId,
-                        trainingType = TrainingType.TRAINER_ASSIGNED,
-                        title = state.value.name.trim(),
-                        description = state.value.description.trim().ifBlank { null },
-                        physicalTestId = null,
-                        scheduledDate = scheduledDate!!,
-                        exercises = exercisesList
-                    )
-                ).onSuccess { _ ->
-                    successCount++
-                }.onError { _, message ->
-                    errorOccurred = true
+            // Get all members of the group
+            getGroupMembersUseCase(targetGroupId).onSuccess { members ->
+                if (members.isEmpty()) {
+                    updateState {
+                        copy(
+                            error = "El grupo no tiene miembros",
+                            isSaving = false
+                        )
+                    }
+                    return
                 }
-            }
 
-            if (errorOccurred) {
+                // Create a training for each member
+                var successCount = 0
+                var errorOccurred = false
+
+                members.forEach { member ->
+                    createTrainingUseCase(
+                        CreateTrainingUseCase.Params(
+                            clientId = member.id,
+                            trainerId = user.id,  // Use current user's ID
+                            groupId = targetGroupId,
+                            trainingType = TrainingType.TRAINER_ASSIGNED,
+                            title = state.value.name.trim(),
+                            description = state.value.description.trim().ifBlank { null },
+                            physicalTestId = null,
+                            scheduledDate = scheduledDate!!,
+                            exercises = exercisesList
+                        )
+                    ).onSuccess { _ ->
+                        successCount++
+                    }.onError { _, message ->
+                        errorOccurred = true
+                    }
+                }
+
+                if (errorOccurred) {
+                    updateState {
+                        copy(
+                            error = "Se crearon $successCount de ${members.size} entrenamientos. Algunos fallaron.",
+                            isSaving = false,
+                            saveSuccess = successCount > 0
+                        )
+                    }
+                } else {
+                    updateState {
+                        copy(
+                            isSaving = false,
+                            saveSuccess = true
+                        )
+                    }
+                }
+            }.onError { _, message ->
                 updateState {
                     copy(
-                        error = "Se crearon $successCount de ${members.size} entrenamientos. Algunos fallaron.",
-                        isSaving = false,
-                        saveSuccess = successCount > 0
-                    )
-                }
-            } else {
-                updateState {
-                    copy(
-                        isSaving = false,
-                        saveSuccess = true
+                        error = message ?: "Error al obtener miembros del grupo",
+                        isSaving = false
                     )
                 }
             }
         }.onError { _, message ->
             updateState {
                 copy(
-                    error = message ?: "Error al obtener miembros del grupo",
+                    error = message ?: "Error al obtener usuario",
                     isSaving = false
                 )
             }

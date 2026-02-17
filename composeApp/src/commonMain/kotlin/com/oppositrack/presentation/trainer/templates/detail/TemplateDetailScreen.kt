@@ -67,20 +67,6 @@ fun TemplateDetailScreen(
                     containerColor = MaterialTheme.colorScheme.surface
                 )
             )
-        },
-        floatingActionButton = {
-            if (!state.isSaving) {
-                FloatingActionButton(
-                    onClick = { viewModel.onEvent(TemplateDetailEvent.SaveTemplate) },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    shape = ButtonShape
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Save,
-                        contentDescription = "Guardar"
-                    )
-                }
-            }
         }
     ) { paddingValues ->
         Box(
@@ -138,9 +124,24 @@ fun TemplateDetailScreen(
                             }
                         }
 
-                        // Extra space for FAB
+                        // Save/Assign button
                         item {
-                            Spacer(modifier = Modifier.height(80.dp))
+                            Button(
+                                onClick = { viewModel.onEvent(TemplateDetailEvent.SaveTemplate) },
+                                enabled = !state.isSaving,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 16.dp),
+                                shape = ButtonShape
+                            ) {
+                                Text(
+                                    text = if (state.mode == com.oppositrack.presentation.trainer.templates.detail.DetailMode.TEMPLATE) {
+                                        "Guardar"
+                                    } else {
+                                        "Asignar"
+                                    }
+                                )
+                            }
                         }
                     }
                 }
