@@ -44,6 +44,11 @@ data class Training(
     // For TRAINER_ASSIGNED: reference to the template used (optional for tracking)
     val templateId: String? = null,
 
+    // For TRAINER_ASSIGNED: template metadata (difficulty, category, duration)
+    val difficulty: TemplateDifficulty? = null,
+    val category: TemplateCategory? = null,
+    val estimatedDuration: Int? = null,  // Minutes
+
     val scheduledDate: Instant,
     val status: TrainingStatus,
     val exercises: List<TrainingExercise> = emptyList(),

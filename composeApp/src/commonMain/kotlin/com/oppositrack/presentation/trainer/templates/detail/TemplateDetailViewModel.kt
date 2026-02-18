@@ -373,6 +373,9 @@ class TemplateDetailViewModel(
                     title = state.value.name.trim(),
                     description = state.value.description.trim().ifBlank { null },
                     physicalTestId = null,
+                    difficulty = state.value.difficulty,
+                    category = state.value.category,
+                    estimatedDuration = state.value.estimatedDuration,
                     scheduledDate = scheduledDate!!,
                     exercises = exercisesList
                 )
@@ -435,6 +438,9 @@ class TemplateDetailViewModel(
                             title = state.value.name.trim(),
                             description = state.value.description.trim().ifBlank { null },
                             physicalTestId = null,
+                            difficulty = state.value.difficulty,
+                            category = state.value.category,
+                            estimatedDuration = state.value.estimatedDuration,
                             scheduledDate = scheduledDate!!,
                             exercises = exercisesList
                         )

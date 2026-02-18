@@ -79,6 +79,10 @@ class FakeTrainingRepository : TrainingRepository {
         title: String,
         description: String?,
         physicalTestId: String?,
+        templateId: String?,
+        difficulty: TemplateDifficulty?,
+        category: TemplateCategory?,
+        estimatedDuration: Int?,
         scheduledDate: Instant,
         exercises: List<TrainingExercise>
     ): Result<Training> {
@@ -94,6 +98,10 @@ class FakeTrainingRepository : TrainingRepository {
             title = title,
             description = description,
             physicalTestId = physicalTestId,
+            templateId = templateId,
+            difficulty = difficulty,
+            category = category,
+            estimatedDuration = estimatedDuration,
             scheduledDate = scheduledDate,
             status = TrainingStatus.SCHEDULED,
             exercises = emptyList(), // Will be populated below

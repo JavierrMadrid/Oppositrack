@@ -40,6 +40,9 @@ interface TrainingRepository {
         description: String?,
         physicalTestId: String?,
         templateId: String? = null,
+        difficulty: TemplateDifficulty? = null,
+        category: TemplateCategory? = null,
+        estimatedDuration: Int? = null,
         scheduledDate: Instant,
         exercises: List<TrainingExercise>
     ): Result<Training>

@@ -165,6 +165,9 @@ class TrainingRepositoryImp : TrainingRepository {
         description: String?,
         physicalTestId: String?,
         templateId: String?,
+        difficulty: TemplateDifficulty?,
+        category: TemplateCategory?,
+        estimatedDuration: Int?,
         scheduledDate: Instant,
         exercises: List<TrainingExercise>
     ): Result<Training> {
@@ -179,6 +182,9 @@ class TrainingRepositoryImp : TrainingRepository {
                 description = description,
                 physicalTestId = physicalTestId,
                 templateId = templateId,
+                difficulty = difficulty?.name,
+                category = category?.name,
+                estimatedDuration = estimatedDuration,
                 scheduledDate = scheduledDate.toString(),
                 status = TrainingStatus.SCHEDULED.name
             )
@@ -634,6 +640,9 @@ class TrainingRepositoryImp : TrainingRepository {
         @SerialName("description") val description: String? = null,
         @SerialName("physical_test_id") val physicalTestId: String? = null,
         @SerialName("template_id") val templateId: String? = null,
+        @SerialName("difficulty") val difficulty: String? = null,
+        @SerialName("category") val category: String? = null,
+        @SerialName("estimated_duration") val estimatedDuration: Int? = null,
         @SerialName("scheduled_date") val scheduledDate: String,
         @SerialName("status") val status: String,
         @SerialName("created_at") val createdAt: String,
@@ -655,6 +664,9 @@ class TrainingRepositoryImp : TrainingRepository {
                 description = description,
                 physicalTestId = physicalTestId,
                 templateId = templateId,
+                difficulty = difficulty?.let { TemplateDifficulty.valueOf(it) },
+                category = category?.let { TemplateCategory.valueOf(it) },
+                estimatedDuration = estimatedDuration,
                 scheduledDate = Instant.parse(scheduledDate),
                 status = TrainingStatus.valueOf(status),
                 exercises = exercises,
@@ -677,6 +689,9 @@ class TrainingRepositoryImp : TrainingRepository {
         @SerialName("description") val description: String?,
         @SerialName("physical_test_id") val physicalTestId: String?,
         @SerialName("template_id") val templateId: String?,
+        @SerialName("difficulty") val difficulty: String?,
+        @SerialName("category") val category: String?,
+        @SerialName("estimated_duration") val estimatedDuration: Int?,
         @SerialName("scheduled_date") val scheduledDate: String,
         @SerialName("status") val status: String
     )
