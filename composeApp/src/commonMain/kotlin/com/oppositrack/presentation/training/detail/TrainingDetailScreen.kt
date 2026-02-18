@@ -142,6 +142,7 @@ fun TrainingDetailScreen(
                         testResult = state.testResult,
                         userGender = state.userGender,
                         exerciseTests = state.exerciseTests,
+                        canRegisterResult = state.canRegisterResult,
                         onRecordResult = onNavigateToRecordResult,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -181,6 +182,7 @@ private fun TrainingDetailContent(
     testResult: com.oppositrack.domain.model.TestResult?,
     userGender: com.oppositrack.domain.model.Gender?,
     exerciseTests: Map<String, com.oppositrack.domain.model.PhysicalTest>,
+    canRegisterResult: Boolean,
     onRecordResult: ((String, String, String, String) -> Unit)?,
     modifier: Modifier = Modifier
 ) {
@@ -359,7 +361,7 @@ private fun TrainingDetailContent(
                             }
 
                             // Record result button
-                            if (physicalTestInfo != null && onRecordResult != null) {
+                            if (physicalTestInfo != null && onRecordResult != null && canRegisterResult) {
                                 FilledTonalButton(
                                     onClick = {
                                         onRecordResult(
