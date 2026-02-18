@@ -13,6 +13,7 @@ import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.repository.TestResultRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.training.CompleteTrainingUseCase
+import com.oppositrack.domain.usecase.training.DeleteTrainingUseCase
 import com.oppositrack.domain.usecase.training.GetTrainingDetailUseCase
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -28,6 +29,7 @@ import kotlinx.coroutines.coroutineScope
 class TrainingDetailViewModel(
     private val getTrainingDetailUseCase: GetTrainingDetailUseCase,
     private val completeTrainingUseCase: CompleteTrainingUseCase,
+    private val deleteTrainingUseCase: DeleteTrainingUseCase,
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val oppositionRepository: OppositionRepository,
     private val testResultRepository: TestResultRepository,
@@ -58,6 +60,13 @@ class TrainingDetailViewModel(
             TrainingDetailEvent.NavigateBack -> {
                 // Navigation handled by screen
             }
+            TrainingDetailEvent.OpenDeleteDialog -> {
+                updateState { copy(showDeleteDialog = true) }
+            }
+            TrainingDetailEvent.CloseDeleteDialog -> {
+                updateState { copy(showDeleteDialog = false) }
+            }
+            TrainingDetailEvent.DeleteTraining -> deleteTraining()
         }
     }
 
@@ -252,6 +261,38 @@ class TrainingDetailViewModel(
             )
         }
     }
+
+    /**
+     * Delete the training
+     * Only client or trainer can delete
+     */
+    private fun deleteTraining() {
+        updateState { copy(isLoading = true, showDeleteDialog = false) }
+
+        launch {
+            val result = deleteTrainingUseCase(trainingId)
+
+            result.handleResult(
+                onSuccess = {
+                    updateState {
+                        copy(
+                            isLoading = false,
+                            trainingDeleted = true
+                        )
+                    }
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isLoading = false,
+                            showDeleteDialog = false,
+                            error = message ?: "Error al eliminar entrenamiento"
+                        )
+                    }
+                }
+            )
+        }
+    }
 }
 
 /**
@@ -268,7 +309,9 @@ data class TrainingDetailState(
     val isLoading: Boolean = true,
     val error: String? = null,
     val trainingCompleted: Boolean = false,
-    val showResultDialog: Boolean = false
+    val showResultDialog: Boolean = false,
+    val showDeleteDialog: Boolean = false,
+    val trainingDeleted: Boolean = false
 ) : UiState {
     val canEdit: Boolean
         get() = !isEditMode && training?.canBeEdited == true
@@ -280,6 +323,11 @@ data class TrainingDetailState(
     // Solo el cliente del entrenamiento puede registrar resultados, no el entrenador
     val canRegisterResult: Boolean
         get() = training?.canBeEdited == true && currentUserId == training?.clientId
+
+    // Permisos de eliminación: cliente o entrenador que creó el entrenamiento
+    val canDelete: Boolean
+        get() = currentUserId != null && training != null &&
+                (currentUserId == training.clientId || currentUserId == training.trainerId)
 }
 
 /**
@@ -295,4 +343,7 @@ sealed class TrainingDetailEvent : UiEvent {
     data object DismissResultDialog : TrainingDetailEvent()
     data object EditTraining : TrainingDetailEvent()
     data object NavigateBack : TrainingDetailEvent()
+    data object OpenDeleteDialog : TrainingDetailEvent()
+    data object CloseDeleteDialog : TrainingDetailEvent()
+    data object DeleteTraining : TrainingDetailEvent()
 }

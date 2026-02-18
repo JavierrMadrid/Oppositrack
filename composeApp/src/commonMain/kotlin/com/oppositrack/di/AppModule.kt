@@ -31,6 +31,7 @@ import com.oppositrack.domain.usecase.training.GetTrainingDetailUseCase
 import com.oppositrack.domain.usecase.training.CompleteTrainingUseCase
 import com.oppositrack.domain.usecase.training.AddCommentUseCase
 import com.oppositrack.domain.usecase.training.UpdateTrainingUseCase
+import com.oppositrack.domain.usecase.training.DeleteTrainingUseCase
 import com.oppositrack.domain.usecase.progress.RecordTestResultUseCase
 import com.oppositrack.domain.usecase.progress.GetMyProgressUseCase
 import com.oppositrack.domain.usecase.progress.GetProgressForTestUseCase
@@ -127,6 +128,7 @@ val domainModule = module {
     singleOf(::CompleteTrainingUseCase)
     singleOf(::AddCommentUseCase)
     singleOf(::UpdateTrainingUseCase)
+    singleOf(::DeleteTrainingUseCase)
 
     // Progress Use Cases
     singleOf(::RecordTestResultUseCase)
@@ -220,6 +222,7 @@ val presentationModule = module {
         TrainingDetailViewModel(
             getTrainingDetailUseCase = get(),
             completeTrainingUseCase = get(),
+            deleteTrainingUseCase = get(),
             getCurrentUserUseCase = get(),
             oppositionRepository = get(),
             testResultRepository = get(),

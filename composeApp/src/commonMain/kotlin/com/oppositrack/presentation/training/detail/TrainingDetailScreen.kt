@@ -1,5 +1,7 @@
 package com.oppositrack.presentation.training.detail
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -7,7 +9,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.TrendingDown
@@ -17,14 +21,23 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.oppositrack.domain.model.Gender
+import com.oppositrack.domain.model.PassingCriteria
+import com.oppositrack.domain.model.PhysicalTest
 import com.oppositrack.domain.model.TemplateCategory
 import com.oppositrack.domain.model.TemplateDifficulty
+import com.oppositrack.domain.model.TestUnit
 import com.oppositrack.domain.model.Training
+import com.oppositrack.domain.model.TrainingExercise
 import com.oppositrack.domain.model.TrainingStatus
 import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.domain.model.displayName
@@ -67,9 +80,9 @@ fun TrainingDetailScreen(
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    // Navigate back when training is completed
-    LaunchedEffect(state.trainingCompleted) {
-        if (state.trainingCompleted) {
+    // Navigate back when training is completed or deleted
+    LaunchedEffect(state.trainingCompleted, state.trainingDeleted) {
+        if (state.trainingCompleted || state.trainingDeleted) {
             onNavigateBack()
         }
     }
@@ -84,6 +97,22 @@ fun TrainingDetailScreen(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Volver"
                         )
+                    }
+                },
+                actions = {
+                    // Delete button
+                    if (state.canDelete && !state.isLoading) {
+                        IconButton(
+                            onClick = {
+                                viewModel.onEvent(TrainingDetailEvent.OpenDeleteDialog)
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = "Eliminar entrenamiento",
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
                     }
                 }
             )
@@ -169,6 +198,43 @@ fun TrainingDetailScreen(
                 }
             )
         }
+    }
+
+    // Delete confirmation dialog
+    if (state.showDeleteDialog && state.training != null) {
+        AlertDialog(
+            onDismissRequest = {
+                viewModel.onEvent(TrainingDetailEvent.CloseDeleteDialog)
+            },
+            title = { Text("Eliminar entrenamiento") },
+            text = {
+                Text(
+                    "¿Estás seguro de que quieres eliminar \"${state.training!!.title}\"?\n\n" +
+                    "Esta acción no se puede deshacer. Se eliminarán todos los ejercicios asociados."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.onEvent(TrainingDetailEvent.DeleteTraining)
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Eliminar")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.onEvent(TrainingDetailEvent.CloseDeleteDialog)
+                    }
+                ) {
+                    Text("Cancelar")
+                }
+            }
+        )
     }
 }
 
@@ -324,66 +390,17 @@ private fun TrainingDetailContent(
                     HorizontalDivider()
 
                     training.exercises.forEachIndexed { index, exercise ->
-                        val physicalTestInfo = exerciseTests[exercise.physicalTestId]
+                        val physicalTest = exerciseTests[exercise.physicalTestId]
 
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            // Exercise title
-                            Text(
-                                text = "${index + 1}. ${physicalTestInfo?.name ?: "Ejercicio ${exercise.physicalTestId}"}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium
-                            )
-
-                            // Sets and reps
-                            if (exercise.sets != null || exercise.repetitions != null) {
-                                Text(
-                                    text = buildString {
-                                        exercise.sets?.let { append("$it series") }
-                                        if (exercise.sets != null && exercise.repetitions != null) {
-                                            append(" × ")
-                                        }
-                                        exercise.repetitions?.let { append("$it reps") }
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
-                            // Notes
-                            if (!exercise.notes.isNullOrBlank()) {
-                                Text(
-                                    text = exercise.notes,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
-                            // Record result button
-                            if (physicalTestInfo != null && onRecordResult != null && canRegisterResult) {
-                                FilledTonalButton(
-                                    onClick = {
-                                        onRecordResult(
-                                            exercise.physicalTestId,
-                                            physicalTestInfo.name,
-                                            physicalTestInfo.measurementUnit.name,
-                                            training.id
-                                        )
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = ButtonShape
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.FitnessCenter,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Registrar resultado")
-                                }
-                            }
-                        }
+                        ExerciseCard(
+                            index = index,
+                            exercise = exercise,
+                            physicalTest = physicalTest,
+                            userGender = userGender,
+                            canRegisterResult = canRegisterResult,
+                            trainingId = training.id,
+                            onRecordResult = onRecordResult
+                        )
 
                         if (index < training.exercises.size - 1) {
                             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
@@ -617,7 +634,7 @@ private fun TemplateInfoSection(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
-                text = "Información del Template",
+                text = "Información general",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
@@ -817,5 +834,237 @@ private fun formatPassingCriteria(criteria: com.oppositrack.domain.model.Passing
         }
 
         else -> "No especificado"
+    }
+}
+
+/**
+ * Expandable Exercise Card
+ * Shows exercise details with expand/collapse functionality
+ */
+@Composable
+private fun ExerciseCard(
+    index: Int,
+    exercise: TrainingExercise,
+    physicalTest: PhysicalTest?,
+    userGender: Gender?,
+    canRegisterResult: Boolean,
+    trainingId: String,
+    onRecordResult: ((String, String, String, String) -> Unit)?
+) {
+    var isExpanded by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { isExpanded = !isExpanded },
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        // CABECERA
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                // Título
+                Text(
+                    text = "${index + 1}. ${physicalTest?.name ?: "Ejercicio"}",
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                // Sets y reps
+                if (exercise.sets != null || exercise.repetitions != null) {
+                    Text(
+                        text = buildString {
+                            exercise.sets?.let { append("$it series") }
+                            if (exercise.sets != null && exercise.repetitions != null) {
+                                append(" × ")
+                            }
+                            exercise.repetitions?.let { append("$it reps") }
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                // Chips row
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    physicalTest?.let {
+                        MeasurementUnitChip(unit = it.measurementUnit)
+
+                        if (it.isEliminatory) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.errorContainer,
+                                shape = MaterialTheme.shapes.extraSmall
+                            ) {
+                                Text(
+                                    text = "ELIMINATORIA",
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Expand icon
+            Icon(
+                imageVector = Icons.Default.ExpandMore,
+                contentDescription = if (isExpanded) "Contraer" else "Expandir",
+                modifier = Modifier.rotate(if (isExpanded) 180f else 0f),
+                tint = MaterialTheme.colorScheme.primary
+            )
+        }
+
+        // CONTENIDO EXPANDIDO
+        AnimatedVisibility(visible = isExpanded) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.padding(top = 8.dp)
+            ) {
+                HorizontalDivider()
+
+                // Descripción
+                if (!physicalTest?.description.isNullOrBlank()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "Descripción",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = physicalTest!!.description!!,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+
+                // Target value
+                if (exercise.targetValue != null && physicalTest != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Objetivo",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = formatTestResultValue(exercise.targetValue, physicalTest.measurementUnit),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+
+                // Passing criteria
+                physicalTest?.let { test ->
+                    val criteria = when (userGender) {
+                        Gender.MALE -> test.passingCriteriaMale
+                        Gender.FEMALE -> test.passingCriteriaFemale
+                        else -> test.passingCriteriaMale
+                    }
+
+                    criteria?.let {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "Requisito Mínimo",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = formatPassingCriteria(it, test.measurementUnit),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+
+                // Notes
+                if (!exercise.notes.isNullOrBlank()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "Notas",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Surface(
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            shape = MaterialTheme.shapes.small
+                        ) {
+                            Text(
+                                text = exercise.notes!!,
+                                modifier = Modifier.padding(12.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                    }
+                }
+
+                // Botón registrar resultado
+                if (physicalTest != null && onRecordResult != null && canRegisterResult) {
+                    FilledTonalButton(
+                        onClick = {
+                            onRecordResult(
+                                exercise.physicalTestId,
+                                physicalTest.name,
+                                physicalTest.measurementUnit.name,
+                                trainingId
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = ButtonShape
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.FitnessCenter,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Registrar resultado")
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Chip showing measurement unit with color coding
+ */
+@Composable
+private fun MeasurementUnitChip(unit: TestUnit) {
+    val (text, color) = when (unit) {
+        TestUnit.TIME -> "TIEMPO" to MaterialTheme.colorScheme.primaryContainer
+        TestUnit.REPETITIONS -> "REPETICIONES" to MaterialTheme.colorScheme.secondaryContainer
+        TestUnit.DISTANCE -> "DISTANCIA" to MaterialTheme.colorScheme.tertiaryContainer
+        TestUnit.POINTS -> "PUNTOS" to MaterialTheme.colorScheme.primaryContainer
+        TestUnit.CENTIMETERS -> "CENTÍMETROS" to MaterialTheme.colorScheme.secondaryContainer
+    }
+
+    Surface(
+        color = color,
+        shape = MaterialTheme.shapes.extraSmall
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold
+        )
     }
 }

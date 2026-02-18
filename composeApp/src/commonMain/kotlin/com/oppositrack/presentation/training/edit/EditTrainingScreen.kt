@@ -327,7 +327,7 @@ private fun TemplateMetadataCard(
                     tint = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = "Metadata del Template",
+                    text = "Información general",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
