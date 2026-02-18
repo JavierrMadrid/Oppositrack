@@ -5,10 +5,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.TrendingDown
+import androidx.compose.material.icons.filled.TrendingFlat
+import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,9 +22,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.oppositrack.domain.model.TemplateCategory
+import com.oppositrack.domain.model.TemplateDifficulty
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainingStatus
 import com.oppositrack.domain.model.TrainingType
+import com.oppositrack.domain.model.displayName
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.components.ResultInputDialog
 import com.oppositrack.presentation.theme.ButtonShape
@@ -224,6 +231,17 @@ private fun TrainingDetailContent(
                     )
                 }
             }
+        }
+
+        // Template Info Section (only for TRAINER_ASSIGNED trainings with template metadata)
+        if (training.trainingType == TrainingType.TRAINER_ASSIGNED &&
+            (training.difficulty != null || training.category != null || training.estimatedDuration != null)
+        ) {
+            TemplateInfoSection(
+                difficulty = training.difficulty,
+                category = training.category,
+                estimatedDuration = training.estimatedDuration
+            )
         }
 
         // Details Card
@@ -576,6 +594,151 @@ private fun BottomActionBar(
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold
                     )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Template info section showing difficulty, category, and estimated duration
+ * Only shown for TRAINER_ASSIGNED trainings
+ */
+@Composable
+private fun TemplateInfoSection(
+    difficulty: TemplateDifficulty?,
+    category: TemplateCategory?,
+    estimatedDuration: Int?
+) {
+    ModernCard {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                text = "Información del Template",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            HorizontalDivider()
+
+            // Difficulty
+            if (difficulty != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = when (difficulty) {
+                            TemplateDifficulty.BEGINNER -> Icons.Default.TrendingDown
+                            TemplateDifficulty.INTERMEDIATE -> Icons.Default.TrendingFlat
+                            TemplateDifficulty.ADVANCED -> Icons.Default.TrendingUp
+                        },
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+
+                    Column(
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = "Dificultad",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Surface(
+                            color = when (difficulty) {
+                                TemplateDifficulty.BEGINNER -> MaterialTheme.colorScheme.tertiaryContainer
+                                TemplateDifficulty.INTERMEDIATE -> MaterialTheme.colorScheme.secondaryContainer
+                                TemplateDifficulty.ADVANCED -> MaterialTheme.colorScheme.errorContainer
+                            },
+                            shape = MaterialTheme.shapes.small
+                        ) {
+                            Text(
+                                text = difficulty.displayName(),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = when (difficulty) {
+                                    TemplateDifficulty.BEGINNER -> MaterialTheme.colorScheme.onTertiaryContainer
+                                    TemplateDifficulty.INTERMEDIATE -> MaterialTheme.colorScheme.onSecondaryContainer
+                                    TemplateDifficulty.ADVANCED -> MaterialTheme.colorScheme.onErrorContainer
+                                },
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Category
+            if (category != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Category,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+
+                    Column(
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = "Categoría",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = MaterialTheme.shapes.small
+                        ) {
+                            Text(
+                                text = category.displayName(),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Estimated Duration
+            if (estimatedDuration != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Schedule,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+
+                    Column(
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = "Duración Estimada",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "$estimatedDuration minutos",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                 }
             }
         }
