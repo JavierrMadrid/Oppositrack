@@ -34,7 +34,8 @@ import kotlin.time.Instant
 fun TrainingCard(
     training: Training,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isTrainerView: Boolean = false
 ) {
     ModernCard(
         onClick = onClick,
@@ -60,8 +61,8 @@ fun TrainingCard(
                     overflow = TextOverflow.Ellipsis
                 )
 
-                // Badge for trainer-assigned trainings
-                if (training.trainingType == TrainingType.TRAINER_ASSIGNED) {
+                // Badge for trainer-assigned trainings (only visible to the client, not the trainer)
+                if (training.trainingType == TrainingType.TRAINER_ASSIGNED && !isTrainerView) {
                     Surface(
                         color = MaterialTheme.colorScheme.primaryContainer,
                         shape = MaterialTheme.shapes.small,

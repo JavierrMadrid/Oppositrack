@@ -538,9 +538,13 @@ private fun CalendarScreenTrainer(
                         // Group trainings by client
                         state.trainingsGroupedByClient.entries.forEach { (client, trainings) ->
                             item(key = "header_${client.id}") {
-                                // Client header
+                                // Client header: "Nombre - Oposición" (or just "Nombre" if no opposition)
                                 Text(
-                                    text = client.name,
+                                    text = if (!client.oppositionName.isNullOrBlank()) {
+                                        "${client.name} - ${client.oppositionName}"
+                                    } else {
+                                        client.name
+                                    },
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary,
@@ -552,6 +556,7 @@ private fun CalendarScreenTrainer(
                                 item(key = "training_${training.id}") {
                                     TrainingCard(
                                         training = training,
+                                        isTrainerView = true,
                                         onClick = {
                                             viewModel.onEvent(
                                                 TrainerCalendarEvent.NavigateToTrainingDetail(training.id)

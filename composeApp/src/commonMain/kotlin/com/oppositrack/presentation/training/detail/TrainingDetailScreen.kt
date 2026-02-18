@@ -87,6 +87,7 @@ fun TrainingDetailScreen(
                 BottomActionBar(
                     training = state.training!!,
                     canEdit = state.canEdit,
+                    canComplete = state.canComplete,
                     onCompleteClick = {
                         viewModel.onEvent(TrainingDetailEvent.CompleteTraining)
                     },
@@ -512,6 +513,7 @@ private fun DetailRow(
 private fun BottomActionBar(
     training: Training,
     canEdit: Boolean,
+    canComplete: Boolean = true,
     onCompleteClick: () -> Unit,
     onEditClick: () -> Unit
 ) {
@@ -550,13 +552,13 @@ private fun BottomActionBar(
                 )
             }
 
-            // Complete button (only show if not already completed)
-            if (!training.isCompleted) {
+            // Complete button (only show if not already completed, and only for the client)
+            if (!training.isCompleted && canComplete) {
                 Button(
                     onClick = onCompleteClick,
                     modifier = Modifier.weight(1f),
                     shape = ButtonShape,
-                    enabled = training.canBeEdited,
+                    enabled = canComplete,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary

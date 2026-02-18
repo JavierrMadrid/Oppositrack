@@ -74,10 +74,10 @@ class TrainingDetailViewModel(
                 userDeferred.await() to trainingDeferred.await()
             }
 
-            // Update user gender
+            // Update user gender and ID
             userResult.handleResult(
                 onSuccess = { user ->
-                    updateState { copy(userGender = user?.gender) }
+                    updateState { copy(userGender = user?.gender, currentUserId = user?.id) }
                 },
                 onError = { _, _ ->
                     // Continue without gender
@@ -262,6 +262,7 @@ data class TrainingDetailState(
     val physicalTest: PhysicalTest? = null,
     val testResult: TestResult? = null,
     val userGender: Gender? = null,
+    val currentUserId: String? = null,
     val exerciseTests: Map<String, PhysicalTest> = emptyMap(), // physicalTestId -> PhysicalTest
     val isEditMode: Boolean = false,
     val isLoading: Boolean = true,
@@ -271,6 +272,10 @@ data class TrainingDetailState(
 ) : UiState {
     val canEdit: Boolean
         get() = !isEditMode && training?.canBeEdited == true
+
+    // Solo el cliente del entrenamiento puede completarlo, no el entrenador
+    val canComplete: Boolean
+        get() = training?.canBeEdited == true && currentUserId == training?.clientId
 }
 
 /**
