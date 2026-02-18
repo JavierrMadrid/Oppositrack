@@ -80,6 +80,11 @@ fun TrainingDetailScreen(
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
 
+    // Refresh data when returning from EditTrainingScreen
+    LaunchedEffect(Unit) {
+        viewModel.onEvent(TrainingDetailEvent.Refresh)
+    }
+
     // Navigate back when training is completed or deleted
     LaunchedEffect(state.trainingCompleted, state.trainingDeleted) {
         if (state.trainingCompleted || state.trainingDeleted) {
