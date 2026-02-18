@@ -48,6 +48,7 @@ fun EditTrainingScreen(
     viewModel: EditTrainingViewModel = koinInject { parametersOf(trainingId) }
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
 
     // Navigate back when save is successful
     LaunchedEffect(state.saveSuccess) {
@@ -57,6 +58,7 @@ fun EditTrainingScreen(
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text("Editar Entrenamiento") },
@@ -153,7 +155,10 @@ fun EditTrainingScreen(
     state.error?.let { error ->
         if (state.training != null) {
             LaunchedEffect(error) {
-                // TODO: Show snackbar with error
+                snackbarHostState.showSnackbar(
+                    message = error,
+                    duration = SnackbarDuration.Long
+                )
             }
         }
     }

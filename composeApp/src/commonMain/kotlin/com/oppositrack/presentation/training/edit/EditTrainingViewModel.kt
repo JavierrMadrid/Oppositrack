@@ -307,7 +307,7 @@ class EditTrainingViewModel(
                 trainingId = trainingId,
                 title = if (currentState.title != currentState.training?.title)
                     currentState.title else null,
-                description = if (currentState.description != currentState.training?.description)
+                description = if (currentState.description != (currentState.training?.description ?: ""))
                     currentState.description else null,
                 scheduledDate = if (currentState.scheduledDate != currentState.training?.scheduledDate)
                     currentState.scheduledDate else null,
