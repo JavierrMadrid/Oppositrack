@@ -233,6 +233,7 @@ val presentationModule = module {
         EditTrainingViewModel(
             getTrainingDetailUseCase = get(),
             updateTrainingUseCase = get(),
+            oppositionRepository = get(),
             trainingId = trainingId
         )
     }
