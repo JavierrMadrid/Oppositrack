@@ -136,7 +136,10 @@ class FakeTrainingRepository : TrainingRepository {
         description: String?,
         scheduledDate: Instant?,
         status: TrainingStatus?,
-        exercises: List<TrainingExercise>?
+        exercises: List<TrainingExercise>?,
+        difficulty: TemplateDifficulty?,
+        category: TemplateCategory?,
+        estimatedDuration: Int?
     ): Result<Training> {
         val index = trainings.indexOfFirst { it.id == trainingId }
         if (index == -1) {
@@ -149,6 +152,9 @@ class FakeTrainingRepository : TrainingRepository {
             description = description ?: existing.description,
             scheduledDate = scheduledDate ?: existing.scheduledDate,
             status = status ?: existing.status,
+            difficulty = difficulty ?: existing.difficulty,
+            category = category ?: existing.category,
+            estimatedDuration = estimatedDuration ?: existing.estimatedDuration,
             updatedAt = Clock.System.now(),
             completedAt = if (status == TrainingStatus.COMPLETED) Clock.System.now() else existing.completedAt
         )

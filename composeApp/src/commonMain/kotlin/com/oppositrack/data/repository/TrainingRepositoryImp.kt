@@ -241,14 +241,20 @@ class TrainingRepositoryImp : TrainingRepository {
         description: String?,
         scheduledDate: Instant?,
         status: TrainingStatus?,
-        exercises: List<TrainingExercise>?
+        exercises: List<TrainingExercise>?,
+        difficulty: TemplateDifficulty?,
+        category: TemplateCategory?,
+        estimatedDuration: Int?
     ): Result<Training> {
         return try {
-            val updates = mutableMapOf<String, String>()
+            val updates = mutableMapOf<String, Any?>()
             title?.let { updates["title"] = it }
             description?.let { updates["description"] = it }
             scheduledDate?.let { updates["scheduled_date"] = it.toString() }
             status?.let { updates["status"] = it.name }
+            difficulty?.let { updates["difficulty"] = it.name }
+            category?.let { updates["category"] = it.name }
+            estimatedDuration?.let { updates["estimated_duration"] = it }
 
             // Always update updated_at
             updates["updated_at"] = Clock.System.now().toString()

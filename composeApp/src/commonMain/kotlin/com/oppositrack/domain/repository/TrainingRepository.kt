@@ -56,7 +56,10 @@ interface TrainingRepository {
         description: String? = null,
         scheduledDate: Instant? = null,
         status: TrainingStatus? = null,
-        exercises: List<TrainingExercise>? = null
+        exercises: List<TrainingExercise>? = null,
+        difficulty: TemplateDifficulty? = null,
+        category: TemplateCategory? = null,
+        estimatedDuration: Int? = null
     ): Result<Training>
 
     /**

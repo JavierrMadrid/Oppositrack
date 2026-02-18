@@ -3,8 +3,11 @@ package com.oppositrack.presentation.training.edit
 import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
+import com.oppositrack.domain.model.TemplateCategory
+import com.oppositrack.domain.model.TemplateDifficulty
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainingExercise
+import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.domain.usecase.training.GetTrainingDetailUseCase
 import com.oppositrack.domain.usecase.training.UpdateTrainingUseCase
 import kotlin.time.Instant
@@ -36,6 +39,15 @@ class EditTrainingViewModel(
             is EditTrainingEvent.UpdateScheduledDate -> {
                 updateState { copy(scheduledDate = event.date) }
             }
+            is EditTrainingEvent.UpdateDifficulty -> {
+                updateState { copy(difficulty = event.difficulty) }
+            }
+            is EditTrainingEvent.UpdateCategory -> {
+                updateState { copy(category = event.category) }
+            }
+            is EditTrainingEvent.UpdateEstimatedDuration -> {
+                updateState { copy(estimatedDuration = event.duration) }
+            }
             EditTrainingEvent.SaveChanges -> saveChanges()
         }
     }
@@ -55,6 +67,9 @@ class EditTrainingViewModel(
                             description = training.description ?: "",
                             scheduledDate = training.scheduledDate,
                             exercises = training.exercises,
+                            difficulty = training.difficulty,
+                            category = training.category,
+                            estimatedDuration = training.estimatedDuration,
                             isLoading = false
                         )
                     }
@@ -89,7 +104,13 @@ class EditTrainingViewModel(
                 description = if (currentState.description != currentState.training?.description)
                     currentState.description else null,
                 scheduledDate = if (currentState.scheduledDate != currentState.training?.scheduledDate)
-                    currentState.scheduledDate else null
+                    currentState.scheduledDate else null,
+                difficulty = if (currentState.difficulty != currentState.training?.difficulty)
+                    currentState.difficulty else null,
+                category = if (currentState.category != currentState.training?.category)
+                    currentState.category else null,
+                estimatedDuration = if (currentState.estimatedDuration != currentState.training?.estimatedDuration)
+                    currentState.estimatedDuration else null
             )
 
             val result = updateTrainingUseCase(params)
@@ -126,6 +147,9 @@ data class EditTrainingState(
     val description: String = "",
     val scheduledDate: Instant? = null,
     val exercises: List<TrainingExercise> = emptyList(),
+    val difficulty: TemplateDifficulty? = null,
+    val category: TemplateCategory? = null,
+    val estimatedDuration: Int? = null,
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
     val error: String? = null,
@@ -135,8 +159,14 @@ data class EditTrainingState(
         get() = training?.let {
             title != it.title ||
             description != (it.description ?: "") ||
-            scheduledDate != it.scheduledDate
+            scheduledDate != it.scheduledDate ||
+            difficulty != it.difficulty ||
+            category != it.category ||
+            estimatedDuration != it.estimatedDuration
         } ?: false
+
+    val isTrainerAssigned: Boolean
+        get() = training?.trainingType == TrainingType.TRAINER_ASSIGNED
 }
 
 /**
@@ -147,5 +177,8 @@ sealed class EditTrainingEvent : UiEvent {
     data class UpdateTitle(val title: String) : EditTrainingEvent()
     data class UpdateDescription(val description: String) : EditTrainingEvent()
     data class UpdateScheduledDate(val date: Instant) : EditTrainingEvent()
+    data class UpdateDifficulty(val difficulty: TemplateDifficulty?) : EditTrainingEvent()
+    data class UpdateCategory(val category: TemplateCategory?) : EditTrainingEvent()
+    data class UpdateEstimatedDuration(val duration: Int?) : EditTrainingEvent()
     data object SaveChanges : EditTrainingEvent()
 }

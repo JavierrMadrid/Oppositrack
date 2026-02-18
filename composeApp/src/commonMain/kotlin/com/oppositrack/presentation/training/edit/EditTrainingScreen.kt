@@ -5,7 +5,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.TrendingDown
+import androidx.compose.material.icons.filled.TrendingFlat
+import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -13,6 +22,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.oppositrack.domain.model.TemplateCategory
+import com.oppositrack.domain.model.TemplateDifficulty
+import com.oppositrack.domain.model.displayName
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
 import kotlinx.datetime.TimeZone
@@ -89,6 +101,9 @@ fun EditTrainingScreen(
                         state = state,
                         onTitleChange = { viewModel.onEvent(EditTrainingEvent.UpdateTitle(it)) },
                         onDescriptionChange = { viewModel.onEvent(EditTrainingEvent.UpdateDescription(it)) },
+                        onDifficultyChange = { viewModel.onEvent(EditTrainingEvent.UpdateDifficulty(it)) },
+                        onCategoryChange = { viewModel.onEvent(EditTrainingEvent.UpdateCategory(it)) },
+                        onEstimatedDurationChange = { viewModel.onEvent(EditTrainingEvent.UpdateEstimatedDuration(it)) },
                         onSave = { viewModel.onEvent(EditTrainingEvent.SaveChanges) }
                     )
                 }
@@ -143,6 +158,9 @@ private fun EditTrainingContent(
     state: EditTrainingState,
     onTitleChange: (String) -> Unit,
     onDescriptionChange: (String) -> Unit,
+    onDifficultyChange: (TemplateDifficulty?) -> Unit,
+    onCategoryChange: (TemplateCategory?) -> Unit,
+    onEstimatedDurationChange: (Int?) -> Unit,
     onSave: () -> Unit
 ) {
     Column(
@@ -203,6 +221,18 @@ private fun EditTrainingContent(
                     }
                 )
             }
+        }
+
+        // Template Metadata Card (only for TRAINER_ASSIGNED trainings)
+        if (state.isTrainerAssigned) {
+            TemplateMetadataCard(
+                difficulty = state.difficulty,
+                category = state.category,
+                estimatedDuration = state.estimatedDuration,
+                onDifficultyChange = onDifficultyChange,
+                onCategoryChange = onCategoryChange,
+                onEstimatedDurationChange = onEstimatedDurationChange
+            )
         }
 
         // Exercises Card (read-only)
@@ -300,6 +330,177 @@ private fun EditTrainingContent(
         }
 
         Spacer(modifier = Modifier.height(16.dp))
+    }
+}
+
+/**
+ * Card for editing template metadata (difficulty, category, estimated duration)
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TemplateMetadataCard(
+    difficulty: TemplateDifficulty?,
+    category: TemplateCategory?,
+    estimatedDuration: Int?,
+    onDifficultyChange: (TemplateDifficulty?) -> Unit,
+    onCategoryChange: (TemplateCategory?) -> Unit,
+    onEstimatedDurationChange: (Int?) -> Unit
+) {
+    var expandedDifficulty by remember { mutableStateOf(false) }
+    var expandedCategory by remember { mutableStateOf(false) }
+    var durationText by remember(estimatedDuration) { mutableStateOf(estimatedDuration?.toString() ?: "") }
+
+    ModernCard {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Settings,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = "Metadata del Template",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            HorizontalDivider()
+
+            // Difficulty Dropdown
+            ExposedDropdownMenuBox(
+                expanded = expandedDifficulty,
+                onExpandedChange = { expandedDifficulty = !expandedDifficulty }
+            ) {
+                OutlinedTextField(
+                    value = difficulty?.displayName() ?: "No seleccionado",
+                    onValueChange = {},
+                    label = { Text("Dificultad (opcional)") },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .menuAnchor(),
+                    readOnly = true,
+                    trailingIcon = {
+                        Row {
+                            if (difficulty != null) {
+                                IconButton(onClick = { onDifficultyChange(null) }) {
+                                    Icon(Icons.Default.Clear, contentDescription = "Limpiar")
+                                }
+                            }
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedDifficulty)
+                        }
+                    }
+                )
+
+                ExposedDropdownMenu(
+                    expanded = expandedDifficulty,
+                    onDismissRequest = { expandedDifficulty = false }
+                ) {
+                    TemplateDifficulty.entries.forEach { level ->
+                        DropdownMenuItem(
+                            text = { Text(level.displayName()) },
+                            onClick = {
+                                onDifficultyChange(level)
+                                expandedDifficulty = false
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = when (level) {
+                                        TemplateDifficulty.BEGINNER -> Icons.Default.TrendingDown
+                                        TemplateDifficulty.INTERMEDIATE -> Icons.Default.TrendingFlat
+                                        TemplateDifficulty.ADVANCED -> Icons.Default.TrendingUp
+                                    },
+                                    contentDescription = null
+                                )
+                            }
+                        )
+                    }
+                }
+            }
+
+            // Category Dropdown
+            ExposedDropdownMenuBox(
+                expanded = expandedCategory,
+                onExpandedChange = { expandedCategory = !expandedCategory }
+            ) {
+                OutlinedTextField(
+                    value = category?.displayName() ?: "No seleccionado",
+                    onValueChange = {},
+                    label = { Text("Categoría (opcional)") },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .menuAnchor(),
+                    readOnly = true,
+                    trailingIcon = {
+                        Row {
+                            if (category != null) {
+                                IconButton(onClick = { onCategoryChange(null) }) {
+                                    Icon(Icons.Default.Clear, contentDescription = "Limpiar")
+                                }
+                            }
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedCategory)
+                        }
+                    }
+                )
+
+                ExposedDropdownMenu(
+                    expanded = expandedCategory,
+                    onDismissRequest = { expandedCategory = false }
+                ) {
+                    TemplateCategory.entries.forEach { cat ->
+                        DropdownMenuItem(
+                            text = { Text(cat.displayName()) },
+                            onClick = {
+                                onCategoryChange(cat)
+                                expandedCategory = false
+                            }
+                        )
+                    }
+                }
+            }
+
+            // Estimated Duration Input
+            OutlinedTextField(
+                value = durationText,
+                onValueChange = { newValue ->
+                    durationText = newValue
+                    // Only update if it's a valid integer or empty
+                    if (newValue.isEmpty()) {
+                        onEstimatedDurationChange(null)
+                    } else {
+                        newValue.toIntOrNull()?.let { duration ->
+                            if (duration > 0) {
+                                onEstimatedDurationChange(duration)
+                            }
+                        }
+                    }
+                },
+                label = { Text("Duración Estimada (minutos)") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                leadingIcon = {
+                    Icon(Icons.Default.Schedule, contentDescription = null)
+                },
+                trailingIcon = if (durationText.isNotEmpty()) {
+                    {
+                        IconButton(onClick = {
+                            durationText = ""
+                            onEstimatedDurationChange(null)
+                        }) {
+                            Icon(Icons.Default.Clear, contentDescription = "Limpiar")
+                        }
+                    }
+                } else null,
+                supportingText = {
+                    Text("Tiempo aproximado para completar el entrenamiento")
+                }
+            )
+        }
     }
 }
 
