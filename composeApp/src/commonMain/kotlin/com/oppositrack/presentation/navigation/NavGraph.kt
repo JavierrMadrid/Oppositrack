@@ -14,7 +14,6 @@ import com.oppositrack.presentation.auth.register.RegisterScreen
 import com.oppositrack.presentation.auth.register.RegisterViewModel
 import com.oppositrack.presentation.dashboard.ClientDashboardScreen
 import com.oppositrack.presentation.dashboard.ClientDashboardViewModel
-import com.oppositrack.presentation.home.HomeScreen
 import com.oppositrack.presentation.main.MainScreen
 import com.oppositrack.presentation.main.MainViewModel
 import com.oppositrack.presentation.opposition.SelectOppositionScreen
@@ -37,11 +36,11 @@ import com.oppositrack.presentation.result.RecordResultViewModel
 import com.oppositrack.presentation.trainings.TrainingsListScreen
 import com.oppositrack.presentation.trainings.TrainingsListViewModel
 import com.oppositrack.domain.model.TestUnit
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.datetime.atTime
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Instant
+import kotlin.time.Clock
 
 /**
  * Navigation graph for the app
@@ -102,7 +101,6 @@ fun NavGraph(
         // Main Screen with BottomBar (NEW NAVIGATION)
         composable<Screen.Main> {
             val viewModel = koinViewModel<MainViewModel>()
-            val mainState by viewModel.state.collectAsStateWithLifecycle()
 
             MainScreen(
                 viewModel = viewModel,
@@ -112,9 +110,9 @@ fun NavGraph(
                 onNavigateToCreateTraining = {
                     navController.navigate(Screen.SelectTrainingType)
                 },
-                onNavigateToCreateTrainingForClient = { clientId, trainingType, selectedDateTime ->
+                onNavigateToCreateTrainingForClient = { clientId, _, selectedDateTime ->
                     // Convert LocalDateTime to Instant with selected time
-                    val instant = selectedDateTime.toInstant(kotlinx.datetime.TimeZone.currentSystemDefault())
+                    val instant = selectedDateTime.toInstant(TimeZone.currentSystemDefault())
                     val dateString = instant.toString()
 
                     // Navigate to unified training creation screen (uses template screen in TRAINING mode)
@@ -147,21 +145,21 @@ fun NavGraph(
                 },
                 onNavigateToSelectTemplate = { clientId, groupId, selectedDateTime ->
                     // Convert LocalDateTime to ISO string with selected time
-                    val instant = selectedDateTime.toInstant(kotlinx.datetime.TimeZone.currentSystemDefault())
+                    val instant = selectedDateTime.toInstant(TimeZone.currentSystemDefault())
                     val dateString = instant.toString()
 
                     navController.navigate(Screen.TemplateList(clientId, groupId, dateString))
                 },
                 onNavigateToCreateTestSimulation = { clientId, selectedDateTime ->
                     // Convert LocalDateTime to ISO string with selected time
-                    val instant = selectedDateTime.toInstant(kotlinx.datetime.TimeZone.currentSystemDefault())
+                    val instant = selectedDateTime.toInstant(TimeZone.currentSystemDefault())
                     val dateString = instant.toString()
 
                     navController.navigate(Screen.CreateTestSimulation(clientId, dateString))
                 },
                 onNavigateToCreateGroupTestSimulation = { groupId, selectedDateTime ->
                     // Convert LocalDateTime to ISO string with selected time
-                    val instant = selectedDateTime.toInstant(kotlinx.datetime.TimeZone.currentSystemDefault())
+                    val instant = selectedDateTime.toInstant(TimeZone.currentSystemDefault())
                     val dateString = instant.toString()
 
                     navController.navigate(Screen.CreateGroupTestSimulation(groupId, dateString))
@@ -326,7 +324,7 @@ fun NavGraph(
                 onNavigateBack = {
                     navController.popBackStack()
                 },
-                onTrainingCreated = { trainingId ->
+                onTrainingCreated = { _ ->
                     // Pop back stack to main screen
                     navController.popBackStack(Screen.Main, inclusive = false)
                 }
@@ -344,7 +342,7 @@ fun NavGraph(
                 onNavigateBack = {
                     navController.popBackStack()
                 },
-                onTrainingCreated = { trainingId ->
+                onTrainingCreated = { _ ->
                     // Pop back stack to main screen
                     navController.popBackStack(Screen.Main, inclusive = false)
                 }
@@ -354,19 +352,22 @@ fun NavGraph(
         // Create Group Test Simulation Screen
         composable<Screen.CreateGroupTestSimulation> { backStackEntry ->
             val args = backStackEntry.toRoute<Screen.CreateGroupTestSimulation>()
-            val viewModel = koinViewModel<CreateGroupTestSimulationViewModel>(
-                parameters = { org.koin.core.parameter.parametersOf(args.groupId, args.selectedDate) }
-            )
-            CreateTestSimulationScreen(
-                viewModel = viewModel,
-                onNavigateBack = {
-                    navController.popBackStack()
-                },
-                onTrainingCreated = { trainingId ->
-                    // Pop back stack to main screen
-                    navController.popBackStack(Screen.Main, inclusive = false)
+            // TODO: Create a dedicated screen for group test simulations
+            // For now, redirect to template creation with group context
+            LaunchedEffect(Unit) {
+                navController.navigate(
+                    Screen.CreateTrainingForClient(
+                        clientId = null,
+                        groupId = args.groupId,
+                        selectedDate = args.selectedDate ?: Clock.System.now().toString(),
+                        templateId = null
+                    )
+                ) {
+                    popUpTo(Screen.CreateGroupTestSimulation(args.groupId, args.selectedDate)) {
+                        inclusive = true
+                    }
                 }
-            )
+            }
         }
 
         // Record Result Screen

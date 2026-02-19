@@ -21,6 +21,7 @@ import com.oppositrack.presentation.profile.ProfileScreen
 import com.oppositrack.presentation.trainer.clients.TrainerClientsScreen
 import com.oppositrack.presentation.trainer.templates.TrainingTemplatesScreen
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import org.koin.compose.koinInject
 
 /**

@@ -39,6 +39,7 @@ import com.oppositrack.presentation.trainer.calendar.TrainerCalendarViewModel
 import com.oppositrack.presentation.trainer.calendar.TrainingFilterType
 import kotlinx.datetime.*
 import kotlin.time.Instant
+import kotlin.time.Clock
 import org.koin.compose.viewmodel.koinViewModel
 
 /**

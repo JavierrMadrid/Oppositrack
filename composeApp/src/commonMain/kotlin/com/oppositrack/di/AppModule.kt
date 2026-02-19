@@ -184,7 +184,7 @@ val presentationModule = module {
     viewModelOf(::SelectTrainingTypeViewModel)
 
     // CreateFreeTrainingViewModel with optional parameters
-    factory { (preselectedClientId: String?, preselectedDate: String?) ->
+    factory<CreateFreeTrainingViewModel> { (preselectedClientId: String?, preselectedDate: String?) ->
         CreateFreeTrainingViewModel(
             preselectedClientId = preselectedClientId,
             preselectedDate = preselectedDate,
@@ -194,7 +194,7 @@ val presentationModule = module {
     }
 
     // CreateTestSimulationViewModel with optional parameters
-    factory { (preselectedClientId: String?, preselectedDate: String?) ->
+    factory<CreateTestSimulationViewModel> { (preselectedClientId: String?, preselectedDate: String?) ->
         CreateTestSimulationViewModel(
             preselectedClientId = preselectedClientId,
             preselectedDate = preselectedDate,
@@ -223,15 +223,7 @@ val presentationModule = module {
     viewModelOf(::TrainerClientsViewModel)
     viewModelOf(::TrainerCalendarViewModel)
     viewModelOf(::TrainingsListViewModel)
-
-    // TrainingTemplatesViewModel with dependencies
-    factory {
-        TrainingTemplatesViewModel(
-            getTrainerTemplatesUseCase = get(),
-            deleteTemplateUseCase = get(),
-            getCurrentUserUseCase = get()
-        )
-    }
+    viewModelOf(::TrainingTemplatesViewModel)
 
     // TemplateDetailViewModel with optional parameters for both template and training modes
     factory { (templateId: String?, mode: com.oppositrack.presentation.trainer.templates.detail.DetailMode, clientId: String?, groupId: String?, scheduledDate: Instant?) ->
@@ -298,19 +290,9 @@ val presentationModule = module {
         )
     }
 
-    // StatsViewModel - default for client viewing own stats
-    viewModel {
-        StatsViewModel(
-            getCurrentUserUseCase = get(),
-            getAllTestsProgressUseCase = get(),
-            getHistoricalResultsUseCase = get(),
-            getUserByIdUseCase = get(),
-            clientId = null
-        )
-    }
-
-    // StatsViewModel with clientId parameter for trainer viewing client stats
-    factory { (clientId: String) ->
+    // StatsViewModel - single definition that handles both cases (with or without clientId)
+    factory<StatsViewModel> { params ->
+        val clientId = params.values.getOrNull(0) as? String
         StatsViewModel(
             getCurrentUserUseCase = get(),
             getAllTestsProgressUseCase = get(),

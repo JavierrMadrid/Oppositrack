@@ -5,7 +5,9 @@ import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.PhysicalTest
 import com.oppositrack.domain.model.TrainingType
+import com.oppositrack.domain.model.UserRole
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
+import com.oppositrack.domain.usecase.user.GetUserByIdUseCase
 import com.oppositrack.domain.usecase.opposition.GetPhysicalTestsForOppositionUseCase
 import com.oppositrack.domain.usecase.training.CreateTrainingUseCase
 import kotlinx.datetime.TimeZone
@@ -86,13 +88,39 @@ class CreateTestSimulationViewModel(
         updateState { copy(isLoading = true, error = null) }
 
         launch {
+            // Get current user first to determine if it's a trainer creating for a client
+            val currentUserResult = getCurrentUserUseCase()
+            var currentTrainerId: String? = null
+
+            currentUserResult.handleResult(
+                onSuccess = { currentUser ->
+                    if (currentUser?.role == UserRole.TRAINER) {
+                        currentTrainerId = currentUser.id
+                    }
+                },
+                onError = { _, _ ->
+                    // Continue without trainer ID if error
+                }
+            )
+
             // If trainer is creating training for a client, use preselected client ID
             if (preselectedClientId != null) {
                 // Load the CLIENT's opposition (not the trainer's)
                 val clientResult = getUserByIdUseCase(preselectedClientId)
                 clientResult.handleResult(
                     onSuccess = { client ->
-                        if (client == null || client.oppositionId == null) {
+                        if (client == null || !client.hasOppositionConfigured) {
+                            updateState {
+                                copy(
+                                    isLoading = false,
+                                    error = "El cliente debe tener una oposición configurada"
+                                )
+                            }
+                            return@handleResult
+                        }
+
+                        val clientOppositionId = client.oppositionId
+                        if (clientOppositionId == null) {
                             updateState {
                                 copy(
                                     isLoading = false,
@@ -105,11 +133,12 @@ class CreateTestSimulationViewModel(
                         updateState {
                             copy(
                                 clientId = preselectedClientId,
-                                oppositionId = client.oppositionId
+                                oppositionId = clientOppositionId,
+                                trainerId = currentTrainerId  // Set trainer ID
                             )
                         }
 
-                        loadPhysicalTests(client.oppositionId)
+                        loadPhysicalTests(clientOppositionId)
                     },
                     onError = { _, message ->
                         updateState {
@@ -211,7 +240,7 @@ class CreateTestSimulationViewModel(
         launch {
             val params = CreateTrainingUseCase.Params(
                 clientId = currentState.clientId,
-                trainerId = null,  // TEST_SIMULATION can be self-managed for MVP
+                trainerId = currentState.trainerId,  // Use trainer ID from state (null for self-created, ID when trainer creates for client)
                 groupId = null,
                 trainingType = TrainingType.TEST_SIMULATION,
                 title = currentState.title,
@@ -250,6 +279,7 @@ class CreateTestSimulationViewModel(
 data class CreateTestSimulationState(
     val clientId: String = "",
     val groupId: String = "",  // For group test simulations
+    val trainerId: String? = null,  // ID of the trainer when creating for a client
     val oppositionId: String = "",
     val physicalTests: List<PhysicalTest> = emptyList(),
     val selectedTest: PhysicalTest? = null,

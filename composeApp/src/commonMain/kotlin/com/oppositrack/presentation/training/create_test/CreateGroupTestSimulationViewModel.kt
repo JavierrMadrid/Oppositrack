@@ -1,7 +1,6 @@
 package com.oppositrack.presentation.training.create_test
 
 import com.oppositrack.core.presentation.BaseViewModel
-import com.oppositrack.domain.model.PhysicalTest
 import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.group.GetGroupByIdUseCase
@@ -161,13 +160,13 @@ class CreateGroupTestSimulationViewModel(
 
         launch {
             val params = CreateTrainingUseCase.Params(
-                clientId = null,  // No client for group trainings
+                clientId = "",  // Empty for group trainings (training created for whole group)
                 trainerId = null,  // TEST_SIMULATION can be self-managed for MVP
                 groupId = currentState.groupId,  // Set group ID
                 trainingType = TrainingType.TEST_SIMULATION,
                 title = currentState.title,
                 description = currentState.description,
-                physicalTestId = currentState.selectedTest.id,
+                physicalTestId = currentState.selectedTest.id,  // Safe after null check
                 scheduledDate = currentState.scheduledDate,
                 exercises = emptyList()  // Exercises can be added later
             )
