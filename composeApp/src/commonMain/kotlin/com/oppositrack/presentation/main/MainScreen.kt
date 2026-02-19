@@ -63,6 +63,7 @@ fun MainScreen(
     onNavigateToTemplateDetail: ((String?) -> Unit)? = null,
     onNavigateToSelectTemplate: ((String?, String?, LocalDateTime) -> Unit)? = null,  // clientId, groupId, dateTime
     onNavigateToCreateTestSimulation: ((String, LocalDateTime) -> Unit)? = null,  // clientId, dateTime (TRAINER only)
+    onNavigateToCreateGroupTestSimulation: ((String, LocalDateTime) -> Unit)? = null,  // groupId, dateTime (TRAINER only)
     onLogout: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -159,6 +160,9 @@ fun MainScreen(
                                     },
                                     onNavigateToCreateTestSimulation = { clientId, selectedDateTime ->
                                         onNavigateToCreateTestSimulation?.invoke(clientId, selectedDateTime)
+                                    },
+                                    onNavigateToCreateGroupTestSimulation = { groupId, selectedDateTime ->
+                                        onNavigateToCreateGroupTestSimulation?.invoke(groupId, selectedDateTime)
                                     }
                                 )
                                 else -> PlaceholderContent("Cargando...")

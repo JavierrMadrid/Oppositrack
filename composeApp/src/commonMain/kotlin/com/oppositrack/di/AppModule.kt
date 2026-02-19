@@ -67,6 +67,7 @@ import com.oppositrack.presentation.opposition.SelectOppositionViewModel
 import com.oppositrack.presentation.training.select.SelectTrainingTypeViewModel
 import com.oppositrack.presentation.training.create_free.CreateFreeTrainingViewModel
 import com.oppositrack.presentation.training.create_test.CreateTestSimulationViewModel
+import com.oppositrack.presentation.training.create_test.CreateGroupTestSimulationViewModel
 import com.oppositrack.presentation.training.detail.TrainingDetailViewModel
 import com.oppositrack.presentation.training.edit.EditTrainingViewModel
 import com.oppositrack.presentation.trainer.TrainerInfoViewModel
@@ -199,6 +200,18 @@ val presentationModule = module {
             preselectedDate = preselectedDate,
             getCurrentUserUseCase = get(),
             getUserByIdUseCase = get(),
+            getPhysicalTestsForOppositionUseCase = get(),
+            createTrainingUseCase = get()
+        )
+    }
+
+    // CreateGroupTestSimulationViewModel with optional parameters
+    factory { (preselectedGroupId: String, preselectedDate: String?) ->
+        CreateGroupTestSimulationViewModel(
+            preselectedGroupId = preselectedGroupId,
+            preselectedDate = preselectedDate,
+            getCurrentUserUseCase = get(),
+            getGroupByIdUseCase = get(),
             getPhysicalTestsForOppositionUseCase = get(),
             createTrainingUseCase = get()
         )

@@ -249,6 +249,7 @@ class CreateTestSimulationViewModel(
  */
 data class CreateTestSimulationState(
     val clientId: String = "",
+    val groupId: String = "",  // For group test simulations
     val oppositionId: String = "",
     val physicalTests: List<PhysicalTest> = emptyList(),
     val selectedTest: PhysicalTest? = null,
@@ -263,7 +264,7 @@ data class CreateTestSimulationState(
     val createdTrainingId: String? = null  // Non-null when training created successfully
 ) : UiState {
     val canSave: Boolean
-        get() = selectedTest != null && clientId.isNotEmpty() && !isSaving
+        get() = selectedTest != null && (clientId.isNotEmpty() || groupId.isNotEmpty()) && !isSaving
 }
 
 /**

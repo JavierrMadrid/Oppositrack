@@ -57,6 +57,12 @@ sealed interface Screen {
     ) : Screen
 
     @Serializable
+    data class CreateGroupTestSimulation(
+        val groupId: String,
+        val selectedDate: String? = null
+    ) : Screen
+
+    @Serializable
     data class RecordResult(
         val physicalTestId: String,
         val testName: String,

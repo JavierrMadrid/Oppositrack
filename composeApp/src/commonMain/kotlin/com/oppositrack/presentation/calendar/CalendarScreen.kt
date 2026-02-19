@@ -60,7 +60,8 @@ fun CalendarScreen(
     onNavigateToCreateTraining: (() -> Unit)? = null,
     onNavigateToCreateTrainingForClient: ((String, String, LocalDateTime) -> Unit)? = null,
     onNavigateToSelectTemplate: ((String?, String?, LocalDateTime) -> Unit)? = null,  // clientId, groupId, dateTime
-    onNavigateToCreateTestSimulation: ((String, LocalDateTime) -> Unit)? = null  // clientId, dateTime (TRAINER only)
+    onNavigateToCreateTestSimulation: ((String, LocalDateTime) -> Unit)? = null,  // clientId, dateTime (TRAINER only)
+    onNavigateToCreateGroupTestSimulation: ((String, LocalDateTime) -> Unit)? = null  // groupId, dateTime (TRAINER only)
 ) {
     if (isClient) {
         CalendarScreenClient(
@@ -72,7 +73,8 @@ fun CalendarScreen(
             onNavigateToTrainingDetail = onNavigateToTrainingDetail,
             onNavigateToCreateTraining = onNavigateToCreateTrainingForClient,
             onNavigateToSelectTemplate = onNavigateToSelectTemplate,
-            onNavigateToCreateTestSimulation = onNavigateToCreateTestSimulation
+            onNavigateToCreateTestSimulation = onNavigateToCreateTestSimulation,
+            onNavigateToCreateGroupTestSimulation = onNavigateToCreateGroupTestSimulation
         )
     }
 }
@@ -334,7 +336,8 @@ private fun CalendarScreenTrainer(
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
     onNavigateToCreateTraining: ((String, String, LocalDateTime) -> Unit)? = null,
     onNavigateToSelectTemplate: ((String?, String?, LocalDateTime) -> Unit)? = null,  // clientId, groupId, dateTime
-    onNavigateToCreateTestSimulation: ((String, LocalDateTime) -> Unit)? = null  // clientId, dateTime
+    onNavigateToCreateTestSimulation: ((String, LocalDateTime) -> Unit)? = null,  // clientId, dateTime
+    onNavigateToCreateGroupTestSimulation: ((String, LocalDateTime) -> Unit)? = null  // groupId, dateTime
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showCreateTrainingDialog by remember { mutableStateOf(false) }
@@ -716,6 +719,11 @@ private fun CalendarScreenTrainer(
                 showCreateTrainingDialog = false
                 val dateTime = state.selectedDate.atTime(hour, minute)
                 onNavigateToCreateTestSimulation?.invoke(clientId, dateTime)
+            },
+            onGroupTestSimulationSelected = { groupId, hour, minute ->
+                showCreateTrainingDialog = false
+                val dateTime = state.selectedDate.atTime(hour, minute)
+                onNavigateToCreateGroupTestSimulation?.invoke(groupId, dateTime)
             }
         )
     }
@@ -776,7 +784,8 @@ private fun CreateTrainingDialog(
     onConfirm: (clientId: String, creationMode: String, hour: Int, minute: Int) -> Unit,
     onTemplateSelected: (clientId: String, hour: Int, minute: Int) -> Unit,
     onGroupTemplateSelected: ((groupId: String, hour: Int, minute: Int) -> Unit)? = null,
-    onTestSimulationSelected: ((clientId: String, hour: Int, minute: Int) -> Unit)? = null
+    onTestSimulationSelected: ((clientId: String, hour: Int, minute: Int) -> Unit)? = null,
+    onGroupTestSimulationSelected: ((groupId: String, hour: Int, minute: Int) -> Unit)? = null
 ) {
     var assignmentType by remember { mutableStateOf<String?>(null) } // "CLIENT" or "GROUP"
     var selectedClient by remember { mutableStateOf<User?>(null) }
@@ -1099,39 +1108,36 @@ private fun CreateTrainingDialog(
                         )
                     }
 
-                    // Opción de simulación de prueba (solo para clientes individuales)
-                    // Para grupos se requiere crear múltiples simulaciones (una por miembro)
-                    if (assignmentType == "CLIENT") {
-                        OutlinedButton(
-                            onClick = { selectedCreationMode = "TEST_SIMULATION" },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = ButtonShape,
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = if (selectedCreationMode == "TEST_SIMULATION") {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surface
-                                },
-                                contentColor = if (selectedCreationMode == "TEST_SIMULATION") {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                }
-                            ),
-                            border = BorderStroke(
-                                width = 1.dp,
-                                color = if (selectedCreationMode == "TEST_SIMULATION") {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.outline
-                                }
-                            )
-                        ) {
-                            Text(
-                                text = "Simulación de Prueba",
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        }
+                    // Opción de simulación de prueba (disponible para clientes y grupos)
+                    OutlinedButton(
+                        onClick = { selectedCreationMode = "TEST_SIMULATION" },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = ButtonShape,
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (selectedCreationMode == "TEST_SIMULATION") {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surface
+                            },
+                            contentColor = if (selectedCreationMode == "TEST_SIMULATION") {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
+                        ),
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (selectedCreationMode == "TEST_SIMULATION") {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outline
+                            }
+                        )
+                    ) {
+                        Text(
+                            text = "Simulación de Prueba",
+                            style = MaterialTheme.typography.labelLarge
+                        )
                     }
                 }
 
@@ -1170,14 +1176,21 @@ private fun CreateTrainingDialog(
                             }
                             "GROUP" -> {
                                 if (selectedGroup != null) {
-                                    if (selectedCreationMode == "TEMPLATE") {
-                                        // For groups: navigate to template list without context
-                                        // Will then use AssignTemplateScreen to select the group
-                                        onGroupTemplateSelected?.invoke(selectedGroup!!.id, selectedHour, selectedMinute)
-                                    } else {
-                                        // For blank mode with groups: pass groupId with special flag
-                                        // The handler will create trainings for all group members
-                                        onConfirm(selectedGroup!!.id, "BLANK_GROUP", selectedHour, selectedMinute)
+                                    when (selectedCreationMode) {
+                                        "TEMPLATE" -> {
+                                            // For groups: navigate to template list without context
+                                            // Will then use AssignTemplateScreen to select the group
+                                            onGroupTemplateSelected?.invoke(selectedGroup!!.id, selectedHour, selectedMinute)
+                                        }
+                                        "TEST_SIMULATION" -> {
+                                            // Navigate to CreateGroupTestSimulationScreen
+                                            onGroupTestSimulationSelected?.invoke(selectedGroup!!.id, selectedHour, selectedMinute)
+                                        }
+                                        else -> {
+                                            // For blank mode with groups: pass groupId with special flag
+                                            // The handler will create trainings for all group members
+                                            onConfirm(selectedGroup!!.id, "BLANK_GROUP", selectedHour, selectedMinute)
+                                        }
                                     }
                                 }
                             }

@@ -25,6 +25,7 @@ import com.oppositrack.presentation.training.create_free.CreateFreeTrainingScree
 import com.oppositrack.presentation.training.create_free.CreateFreeTrainingViewModel
 import com.oppositrack.presentation.training.create_test.CreateTestSimulationScreen
 import com.oppositrack.presentation.training.create_test.CreateTestSimulationViewModel
+import com.oppositrack.presentation.training.create_test.CreateGroupTestSimulationViewModel
 import com.oppositrack.presentation.training.detail.TrainingDetailScreen
 import com.oppositrack.presentation.training.edit.EditTrainingScreen
 import com.oppositrack.presentation.trainer.TrainerInfoScreen
@@ -157,6 +158,13 @@ fun NavGraph(
                     val dateString = instant.toString()
 
                     navController.navigate(Screen.CreateTestSimulation(clientId, dateString))
+                },
+                onNavigateToCreateGroupTestSimulation = { groupId, selectedDateTime ->
+                    // Convert LocalDateTime to ISO string with selected time
+                    val instant = selectedDateTime.toInstant(kotlinx.datetime.TimeZone.currentSystemDefault())
+                    val dateString = instant.toString()
+
+                    navController.navigate(Screen.CreateGroupTestSimulation(groupId, dateString))
                 },
                 onLogout = {
                     navController.navigate(Screen.Login) {
@@ -330,6 +338,24 @@ fun NavGraph(
             val args = backStackEntry.toRoute<Screen.CreateTestSimulation>()
             val viewModel = koinViewModel<CreateTestSimulationViewModel>(
                 parameters = { org.koin.core.parameter.parametersOf(args.clientId, args.selectedDate) }
+            )
+            CreateTestSimulationScreen(
+                viewModel = viewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onTrainingCreated = { trainingId ->
+                    // Pop back stack to main screen
+                    navController.popBackStack(Screen.Main, inclusive = false)
+                }
+            )
+        }
+
+        // Create Group Test Simulation Screen
+        composable<Screen.CreateGroupTestSimulation> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.CreateGroupTestSimulation>()
+            val viewModel = koinViewModel<CreateGroupTestSimulationViewModel>(
+                parameters = { org.koin.core.parameter.parametersOf(args.groupId, args.selectedDate) }
             )
             CreateTestSimulationScreen(
                 viewModel = viewModel,
