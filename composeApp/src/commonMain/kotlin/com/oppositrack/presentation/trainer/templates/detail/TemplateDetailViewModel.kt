@@ -74,6 +74,21 @@ class TemplateDetailViewModel(
             is TemplateDetailEvent.DurationChanged -> {
                 updateState { copy(estimatedDuration = event.duration) }
             }
+            is TemplateDetailEvent.ScheduledDateChanged -> {
+                updateState { copy(scheduledDate = event.date) }
+            }
+            TemplateDetailEvent.OpenDatePicker -> {
+                updateState { copy(showDatePicker = true) }
+            }
+            TemplateDetailEvent.CloseDatePicker -> {
+                updateState { copy(showDatePicker = false) }
+            }
+            TemplateDetailEvent.OpenTimePicker -> {
+                updateState { copy(showTimePicker = true) }
+            }
+            TemplateDetailEvent.CloseTimePicker -> {
+                updateState { copy(showTimePicker = false) }
+            }
             TemplateDetailEvent.ShowAddExerciseDialog -> {
                 updateState { copy(showAddExerciseDialog = true) }
             }
@@ -510,6 +525,8 @@ data class TemplateDetailState(
 
     // Training-only fields (hidden when mode = TEMPLATE)
     val scheduledDate: Instant? = null,
+    val showDatePicker: Boolean = false,
+    val showTimePicker: Boolean = false,
 
     // Add exercise dialog
     val showAddExerciseDialog: Boolean = false,
@@ -582,6 +599,13 @@ sealed class TemplateDetailEvent : UiEvent {
     data class CategoryChanged(val category: TemplateCategory) : TemplateDetailEvent()
     data class DifficultyChanged(val difficulty: TemplateDifficulty) : TemplateDetailEvent()
     data class DurationChanged(val duration: Int) : TemplateDetailEvent()
+
+    // Training mode - date/time selection
+    data class ScheduledDateChanged(val date: Instant) : TemplateDetailEvent()
+    data object OpenDatePicker : TemplateDetailEvent()
+    data object CloseDatePicker : TemplateDetailEvent()
+    data object OpenTimePicker : TemplateDetailEvent()
+    data object CloseTimePicker : TemplateDetailEvent()
 
     data object ShowAddExerciseDialog : TemplateDetailEvent()
     data object HideAddExerciseDialog : TemplateDetailEvent()

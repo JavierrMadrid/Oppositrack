@@ -19,6 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.*
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
+import kotlinx.datetime.*
 import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
 
@@ -199,6 +200,72 @@ fun TemplateDetailScreen(
                 onDismiss = { viewModel.onEvent(TemplateDetailEvent.HideAddExerciseDialog) }
             )
         }
+
+        // Date Picker Dialog (TRAINING mode only)
+        if (state.showDatePicker && state.scheduledDate != null) {
+            val scheduledDateTime = state.scheduledDate.toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault())
+            val datePickerState = rememberDatePickerState(
+                initialSelectedDateMillis = state.scheduledDate.toEpochMilliseconds()
+            )
+
+            DatePickerDialog(
+                onDismissRequest = { viewModel.onEvent(TemplateDetailEvent.CloseDatePicker) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            val selectedDate = kotlin.time.Instant.fromEpochMilliseconds(millis)
+                                .toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault()).date
+                            // Combine new date with existing time
+                            val newInstant = selectedDate.atTime(scheduledDateTime.hour, scheduledDateTime.minute)
+                                .toInstant(kotlinx.datetime.TimeZone.currentSystemDefault())
+                            viewModel.onEvent(TemplateDetailEvent.ScheduledDateChanged(newInstant))
+                        }
+                        viewModel.onEvent(TemplateDetailEvent.CloseDatePicker)
+                    }) {
+                        Text("Aceptar")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { viewModel.onEvent(TemplateDetailEvent.CloseDatePicker) }) {
+                        Text("Cancelar")
+                    }
+                }
+            ) {
+                DatePicker(state = datePickerState)
+            }
+        }
+
+        // Time Picker Dialog (TRAINING mode only)
+        if (state.showTimePicker && state.scheduledDate != null) {
+            val scheduledDateTime = state.scheduledDate.toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault())
+            val timePickerState = rememberTimePickerState(
+                initialHour = scheduledDateTime.hour,
+                initialMinute = scheduledDateTime.minute,
+                is24Hour = true
+            )
+
+            AlertDialog(
+                onDismissRequest = { viewModel.onEvent(TemplateDetailEvent.CloseTimePicker) },
+                title = { Text("Seleccionar hora") },
+                text = { TimePicker(state = timePickerState) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        // Combine existing date with new time
+                        val newInstant = scheduledDateTime.date.atTime(timePickerState.hour, timePickerState.minute)
+                            .toInstant(kotlinx.datetime.TimeZone.currentSystemDefault())
+                        viewModel.onEvent(TemplateDetailEvent.ScheduledDateChanged(newInstant))
+                        viewModel.onEvent(TemplateDetailEvent.CloseTimePicker)
+                    }) {
+                        Text("Aceptar")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { viewModel.onEvent(TemplateDetailEvent.CloseTimePicker) }) {
+                        Text("Cancelar")
+                    }
+                }
+            )
+        }
     }
 }
 
@@ -246,6 +313,52 @@ private fun BasicInformationSection(
                 minLines = 3,
                 maxLines = 5
             )
+
+            // Date and Time selection (only in TRAINING mode)
+            if (state.mode == com.oppositrack.presentation.trainer.templates.detail.DetailMode.TRAINING && state.scheduledDate != null) {
+                val scheduledDateTime = state.scheduledDate.toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault())
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // Date selector
+                    OutlinedButton(
+                        onClick = { onEvent(TemplateDetailEvent.OpenDatePicker) },
+                        modifier = Modifier.weight(1f),
+                        shape = ButtonShape
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CalendarMonth,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "${scheduledDateTime.dayOfMonth}/${scheduledDateTime.monthNumber}/${scheduledDateTime.year}",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+
+                    // Time selector
+                    OutlinedButton(
+                        onClick = { onEvent(TemplateDetailEvent.OpenTimePicker) },
+                        modifier = Modifier.weight(1f),
+                        shape = ButtonShape
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Schedule,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "${scheduledDateTime.hour.toString().padStart(2, '0')}:${scheduledDateTime.minute.toString().padStart(2, '0')}",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+            }
 
             // Category, difficulty, and duration (visible in both TEMPLATE and TRAINING modes)
             // Category and Difficulty Row

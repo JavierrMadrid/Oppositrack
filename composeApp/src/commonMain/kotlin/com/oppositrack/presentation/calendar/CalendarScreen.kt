@@ -795,11 +795,9 @@ private fun CreateTrainingDialog(
     var expandedClient by remember { mutableStateOf(false) }
     var expandedGroup by remember { mutableStateOf(false) }
 
-    // Time selection (default to current time)
-    val currentTime = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
-    var selectedHour by remember { mutableStateOf(currentTime.hour) }
-    var selectedMinute by remember { mutableStateOf(currentTime.minute) }
-    var showTimePicker by remember { mutableStateOf(false) }
+    // Use default time (12:00) - user can change it later in the next screen
+    val selectedHour = 12
+    val selectedMinute = 0
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -820,25 +818,6 @@ private fun CreateTrainingDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-
-                // Time selector
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Hora:",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    OutlinedButton(
-                        onClick = { showTimePicker = true },
-                        shape = ButtonShape
-                    ) {
-                        Text("${selectedHour.toString().padStart(2, '0')}:${selectedMinute.toString().padStart(2, '0')}")
-                    }
-                }
 
                 // Assignment type selector
                 Text(
@@ -1209,35 +1188,6 @@ private fun CreateTrainingDialog(
             }
         }
     )
-
-    // Time picker dialog
-    if (showTimePicker) {
-        val timePickerState = rememberTimePickerState(
-            initialHour = selectedHour,
-            initialMinute = selectedMinute,
-            is24Hour = true
-        )
-
-        AlertDialog(
-            onDismissRequest = { showTimePicker = false },
-            title = { Text("Seleccionar hora") },
-            text = { TimePicker(state = timePickerState) },
-            confirmButton = {
-                TextButton(onClick = {
-                    selectedHour = timePickerState.hour
-                    selectedMinute = timePickerState.minute
-                    showTimePicker = false
-                }) {
-                    Text("Aceptar")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showTimePicker = false }) {
-                    Text("Cancelar")
-                }
-            }
-        )
-    }
 }
 
 /**
