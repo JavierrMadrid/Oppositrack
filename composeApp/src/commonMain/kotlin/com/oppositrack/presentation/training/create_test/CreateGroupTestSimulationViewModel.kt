@@ -88,7 +88,7 @@ class CreateGroupTestSimulationViewModel(
             val groupResult = getGroupByIdUseCase(preselectedGroupId)
             groupResult.handleResult(
                 onSuccess = { group ->
-                    if (group == null || group.oppositionTypeId == null) {
+                    if (group.oppositionTypeId == null) {
                         updateState {
                             copy(
                                 isLoading = false,

@@ -109,7 +109,7 @@ class CreateTestSimulationViewModel(
                 val clientResult = getUserByIdUseCase(preselectedClientId)
                 clientResult.handleResult(
                     onSuccess = { client ->
-                        if (client == null || !client.hasOppositionConfigured) {
+                        if (!client.hasOppositionConfigured) {
                             updateState {
                                 copy(
                                     isLoading = false,

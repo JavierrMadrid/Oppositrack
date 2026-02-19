@@ -22,6 +22,7 @@ import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
 import com.oppositrack.presentation.theme.TextFieldShape
 import kotlinx.datetime.*
+import kotlinx.datetime.number
 import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
 
@@ -165,6 +166,13 @@ fun TemplateDetailScreen(
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
+                                Text(
+                                    text = if (state.mode == DetailMode.TEMPLATE) {
+                                        "Guardar"
+                                    } else {
+                                        "Asignar"
+                                    }
+                                )
                             }
                         }
                     }
@@ -226,9 +234,10 @@ fun TemplateDetailScreen(
 
         // Date Picker Dialog (TRAINING mode only)
         if (state.showDatePicker && state.scheduledDate != null) {
-            val scheduledDateTime = state.scheduledDate.toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault())
+            val scheduledInstant = state.scheduledDate!!  // Safe to use !! after null check
+            val scheduledDateTime = scheduledInstant.toLocalDateTime(TimeZone.currentSystemDefault())
             val datePickerState = rememberDatePickerState(
-                initialSelectedDateMillis = state.scheduledDate.toEpochMilliseconds()
+                initialSelectedDateMillis = scheduledInstant.toEpochMilliseconds()
             )
 
             DatePickerDialog(
@@ -237,10 +246,10 @@ fun TemplateDetailScreen(
                     TextButton(onClick = {
                         datePickerState.selectedDateMillis?.let { millis ->
                             val selectedDate = kotlin.time.Instant.fromEpochMilliseconds(millis)
-                                .toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault()).date
+                                .toLocalDateTime(TimeZone.currentSystemDefault()).date
                             // Combine new date with existing time
                             val newInstant = selectedDate.atTime(scheduledDateTime.hour, scheduledDateTime.minute)
-                                .toInstant(kotlinx.datetime.TimeZone.currentSystemDefault())
+                                .toInstant(TimeZone.currentSystemDefault())
                             viewModel.onEvent(TemplateDetailEvent.ScheduledDateChanged(newInstant))
                         }
                         viewModel.onEvent(TemplateDetailEvent.CloseDatePicker)
@@ -260,7 +269,8 @@ fun TemplateDetailScreen(
 
         // Time Picker Dialog (TRAINING mode only)
         if (state.showTimePicker && state.scheduledDate != null) {
-            val scheduledDateTime = state.scheduledDate.toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault())
+            val scheduledInstant = state.scheduledDate!!  // Safe to use !! after null check
+            val scheduledDateTime = scheduledInstant.toLocalDateTime(TimeZone.currentSystemDefault())
             val timePickerState = rememberTimePickerState(
                 initialHour = scheduledDateTime.hour,
                 initialMinute = scheduledDateTime.minute,
@@ -275,7 +285,7 @@ fun TemplateDetailScreen(
                     TextButton(onClick = {
                         // Combine existing date with new time
                         val newInstant = scheduledDateTime.date.atTime(timePickerState.hour, timePickerState.minute)
-                            .toInstant(kotlinx.datetime.TimeZone.currentSystemDefault())
+                            .toInstant(TimeZone.currentSystemDefault())
                         viewModel.onEvent(TemplateDetailEvent.ScheduledDateChanged(newInstant))
                         viewModel.onEvent(TemplateDetailEvent.CloseTimePicker)
                     }) {
@@ -329,7 +339,7 @@ private fun BasicInformationSection(
                 onValueChange = { onEvent(TemplateDetailEvent.NameChanged(it)) },
                 label = {
                     Text(
-                        if (state.mode == com.oppositrack.presentation.trainer.templates.detail.DetailMode.TRAINING)
+                        if (state.mode == DetailMode.TRAINING)
                             "Título del entrenamiento"
                         else
                             "Nombre de la plantilla"
@@ -807,7 +817,7 @@ private fun AddExerciseDialog(
                 }
 
                 // Rest time (only for templates)
-                if (state.mode == com.oppositrack.presentation.trainer.templates.detail.DetailMode.TEMPLATE) {
+                if (state.mode == DetailMode.TEMPLATE) {
                     OutlinedTextField(
                         value = state.selectedRestTime?.toString() ?: "",
                         onValueChange = {

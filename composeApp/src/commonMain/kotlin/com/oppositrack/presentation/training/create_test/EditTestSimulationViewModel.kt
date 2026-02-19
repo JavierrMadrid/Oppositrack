@@ -76,13 +76,6 @@ class EditTestSimulationViewModel(
             val result = getTrainingDetailUseCase(GetTrainingDetailUseCase.Params(trainingId))
             result.handleResult(
                 onSuccess = { training ->
-                    if (training == null) {
-                        updateState {
-                            copy(isLoading = false, error = "Entrenamiento no encontrado")
-                        }
-                        return@handleResult
-                    }
-
                     val scheduledInstant = training.scheduledDate
                     val scheduledLocal = scheduledInstant.toLocalDateTime(TimeZone.currentSystemDefault())
 
@@ -131,7 +124,7 @@ class EditTestSimulationViewModel(
                 var oId: String? = null
                 val clientResult = getUserByIdUseCase(clientId)
                 clientResult.handleResult(
-                    onSuccess = { user -> oId = user?.oppositionId },
+                    onSuccess = { user -> oId = user.oppositionId },
                     onError = { _, _ -> }
                 )
                 oId
@@ -140,7 +133,7 @@ class EditTestSimulationViewModel(
                 var oId: String? = null
                 val groupResult = getGroupByIdUseCase(groupId)
                 groupResult.handleResult(
-                    onSuccess = { group -> oId = group?.oppositionTypeId },
+                    onSuccess = { group -> oId = group.oppositionTypeId },
                     onError = { _, _ -> }
                 )
                 oId
