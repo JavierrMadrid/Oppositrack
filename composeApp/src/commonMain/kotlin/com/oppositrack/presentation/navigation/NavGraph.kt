@@ -22,9 +22,12 @@ import com.oppositrack.presentation.training.select.SelectTrainingTypeScreen
 import com.oppositrack.presentation.training.select.SelectTrainingTypeViewModel
 import com.oppositrack.presentation.training.create_free.CreateFreeTrainingScreen
 import com.oppositrack.presentation.training.create_free.CreateFreeTrainingViewModel
+import com.oppositrack.presentation.training.create_test.CreateGroupTestSimulationScreen
+import com.oppositrack.presentation.training.create_test.CreateGroupTestSimulationViewModel
 import com.oppositrack.presentation.training.create_test.CreateTestSimulationScreen
 import com.oppositrack.presentation.training.create_test.CreateTestSimulationViewModel
-import com.oppositrack.presentation.training.create_test.CreateGroupTestSimulationViewModel
+import com.oppositrack.presentation.training.create_test.EditTestSimulationScreen
+import com.oppositrack.presentation.training.create_test.EditTestSimulationViewModel
 import com.oppositrack.presentation.training.detail.TrainingDetailScreen
 import com.oppositrack.presentation.training.edit.EditTrainingScreen
 import com.oppositrack.presentation.trainer.TrainerInfoScreen
@@ -40,7 +43,6 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Instant
-import kotlin.time.Clock
 
 /**
  * Navigation graph for the app
@@ -260,6 +262,9 @@ fun NavGraph(
                 onNavigateToEdit = {
                     navController.navigate(Screen.EditTraining(args.trainingId))
                 },
+                onNavigateToEditSimulation = {
+                    navController.navigate(Screen.EditTestSimulation(args.trainingId))
+                },
                 onNavigateToRecordResult = { physicalTestId, testName, testUnit, trainingId ->
                     navController.navigate(
                         Screen.RecordResult(
@@ -352,22 +357,35 @@ fun NavGraph(
         // Create Group Test Simulation Screen
         composable<Screen.CreateGroupTestSimulation> { backStackEntry ->
             val args = backStackEntry.toRoute<Screen.CreateGroupTestSimulation>()
-            // TODO: Create a dedicated screen for group test simulations
-            // For now, redirect to template creation with group context
-            LaunchedEffect(Unit) {
-                navController.navigate(
-                    Screen.CreateTrainingForClient(
-                        clientId = null,
-                        groupId = args.groupId,
-                        selectedDate = args.selectedDate ?: Clock.System.now().toString(),
-                        templateId = null
-                    )
-                ) {
-                    popUpTo(Screen.CreateGroupTestSimulation(args.groupId, args.selectedDate)) {
-                        inclusive = true
-                    }
+            val viewModel = koinViewModel<CreateGroupTestSimulationViewModel>(
+                parameters = { org.koin.core.parameter.parametersOf(args.groupId, args.selectedDate) }
+            )
+            CreateGroupTestSimulationScreen(
+                viewModel = viewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onTrainingCreated = { _ ->
+                    navController.popBackStack(Screen.Main, inclusive = false)
                 }
-            }
+            )
+        }
+
+        // Edit Test Simulation Screen
+        composable<Screen.EditTestSimulation> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.EditTestSimulation>()
+            val viewModel = koinViewModel<EditTestSimulationViewModel>(
+                parameters = { org.koin.core.parameter.parametersOf(args.trainingId) }
+            )
+            EditTestSimulationScreen(
+                viewModel = viewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onTrainingSaved = {
+                    navController.popBackStack()
+                }
+            )
         }
 
         // Record Result Screen

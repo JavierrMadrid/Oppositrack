@@ -68,6 +68,7 @@ import com.oppositrack.presentation.training.select.SelectTrainingTypeViewModel
 import com.oppositrack.presentation.training.create_free.CreateFreeTrainingViewModel
 import com.oppositrack.presentation.training.create_test.CreateTestSimulationViewModel
 import com.oppositrack.presentation.training.create_test.CreateGroupTestSimulationViewModel
+import com.oppositrack.presentation.training.create_test.EditTestSimulationViewModel
 import com.oppositrack.presentation.training.detail.TrainingDetailViewModel
 import com.oppositrack.presentation.training.edit.EditTrainingViewModel
 import com.oppositrack.presentation.trainer.TrainerInfoViewModel
@@ -264,6 +265,18 @@ val presentationModule = module {
             updateTrainingUseCase = get(),
             oppositionRepository = get(),
             trainingId = trainingId
+        )
+    }
+
+    // EditTestSimulationViewModel with parameters
+    factory { (trainingId: String) ->
+        EditTestSimulationViewModel(
+            trainingId = trainingId,
+            getTrainingDetailUseCase = get(),
+            getPhysicalTestsForOppositionUseCase = get(),
+            getUserByIdUseCase = get(),
+            getGroupByIdUseCase = get(),
+            updateTrainingUseCase = get()
         )
     }
 

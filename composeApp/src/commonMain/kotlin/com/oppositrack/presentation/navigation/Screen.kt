@@ -39,6 +39,11 @@ sealed interface Screen {
     ) : Screen
 
     @Serializable
+    data class EditTestSimulation(
+        val trainingId: String
+    ) : Screen
+
+    @Serializable
     data object CreateTraining : Screen  // Legacy - redirects to SelectTrainingType
 
     @Serializable

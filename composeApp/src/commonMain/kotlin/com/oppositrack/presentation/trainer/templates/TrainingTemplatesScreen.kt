@@ -117,19 +117,23 @@ fun TrainingTemplatesScreen(
             when {
                 state.isLoading -> {
                     Box(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
                         contentAlignment = Alignment.Center
                     ) {
                         CircularProgressIndicator()
                     }
                 }
                 state.templates.isEmpty() -> {
-                    EmptyTemplatesContent()
+                    EmptyTemplatesContent(modifier = Modifier.weight(1f))
                 }
                 state.filteredTemplates.isEmpty() -> {
                     // No results after filtering
                     Box(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(
@@ -153,7 +157,9 @@ fun TrainingTemplatesScreen(
                 else -> {
                     // Templates list grouped by category
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
                     ) {
                         state.templatesByCategory.forEach { (category, templates) ->
                             item(key = "category_${category.name}") {
@@ -197,10 +203,10 @@ fun TrainingTemplatesScreen(
  * Empty state for templates
  */
 @Composable
-private fun EmptyTemplatesContent() {
+private fun EmptyTemplatesContent(modifier: Modifier = Modifier) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
+        modifier = modifier
+            .fillMaxWidth()
             .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center

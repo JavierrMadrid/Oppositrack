@@ -18,7 +18,6 @@ import com.oppositrack.presentation.theme.ButtonShape
 import kotlinx.datetime.*
 import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
-import org.koin.compose.koinInject
 
 /**
  * Screen to create a TEST_SIMULATION training
@@ -96,9 +95,10 @@ fun CreateTestSimulationScreen(
  * Main content with form
  */
 @Composable
-private fun CreateTestSimulationContent(
+internal fun CreateTestSimulationContent(
     state: CreateTestSimulationState,
-    onEvent: (CreateTestSimulationEvent) -> Unit
+    onEvent: (CreateTestSimulationEvent) -> Unit,
+    saveButtonLabel: String = "Crear Simulación"
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
@@ -369,7 +369,7 @@ private fun CreateTestSimulationContent(
                 Icon(Icons.Default.Check, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Crear Simulación",
+                    text = saveButtonLabel,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -569,4 +569,129 @@ private fun formatDate(date: LocalDate): String {
     }
 
     return "$dayOfWeek, ${date.day} $month ${date.year}"
+}
+
+/**
+ * Screen for editing an existing TEST_SIMULATION training.
+ * Reuses the same form as CreateTestSimulationScreen but with "Guardar Cambios" button.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EditTestSimulationScreen(
+    viewModel: EditTestSimulationViewModel,
+    onNavigateBack: (() -> Unit)? = null,
+    onTrainingSaved: (() -> Unit)? = null
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        viewModel.onEvent(CreateTestSimulationEvent.Refresh)
+    }
+
+    LaunchedEffect(state.createdTrainingId) {
+        state.createdTrainingId?.let {
+            onTrainingSaved?.invoke()
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Editar Simulación") },
+                navigationIcon = {
+                    IconButton(onClick = { onNavigateBack?.invoke() }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
+                    }
+                }
+            )
+        }
+    ) { paddingValues ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            when {
+                state.isLoading -> {
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                }
+                state.error != null && state.physicalTests.isEmpty() && state.selectedTest == null -> {
+                    ErrorContent(
+                        error = state.error!!,
+                        onRetry = { viewModel.onEvent(CreateTestSimulationEvent.Refresh) },
+                        onNavigateBack = onNavigateBack
+                    )
+                }
+                else -> {
+                    CreateTestSimulationContent(
+                        state = state,
+                        onEvent = viewModel::onEvent,
+                        saveButtonLabel = "Guardar Cambios"
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Screen for creating a TEST_SIMULATION training for a group.
+ * Reuses the same form as CreateTestSimulationScreen.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CreateGroupTestSimulationScreen(
+    viewModel: CreateGroupTestSimulationViewModel,
+    onNavigateBack: (() -> Unit)? = null,
+    onTrainingCreated: ((String) -> Unit)? = null
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        viewModel.onEvent(CreateTestSimulationEvent.Refresh)
+    }
+
+    LaunchedEffect(state.createdTrainingId) {
+        state.createdTrainingId?.let { trainingId ->
+            onTrainingCreated?.invoke(trainingId)
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Simulación de Prueba") },
+                navigationIcon = {
+                    IconButton(onClick = { onNavigateBack?.invoke() }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
+                    }
+                }
+            )
+        }
+    ) { paddingValues ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            when {
+                state.isLoading -> {
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                }
+                state.error != null && state.physicalTests.isEmpty() -> {
+                    ErrorContent(
+                        error = state.error!!,
+                        onRetry = { viewModel.onEvent(CreateTestSimulationEvent.Refresh) },
+                        onNavigateBack = onNavigateBack
+                    )
+                }
+                else -> {
+                    CreateTestSimulationContent(
+                        state = state,
+                        onEvent = viewModel::onEvent
+                    )
+                }
+            }
+        }
+    }
 }

@@ -76,6 +76,7 @@ fun TrainingDetailScreen(
     isEditMode: Boolean,
     onNavigateBack: () -> Unit,
     onNavigateToEdit: (() -> Unit)? = null,
+    onNavigateToEditSimulation: (() -> Unit)? = null,
     onNavigateToRecordResult: ((String, String, String, String) -> Unit)? = null // (physicalTestId, testName, testUnit, trainingId)
 ) {
     val viewModel = koinViewModel<TrainingDetailViewModel> {
@@ -137,7 +138,11 @@ fun TrainingDetailScreen(
                     },
                     onEditClick = {
                         viewModel.onEvent(TrainingDetailEvent.EditTraining)
-                        onNavigateToEdit?.invoke()
+                        if (state.training?.isTestSimulation == true) {
+                            onNavigateToEditSimulation?.invoke()
+                        } else {
+                            onNavigateToEdit?.invoke()
+                        }
                     }
                 )
             }
