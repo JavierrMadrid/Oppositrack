@@ -28,6 +28,7 @@ class CreateTestSimulationViewModel(
     private val preselectedClientId: String? = null,
     private val preselectedDate: String? = null,
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
+    private val getUserByIdUseCase: GetUserByIdUseCase,
     private val getPhysicalTestsForOppositionUseCase: GetPhysicalTestsForOppositionUseCase,
     private val createTrainingUseCase: CreateTrainingUseCase
 ) : BaseViewModel<CreateTestSimulationState, CreateTestSimulationEvent>() {
@@ -87,12 +88,11 @@ class CreateTestSimulationViewModel(
         launch {
             // If trainer is creating training for a client, use preselected client ID
             if (preselectedClientId != null) {
-                // For now, we'll load the trainer's current user to get their opposition
-                // In the future, this should load the client's opposition from UserRepository
-                val userResult = getCurrentUserUseCase()
-                userResult.handleResult(
-                    onSuccess = { user ->
-                        if (user == null || user.oppositionId == null) {
+                // Load the CLIENT's opposition (not the trainer's)
+                val clientResult = getUserByIdUseCase(preselectedClientId)
+                clientResult.handleResult(
+                    onSuccess = { client ->
+                        if (client == null || client.oppositionId == null) {
                             updateState {
                                 copy(
                                     isLoading = false,
@@ -105,11 +105,11 @@ class CreateTestSimulationViewModel(
                         updateState {
                             copy(
                                 clientId = preselectedClientId,
-                                oppositionId = user.oppositionId
+                                oppositionId = client.oppositionId
                             )
                         }
 
-                        loadPhysicalTests(user.oppositionId)
+                        loadPhysicalTests(client.oppositionId)
                     },
                     onError = { _, message ->
                         updateState {

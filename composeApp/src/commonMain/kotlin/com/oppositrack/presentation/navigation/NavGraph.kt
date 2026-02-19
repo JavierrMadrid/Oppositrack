@@ -111,11 +111,9 @@ fun NavGraph(
                 onNavigateToCreateTraining = {
                     navController.navigate(Screen.SelectTrainingType)
                 },
-                onNavigateToCreateTrainingForClient = { clientId, trainingType, selectedDate ->
-                    // Convert LocalDate to Instant at start of day in UTC
-                    val instant = selectedDate
-                        .atTime(12, 0)
-                        .toInstant(kotlinx.datetime.TimeZone.currentSystemDefault())
+                onNavigateToCreateTrainingForClient = { clientId, trainingType, selectedDateTime ->
+                    // Convert LocalDateTime to Instant with selected time
+                    val instant = selectedDateTime.toInstant(kotlinx.datetime.TimeZone.currentSystemDefault())
                     val dateString = instant.toString()
 
                     // Navigate to unified training creation screen (uses template screen in TRAINING mode)
@@ -146,20 +144,16 @@ fun NavGraph(
                 onNavigateToTemplateDetail = { templateId ->
                     navController.navigate(Screen.TemplateDetail(templateId))
                 },
-                onNavigateToSelectTemplate = { clientId, groupId, selectedDate ->
-                    // Convert LocalDate to ISO string
-                    val instant = selectedDate
-                        .atTime(12, 0)
-                        .toInstant(kotlinx.datetime.TimeZone.currentSystemDefault())
+                onNavigateToSelectTemplate = { clientId, groupId, selectedDateTime ->
+                    // Convert LocalDateTime to ISO string with selected time
+                    val instant = selectedDateTime.toInstant(kotlinx.datetime.TimeZone.currentSystemDefault())
                     val dateString = instant.toString()
 
                     navController.navigate(Screen.TemplateList(clientId, groupId, dateString))
                 },
-                onNavigateToCreateTestSimulation = { clientId, selectedDate ->
-                    // Convert LocalDate to ISO string
-                    val instant = selectedDate
-                        .atTime(12, 0)
-                        .toInstant(kotlinx.datetime.TimeZone.currentSystemDefault())
+                onNavigateToCreateTestSimulation = { clientId, selectedDateTime ->
+                    // Convert LocalDateTime to ISO string with selected time
+                    val instant = selectedDateTime.toInstant(kotlinx.datetime.TimeZone.currentSystemDefault())
                     val dateString = instant.toString()
 
                     navController.navigate(Screen.CreateTestSimulation(clientId, dateString))

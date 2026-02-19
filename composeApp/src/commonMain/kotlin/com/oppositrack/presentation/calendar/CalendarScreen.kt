@@ -58,9 +58,9 @@ fun CalendarScreen(
     isClient: Boolean,
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
     onNavigateToCreateTraining: (() -> Unit)? = null,
-    onNavigateToCreateTrainingForClient: ((String, String, LocalDate) -> Unit)? = null,
-    onNavigateToSelectTemplate: ((String?, String?, LocalDate) -> Unit)? = null,  // clientId, groupId, date
-    onNavigateToCreateTestSimulation: ((String, LocalDate) -> Unit)? = null  // clientId, date (TRAINER only)
+    onNavigateToCreateTrainingForClient: ((String, String, LocalDateTime) -> Unit)? = null,
+    onNavigateToSelectTemplate: ((String?, String?, LocalDateTime) -> Unit)? = null,  // clientId, groupId, dateTime
+    onNavigateToCreateTestSimulation: ((String, LocalDateTime) -> Unit)? = null  // clientId, dateTime (TRAINER only)
 ) {
     if (isClient) {
         CalendarScreenClient(
@@ -332,9 +332,9 @@ private fun DatePickerModal(
 private fun CalendarScreenTrainer(
     viewModel: TrainerCalendarViewModel = koinViewModel(),
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
-    onNavigateToCreateTraining: ((String, String, LocalDate) -> Unit)? = null,
-    onNavigateToSelectTemplate: ((String?, String?, LocalDate) -> Unit)? = null,  // clientId, groupId, date
-    onNavigateToCreateTestSimulation: ((String, LocalDate) -> Unit)? = null  // clientId, date
+    onNavigateToCreateTraining: ((String, String, LocalDateTime) -> Unit)? = null,
+    onNavigateToSelectTemplate: ((String?, String?, LocalDateTime) -> Unit)? = null,  // clientId, groupId, dateTime
+    onNavigateToCreateTestSimulation: ((String, LocalDateTime) -> Unit)? = null  // clientId, dateTime
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showCreateTrainingDialog by remember { mutableStateOf(false) }
@@ -688,30 +688,34 @@ private fun CalendarScreenTrainer(
             groups = state.availableGroups,
             selectedDate = state.selectedDate,
             onDismiss = { showCreateTrainingDialog = false },
-            onConfirm = { id, creationMode ->
+            onConfirm = { id, creationMode, hour, minute ->
                 showCreateTrainingDialog = false
                 // For "BLANK" mode, use unified training creation screen
                 if (creationMode == "BLANK") {
-                    onNavigateToCreateTraining?.invoke(id, "", state.selectedDate)
+                    val dateTime = state.selectedDate.atTime(hour, minute)
+                    onNavigateToCreateTraining?.invoke(id, "", dateTime)
                 }
                 // For "BLANK_GROUP" mode, would need special handling
                 // For now, just treat it as regular blank (TODO: implement group handling)
             },
-            onTemplateSelected = { clientId ->
+            onTemplateSelected = { clientId, hour, minute ->
                 showCreateTrainingDialog = false
                 // Navigate to template list to select a template for this client
                 // Will then go to edit screen with client context
-                onNavigateToSelectTemplate?.invoke(clientId, null, state.selectedDate)
+                val dateTime = state.selectedDate.atTime(hour, minute)
+                onNavigateToSelectTemplate?.invoke(clientId, null, dateTime)
             },
-            onGroupTemplateSelected = { groupId ->
+            onGroupTemplateSelected = { groupId, hour, minute ->
                 showCreateTrainingDialog = false
                 // For groups, navigate to template list with group context
                 // Will then go to edit screen and create trainings for all members
-                onNavigateToSelectTemplate?.invoke(null, groupId, state.selectedDate)
+                val dateTime = state.selectedDate.atTime(hour, minute)
+                onNavigateToSelectTemplate?.invoke(null, groupId, dateTime)
             },
-            onTestSimulationSelected = { clientId ->
+            onTestSimulationSelected = { clientId, hour, minute ->
                 showCreateTrainingDialog = false
-                onNavigateToCreateTestSimulation?.invoke(clientId, state.selectedDate)
+                val dateTime = state.selectedDate.atTime(hour, minute)
+                onNavigateToCreateTestSimulation?.invoke(clientId, dateTime)
             }
         )
     }
@@ -769,10 +773,10 @@ private fun CreateTrainingDialog(
     groups: List<TrainerGroup>,
     selectedDate: LocalDate,
     onDismiss: () -> Unit,
-    onConfirm: (clientId: String, creationMode: String) -> Unit,
-    onTemplateSelected: (clientId: String) -> Unit,
-    onGroupTemplateSelected: ((groupId: String) -> Unit)? = null,
-    onTestSimulationSelected: ((clientId: String) -> Unit)? = null
+    onConfirm: (clientId: String, creationMode: String, hour: Int, minute: Int) -> Unit,
+    onTemplateSelected: (clientId: String, hour: Int, minute: Int) -> Unit,
+    onGroupTemplateSelected: ((groupId: String, hour: Int, minute: Int) -> Unit)? = null,
+    onTestSimulationSelected: ((clientId: String, hour: Int, minute: Int) -> Unit)? = null
 ) {
     var assignmentType by remember { mutableStateOf<String?>(null) } // "CLIENT" or "GROUP"
     var selectedClient by remember { mutableStateOf<User?>(null) }
@@ -780,6 +784,12 @@ private fun CreateTrainingDialog(
     var selectedCreationMode by remember { mutableStateOf<String?>(null) } // "TEMPLATE" or "BLANK"
     var expandedClient by remember { mutableStateOf(false) }
     var expandedGroup by remember { mutableStateOf(false) }
+
+    // Time selection (default to current time)
+    val currentTime = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+    var selectedHour by remember { mutableStateOf(currentTime.hour) }
+    var selectedMinute by remember { mutableStateOf(currentTime.minute) }
+    var showTimePicker by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -800,6 +810,25 @@ private fun CreateTrainingDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                // Time selector
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Hora:",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedButton(
+                        onClick = { showTimePicker = true },
+                        shape = ButtonShape
+                    ) {
+                        Text("${selectedHour.toString().padStart(2, '0')}:${selectedMinute.toString().padStart(2, '0')}")
+                    }
+                }
 
                 // Assignment type selector
                 Text(
@@ -1070,7 +1099,8 @@ private fun CreateTrainingDialog(
                         )
                     }
 
-                    // Solo para clientes: opción de simulación de prueba
+                    // Opción de simulación de prueba (solo para clientes individuales)
+                    // Para grupos se requiere crear múltiples simulaciones (una por miembro)
                     if (assignmentType == "CLIENT") {
                         OutlinedButton(
                             onClick = { selectedCreationMode = "TEST_SIMULATION" },
@@ -1125,15 +1155,15 @@ private fun CreateTrainingDialog(
                                         "TEMPLATE" -> {
                                             // For clients: navigate to template list with client context
                                             // Will then go to edit screen for individual customization
-                                            onTemplateSelected(selectedClient!!.id)
+                                            onTemplateSelected(selectedClient!!.id, selectedHour, selectedMinute)
                                         }
                                         "TEST_SIMULATION" -> {
                                             // Navigate to CreateTestSimulationScreen
-                                            onTestSimulationSelected?.invoke(selectedClient!!.id)
+                                            onTestSimulationSelected?.invoke(selectedClient!!.id, selectedHour, selectedMinute)
                                         }
                                         else -> {
                                             // Create blank training for this client
-                                            onConfirm(selectedClient!!.id, selectedCreationMode!!)
+                                            onConfirm(selectedClient!!.id, selectedCreationMode!!, selectedHour, selectedMinute)
                                         }
                                     }
                                 }
@@ -1143,11 +1173,11 @@ private fun CreateTrainingDialog(
                                     if (selectedCreationMode == "TEMPLATE") {
                                         // For groups: navigate to template list without context
                                         // Will then use AssignTemplateScreen to select the group
-                                        onGroupTemplateSelected?.invoke(selectedGroup!!.id)
+                                        onGroupTemplateSelected?.invoke(selectedGroup!!.id, selectedHour, selectedMinute)
                                     } else {
                                         // For blank mode with groups: pass groupId with special flag
                                         // The handler will create trainings for all group members
-                                        onConfirm(selectedGroup!!.id, "BLANK_GROUP")
+                                        onConfirm(selectedGroup!!.id, "BLANK_GROUP", selectedHour, selectedMinute)
                                     }
                                 }
                             }
@@ -1165,6 +1195,35 @@ private fun CreateTrainingDialog(
             }
         }
     )
+
+    // Time picker dialog
+    if (showTimePicker) {
+        val timePickerState = rememberTimePickerState(
+            initialHour = selectedHour,
+            initialMinute = selectedMinute,
+            is24Hour = true
+        )
+
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            title = { Text("Seleccionar hora") },
+            text = { TimePicker(state = timePickerState) },
+            confirmButton = {
+                TextButton(onClick = {
+                    selectedHour = timePickerState.hour
+                    selectedMinute = timePickerState.minute
+                    showTimePicker = false
+                }) {
+                    Text("Aceptar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTimePicker = false }) {
+                    Text("Cancelar")
+                }
+            }
+        )
+    }
 }
 
 /**

@@ -53,7 +53,7 @@ fun MainScreen(
     viewModel: MainViewModel = koinInject(),
     onNavigateToSelectOpposition: (() -> Unit)? = null,
     onNavigateToCreateTraining: (() -> Unit)? = null,
-    onNavigateToCreateTrainingForClient: ((String, String, LocalDate) -> Unit)? = null,
+    onNavigateToCreateTrainingForClient: ((String, String, LocalDateTime) -> Unit)? = null,
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
     onNavigateToTrainerInfo: (() -> Unit)? = null,
     onNavigateToManageGroups: (() -> Unit)? = null,
@@ -61,8 +61,8 @@ fun MainScreen(
     onNavigateToClientDetail: ((String) -> Unit)? = null,
     onNavigateToGroupDetail: ((String) -> Unit)? = null,
     onNavigateToTemplateDetail: ((String?) -> Unit)? = null,
-    onNavigateToSelectTemplate: ((String?, String?, LocalDate) -> Unit)? = null,  // clientId, groupId, date
-    onNavigateToCreateTestSimulation: ((String, LocalDate) -> Unit)? = null,  // clientId, date (TRAINER only)
+    onNavigateToSelectTemplate: ((String?, String?, LocalDateTime) -> Unit)? = null,  // clientId, groupId, dateTime
+    onNavigateToCreateTestSimulation: ((String, LocalDateTime) -> Unit)? = null,  // clientId, dateTime (TRAINER only)
     onLogout: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -151,14 +151,14 @@ fun MainScreen(
                                 UserRole.TRAINER -> CalendarScreen(
                                     isClient = false,
                                     onNavigateToTrainingDetail = onNavigateToTrainingDetail,
-                                    onNavigateToCreateTrainingForClient = { clientId, trainingType, selectedDate ->
-                                        onNavigateToCreateTrainingForClient?.invoke(clientId, trainingType, selectedDate)
+                                    onNavigateToCreateTrainingForClient = { clientId, trainingType, selectedDateTime ->
+                                        onNavigateToCreateTrainingForClient?.invoke(clientId, trainingType, selectedDateTime)
                                     },
-                                    onNavigateToSelectTemplate = { clientId, groupId, selectedDate ->
-                                        onNavigateToSelectTemplate?.invoke(clientId, groupId, selectedDate)
+                                    onNavigateToSelectTemplate = { clientId, groupId, selectedDateTime ->
+                                        onNavigateToSelectTemplate?.invoke(clientId, groupId, selectedDateTime)
                                     },
-                                    onNavigateToCreateTestSimulation = { clientId, selectedDate ->
-                                        onNavigateToCreateTestSimulation?.invoke(clientId, selectedDate)
+                                    onNavigateToCreateTestSimulation = { clientId, selectedDateTime ->
+                                        onNavigateToCreateTestSimulation?.invoke(clientId, selectedDateTime)
                                     }
                                 )
                                 else -> PlaceholderContent("Cargando...")

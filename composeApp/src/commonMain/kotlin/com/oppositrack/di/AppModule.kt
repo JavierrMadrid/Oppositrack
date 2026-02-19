@@ -198,6 +198,7 @@ val presentationModule = module {
             preselectedClientId = preselectedClientId,
             preselectedDate = preselectedDate,
             getCurrentUserUseCase = get(),
+            getUserByIdUseCase = get(),
             getPhysicalTestsForOppositionUseCase = get(),
             createTrainingUseCase = get()
         )
@@ -285,7 +286,15 @@ val presentationModule = module {
     }
 
     // StatsViewModel - default for client viewing own stats
-    viewModelOf(::StatsViewModel)
+    viewModel {
+        StatsViewModel(
+            getCurrentUserUseCase = get(),
+            getAllTestsProgressUseCase = get(),
+            getHistoricalResultsUseCase = get(),
+            getUserByIdUseCase = get(),
+            clientId = null
+        )
+    }
 
     // StatsViewModel with clientId parameter for trainer viewing client stats
     factory { (clientId: String) ->
