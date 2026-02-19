@@ -63,6 +63,7 @@ fun TrainerClientsScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Mis Clientes") },
+                windowInsets = WindowInsets(0),
                 navigationIcon = {
                     onNavigateBack?.let {
                         IconButton(onClick = it) {

@@ -46,6 +46,7 @@ fun TrainingTemplatesScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Plantillas de entrenamientos") },
+                windowInsets = WindowInsets(0),
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface
                 )
