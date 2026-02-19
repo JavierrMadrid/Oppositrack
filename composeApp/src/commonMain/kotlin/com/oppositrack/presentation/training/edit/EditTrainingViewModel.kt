@@ -414,6 +414,9 @@ data class EditTrainingState(
     val isTrainerAssigned: Boolean
         get() = training?.trainingType == TrainingType.TRAINER_ASSIGNED
 
+    val isTestSimulation: Boolean
+        get() = training?.trainingType == TrainingType.TEST_SIMULATION
+
     // Get unique exercises filtered by category
     val filteredExercises: List<PhysicalTest>
         get() {

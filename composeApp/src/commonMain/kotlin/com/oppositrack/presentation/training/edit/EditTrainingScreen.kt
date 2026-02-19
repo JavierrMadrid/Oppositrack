@@ -264,15 +264,17 @@ private fun EditTrainingContent(
             )
         }
 
-        // Exercises Card (editable)
-        EditableExercisesCard(
-            state = state,
-            onAddExercise = { viewModel.onEvent(EditTrainingEvent.ShowAddExerciseDialog) },
-            onEditExercise = { index -> viewModel.onEvent(EditTrainingEvent.ShowEditExerciseDialog(index)) },
-            onRemoveExercise = { index -> viewModel.onEvent(EditTrainingEvent.RemoveExercise(index)) },
-            onMoveUp = { index -> viewModel.onEvent(EditTrainingEvent.MoveExerciseUp(index)) },
-            onMoveDown = { index -> viewModel.onEvent(EditTrainingEvent.MoveExerciseDown(index)) }
-        )
+        // Exercises Card (editable) - hidden for TEST_SIMULATION (simulations don't have exercises)
+        if (!state.isTestSimulation) {
+            EditableExercisesCard(
+                state = state,
+                onAddExercise = { viewModel.onEvent(EditTrainingEvent.ShowAddExerciseDialog) },
+                onEditExercise = { index -> viewModel.onEvent(EditTrainingEvent.ShowEditExerciseDialog(index)) },
+                onRemoveExercise = { index -> viewModel.onEvent(EditTrainingEvent.RemoveExercise(index)) },
+                onMoveUp = { index -> viewModel.onEvent(EditTrainingEvent.MoveExerciseUp(index)) },
+                onMoveDown = { index -> viewModel.onEvent(EditTrainingEvent.MoveExerciseDown(index)) }
+            )
+        }
 
         // Save button (bottom)
         Button(

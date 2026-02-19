@@ -42,6 +42,7 @@ fun TrainingTemplatesScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0),
         topBar = {
             TopAppBar(
                 title = { Text("Plantillas de entrenamientos") },

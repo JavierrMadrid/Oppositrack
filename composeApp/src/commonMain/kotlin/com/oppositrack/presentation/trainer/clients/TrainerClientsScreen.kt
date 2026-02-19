@@ -59,6 +59,7 @@ fun TrainerClientsScreen(
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0),
         topBar = {
             TopAppBar(
                 title = { Text("Mis Clientes") },
