@@ -155,6 +155,15 @@ fun NavGraph(
 
                     navController.navigate(Screen.TemplateList(clientId, groupId, dateString))
                 },
+                onNavigateToCreateTestSimulation = { clientId, selectedDate ->
+                    // Convert LocalDate to ISO string
+                    val instant = selectedDate
+                        .atTime(12, 0)
+                        .toInstant(kotlinx.datetime.TimeZone.currentSystemDefault())
+                    val dateString = instant.toString()
+
+                    navController.navigate(Screen.CreateTestSimulation(clientId, dateString))
+                },
                 onLogout = {
                     navController.navigate(Screen.Login) {
                         popUpTo(0) { inclusive = true }

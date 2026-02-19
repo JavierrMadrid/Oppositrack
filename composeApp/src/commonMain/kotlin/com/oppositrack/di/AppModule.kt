@@ -181,8 +181,28 @@ val presentationModule = module {
     viewModelOf(::ProfileViewModel)
     viewModelOf(::SelectOppositionViewModel)
     viewModelOf(::SelectTrainingTypeViewModel)
-    viewModelOf(::CreateFreeTrainingViewModel)
-    viewModelOf(::CreateTestSimulationViewModel)
+
+    // CreateFreeTrainingViewModel with optional parameters
+    viewModel { (preselectedClientId: String?, preselectedDate: String?) ->
+        CreateFreeTrainingViewModel(
+            preselectedClientId = preselectedClientId,
+            preselectedDate = preselectedDate,
+            getCurrentUserUseCase = get(),
+            createTrainingUseCase = get()
+        )
+    }
+
+    // CreateTestSimulationViewModel with optional parameters
+    viewModel { (preselectedClientId: String?, preselectedDate: String?) ->
+        CreateTestSimulationViewModel(
+            preselectedClientId = preselectedClientId,
+            preselectedDate = preselectedDate,
+            getCurrentUserUseCase = get(),
+            getPhysicalTestsForOppositionUseCase = get(),
+            createTrainingUseCase = get()
+        )
+    }
+
     viewModelOf(::TrainerInfoViewModel)
     viewModelOf(::InviteClientViewModel)
     viewModelOf(::ManageGroupsViewModel)

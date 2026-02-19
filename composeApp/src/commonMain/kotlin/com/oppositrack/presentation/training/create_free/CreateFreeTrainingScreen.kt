@@ -30,7 +30,7 @@ import org.koin.compose.koinInject
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateFreeTrainingScreen(
-    viewModel: CreateFreeTrainingViewModel = koinInject(),
+    viewModel: CreateFreeTrainingViewModel,
     onNavigateBack: (() -> Unit)? = null,
     onTrainingCreated: ((String) -> Unit)? = null
 ) {

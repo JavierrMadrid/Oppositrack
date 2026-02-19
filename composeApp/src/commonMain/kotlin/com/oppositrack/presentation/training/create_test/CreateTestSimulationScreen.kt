@@ -32,7 +32,7 @@ import org.koin.compose.koinInject
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateTestSimulationScreen(
-    viewModel: CreateTestSimulationViewModel = koinInject(),
+    viewModel: CreateTestSimulationViewModel,
     onNavigateBack: (() -> Unit)? = null,
     onTrainingCreated: ((String) -> Unit)? = null
 ) {
