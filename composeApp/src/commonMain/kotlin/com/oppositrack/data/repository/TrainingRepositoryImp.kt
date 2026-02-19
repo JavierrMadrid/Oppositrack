@@ -247,26 +247,22 @@ class TrainingRepositoryImp : TrainingRepository {
         estimatedDuration: Int?
     ): Result<Training> {
         return try {
-            val updates = mutableMapOf<String, Any?>()
-            title?.let { updates["title"] = it }
-            description?.let { updates["description"] = it }
-            scheduledDate?.let { updates["scheduled_date"] = it.toString() }
-            status?.let { updates["status"] = it.name }
-            difficulty?.let { updates["difficulty"] = it.name }
-            category?.let { updates["category"] = it.name }
-            estimatedDuration?.let { updates["estimated_duration"] = it }
-
-            // Always update updated_at
-            updates["updated_at"] = Clock.System.now().toString()
-
-            // If status is COMPLETED, set completed_at
-            if (status == TrainingStatus.COMPLETED) {
-                updates["completed_at"] = Clock.System.now().toString()
-            }
+            val now = Clock.System.now()
+            val updateData = TrainingUpdate(
+                title = title,
+                description = description,
+                scheduledDate = scheduledDate?.toString(),
+                status = status?.name,
+                difficulty = difficulty?.name,
+                category = category?.name,
+                estimatedDuration = estimatedDuration,
+                updatedAt = now.toString(),
+                completedAt = if (status == TrainingStatus.COMPLETED) now.toString() else null
+            )
 
             val updatedTraining = postgrest
                 .from("trainings")
-                .update(updates) {
+                .update(updateData) {
                     filter {
                         eq("id", trainingId)
                     }
@@ -700,6 +696,19 @@ class TrainingRepositoryImp : TrainingRepository {
         @SerialName("estimated_duration") val estimatedDuration: Int?,
         @SerialName("scheduled_date") val scheduledDate: String,
         @SerialName("status") val status: String
+    )
+
+    @Serializable
+    private data class TrainingUpdate(
+        @SerialName("title") val title: String? = null,
+        @SerialName("description") val description: String? = null,
+        @SerialName("scheduled_date") val scheduledDate: String? = null,
+        @SerialName("status") val status: String? = null,
+        @SerialName("difficulty") val difficulty: String? = null,
+        @SerialName("category") val category: String? = null,
+        @SerialName("estimated_duration") val estimatedDuration: Int? = null,
+        @SerialName("updated_at") val updatedAt: String,
+        @SerialName("completed_at") val completedAt: String? = null
     )
 
     @Serializable

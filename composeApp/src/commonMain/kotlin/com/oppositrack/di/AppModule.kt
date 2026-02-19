@@ -183,7 +183,7 @@ val presentationModule = module {
     viewModelOf(::SelectTrainingTypeViewModel)
 
     // CreateFreeTrainingViewModel with optional parameters
-    viewModel { (preselectedClientId: String?, preselectedDate: String?) ->
+    factory { (preselectedClientId: String?, preselectedDate: String?) ->
         CreateFreeTrainingViewModel(
             preselectedClientId = preselectedClientId,
             preselectedDate = preselectedDate,
@@ -193,7 +193,7 @@ val presentationModule = module {
     }
 
     // CreateTestSimulationViewModel with optional parameters
-    viewModel { (preselectedClientId: String?, preselectedDate: String?) ->
+    factory { (preselectedClientId: String?, preselectedDate: String?) ->
         CreateTestSimulationViewModel(
             preselectedClientId = preselectedClientId,
             preselectedDate = preselectedDate,

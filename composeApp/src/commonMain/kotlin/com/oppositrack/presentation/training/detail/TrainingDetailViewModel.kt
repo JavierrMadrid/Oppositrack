@@ -318,11 +318,11 @@ data class TrainingDetailState(
 
     // Solo el cliente del entrenamiento puede completarlo, no el entrenador
     val canComplete: Boolean
-        get() = training?.canBeEdited == true && currentUserId == training?.clientId
+        get() = training?.canBeEdited == true && currentUserId == training.clientId
 
     // Solo el cliente del entrenamiento puede registrar resultados, no el entrenador
     val canRegisterResult: Boolean
-        get() = training?.canBeEdited == true && currentUserId == training?.clientId
+        get() = training?.canBeEdited == true && currentUserId == training.clientId
 
     // Permisos de eliminación: cliente o entrenador que creó el entrenamiento
     val canDelete: Boolean

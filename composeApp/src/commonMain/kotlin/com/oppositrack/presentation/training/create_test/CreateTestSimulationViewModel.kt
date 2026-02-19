@@ -9,6 +9,8 @@ import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.opposition.GetPhysicalTestsForOppositionUseCase
 import com.oppositrack.domain.usecase.training.CreateTrainingUseCase
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atTime
+import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 import kotlin.time.Clock

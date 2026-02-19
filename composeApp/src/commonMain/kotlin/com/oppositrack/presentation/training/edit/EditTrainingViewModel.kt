@@ -296,7 +296,9 @@ class EditTrainingViewModel(
 
             // Check if exercises changed
             val exercisesChanged = currentState.exerciseInputs.size != currentState.training?.exercises?.size ||
-                currentState.exerciseInputs.zip(currentState.training?.exercises ?: emptyList()).any { (input, original) ->
+                currentState.exerciseInputs.zip(
+                    currentState.training.exercises
+                ).any { (input, original) ->
                     input.physicalTestId != original.physicalTestId ||
                     input.sets != original.sets ||
                     input.repetitions != original.repetitions ||

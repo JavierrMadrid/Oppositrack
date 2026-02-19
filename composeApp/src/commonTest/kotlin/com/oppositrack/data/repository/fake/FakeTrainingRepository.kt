@@ -1,3 +1,4 @@
+/*
 package com.oppositrack.data.repository.fake
 
 import com.oppositrack.core.util.Result
@@ -9,10 +10,12 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
+*/
 /**
  * Fake implementation of TrainingRepository for testing
  * No database connection required - all data stored in memory
- */
+ *//*
+
 class FakeTrainingRepository : TrainingRepository {
 
     // In-memory storage
@@ -406,3 +409,4 @@ class FakeTrainingRepository : TrainingRepository {
     fun getExercisesForTraining(trainingId: String) = exercises.filter { it.trainingId == trainingId }
     fun getCommentsForTraining(trainingId: String) = comments.filter { it.trainingId == trainingId }
 }
+*/

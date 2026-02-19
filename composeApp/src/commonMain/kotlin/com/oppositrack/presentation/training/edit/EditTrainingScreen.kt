@@ -5,6 +5,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
+import androidx.compose.material.icons.automirrored.filled.TrendingFlat
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
@@ -346,7 +349,7 @@ private fun TemplateMetadataCard(
                     label = { Text("Dificultad (opcional)") },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .menuAnchor(),
+                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
                     readOnly = true,
                     trailingIcon = {
                         Row {
@@ -374,9 +377,9 @@ private fun TemplateMetadataCard(
                             leadingIcon = {
                                 Icon(
                                     imageVector = when (level) {
-                                        TemplateDifficulty.BEGINNER -> Icons.Default.TrendingDown
-                                        TemplateDifficulty.INTERMEDIATE -> Icons.Default.TrendingFlat
-                                        TemplateDifficulty.ADVANCED -> Icons.Default.TrendingUp
+                                        TemplateDifficulty.BEGINNER -> Icons.AutoMirrored.Filled.TrendingDown
+                                        TemplateDifficulty.INTERMEDIATE -> Icons.AutoMirrored.Filled.TrendingFlat
+                                        TemplateDifficulty.ADVANCED -> Icons.AutoMirrored.Filled.TrendingUp
                                     },
                                     contentDescription = null
                                 )
@@ -397,7 +400,7 @@ private fun TemplateMetadataCard(
                     label = { Text("Categoría (opcional)") },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .menuAnchor(),
+                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
                     readOnly = true,
                     trailingIcon = {
                         Row {
@@ -695,7 +698,7 @@ private fun ExerciseDialog(
                         label = { Text("Filtrar por categoría") },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor(),
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
                         readOnly = true,
                         trailingIcon = {
                             Row {
@@ -738,7 +741,7 @@ private fun ExerciseDialog(
                         label = { Text("Ejercicio *") },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor(),
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
                         readOnly = true,
                         isError = state.selectedPhysicalTestId == null,
                         trailingIcon = {
