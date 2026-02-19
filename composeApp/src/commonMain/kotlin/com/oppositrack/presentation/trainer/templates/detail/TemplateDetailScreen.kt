@@ -17,8 +17,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.*
+import androidx.compose.foundation.shape.CircleShape
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
+import com.oppositrack.presentation.theme.TextFieldShape
 import kotlinx.datetime.*
 import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
@@ -65,7 +67,9 @@ fun TemplateDetailScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             )
         }
@@ -132,16 +136,35 @@ fun TemplateDetailScreen(
                                 enabled = !state.isSaving,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 16.dp),
+                                    .padding(top = 8.dp)
+                                    .height(56.dp),
                                 shape = ButtonShape
                             ) {
-                                Text(
-                                    text = if (state.mode == com.oppositrack.presentation.trainer.templates.detail.DetailMode.TEMPLATE) {
-                                        "Guardar"
-                                    } else {
-                                        "Asignar"
-                                    }
-                                )
+                                if (state.isSaving) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        strokeWidth = 2.dp
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Guardando...")
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = if (state.mode == com.oppositrack.presentation.trainer.templates.detail.DetailMode.TEMPLATE) {
+                                            "Guardar plantilla"
+                                        } else {
+                                            "Asignar entrenamiento"
+                                        },
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
                             }
                         }
                     }
@@ -282,11 +305,23 @@ private fun BasicInformationSection(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(
-                text = "Información Básica",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Edit,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = "Información Básica",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
 
             // Name/Title
             OutlinedTextField(
@@ -301,6 +336,7 @@ private fun BasicInformationSection(
                     )
                 },
                 modifier = Modifier.fillMaxWidth(),
+                shape = TextFieldShape,
                 singleLine = true
             )
 
@@ -310,6 +346,7 @@ private fun BasicInformationSection(
                 onValueChange = { onEvent(TemplateDetailEvent.DescriptionChanged(it)) },
                 label = { Text("Descripción") },
                 modifier = Modifier.fillMaxWidth(),
+                shape = TextFieldShape,
                 minLines = 3,
                 maxLines = 5
             )
@@ -379,6 +416,7 @@ private fun BasicInformationSection(
                             readOnly = true,
                             label = { Text("Categoría") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
+                            shape = TextFieldShape,
                             modifier = Modifier
                                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                                 .fillMaxWidth()
@@ -412,6 +450,7 @@ private fun BasicInformationSection(
                             readOnly = true,
                             label = { Text("Dificultad") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = difficultyExpanded) },
+                            shape = TextFieldShape,
                             modifier = Modifier
                                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                                 .fillMaxWidth()
@@ -444,6 +483,7 @@ private fun BasicInformationSection(
                     label = { Text("Duración estimada (minutos)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
+                    shape = TextFieldShape,
                     singleLine = true
                 )
         }
@@ -455,27 +495,41 @@ private fun ExercisesHeader(
     exerciseCount: Int,
     onAddClick: () -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "Ejercicios ($exerciseCount)",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold
-        )
-        OutlinedButton(
-            onClick = onAddClick,
-            shape = ButtonShape
+    ModernCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.Default.Add,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text("Añadir")
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.FitnessCenter,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = "Ejercicios ($exerciseCount)",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            FilledTonalButton(
+                onClick = onAddClick,
+                shape = ButtonShape
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("Añadir")
+            }
         }
     }
 }
@@ -495,9 +549,28 @@ private fun ExerciseCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // Order badge
+            Surface(
+                modifier = Modifier.size(36.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "${exercise.orderIndex + 1}",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            }
+
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -577,11 +650,12 @@ private fun EmptyExercisesState() {
                 imageVector = Icons.Default.FitnessCenter,
                 contentDescription = null,
                 modifier = Modifier.size(48.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
             )
             Text(
                 text = "Sin ejercicios",
                 style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
@@ -631,6 +705,7 @@ private fun AddExerciseDialog(
                         readOnly = true,
                         label = { Text("Categoría") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
+                        shape = TextFieldShape,
                         modifier = Modifier
                             .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                             .fillMaxWidth()
@@ -674,6 +749,7 @@ private fun AddExerciseDialog(
                         label = { Text("Ejercicio") },
                         placeholder = { Text("Selecciona un ejercicio") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = testExpanded) },
+                        shape = TextFieldShape,
                         modifier = Modifier
                             .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                             .fillMaxWidth()
@@ -714,6 +790,7 @@ private fun AddExerciseDialog(
                         },
                         label = { Text("Series") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = TextFieldShape,
                         modifier = Modifier.weight(1f)
                     )
 
@@ -724,6 +801,7 @@ private fun AddExerciseDialog(
                         },
                         label = { Text("Reps") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = TextFieldShape,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -737,6 +815,7 @@ private fun AddExerciseDialog(
                         },
                         label = { Text("Descanso (s)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = TextFieldShape,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -745,6 +824,7 @@ private fun AddExerciseDialog(
                     value = state.selectedNotes,
                     onValueChange = { onEvent(TemplateDetailEvent.NotesChanged(it)) },
                     label = { Text("Notas (opcional)") },
+                    shape = TextFieldShape,
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 2
                 )
@@ -761,8 +841,15 @@ private fun AddExerciseDialog(
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
                         onClick = { onEvent(TemplateDetailEvent.AddExercise) },
-                        enabled = state.selectedPhysicalTestId != null
+                        enabled = state.selectedPhysicalTestId != null,
+                        shape = ButtonShape
                     ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
                         Text("Añadir")
                     }
                 }

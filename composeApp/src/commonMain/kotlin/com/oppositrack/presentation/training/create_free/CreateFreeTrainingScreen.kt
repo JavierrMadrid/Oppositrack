@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
+import com.oppositrack.presentation.theme.TextFieldShape
 import kotlinx.datetime.*
 import kotlin.time.Instant
 import org.koin.compose.koinInject
@@ -52,7 +53,12 @@ fun CreateFreeTrainingScreen(
                     IconButton(onClick = { onNavigateBack?.invoke() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
             )
         }
     ) { paddingValues ->
@@ -93,6 +99,7 @@ fun CreateFreeTrainingScreen(
                         supportingText = state.titleError?.let {
                             { Text(it, color = MaterialTheme.colorScheme.error) }
                         },
+                        shape = TextFieldShape,
                         singleLine = true
                     )
                 }
@@ -115,6 +122,7 @@ fun CreateFreeTrainingScreen(
                             .fillMaxWidth()
                             .height(120.dp),
                         placeholder = { Text("Añade notas sobre este entrenamiento...") },
+                        shape = TextFieldShape,
                         maxLines = 5
                     )
                 }
