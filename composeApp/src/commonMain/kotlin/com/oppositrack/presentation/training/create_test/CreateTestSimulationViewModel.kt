@@ -8,6 +8,8 @@ import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.opposition.GetPhysicalTestsForOppositionUseCase
 import com.oppositrack.domain.usecase.training.CreateTrainingUseCase
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 import kotlin.time.Clock
 
@@ -28,11 +30,15 @@ class CreateTestSimulationViewModel(
     private val createTrainingUseCase: CreateTrainingUseCase
 ) : BaseViewModel<CreateTestSimulationState, CreateTestSimulationEvent>() {
 
-    override fun initialState() = CreateTestSimulationState(
-        scheduledDate = preselectedDate?.let {
-            Instant.parse(it)
-        } ?: Clock.System.now()
-    )
+    override fun initialState(): CreateTestSimulationState {
+        val initialInstant = preselectedDate?.let { Instant.parse(it) } ?: Clock.System.now()
+        val initialTime = initialInstant.toLocalDateTime(TimeZone.currentSystemDefault())
+        return CreateTestSimulationState(
+            scheduledDate = initialInstant,
+            selectedHour = initialTime.hour,
+            selectedMinute = initialTime.minute
+        )
+    }
 
     init {
         loadData()
@@ -54,6 +60,19 @@ class CreateTestSimulationViewModel(
             }
             is CreateTestSimulationEvent.DateChanged -> {
                 updateState { copy(scheduledDate = event.date) }
+            }
+            is CreateTestSimulationEvent.TimeChanged -> {
+                val currentDate = state.value.scheduledDate
+                    .toLocalDateTime(TimeZone.currentSystemDefault()).date
+                val newInstant = currentDate.atTime(event.hour, event.minute)
+                    .toInstant(TimeZone.currentSystemDefault())
+                updateState {
+                    copy(
+                        selectedHour = event.hour,
+                        selectedMinute = event.minute,
+                        scheduledDate = newInstant
+                    )
+                }
             }
             CreateTestSimulationEvent.Create -> createTraining()
             CreateTestSimulationEvent.Refresh -> loadData()
@@ -234,6 +253,8 @@ data class CreateTestSimulationState(
     val title: String = "",
     val description: String? = null,
     val scheduledDate: Instant = Clock.System.now(),
+    val selectedHour: Int = 12,
+    val selectedMinute: Int = 0,
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
     val error: String? = null,
@@ -249,6 +270,7 @@ data class CreateTestSimulationState(
 sealed class CreateTestSimulationEvent : UiEvent {
     data class SelectTest(val testId: String) : CreateTestSimulationEvent()
     data class DateChanged(val date: Instant) : CreateTestSimulationEvent()
+    data class TimeChanged(val hour: Int, val minute: Int) : CreateTestSimulationEvent()
     data object Create : CreateTestSimulationEvent()
     data object Refresh : CreateTestSimulationEvent()
 }

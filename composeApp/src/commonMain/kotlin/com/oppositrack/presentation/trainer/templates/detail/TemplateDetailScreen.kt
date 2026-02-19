@@ -247,10 +247,9 @@ private fun BasicInformationSection(
                 maxLines = 5
             )
 
-            // Template-only fields (category, difficulty, duration)
-            if (state.mode == com.oppositrack.presentation.trainer.templates.detail.DetailMode.TEMPLATE) {
-                // Category and Difficulty Row
-                Row(
+            // Category, difficulty, and duration (visible in both TEMPLATE and TRAINING modes)
+            // Category and Difficulty Row
+            Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -334,7 +333,6 @@ private fun BasicInformationSection(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
-            }
         }
     }
 }

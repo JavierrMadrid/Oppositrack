@@ -61,7 +61,7 @@ fun ProfileScreen(
         viewModel.onEvent(ProfileEvent.Refresh)
     }
 
-    Scaffold { paddingValues ->
+    Scaffold(contentWindowInsets = WindowInsets(0)) { paddingValues ->
         Box(
             modifier = Modifier
                 .fillMaxSize()

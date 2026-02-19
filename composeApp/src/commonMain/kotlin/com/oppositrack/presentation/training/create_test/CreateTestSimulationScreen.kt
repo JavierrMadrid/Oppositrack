@@ -101,6 +101,7 @@ private fun CreateTestSimulationContent(
     onEvent: (CreateTestSimulationEvent) -> Unit
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -288,6 +289,37 @@ private fun CreateTestSimulationContent(
             }
         }
 
+        // Time selector
+        ModernCard(
+            onClick = { showTimePicker = true }
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Hora",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "${state.selectedHour.toString().padStart(2, '0')}:${state.selectedMinute.toString().padStart(2, '0')}",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Default.Schedule,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+
         // Error message
         state.error?.let { error ->
             Card(
@@ -352,13 +384,25 @@ private fun CreateTestSimulationContent(
                 .toLocalDateTime(TimeZone.currentSystemDefault())
                 .date,
             onDateSelected = { date ->
-                // Convert LocalDate to Instant at noon
-                val instant = date.atTime(12, 0)
+                val instant = date.atTime(state.selectedHour, state.selectedMinute)
                     .toInstant(TimeZone.currentSystemDefault())
                 onEvent(CreateTestSimulationEvent.DateChanged(instant))
                 showDatePicker = false
             },
             onDismiss = { showDatePicker = false }
+        )
+    }
+
+    // Time picker dialog
+    if (showTimePicker) {
+        TimePickerModal(
+            initialHour = state.selectedHour,
+            initialMinute = state.selectedMinute,
+            onTimeSelected = { hour, minute ->
+                onEvent(CreateTestSimulationEvent.TimeChanged(hour, minute))
+                showTimePicker = false
+            },
+            onDismiss = { showTimePicker = false }
         )
     }
 }
@@ -457,6 +501,42 @@ private fun DatePickerModal(
     ) {
         DatePicker(state = datePickerState)
     }
+}
+
+/**
+ * Material3 TimePicker modal dialog
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimePickerModal(
+    initialHour: Int,
+    initialMinute: Int,
+    onTimeSelected: (hour: Int, minute: Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val timePickerState = rememberTimePickerState(
+        initialHour = initialHour,
+        initialMinute = initialMinute,
+        is24Hour = true
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Seleccionar hora") },
+        text = { TimePicker(state = timePickerState) },
+        confirmButton = {
+            TextButton(onClick = {
+                onTimeSelected(timePickerState.hour, timePickerState.minute)
+            }) {
+                Text("Aceptar")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar")
+            }
+        }
+    )
 }
 
 /**

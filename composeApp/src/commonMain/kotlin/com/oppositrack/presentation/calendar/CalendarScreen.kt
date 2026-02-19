@@ -87,6 +87,7 @@ private fun CalendarScreenClient(
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0),
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
@@ -336,6 +337,7 @@ private fun CalendarScreenTrainer(
     var showCreateTrainingDialog by remember { mutableStateOf(false) }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0),
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { showCreateTrainingDialog = true },
