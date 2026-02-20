@@ -103,6 +103,15 @@ fun NavGraph(
         // Main Screen with BottomBar (NEW NAVIGATION)
         composable<Screen.Main> {
             val viewModel = koinViewModel<MainViewModel>()
+            val mainState by viewModel.state.collectAsStateWithLifecycle()
+
+            LaunchedEffect(mainState.navigateToLogin) {
+                if (mainState.navigateToLogin) {
+                    navController.navigate(Screen.Login) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                }
+            }
 
             MainScreen(
                 viewModel = viewModel,

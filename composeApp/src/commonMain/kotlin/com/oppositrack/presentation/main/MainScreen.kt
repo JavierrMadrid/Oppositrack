@@ -194,7 +194,10 @@ fun MainScreen(
                         }
                         BottomNavTab.STATS -> {
                             when (state.userRole) {
-                                UserRole.CLIENT -> StatsScreen(isClient = true)
+                                UserRole.CLIENT -> StatsScreen(
+                                    isClient = true,
+                                    onNavigateToCreateTraining = onNavigateToCreateTraining
+                                )
                                 UserRole.TRAINER -> StatsScreen(isClient = false)
                                 else -> PlaceholderContent("Cargando...")
                             }

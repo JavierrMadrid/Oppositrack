@@ -48,7 +48,8 @@ import kotlin.time.Instant
 @Composable
 fun StatsScreen(
     isClient: Boolean,
-    clientId: String? = null
+    clientId: String? = null,
+    onNavigateToCreateTraining: (() -> Unit)? = null
 ) {
     if (isClient) {
         // Get ViewModel with or without clientId
@@ -57,7 +58,7 @@ fun StatsScreen(
         } else {
             koinViewModel<StatsViewModel>()
         }
-        StatsScreenClient(viewModel = viewModel)
+        StatsScreenClient(viewModel = viewModel, onNavigateToCreateTraining = onNavigateToCreateTraining)
     } else {
         StatsScreenTrainer()
     }
@@ -69,7 +70,8 @@ fun StatsScreen(
  */
 @Composable
 private fun StatsScreenClient(
-    viewModel: StatsViewModel
+    viewModel: StatsViewModel,
+    onNavigateToCreateTraining: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -92,7 +94,7 @@ private fun StatsScreenClient(
                     )
                 }
                 !state.hasData -> {
-                    EmptyStateContent()
+                    EmptyStateContent(onNavigateToCreateTraining = onNavigateToCreateTraining)
                 }
                 else -> {
                     StatsContent(
@@ -483,7 +485,7 @@ private fun HistoricalResultCard(
  * Made public so it can be reused in ClientDetailScreen for trainers
  */
 @Composable
-fun EmptyStateContent() {
+fun EmptyStateContent(onNavigateToCreateTraining: (() -> Unit)? = null) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -515,12 +517,13 @@ fun EmptyStateContent() {
         Spacer(modifier = Modifier.height(16.dp))
 
         Button(
-            onClick = { /* Navigate to record result */ },
+            onClick = { onNavigateToCreateTraining?.invoke() },
+            enabled = onNavigateToCreateTraining != null,
             shape = ButtonShape
         ) {
             Icon(imageVector = Icons.Default.Add, contentDescription = null)
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Registrar Resultado")
+            Text("Crear Entrenamiento")
         }
     }
 }

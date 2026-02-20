@@ -145,8 +145,7 @@ class TrainingDetailViewModel(
                     updateState { copy(physicalTest = physicalTest) }
                 },
                 onError = { _, _ ->
-                    // Non-critical error, just log it
-                    println("Warning: Could not load physical test details")
+                    // Non-critical error, continue without physical test details
                 }
             )
         }
@@ -164,7 +163,6 @@ class TrainingDetailViewModel(
                     },
                     onError = { _, _ ->
                         // Non-critical error, continue loading others
-                        println("Warning: Could not load physical test $testId")
                     }
                 )
             }
@@ -182,7 +180,6 @@ class TrainingDetailViewModel(
                 },
                 onError = { _, _ ->
                     // Non-critical error, test result might not exist yet
-                    println("Info: No test result found for this training")
                 }
             )
         }
