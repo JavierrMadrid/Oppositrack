@@ -96,8 +96,8 @@ class TemplateDetailViewModel(
                 updateState {
                     copy(
                         showAddExerciseDialog = false,
-                        selectedExerciseCategory = null,
-                        selectedPhysicalTestId = null,
+                        editingExerciseIndex = null,
+                        selectedExerciseName = "",
                         selectedSets = null,
                         selectedRepetitions = null,
                         selectedRestTime = null,
@@ -105,11 +105,24 @@ class TemplateDetailViewModel(
                     )
                 }
             }
-            is TemplateDetailEvent.SelectExerciseCategory -> {
-                updateState { copy(selectedExerciseCategory = event.category) }
+            is TemplateDetailEvent.ExerciseNameChanged -> {
+                updateState { copy(selectedExerciseName = event.name) }
             }
-            is TemplateDetailEvent.SelectPhysicalTest -> {
-                updateState { copy(selectedPhysicalTestId = event.testId) }
+            is TemplateDetailEvent.EditExercise -> {
+                val exercise = state.value.exercises.find { it.orderIndex == event.orderIndex } ?: return
+                val test = state.value.availablePhysicalTests.find { it.id == exercise.physicalTestId }
+                val exerciseName = test?.name ?: exercise.physicalTestId
+                updateState {
+                    copy(
+                        showAddExerciseDialog = true,
+                        editingExerciseIndex = exercise.orderIndex,
+                        selectedExerciseName = exerciseName,
+                        selectedSets = exercise.sets,
+                        selectedRepetitions = exercise.repetitions,
+                        selectedRestTime = exercise.restTime,
+                        selectedNotes = exercise.notes ?: ""
+                    )
+                }
             }
             is TemplateDetailEvent.SetsChanged -> {
                 updateState { copy(selectedSets = event.sets) }
@@ -178,33 +191,64 @@ class TemplateDetailViewModel(
     }
 
     private fun addExercise() {
-        val testId = state.value.selectedPhysicalTestId
-        if (testId == null) {
-            updateState { copy(error = "Selecciona un ejercicio") }
+        val exerciseName = state.value.selectedExerciseName.trim()
+        if (exerciseName.isBlank()) {
+            updateState { copy(error = "Escribe el nombre del ejercicio") }
             return
         }
 
-        val newExercise = TemplateExercise(
-            id = "", // Will be generated when saving
-            templateId = templateId ?: "",
-            physicalTestId = testId,
-            sets = state.value.selectedSets,
-            repetitions = state.value.selectedRepetitions,
-            restTime = state.value.selectedRestTime,
-            notes = state.value.selectedNotes.takeIf { it.isNotBlank() },
-            orderIndex = state.value.exercises.size
-        )
+        // Try to find matching physical test by name for full metadata
+        val matchingTest = state.value.availablePhysicalTests.firstOrNull {
+            it.name.trim().equals(exerciseName, ignoreCase = true)
+        }
+        val testId = matchingTest?.id ?: exerciseName
 
-        updateState {
-            copy(
-                exercises = exercises + newExercise,
-                showAddExerciseDialog = false,
-                selectedPhysicalTestId = null,
-                selectedSets = null,
-                selectedRepetitions = null,
-                selectedRestTime = null,
-                selectedNotes = ""
+        val editingIndex = state.value.editingExerciseIndex
+        if (editingIndex != null) {
+            // Update existing exercise
+            updateState {
+                copy(
+                    exercises = exercises.map { ex ->
+                        if (ex.orderIndex == editingIndex) ex.copy(
+                            physicalTestId = testId,
+                            sets = selectedSets,
+                            repetitions = selectedRepetitions,
+                            restTime = selectedRestTime,
+                            notes = selectedNotes.takeIf { it.isNotBlank() }
+                        ) else ex
+                    },
+                    showAddExerciseDialog = false,
+                    editingExerciseIndex = null,
+                    selectedExerciseName = "",
+                    selectedSets = null,
+                    selectedRepetitions = null,
+                    selectedRestTime = null,
+                    selectedNotes = ""
+                )
+            }
+        } else {
+            // Add new exercise
+            val newExercise = TemplateExercise(
+                id = "",
+                templateId = templateId ?: "",
+                physicalTestId = testId,
+                sets = state.value.selectedSets,
+                repetitions = state.value.selectedRepetitions,
+                restTime = state.value.selectedRestTime,
+                notes = state.value.selectedNotes.takeIf { it.isNotBlank() },
+                orderIndex = state.value.exercises.size
             )
+            updateState {
+                copy(
+                    exercises = exercises + newExercise,
+                    showAddExerciseDialog = false,
+                    selectedExerciseName = "",
+                    selectedSets = null,
+                    selectedRepetitions = null,
+                    selectedRestTime = null,
+                    selectedNotes = ""
+                )
+            }
         }
     }
 
@@ -528,67 +572,19 @@ data class TemplateDetailState(
     val showDatePicker: Boolean = false,
     val showTimePicker: Boolean = false,
 
-    // Add exercise dialog
+    // Add/edit exercise dialog
     val showAddExerciseDialog: Boolean = false,
     val availablePhysicalTests: List<PhysicalTest> = emptyList(),
-    val selectedExerciseCategory: TemplateCategory? = null,
-    val selectedPhysicalTestId: String? = null,
+    val editingExerciseIndex: Int? = null,
+    val selectedExerciseName: String = "",
     val selectedSets: Int? = null,
     val selectedRepetitions: Int? = null,
     val selectedRestTime: Int? = null,
     val selectedNotes: String = "",
 
     val error: String? = null
-) : UiState {
-    // Get unique exercises filtered by category
-    val filteredExercises: List<PhysicalTest>
-        get() {
-            val uniqueTests = availablePhysicalTests.distinctBy { it.name.trim().lowercase() }
-            return if (selectedExerciseCategory != null) {
-                uniqueTests.filter { categorizeExercise(it) == selectedExerciseCategory }
-            } else {
-                uniqueTests
-            }
-        }
-}
+) : UiState
 
-/**
- * Categorize exercise based on its name and characteristics
- */
-private fun categorizeExercise(test: PhysicalTest): TemplateCategory {
-    val name = test.name.lowercase()
-
-    return when {
-        // Cardio keywords
-        name.contains("carrera") || name.contains("correr") ||
-        name.contains("natación") || name.contains("nadar") ||
-        name.contains("ciclismo") || name.contains("bici") ||
-        name.contains("remo") || name.contains("cardio") ||
-        name.contains("resistencia aeróbica") ||
-        name.contains("cooper") || name.contains("1000") ||
-        name.contains("2000") || name.contains("3000") -> TemplateCategory.CARDIO
-
-        // Strength keywords
-        name.contains("fuerza") || name.contains("press") ||
-        name.contains("dominada") || name.contains("flexion") ||
-        name.contains("sentadilla") || name.contains("peso muerto") ||
-        name.contains("levantamiento") || name.contains("curl") ||
-        name.contains("banco") || name.contains("barra") ||
-        name.contains("tracción") -> TemplateCategory.STRENGTH
-
-        // Flexibility keywords
-        name.contains("flexibilidad") || name.contains("estiramiento") ||
-        name.contains("movilidad") || name.contains("yoga") ||
-        name.contains("pilates") -> TemplateCategory.FLEXIBILITY
-
-        // Test simulation - if it's part of a physical test
-        name.contains("prueba") || name.contains("test") ||
-        name.contains("oposición") || name.contains("examen") -> TemplateCategory.TEST_SIMULATION
-
-        // Default to mixed
-        else -> TemplateCategory.MIXED
-    }
-}
 
 /**
  * Events for Template Detail screen
@@ -609,8 +605,8 @@ sealed class TemplateDetailEvent : UiEvent {
 
     data object ShowAddExerciseDialog : TemplateDetailEvent()
     data object HideAddExerciseDialog : TemplateDetailEvent()
-    data class SelectExerciseCategory(val category: TemplateCategory?) : TemplateDetailEvent()
-    data class SelectPhysicalTest(val testId: String) : TemplateDetailEvent()
+    data class ExerciseNameChanged(val name: String) : TemplateDetailEvent()
+    data class EditExercise(val orderIndex: Int) : TemplateDetailEvent()
     data class SetsChanged(val sets: Int?) : TemplateDetailEvent()
     data class RepetitionsChanged(val repetitions: Int?) : TemplateDetailEvent()
     data class RestTimeChanged(val restTime: Int?) : TemplateDetailEvent()

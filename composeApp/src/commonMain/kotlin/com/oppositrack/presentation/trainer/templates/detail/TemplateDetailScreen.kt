@@ -117,6 +117,7 @@ fun TemplateDetailScreen(
                                 physicalTest = state.availablePhysicalTests.find { it.id == exercise.physicalTestId },
                                 canMoveUp = state.exercises.indexOf(exercise) > 0,
                                 canMoveDown = state.exercises.indexOf(exercise) < state.exercises.size - 1,
+                                onEdit = { viewModel.onEvent(TemplateDetailEvent.EditExercise(exercise.orderIndex)) },
                                 onMoveUp = { viewModel.onEvent(TemplateDetailEvent.MoveExerciseUp(exercise.id)) },
                                 onMoveDown = { viewModel.onEvent(TemplateDetailEvent.MoveExerciseDown(exercise.id)) },
                                 onRemove = { viewModel.onEvent(TemplateDetailEvent.RemoveExercise(exercise.id)) }
@@ -158,9 +159,9 @@ fun TemplateDetailScreen(
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         text = if (state.mode == com.oppositrack.presentation.trainer.templates.detail.DetailMode.TEMPLATE) {
-                                            "Guardar plantilla"
+                                            "Guardar"
                                         } else {
-                                            "Asignar entrenamiento"
+                                            "Asignar"
                                         },
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.SemiBold
@@ -310,10 +311,8 @@ private fun BasicInformationSection(
 ) {
     ModernCard {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -408,94 +407,88 @@ private fun BasicInformationSection(
             }
 
             // Category, difficulty, and duration (visible in both TEMPLATE and TRAINING modes)
-            // Category and Difficulty Row
-            Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+            // Category — full width
+            var categoryExpanded by remember { mutableStateOf(false) }
+            ExposedDropdownMenuBox(
+                expanded = categoryExpanded,
+                onExpandedChange = { categoryExpanded = !categoryExpanded },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                OutlinedTextField(
+                    value = state.category.displayName(),
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Categoría") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
+                    shape = TextFieldShape,
+                    modifier = Modifier
+                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                        .fillMaxWidth()
+                )
+                ExposedDropdownMenu(
+                    expanded = categoryExpanded,
+                    onDismissRequest = { categoryExpanded = false }
                 ) {
-                    // Category
-                    var categoryExpanded by remember { mutableStateOf(false) }
-                    ExposedDropdownMenuBox(
-                        expanded = categoryExpanded,
-                        onExpandedChange = { categoryExpanded = !categoryExpanded },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        OutlinedTextField(
-                            value = state.category.displayName(),
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Categoría") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
-                            shape = TextFieldShape,
-                            modifier = Modifier
-                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                                .fillMaxWidth()
-                        )
-                        ExposedDropdownMenu(
-                            expanded = categoryExpanded,
-                            onDismissRequest = { categoryExpanded = false }
-                        ) {
-                            TemplateCategory.entries.forEach { category ->
-                                DropdownMenuItem(
-                                    text = { Text(category.displayName()) },
-                                    onClick = {
-                                        onEvent(TemplateDetailEvent.CategoryChanged(category))
-                                        categoryExpanded = false
-                                    }
-                                )
+                    TemplateCategory.entries.forEach { category ->
+                        DropdownMenuItem(
+                            text = { Text(category.displayName()) },
+                            onClick = {
+                                onEvent(TemplateDetailEvent.CategoryChanged(category))
+                                categoryExpanded = false
                             }
-                        }
-                    }
-
-                    // Difficulty
-                    var difficultyExpanded by remember { mutableStateOf(false) }
-                    ExposedDropdownMenuBox(
-                        expanded = difficultyExpanded,
-                        onExpandedChange = { difficultyExpanded = !difficultyExpanded },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        OutlinedTextField(
-                            value = state.difficulty.displayName(),
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Dificultad") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = difficultyExpanded) },
-                            shape = TextFieldShape,
-                            modifier = Modifier
-                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                                .fillMaxWidth()
                         )
-                        ExposedDropdownMenu(
-                            expanded = difficultyExpanded,
-                            onDismissRequest = { difficultyExpanded = false }
-                        ) {
-                            TemplateDifficulty.entries.forEach { difficulty ->
-                                DropdownMenuItem(
-                                    text = { Text(difficulty.displayName()) },
-                                    onClick = {
-                                        onEvent(TemplateDetailEvent.DifficultyChanged(difficulty))
-                                        difficultyExpanded = false
-                                    }
-                                )
-                            }
-                        }
                     }
                 }
+            }
 
-                // Estimated Duration
+            // Difficulty — full width
+            var difficultyExpanded by remember { mutableStateOf(false) }
+            ExposedDropdownMenuBox(
+                expanded = difficultyExpanded,
+                onExpandedChange = { difficultyExpanded = !difficultyExpanded },
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 OutlinedTextField(
-                    value = state.estimatedDuration.toString(),
-                    onValueChange = {
-                        it.toIntOrNull()?.let { duration ->
-                            onEvent(TemplateDetailEvent.DurationChanged(duration))
-                        }
-                    },
-                    label = { Text("Duración estimada (minutos)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
+                    value = state.difficulty.displayName(),
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Dificultad") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = difficultyExpanded) },
                     shape = TextFieldShape,
-                    singleLine = true
+                    modifier = Modifier
+                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                        .fillMaxWidth()
                 )
+                ExposedDropdownMenu(
+                    expanded = difficultyExpanded,
+                    onDismissRequest = { difficultyExpanded = false }
+                ) {
+                    TemplateDifficulty.entries.forEach { difficulty ->
+                        DropdownMenuItem(
+                            text = { Text(difficulty.displayName()) },
+                            onClick = {
+                                onEvent(TemplateDetailEvent.DifficultyChanged(difficulty))
+                                difficultyExpanded = false
+                            }
+                        )
+                    }
+                }
+            }
+
+            // Estimated Duration
+            OutlinedTextField(
+                value = state.estimatedDuration.toString(),
+                onValueChange = {
+                    it.toIntOrNull()?.let { duration ->
+                        onEvent(TemplateDetailEvent.DurationChanged(duration))
+                    }
+                },
+                label = { Text("Duración estimada (min)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+                shape = TextFieldShape,
+                singleLine = true
+            )
         }
     }
 }
@@ -550,6 +543,7 @@ private fun ExerciseCard(
     physicalTest: PhysicalTest?,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
+    onEdit: () -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
     onRemove: () -> Unit
@@ -586,7 +580,7 @@ private fun ExerciseCard(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = physicalTest?.name ?: "Ejercicio desconocido",
+                    text = physicalTest?.name ?: exercise.physicalTestId,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
@@ -615,31 +609,44 @@ private fun ExerciseCard(
             }
 
             // Actions
-            Row {
-                IconButton(
-                    onClick = onMoveUp,
-                    enabled = canMoveUp
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.KeyboardArrowUp,
-                        contentDescription = "Mover arriba"
-                    )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                // Move controls
+                Row {
+                    IconButton(
+                        onClick = onMoveUp,
+                        enabled = canMoveUp
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowUp,
+                            contentDescription = "Mover arriba"
+                        )
+                    }
+                    IconButton(
+                        onClick = onMoveDown,
+                        enabled = canMoveDown
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowDown,
+                            contentDescription = "Mover abajo"
+                        )
+                    }
                 }
-                IconButton(
-                    onClick = onMoveDown,
-                    enabled = canMoveDown
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.KeyboardArrowDown,
-                        contentDescription = "Mover abajo"
-                    )
-                }
-                IconButton(onClick = onRemove) {
-                    Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = "Eliminar",
-                        tint = MaterialTheme.colorScheme.error
-                    )
+                // Edit and Delete
+                Row {
+                    IconButton(onClick = onEdit) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = "Editar",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    IconButton(onClick = onRemove) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Eliminar",
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                    }
                 }
             }
         }
@@ -698,95 +705,21 @@ private fun AddExerciseDialog(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
-                    text = "Añadir Ejercicio",
+                    text = if (state.editingExerciseIndex != null) "Editar Ejercicio" else "Añadir Ejercicio",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
 
-                // Category Selector
-                var categoryExpanded by remember { mutableStateOf(false) }
-                ExposedDropdownMenuBox(
-                    expanded = categoryExpanded,
-                    onExpandedChange = { categoryExpanded = !categoryExpanded }
-                ) {
-                    OutlinedTextField(
-                        value = state.selectedExerciseCategory?.displayName() ?: "Todas las categorías",
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Categoría") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
-                        shape = TextFieldShape,
-                        modifier = Modifier
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                            .fillMaxWidth()
-                    )
-                    ExposedDropdownMenu(
-                        expanded = categoryExpanded,
-                        onDismissRequest = { categoryExpanded = false }
-                    ) {
-                        // "All categories" option
-                        DropdownMenuItem(
-                            text = { Text("Todas las categorías") },
-                            onClick = {
-                                onEvent(TemplateDetailEvent.SelectExerciseCategory(null))
-                                categoryExpanded = false
-                            }
-                        )
-                        HorizontalDivider()
-                        // Category options
-                        TemplateCategory.entries.forEach { category ->
-                            DropdownMenuItem(
-                                text = { Text(category.displayName()) },
-                                onClick = {
-                                    onEvent(TemplateDetailEvent.SelectExerciseCategory(category))
-                                    categoryExpanded = false
-                                }
-                            )
-                        }
-                    }
-                }
-
-                // Physical Test Selector (filtered by category)
-                var testExpanded by remember { mutableStateOf(false) }
-                ExposedDropdownMenuBox(
-                    expanded = testExpanded,
-                    onExpandedChange = { testExpanded = !testExpanded }
-                ) {
-                    OutlinedTextField(
-                        value = state.filteredExercises.find { it.id == state.selectedPhysicalTestId }?.name ?: "",
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Ejercicio") },
-                        placeholder = { Text("Selecciona un ejercicio") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = testExpanded) },
-                        shape = TextFieldShape,
-                        modifier = Modifier
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                            .fillMaxWidth()
-                    )
-                    ExposedDropdownMenu(
-                        expanded = testExpanded,
-                        onDismissRequest = { testExpanded = false }
-                    ) {
-                        if (state.filteredExercises.isEmpty()) {
-                            DropdownMenuItem(
-                                text = { Text("No hay ejercicios disponibles", color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                                onClick = { },
-                                enabled = false
-                            )
-                        } else {
-                            state.filteredExercises.forEach { test ->
-                                DropdownMenuItem(
-                                    text = { Text(test.name) },
-                                    onClick = {
-                                        onEvent(TemplateDetailEvent.SelectPhysicalTest(test.id))
-                                        testExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
+                // Exercise name — free text input
+                OutlinedTextField(
+                    value = state.selectedExerciseName,
+                    onValueChange = { onEvent(TemplateDetailEvent.ExerciseNameChanged(it)) },
+                    label = { Text("Nombre del ejercicio") },
+                    placeholder = { Text("Ej: Dominadas, Carrera 1000m, Press banca...") },
+                    shape = TextFieldShape,
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
 
                 // Optional fields in 2 columns
                 Row(
@@ -851,16 +784,16 @@ private fun AddExerciseDialog(
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
                         onClick = { onEvent(TemplateDetailEvent.AddExercise) },
-                        enabled = state.selectedPhysicalTestId != null,
+                        enabled = state.selectedExerciseName.isNotBlank(),
                         shape = ButtonShape
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Add,
+                            imageVector = if (state.editingExerciseIndex != null) Icons.Default.Check else Icons.Default.Add,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Añadir")
+                        Text(if (state.editingExerciseIndex != null) "Guardar" else "Añadir")
                     }
                 }
             }

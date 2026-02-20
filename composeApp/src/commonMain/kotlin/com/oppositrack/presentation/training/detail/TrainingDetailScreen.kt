@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -682,9 +683,9 @@ private fun TemplateInfoSection(
                         )
                         Surface(
                             color = when (difficulty) {
-                                TemplateDifficulty.BEGINNER -> MaterialTheme.colorScheme.tertiaryContainer
-                                TemplateDifficulty.INTERMEDIATE -> MaterialTheme.colorScheme.secondaryContainer
-                                TemplateDifficulty.ADVANCED -> MaterialTheme.colorScheme.errorContainer
+                                TemplateDifficulty.BEGINNER -> Color(0xFF059669)
+                                TemplateDifficulty.INTERMEDIATE -> Color(0xFFF59E0B)
+                                TemplateDifficulty.ADVANCED -> Color(0xFFEF4444)
                             },
                             shape = MaterialTheme.shapes.small
                         ) {
@@ -692,11 +693,7 @@ private fun TemplateInfoSection(
                                 text = difficulty.displayName(),
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = when (difficulty) {
-                                    TemplateDifficulty.BEGINNER -> MaterialTheme.colorScheme.onTertiaryContainer
-                                    TemplateDifficulty.INTERMEDIATE -> MaterialTheme.colorScheme.onSecondaryContainer
-                                    TemplateDifficulty.ADVANCED -> MaterialTheme.colorScheme.onErrorContainer
-                                },
+                                color = Color.White,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -908,21 +905,6 @@ private fun ExerciseCard(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     physicalTest?.let {
                         MeasurementUnitChip(unit = it.measurementUnit)
-
-                        if (it.isEliminatory) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.errorContainer,
-                                shape = MaterialTheme.shapes.extraSmall
-                            ) {
-                                Text(
-                                    text = "ELIMINATORIA",
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onErrorContainer
-                                )
-                            }
-                        }
                     }
                 }
             }
@@ -978,34 +960,6 @@ private fun ExerciseCard(
                     }
                 }
 
-                // Passing criteria
-                physicalTest?.let { test ->
-                    val criteria = when (userGender) {
-                        Gender.MALE -> test.passingCriteriaMale
-                        Gender.FEMALE -> test.passingCriteriaFemale
-                        else -> test.passingCriteriaMale
-                    }
-
-                    criteria?.let {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "Requisito Mínimo",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = formatPassingCriteria(it, test.measurementUnit),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                }
-
                 // Notes
                 if (!exercise.notes.isNullOrBlank()) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1014,17 +968,11 @@ private fun ExerciseCard(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Surface(
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            shape = MaterialTheme.shapes.small
-                        ) {
-                            Text(
-                                text = exercise.notes,
-                                modifier = Modifier.padding(12.dp),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                        }
+                        Text(
+                            text = exercise.notes,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
 
@@ -1061,12 +1009,13 @@ private fun ExerciseCard(
  */
 @Composable
 private fun MeasurementUnitChip(unit: TestUnit) {
+    if (unit == TestUnit.REPETITIONS) return
     val (text, color) = when (unit) {
         TestUnit.TIME -> "TIEMPO" to MaterialTheme.colorScheme.primaryContainer
-        TestUnit.REPETITIONS -> "REPETICIONES" to MaterialTheme.colorScheme.secondaryContainer
         TestUnit.DISTANCE -> "DISTANCIA" to MaterialTheme.colorScheme.tertiaryContainer
         TestUnit.POINTS -> "PUNTOS" to MaterialTheme.colorScheme.primaryContainer
         TestUnit.CENTIMETERS -> "CENTÍMETROS" to MaterialTheme.colorScheme.secondaryContainer
+        else -> return
     }
 
     Surface(

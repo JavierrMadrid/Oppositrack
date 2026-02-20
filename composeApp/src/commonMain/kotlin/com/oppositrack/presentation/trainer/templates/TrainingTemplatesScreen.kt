@@ -1,7 +1,10 @@
 package com.oppositrack.presentation.trainer.templates
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -349,20 +352,18 @@ private fun TemplateCard(
                         )
                     }
 
-                    // Difficulty badge
-                    AssistChip(
-                        onClick = { },
-                        label = {
-                            Text(
-                                text = when (template.difficulty) {
-                                    TemplateDifficulty.BEGINNER -> "Principiante"
-                                    TemplateDifficulty.INTERMEDIATE -> "Intermedio"
-                                    TemplateDifficulty.ADVANCED -> "Avanzado"
+                    // Difficulty indicator — colored dot
+                    Box(
+                        modifier = Modifier
+                            .size(14.dp)
+                            .background(
+                                color = when (template.difficulty) {
+                                    TemplateDifficulty.BEGINNER -> Color(0xFF059669)
+                                    TemplateDifficulty.INTERMEDIATE -> Color(0xFFF59E0B)
+                                    TemplateDifficulty.ADVANCED -> Color(0xFFEF4444)
                                 },
-                                style = MaterialTheme.typography.labelSmall
+                                shape = CircleShape
                             )
-                        },
-                        modifier = Modifier.height(24.dp)
                     )
                 }
             }

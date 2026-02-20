@@ -1,7 +1,10 @@
 package com.oppositrack.presentation.template.list
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -326,13 +329,18 @@ private fun TemplateCard(
                     }
                 )
 
-                // Difficulty chip
-                AssistChip(
-                    onClick = {},
-                    label = { Text(template.difficulty.displayName(), style = MaterialTheme.typography.labelSmall) },
-                    colors = AssistChipDefaults.assistChipColors(
-                        containerColor = template.difficulty.color()
-                    )
+                // Difficulty indicator — colored dot
+                Box(
+                    modifier = Modifier
+                        .size(14.dp)
+                        .background(
+                            color = when (template.difficulty) {
+                                TemplateDifficulty.BEGINNER -> Color(0xFF059669)
+                                TemplateDifficulty.INTERMEDIATE -> Color(0xFFF59E0B)
+                                TemplateDifficulty.ADVANCED -> Color(0xFFEF4444)
+                            },
+                            shape = CircleShape
+                        )
                 )
 
                 // Exercises count
@@ -392,9 +400,3 @@ private fun TemplateDifficulty.displayName(): String = when (this) {
     TemplateDifficulty.ADVANCED -> "Avanzado"
 }
 
-@Composable
-private fun TemplateDifficulty.color() = when (this) {
-    TemplateDifficulty.BEGINNER -> MaterialTheme.colorScheme.primaryContainer
-    TemplateDifficulty.INTERMEDIATE -> MaterialTheme.colorScheme.tertiaryContainer
-    TemplateDifficulty.ADVANCED -> MaterialTheme.colorScheme.errorContainer
-}
