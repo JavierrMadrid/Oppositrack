@@ -537,7 +537,6 @@ private fun EditableExercisesCard(
                     ExerciseItem(
                         index = index,
                         exercise = exercise,
-                        physicalTest = state.availablePhysicalTests.find { it.id == exercise.physicalTestId },
                         canMoveUp = index > 0,
                         canMoveDown = index < state.exerciseInputs.size - 1,
                         onEdit = { onEditExercise(index) },
@@ -562,7 +561,6 @@ private fun EditableExercisesCard(
 private fun ExerciseItem(
     index: Int,
     exercise: TrainingExerciseInput,
-    physicalTest: com.oppositrack.domain.model.PhysicalTest?,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     onEdit: () -> Unit,
@@ -580,7 +578,7 @@ private fun ExerciseItem(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "${index + 1}. ${physicalTest?.name ?: exercise.physicalTestId}",
+                    text = "${index + 1}. ${exercise.exerciseName}",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium
                 )

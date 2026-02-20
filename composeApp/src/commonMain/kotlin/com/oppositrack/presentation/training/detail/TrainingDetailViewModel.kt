@@ -117,9 +117,12 @@ class TrainingDetailViewModel(
                         }
                     }
 
-                    // Load physical tests for all exercises (for FREE trainings)
+                    // Load physical tests for all exercises (only for TEST_SIMULATION trainings)
                     if (training.exercises.isNotEmpty()) {
-                        loadExercisePhysicalTests(training.exercises.map { it.physicalTestId })
+                        val testIds = training.exercises.mapNotNull { it.physicalTestId }
+                        if (testIds.isNotEmpty()) {
+                            loadExercisePhysicalTests(testIds)
+                        }
                     }
                 },
                 onError = { _, message ->

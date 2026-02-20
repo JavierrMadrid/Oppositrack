@@ -404,7 +404,7 @@ private fun TrainingDetailContent(
                     HorizontalDivider()
 
                     training.exercises.forEachIndexed { index, exercise ->
-                        val physicalTest = exerciseTests[exercise.physicalTestId]
+                        val physicalTest = exercise.physicalTestId?.let { exerciseTests[it] }
 
                         ExerciseCard(
                             index = index,
@@ -881,7 +881,7 @@ private fun ExerciseCard(
             ) {
                 // Título
                 Text(
-                    text = "${index + 1}. ${physicalTest?.name ?: "Ejercicio"}",
+                    text = "${index + 1}. ${exercise.exerciseName}",
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -977,7 +977,7 @@ private fun ExerciseCard(
                 }
 
                 // Botón registrar resultado
-                if (physicalTest != null && onRecordResult != null && canRegisterResult) {
+                if (physicalTest != null && onRecordResult != null && canRegisterResult && exercise.physicalTestId != null) {
                     FilledTonalButton(
                         onClick = {
                             onRecordResult(
@@ -1015,7 +1015,6 @@ private fun MeasurementUnitChip(unit: TestUnit) {
         TestUnit.DISTANCE -> "DISTANCIA" to MaterialTheme.colorScheme.tertiaryContainer
         TestUnit.POINTS -> "PUNTOS" to MaterialTheme.colorScheme.primaryContainer
         TestUnit.CENTIMETERS -> "CENTÍMETROS" to MaterialTheme.colorScheme.secondaryContainer
-        else -> return
     }
 
     Surface(

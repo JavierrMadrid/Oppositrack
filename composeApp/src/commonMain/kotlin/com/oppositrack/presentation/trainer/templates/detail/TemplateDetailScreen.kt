@@ -110,11 +110,10 @@ fun TemplateDetailScreen(
 
                         items(
                             items = state.exercises,
-                            key = { "${it.physicalTestId}_${it.orderIndex}" }
+                            key = { "${it.exerciseName}_${it.orderIndex}" }
                         ) { exercise ->
                             ExerciseCard(
                                 exercise = exercise,
-                                physicalTest = state.availablePhysicalTests.find { it.id == exercise.physicalTestId },
                                 canMoveUp = state.exercises.indexOf(exercise) > 0,
                                 canMoveDown = state.exercises.indexOf(exercise) < state.exercises.size - 1,
                                 onEdit = { viewModel.onEvent(TemplateDetailEvent.EditExercise(exercise.orderIndex)) },
@@ -374,7 +373,7 @@ private fun BasicInformationSection(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "${scheduledDateTime.dayOfMonth}/${scheduledDateTime.monthNumber}/${scheduledDateTime.year}",
+                            text = "${scheduledDateTime.day}/${scheduledDateTime.month.number}/${scheduledDateTime.year}",
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -533,7 +532,6 @@ private fun ExercisesHeader(
 @Composable
 private fun ExerciseCard(
     exercise: TemplateExercise,
-    physicalTest: PhysicalTest?,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     onEdit: () -> Unit,
@@ -573,7 +571,7 @@ private fun ExerciseCard(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = physicalTest?.name ?: exercise.physicalTestId,
+                    text = exercise.exerciseName,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )

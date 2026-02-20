@@ -201,6 +201,7 @@ class TrainingRepositoryImp : TrainingRepository {
                 val exercisesInsert = exercises.map { exercise ->
                     TrainingExerciseInsert(
                         trainingId = createdTraining.id,
+                        exerciseName = exercise.exerciseName,
                         physicalTestId = exercise.physicalTestId,
                         targetValue = exercise.targetValue,
                         sets = exercise.sets,
@@ -286,6 +287,7 @@ class TrainingRepositoryImp : TrainingRepository {
                     val exercisesInsert = exercises.map { exercise ->
                         TrainingExerciseInsert(
                             trainingId = trainingId,
+                            exerciseName = exercise.exerciseName,
                             physicalTestId = exercise.physicalTestId,
                             targetValue = exercise.targetValue,
                             sets = exercise.sets,
@@ -715,7 +717,8 @@ class TrainingRepositoryImp : TrainingRepository {
     private data class TrainingExerciseData(
         @SerialName("id") val id: String,
         @SerialName("training_id") val trainingId: String,
-        @SerialName("physical_test_id") val physicalTestId: String,
+        @SerialName("exercise_name") val exerciseName: String,
+        @SerialName("physical_test_id") val physicalTestId: String? = null,
         @SerialName("target_value") val targetValue: Double? = null,
         @SerialName("sets") val sets: Int? = null,
         @SerialName("repetitions") val repetitions: Int? = null,
@@ -726,6 +729,7 @@ class TrainingRepositoryImp : TrainingRepository {
             return TrainingExercise(
                 id = id,
                 trainingId = trainingId,
+                exerciseName = exerciseName,
                 physicalTestId = physicalTestId,
                 targetValue = targetValue,
                 sets = sets,
@@ -739,7 +743,8 @@ class TrainingRepositoryImp : TrainingRepository {
     @Serializable
     private data class TrainingExerciseInsert(
         @SerialName("training_id") val trainingId: String,
-        @SerialName("physical_test_id") val physicalTestId: String,
+        @SerialName("exercise_name") val exerciseName: String,
+        @SerialName("physical_test_id") val physicalTestId: String? = null,
         @SerialName("target_value") val targetValue: Double?,
         @SerialName("sets") val sets: Int?,
         @SerialName("repetitions") val repetitions: Int?,
