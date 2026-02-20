@@ -14,7 +14,6 @@ import com.oppositrack.presentation.auth.register.RegisterScreen
 import com.oppositrack.presentation.auth.register.RegisterViewModel
 import com.oppositrack.presentation.dashboard.ClientDashboardScreen
 import com.oppositrack.presentation.dashboard.ClientDashboardViewModel
-import com.oppositrack.presentation.home.HomeScreen
 import com.oppositrack.presentation.main.MainScreen
 import com.oppositrack.presentation.main.MainViewModel
 import com.oppositrack.presentation.opposition.SelectOppositionScreen
@@ -23,15 +22,24 @@ import com.oppositrack.presentation.training.select.SelectTrainingTypeScreen
 import com.oppositrack.presentation.training.select.SelectTrainingTypeViewModel
 import com.oppositrack.presentation.training.create_free.CreateFreeTrainingScreen
 import com.oppositrack.presentation.training.create_free.CreateFreeTrainingViewModel
+import com.oppositrack.presentation.training.create_test.CreateGroupTestSimulationScreen
+import com.oppositrack.presentation.training.create_test.CreateGroupTestSimulationViewModel
 import com.oppositrack.presentation.training.create_test.CreateTestSimulationScreen
 import com.oppositrack.presentation.training.create_test.CreateTestSimulationViewModel
+import com.oppositrack.presentation.training.create_test.EditTestSimulationScreen
+import com.oppositrack.presentation.training.create_test.EditTestSimulationViewModel
 import com.oppositrack.presentation.training.detail.TrainingDetailScreen
 import com.oppositrack.presentation.training.edit.EditTrainingScreen
 import com.oppositrack.presentation.trainer.TrainerInfoScreen
 import com.oppositrack.presentation.trainer.clientdetail.ClientDetailScreen
 import com.oppositrack.presentation.trainer.groupdetail.GroupDetailScreen
 import com.oppositrack.presentation.trainer.groups.ManageGroupsScreen
-import kotlinx.datetime.atTime
+import com.oppositrack.presentation.result.RecordResultScreen
+import com.oppositrack.presentation.result.RecordResultViewModel
+import com.oppositrack.presentation.trainings.TrainingsListScreen
+import com.oppositrack.presentation.trainings.TrainingsListViewModel
+import com.oppositrack.domain.model.TestUnit
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Instant
@@ -95,7 +103,6 @@ fun NavGraph(
         // Main Screen with BottomBar (NEW NAVIGATION)
         composable<Screen.Main> {
             val viewModel = koinViewModel<MainViewModel>()
-            val mainState by viewModel.state.collectAsStateWithLifecycle()
 
             MainScreen(
                 viewModel = viewModel,
@@ -105,15 +112,20 @@ fun NavGraph(
                 onNavigateToCreateTraining = {
                     navController.navigate(Screen.SelectTrainingType)
                 },
-                onNavigateToCreateTrainingForClient = { clientId, trainingType, selectedDate ->
-                    // Convert LocalDate to Instant at start of day in UTC
-                    val instant = selectedDate
-                        .atTime(12, 0)
-                        .toInstant(kotlinx.datetime.TimeZone.currentSystemDefault())
+                onNavigateToCreateTrainingForClient = { clientId, _, selectedDateTime ->
+                    // Convert LocalDateTime to Instant with selected time
+                    val instant = selectedDateTime.toInstant(TimeZone.currentSystemDefault())
                     val dateString = instant.toString()
 
                     // Navigate to unified training creation screen (uses template screen in TRAINING mode)
-                    navController.navigate(Screen.CreateTrainingForClient(clientId, dateString))
+                    navController.navigate(
+                        Screen.CreateTrainingForClient(
+                            clientId = clientId,
+                            groupId = null,
+                            selectedDate = dateString,
+                            templateId = null
+                        )
+                    )
                 },
                 onNavigateToTrainingDetail = { trainingId, isEditMode ->
                     navController.navigate(Screen.TrainingDetail(trainingId, isEditMode))
@@ -132,6 +144,27 @@ fun NavGraph(
                 },
                 onNavigateToTemplateDetail = { templateId ->
                     navController.navigate(Screen.TemplateDetail(templateId))
+                },
+                onNavigateToSelectTemplate = { clientId, groupId, selectedDateTime ->
+                    // Convert LocalDateTime to ISO string with selected time
+                    val instant = selectedDateTime.toInstant(TimeZone.currentSystemDefault())
+                    val dateString = instant.toString()
+
+                    navController.navigate(Screen.TemplateList(clientId, groupId, dateString))
+                },
+                onNavigateToCreateTestSimulation = { clientId, selectedDateTime ->
+                    // Convert LocalDateTime to ISO string with selected time
+                    val instant = selectedDateTime.toInstant(TimeZone.currentSystemDefault())
+                    val dateString = instant.toString()
+
+                    navController.navigate(Screen.CreateTestSimulation(clientId, dateString))
+                },
+                onNavigateToCreateGroupTestSimulation = { groupId, selectedDateTime ->
+                    // Convert LocalDateTime to ISO string with selected time
+                    val instant = selectedDateTime.toInstant(TimeZone.currentSystemDefault())
+                    val dateString = instant.toString()
+
+                    navController.navigate(Screen.CreateGroupTestSimulation(groupId, dateString))
                 },
                 onLogout = {
                     navController.navigate(Screen.Login) {
@@ -170,19 +203,40 @@ fun NavGraph(
                     navController.navigate(Screen.Progress)
                 },
                 onNavigateToRecordResult = {
-                    navController.navigate(Screen.RecordResult)
+                    // TODO: Implement physical test selector dialog before navigating
+                    // navController.navigate(Screen.RecordResult(...))
+                    // For now, this navigation is disabled until we add a selector
                 }
             )
         }
 
         // Trainings List Screen
         composable<Screen.TrainingsList> {
-            // TODO: Implement TrainingsListScreen
+            val viewModel = koinViewModel<TrainingsListViewModel>()
+
+            TrainingsListScreen(
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onNavigateToTrainingDetail = { trainingId, isEditMode ->
+                    navController.navigate(Screen.TrainingDetail(trainingId, isEditMode))
+                },
+                onNavigateToCreateTraining = {
+                    navController.navigate(Screen.SelectTrainingType)
+                },
+                viewModel = viewModel
+            )
         }
 
         // Profile Screen
+        // NOTE: ProfileScreen is now embedded in MainScreen as a BottomNavBar tab
+        // This route is kept for backwards compatibility but redirects to Main
         composable<Screen.Profile> {
-            // TODO: Implement ProfileScreen
+            LaunchedEffect(Unit) {
+                navController.navigate(Screen.Main) {
+                    popUpTo(Screen.Profile) { inclusive = true }
+                }
+            }
         }
 
         // Select Opposition Screen
@@ -207,6 +261,19 @@ fun NavGraph(
                 },
                 onNavigateToEdit = {
                     navController.navigate(Screen.EditTraining(args.trainingId))
+                },
+                onNavigateToEditSimulation = {
+                    navController.navigate(Screen.EditTestSimulation(args.trainingId))
+                },
+                onNavigateToRecordResult = { physicalTestId, testName, testUnit, trainingId ->
+                    navController.navigate(
+                        Screen.RecordResult(
+                            physicalTestId = physicalTestId,
+                            testName = testName,
+                            testUnit = testUnit,
+                            trainingId = trainingId
+                        )
+                    )
                 }
             )
         }
@@ -262,7 +329,7 @@ fun NavGraph(
                 onNavigateBack = {
                     navController.popBackStack()
                 },
-                onTrainingCreated = { trainingId ->
+                onTrainingCreated = { _ ->
                     // Pop back stack to main screen
                     navController.popBackStack(Screen.Main, inclusive = false)
                 }
@@ -280,16 +347,71 @@ fun NavGraph(
                 onNavigateBack = {
                     navController.popBackStack()
                 },
-                onTrainingCreated = { trainingId ->
+                onTrainingCreated = { _ ->
                     // Pop back stack to main screen
                     navController.popBackStack(Screen.Main, inclusive = false)
                 }
             )
         }
 
+        // Create Group Test Simulation Screen
+        composable<Screen.CreateGroupTestSimulation> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.CreateGroupTestSimulation>()
+            val viewModel = koinViewModel<CreateGroupTestSimulationViewModel>(
+                parameters = { org.koin.core.parameter.parametersOf(args.groupId, args.selectedDate) }
+            )
+            CreateGroupTestSimulationScreen(
+                viewModel = viewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onTrainingCreated = { _ ->
+                    navController.popBackStack(Screen.Main, inclusive = false)
+                }
+            )
+        }
+
+        // Edit Test Simulation Screen
+        composable<Screen.EditTestSimulation> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.EditTestSimulation>()
+            val viewModel = koinViewModel<EditTestSimulationViewModel>(
+                parameters = { org.koin.core.parameter.parametersOf(args.trainingId) }
+            )
+            EditTestSimulationScreen(
+                viewModel = viewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onTrainingSaved = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
         // Record Result Screen
-        composable<Screen.RecordResult> {
-            // TODO: Implement RecordResultScreen
+        composable<Screen.RecordResult> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.RecordResult>()
+            val testUnit = TestUnit.valueOf(args.testUnit)
+
+            val viewModel = koinViewModel<RecordResultViewModel>(
+                parameters = {
+                    org.koin.core.parameter.parametersOf(
+                        args.physicalTestId,
+                        args.testName,
+                        testUnit,
+                        args.trainingId
+                    )
+                }
+            )
+            val state by viewModel.state.collectAsStateWithLifecycle()
+
+            RecordResultScreen(
+                state = state,
+                onEvent = viewModel::onEvent,
+                onNavigateBack = {
+                    navController.popBackStack()
+                }
+            )
         }
 
         // Progress Screen
@@ -344,15 +466,30 @@ fun NavGraph(
         }
 
         // Template List Screen (TRAINER)
-        composable<Screen.TemplateList> {
+        composable<Screen.TemplateList> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.TemplateList>()
             val viewModel = koinViewModel<com.oppositrack.presentation.template.list.TemplateListViewModel>()
+
             com.oppositrack.presentation.template.list.TemplateListScreen(
                 viewModel = viewModel,
                 onNavigateToCreateTemplate = {
-                    // TODO: Navigate to create template screen when implemented
+                    navController.navigate(Screen.TemplateDetail(null))
                 },
                 onNavigateToTemplateDetail = { templateId ->
-                    // TODO: Navigate to template detail screen when implemented
+                    // If we have client or group context, navigate to edit training (based on template)
+                    // Otherwise, just view/edit the template itself
+                    if ((args.clientId != null || args.groupId != null) && args.selectedDate != null) {
+                        navController.navigate(
+                            Screen.CreateTrainingForClient(
+                                clientId = args.clientId,
+                                groupId = args.groupId,
+                                selectedDate = args.selectedDate,
+                                templateId = templateId
+                            )
+                        )
+                    } else {
+                        navController.navigate(Screen.TemplateDetail(templateId))
+                    }
                 },
                 onNavigateToAssignTemplate = { templateId ->
                     navController.navigate(Screen.AssignTemplate(templateId))
@@ -372,6 +509,7 @@ fun NavGraph(
                         args.templateId,
                         com.oppositrack.presentation.trainer.templates.detail.DetailMode.TEMPLATE,
                         null,  // clientId
+                        null,  // groupId
                         null   // scheduledDate
                     )
                 }
@@ -402,26 +540,35 @@ fun NavGraph(
             )
         }
 
-        // Create Training Directly for Client (TRAINER)
+        // Create Training Directly for Client or Group (TRAINER)
         // Uses the template screen in TRAINING mode
+        // Can optionally load a template as base (templateId)
+        // Supports both individual clients and groups (creates for all members)
         composable<Screen.CreateTrainingForClient> { backStackEntry ->
             val args = backStackEntry.toRoute<Screen.CreateTrainingForClient>()
             val scheduledDate = Instant.parse(args.selectedDate)
             val viewModel = koinViewModel<com.oppositrack.presentation.trainer.templates.detail.TemplateDetailViewModel>(
                 parameters = {
                     org.koin.core.parameter.parametersOf(
-                        null,  // templateId
+                        args.templateId,  // templateId (can be null for blank training)
                         com.oppositrack.presentation.trainer.templates.detail.DetailMode.TRAINING,
-                        args.clientId,
+                        args.clientId,    // clientId (for individual client)
+                        args.groupId,     // groupId (for group - creates for all members)
                         scheduledDate
                     )
                 }
             )
             com.oppositrack.presentation.trainer.templates.detail.TemplateDetailScreen(
-                templateId = null,
+                templateId = args.templateId,
                 viewModel = viewModel,
                 onNavigateBack = {
-                    navController.popBackStack()
+                    // For training creation, navigate back to calendar (Main screen)
+                    // Clear back stack up to Main to avoid going through template list
+                    navController.navigate(Screen.Main) {
+                        popUpTo(Screen.Main) {
+                            inclusive = false
+                        }
+                    }
                 }
             )
         }

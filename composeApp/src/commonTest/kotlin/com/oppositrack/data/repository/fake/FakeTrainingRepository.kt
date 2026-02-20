@@ -1,3 +1,4 @@
+/*
 package com.oppositrack.data.repository.fake
 
 import com.oppositrack.core.util.Result
@@ -9,10 +10,12 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
+*/
 /**
  * Fake implementation of TrainingRepository for testing
  * No database connection required - all data stored in memory
- */
+ *//*
+
 class FakeTrainingRepository : TrainingRepository {
 
     // In-memory storage
@@ -79,6 +82,10 @@ class FakeTrainingRepository : TrainingRepository {
         title: String,
         description: String?,
         physicalTestId: String?,
+        templateId: String?,
+        difficulty: TemplateDifficulty?,
+        category: TemplateCategory?,
+        estimatedDuration: Int?,
         scheduledDate: Instant,
         exercises: List<TrainingExercise>
     ): Result<Training> {
@@ -94,6 +101,10 @@ class FakeTrainingRepository : TrainingRepository {
             title = title,
             description = description,
             physicalTestId = physicalTestId,
+            templateId = templateId,
+            difficulty = difficulty,
+            category = category,
+            estimatedDuration = estimatedDuration,
             scheduledDate = scheduledDate,
             status = TrainingStatus.SCHEDULED,
             exercises = emptyList(), // Will be populated below
@@ -128,7 +139,10 @@ class FakeTrainingRepository : TrainingRepository {
         description: String?,
         scheduledDate: Instant?,
         status: TrainingStatus?,
-        exercises: List<TrainingExercise>?
+        exercises: List<TrainingExercise>?,
+        difficulty: TemplateDifficulty?,
+        category: TemplateCategory?,
+        estimatedDuration: Int?
     ): Result<Training> {
         val index = trainings.indexOfFirst { it.id == trainingId }
         if (index == -1) {
@@ -141,6 +155,9 @@ class FakeTrainingRepository : TrainingRepository {
             description = description ?: existing.description,
             scheduledDate = scheduledDate ?: existing.scheduledDate,
             status = status ?: existing.status,
+            difficulty = difficulty ?: existing.difficulty,
+            category = category ?: existing.category,
+            estimatedDuration = estimatedDuration ?: existing.estimatedDuration,
             updatedAt = Clock.System.now(),
             completedAt = if (status == TrainingStatus.COMPLETED) Clock.System.now() else existing.completedAt
         )
@@ -248,6 +265,10 @@ class FakeTrainingRepository : TrainingRepository {
 
     override fun observeTrainings(clientId: String): Flow<Result<List<Training>>> = flow {
         emit(getTrainingsForClient(clientId))
+    }
+
+    override fun observeTrainingsForTrainer(trainerId: String): Flow<Result<List<Training>>> = flow {
+        emit(getTrainingsForTrainer(trainerId))
     }
 
     // =========================================================================
@@ -388,3 +409,4 @@ class FakeTrainingRepository : TrainingRepository {
     fun getExercisesForTraining(trainingId: String) = exercises.filter { it.trainingId == trainingId }
     fun getCommentsForTraining(trainingId: String) = comments.filter { it.trainingId == trainingId }
 }
+*/

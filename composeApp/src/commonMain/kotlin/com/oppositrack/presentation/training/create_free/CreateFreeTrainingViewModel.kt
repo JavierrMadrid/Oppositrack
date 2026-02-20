@@ -6,6 +6,10 @@ import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.training.CreateTrainingUseCase
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atTime
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -27,11 +31,15 @@ class CreateFreeTrainingViewModel(
     private val createTrainingUseCase: CreateTrainingUseCase
 ) : BaseViewModel<CreateFreeTrainingState, CreateFreeTrainingEvent>() {
 
-    override fun initialState() = CreateFreeTrainingState(
-        scheduledDate = preselectedDate?.let {
-            Instant.parse(it)
-        } ?: Clock.System.now()
-    )
+    override fun initialState(): CreateFreeTrainingState {
+        val initialInstant = preselectedDate?.let { Instant.parse(it) } ?: Clock.System.now()
+        val initialTime = initialInstant.toLocalDateTime(TimeZone.currentSystemDefault())
+        return CreateFreeTrainingState(
+            scheduledDate = initialInstant,
+            selectedHour = initialTime.hour,
+            selectedMinute = initialTime.minute
+        )
+    }
 
     init {
         loadUserInfo()
@@ -47,6 +55,19 @@ class CreateFreeTrainingViewModel(
             }
             is CreateFreeTrainingEvent.DateChanged -> {
                 updateState { copy(scheduledDate = event.date) }
+            }
+            is CreateFreeTrainingEvent.TimeChanged -> {
+                val currentDate = state.value.scheduledDate
+                    .toLocalDateTime(TimeZone.currentSystemDefault()).date
+                val newInstant = currentDate.atTime(event.hour, event.minute)
+                    .toInstant(TimeZone.currentSystemDefault())
+                updateState {
+                    copy(
+                        selectedHour = event.hour,
+                        selectedMinute = event.minute,
+                        scheduledDate = newInstant
+                    )
+                }
             }
             CreateFreeTrainingEvent.Create -> createTraining()
         }
@@ -142,6 +163,8 @@ data class CreateFreeTrainingState(
     val titleError: String? = null,
     val description: String = "",
     val scheduledDate: Instant = Clock.System.now(),
+    val selectedHour: Int = 12,
+    val selectedMinute: Int = 0,
     val isSaving: Boolean = false,
     val error: String? = null,
     val createdTrainingId: String? = null  // Non-null when training created successfully
@@ -157,5 +180,6 @@ sealed class CreateFreeTrainingEvent : UiEvent {
     data class TitleChanged(val title: String) : CreateFreeTrainingEvent()
     data class DescriptionChanged(val description: String) : CreateFreeTrainingEvent()
     data class DateChanged(val date: Instant) : CreateFreeTrainingEvent()
+    data class TimeChanged(val hour: Int, val minute: Int) : CreateFreeTrainingEvent()
     data object Create : CreateFreeTrainingEvent()
 }

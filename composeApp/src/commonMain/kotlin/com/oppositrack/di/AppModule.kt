@@ -31,6 +31,7 @@ import com.oppositrack.domain.usecase.training.GetTrainingDetailUseCase
 import com.oppositrack.domain.usecase.training.CompleteTrainingUseCase
 import com.oppositrack.domain.usecase.training.AddCommentUseCase
 import com.oppositrack.domain.usecase.training.UpdateTrainingUseCase
+import com.oppositrack.domain.usecase.training.DeleteTrainingUseCase
 import com.oppositrack.domain.usecase.progress.RecordTestResultUseCase
 import com.oppositrack.domain.usecase.progress.GetMyProgressUseCase
 import com.oppositrack.domain.usecase.progress.GetProgressForTestUseCase
@@ -66,6 +67,8 @@ import com.oppositrack.presentation.opposition.SelectOppositionViewModel
 import com.oppositrack.presentation.training.select.SelectTrainingTypeViewModel
 import com.oppositrack.presentation.training.create_free.CreateFreeTrainingViewModel
 import com.oppositrack.presentation.training.create_test.CreateTestSimulationViewModel
+import com.oppositrack.presentation.training.create_test.CreateGroupTestSimulationViewModel
+import com.oppositrack.presentation.training.create_test.EditTestSimulationViewModel
 import com.oppositrack.presentation.training.detail.TrainingDetailViewModel
 import com.oppositrack.presentation.training.edit.EditTrainingViewModel
 import com.oppositrack.presentation.trainer.TrainerInfoViewModel
@@ -79,6 +82,9 @@ import com.oppositrack.presentation.trainer.templates.TrainingTemplatesViewModel
 import com.oppositrack.presentation.trainer.templates.detail.TemplateDetailViewModel
 import com.oppositrack.presentation.template.list.TemplateListViewModel
 import com.oppositrack.presentation.template.assign.AssignTemplateViewModel
+import com.oppositrack.presentation.result.RecordResultViewModel
+import com.oppositrack.presentation.trainings.TrainingsListViewModel
+import com.oppositrack.domain.model.TestUnit
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.bind
@@ -124,6 +130,7 @@ val domainModule = module {
     singleOf(::CompleteTrainingUseCase)
     singleOf(::AddCommentUseCase)
     singleOf(::UpdateTrainingUseCase)
+    singleOf(::DeleteTrainingUseCase)
 
     // Progress Use Cases
     singleOf(::RecordTestResultUseCase)
@@ -176,34 +183,62 @@ val presentationModule = module {
     viewModelOf(::ProfileViewModel)
     viewModelOf(::SelectOppositionViewModel)
     viewModelOf(::SelectTrainingTypeViewModel)
-    viewModelOf(::CreateFreeTrainingViewModel)
-    viewModelOf(::CreateTestSimulationViewModel)
+
+    // CreateFreeTrainingViewModel with optional parameters
+    factory<CreateFreeTrainingViewModel> { (preselectedClientId: String?, preselectedDate: String?) ->
+        CreateFreeTrainingViewModel(
+            preselectedClientId = preselectedClientId,
+            preselectedDate = preselectedDate,
+            getCurrentUserUseCase = get(),
+            createTrainingUseCase = get()
+        )
+    }
+
+    // CreateTestSimulationViewModel with optional parameters
+    factory<CreateTestSimulationViewModel> { (preselectedClientId: String?, preselectedDate: String?) ->
+        CreateTestSimulationViewModel(
+            preselectedClientId = preselectedClientId,
+            preselectedDate = preselectedDate,
+            getCurrentUserUseCase = get(),
+            getUserByIdUseCase = get(),
+            getPhysicalTestsForOppositionUseCase = get(),
+            createTrainingUseCase = get()
+        )
+    }
+
+    // CreateGroupTestSimulationViewModel with optional parameters
+    factory { (preselectedGroupId: String, preselectedDate: String?) ->
+        CreateGroupTestSimulationViewModel(
+            preselectedGroupId = preselectedGroupId,
+            preselectedDate = preselectedDate,
+            getCurrentUserUseCase = get(),
+            getGroupByIdUseCase = get(),
+            getPhysicalTestsForOppositionUseCase = get(),
+            createTrainingUseCase = get()
+        )
+    }
+
     viewModelOf(::TrainerInfoViewModel)
     viewModelOf(::InviteClientViewModel)
     viewModelOf(::ManageGroupsViewModel)
     viewModelOf(::TrainerClientsViewModel)
     viewModelOf(::TrainerCalendarViewModel)
-
-    // TrainingTemplatesViewModel with dependencies
-    factory {
-        TrainingTemplatesViewModel(
-            getTrainerTemplatesUseCase = get(),
-            deleteTemplateUseCase = get(),
-            getCurrentUserUseCase = get()
-        )
-    }
+    viewModelOf(::TrainingsListViewModel)
+    viewModelOf(::TrainingTemplatesViewModel)
 
     // TemplateDetailViewModel with optional parameters for both template and training modes
-    factory { (templateId: String?, mode: com.oppositrack.presentation.trainer.templates.detail.DetailMode, clientId: String?, scheduledDate: Instant?) ->
+    factory { (templateId: String?, mode: com.oppositrack.presentation.trainer.templates.detail.DetailMode, clientId: String?, groupId: String?, scheduledDate: Instant?) ->
         TemplateDetailViewModel(
             templateId = templateId,
             mode = mode,
             clientId = clientId,
+            groupId = groupId,
             scheduledDate = scheduledDate,
             getTemplateByIdUseCase = get(),
             createTemplateUseCase = get(),
             updateTemplateUseCase = get(),
             createTrainingUseCase = get(),
+            getGroupMembersUseCase = get(),
             getCurrentUserUseCase = get(),
             oppositionRepository = get()
         )
@@ -214,6 +249,7 @@ val presentationModule = module {
         TrainingDetailViewModel(
             getTrainingDetailUseCase = get(),
             completeTrainingUseCase = get(),
+            deleteTrainingUseCase = get(),
             getCurrentUserUseCase = get(),
             oppositionRepository = get(),
             testResultRepository = get(),
@@ -227,7 +263,20 @@ val presentationModule = module {
         EditTrainingViewModel(
             getTrainingDetailUseCase = get(),
             updateTrainingUseCase = get(),
+            oppositionRepository = get(),
             trainingId = trainingId
+        )
+    }
+
+    // EditTestSimulationViewModel with parameters
+    factory { (trainingId: String) ->
+        EditTestSimulationViewModel(
+            trainingId = trainingId,
+            getTrainingDetailUseCase = get(),
+            getPhysicalTestsForOppositionUseCase = get(),
+            getUserByIdUseCase = get(),
+            getGroupByIdUseCase = get(),
+            updateTrainingUseCase = get()
         )
     }
 
@@ -254,11 +303,9 @@ val presentationModule = module {
         )
     }
 
-    // StatsViewModel - default for client viewing own stats
-    viewModelOf(::StatsViewModel)
-
-    // StatsViewModel with clientId parameter for trainer viewing client stats
-    factory { (clientId: String) ->
+    // StatsViewModel - single definition that handles both cases (with or without clientId)
+    factory<StatsViewModel> { params ->
+        val clientId = params.values.getOrNull(0) as? String
         StatsViewModel(
             getCurrentUserUseCase = get(),
             getAllTestsProgressUseCase = get(),
@@ -279,6 +326,17 @@ val presentationModule = module {
             getTrainerClientsUseCase = get(),
             getMyGroupsUseCase = get(),
             assignTemplateUseCase = get()
+        )
+    }
+
+    // RecordResultViewModel with parameters
+    factory { (physicalTestId: String, testName: String, testUnit: TestUnit, trainingId: String?) ->
+        RecordResultViewModel(
+            recordTestResultUseCase = get(),
+            physicalTestId = physicalTestId,
+            testName = testName,
+            testUnit = testUnit,
+            trainingId = trainingId
         )
     }
 }

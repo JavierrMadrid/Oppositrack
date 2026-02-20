@@ -39,6 +39,7 @@ class GetClientDetailUseCase(
         val totalTrainings: Int, // Total trainings THIS WEEK
         val completedTrainings: Int, // Completed trainings THIS WEEK
         val upcomingTrainings: List<Training>,
+        val recentAssignedTrainings: List<Training>, // Last 10 assigned trainings
         val recentResults: List<TestResult>,
         val groups: List<TrainerGroup>
     )
@@ -121,6 +122,11 @@ class GetClientDetailUseCase(
                     .sortedBy { it.scheduledDate }
                     .take(10) // Limit to next 10 trainings
 
+                // Get recent assigned trainings (all statuses, ordered by date desc)
+                val recentAssignedTrainings = allTrainings
+                    .sortedByDescending { it.scheduledDate }
+                    .take(10) // Last 10 assigned trainings
+
                 // Wait for test results
                 val testResultsResult = testResultsDeferred.await()
                 val recentResults = if (testResultsResult is Result.Success<List<TestResult>>) {
@@ -145,6 +151,7 @@ class GetClientDetailUseCase(
                     totalTrainings = totalTrainings,
                     completedTrainings = completedTrainings,
                     upcomingTrainings = upcomingTrainings,
+                    recentAssignedTrainings = recentAssignedTrainings,
                     recentResults = recentResults,
                     groups = groups
                 )

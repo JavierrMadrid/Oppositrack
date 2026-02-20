@@ -18,7 +18,6 @@ import com.oppositrack.presentation.theme.ButtonShape
 import kotlinx.datetime.*
 import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
-import org.koin.compose.koinInject
 
 /**
  * Screen to create a TEST_SIMULATION training
@@ -32,7 +31,7 @@ import org.koin.compose.koinInject
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateTestSimulationScreen(
-    viewModel: CreateTestSimulationViewModel = koinInject(),
+    viewModel: CreateTestSimulationViewModel,
     onNavigateBack: (() -> Unit)? = null,
     onTrainingCreated: ((String) -> Unit)? = null
 ) {
@@ -96,11 +95,13 @@ fun CreateTestSimulationScreen(
  * Main content with form
  */
 @Composable
-private fun CreateTestSimulationContent(
+internal fun CreateTestSimulationContent(
     state: CreateTestSimulationState,
-    onEvent: (CreateTestSimulationEvent) -> Unit
+    onEvent: (CreateTestSimulationEvent) -> Unit,
+    saveButtonLabel: String = "Crear Simulación"
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -288,6 +289,37 @@ private fun CreateTestSimulationContent(
             }
         }
 
+        // Time selector
+        ModernCard(
+            onClick = { showTimePicker = true }
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Hora",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "${state.selectedHour.toString().padStart(2, '0')}:${state.selectedMinute.toString().padStart(2, '0')}",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Default.Schedule,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+
         // Error message
         state.error?.let { error ->
             Card(
@@ -337,7 +369,7 @@ private fun CreateTestSimulationContent(
                 Icon(Icons.Default.Check, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Crear Simulación",
+                    text = saveButtonLabel,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -352,13 +384,25 @@ private fun CreateTestSimulationContent(
                 .toLocalDateTime(TimeZone.currentSystemDefault())
                 .date,
             onDateSelected = { date ->
-                // Convert LocalDate to Instant at noon
-                val instant = date.atTime(12, 0)
+                val instant = date.atTime(state.selectedHour, state.selectedMinute)
                     .toInstant(TimeZone.currentSystemDefault())
                 onEvent(CreateTestSimulationEvent.DateChanged(instant))
                 showDatePicker = false
             },
             onDismiss = { showDatePicker = false }
+        )
+    }
+
+    // Time picker dialog
+    if (showTimePicker) {
+        TimePickerModal(
+            initialHour = state.selectedHour,
+            initialMinute = state.selectedMinute,
+            onTimeSelected = { hour, minute ->
+                onEvent(CreateTestSimulationEvent.TimeChanged(hour, minute))
+                showTimePicker = false
+            },
+            onDismiss = { showTimePicker = false }
         )
     }
 }
@@ -460,6 +504,42 @@ private fun DatePickerModal(
 }
 
 /**
+ * Material3 TimePicker modal dialog
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimePickerModal(
+    initialHour: Int,
+    initialMinute: Int,
+    onTimeSelected: (hour: Int, minute: Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val timePickerState = rememberTimePickerState(
+        initialHour = initialHour,
+        initialMinute = initialMinute,
+        is24Hour = true
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Seleccionar hora") },
+        text = { TimePicker(state = timePickerState) },
+        confirmButton = {
+            TextButton(onClick = {
+                onTimeSelected(timePickerState.hour, timePickerState.minute)
+            }) {
+                Text("Aceptar")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar")
+            }
+        }
+    )
+}
+
+/**
  * Format LocalDate to Spanish format
  */
 private fun formatDate(date: LocalDate): String {
@@ -489,4 +569,129 @@ private fun formatDate(date: LocalDate): String {
     }
 
     return "$dayOfWeek, ${date.day} $month ${date.year}"
+}
+
+/**
+ * Screen for editing an existing TEST_SIMULATION training.
+ * Reuses the same form as CreateTestSimulationScreen but with "Guardar Cambios" button.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EditTestSimulationScreen(
+    viewModel: EditTestSimulationViewModel,
+    onNavigateBack: (() -> Unit)? = null,
+    onTrainingSaved: (() -> Unit)? = null
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        viewModel.onEvent(CreateTestSimulationEvent.Refresh)
+    }
+
+    LaunchedEffect(state.createdTrainingId) {
+        state.createdTrainingId?.let {
+            onTrainingSaved?.invoke()
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Editar Simulación") },
+                navigationIcon = {
+                    IconButton(onClick = { onNavigateBack?.invoke() }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
+                    }
+                }
+            )
+        }
+    ) { paddingValues ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            when {
+                state.isLoading -> {
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                }
+                state.error != null && state.physicalTests.isEmpty() && state.selectedTest == null -> {
+                    ErrorContent(
+                        error = state.error!!,
+                        onRetry = { viewModel.onEvent(CreateTestSimulationEvent.Refresh) },
+                        onNavigateBack = onNavigateBack
+                    )
+                }
+                else -> {
+                    CreateTestSimulationContent(
+                        state = state,
+                        onEvent = viewModel::onEvent,
+                        saveButtonLabel = "Guardar Cambios"
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Screen for creating a TEST_SIMULATION training for a group.
+ * Reuses the same form as CreateTestSimulationScreen.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CreateGroupTestSimulationScreen(
+    viewModel: CreateGroupTestSimulationViewModel,
+    onNavigateBack: (() -> Unit)? = null,
+    onTrainingCreated: ((String) -> Unit)? = null
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        viewModel.onEvent(CreateTestSimulationEvent.Refresh)
+    }
+
+    LaunchedEffect(state.createdTrainingId) {
+        state.createdTrainingId?.let { trainingId ->
+            onTrainingCreated?.invoke(trainingId)
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Simulación de Prueba") },
+                navigationIcon = {
+                    IconButton(onClick = { onNavigateBack?.invoke() }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
+                    }
+                }
+            )
+        }
+    ) { paddingValues ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            when {
+                state.isLoading -> {
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                }
+                state.error != null && state.physicalTests.isEmpty() -> {
+                    ErrorContent(
+                        error = state.error!!,
+                        onRetry = { viewModel.onEvent(CreateTestSimulationEvent.Refresh) },
+                        onNavigateBack = onNavigateBack
+                    )
+                }
+                else -> {
+                    CreateTestSimulationContent(
+                        state = state,
+                        onEvent = viewModel::onEvent
+                    )
+                }
+            }
+        }
+    }
 }

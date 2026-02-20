@@ -1,8 +1,13 @@
 package com.oppositrack.presentation.trainer.templates
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.LibraryBooks
 import androidx.compose.material.icons.filled.*
@@ -18,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.TemplateCategory
 import com.oppositrack.domain.model.TemplateDifficulty
 import com.oppositrack.domain.model.TrainingTemplate
+import com.oppositrack.domain.model.displayName
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
 import org.koin.compose.koinInject
@@ -39,6 +45,16 @@ fun TrainingTemplatesScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0),
+        topBar = {
+            TopAppBar(
+                title = { Text("Plantillas de entrenamientos") },
+                windowInsets = WindowInsets(0),
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
+            )
+        },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { onNavigateToDetail(null) },
@@ -51,35 +67,134 @@ fun TrainingTemplatesScreen(
             }
         }
     ) { paddingValues ->
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            when {
-                state.isLoading -> {
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.Center)
+            // Search bar
+            OutlinedTextField(
+                value = state.searchQuery,
+                onValueChange = {
+                    viewModel.onEvent(TrainingTemplatesEvent.SearchQueryChanged(it))
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                placeholder = { Text("Buscar plantillas...") },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = null
+                    )
+                },
+                singleLine = true
+            )
+
+            // Category filter chips
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = state.selectedCategory == null,
+                    onClick = {
+                        viewModel.onEvent(TrainingTemplatesEvent.FilterByCategory(null))
+                    },
+                    label = { Text("Todas") }
+                )
+                TemplateCategory.entries.forEach { category ->
+                    FilterChip(
+                        selected = state.selectedCategory == category,
+                        onClick = {
+                            viewModel.onEvent(TrainingTemplatesEvent.FilterByCategory(category))
+                        },
+                        label = { Text(category.displayName()) }
                     )
                 }
+            }
+
+            // Content
+            when {
+                state.isLoading -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                }
                 state.templates.isEmpty() -> {
-                    EmptyTemplatesContent()
+                    EmptyTemplatesContent(modifier = Modifier.weight(1f))
+                }
+                state.filteredTemplates.isEmpty() -> {
+                    // No results after filtering
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.SearchOff,
+                                contentDescription = null,
+                                modifier = Modifier.size(64.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                            )
+                            Text(
+                                text = "No se encontraron plantillas",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
                 else -> {
-                    // Template list
+                    // Templates list grouped by category
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
                     ) {
-                        items(state.templates) { template ->
-                            TemplateCard(
-                                template = template,
-                                onTemplateClick = { onNavigateToDetail(template.id) },
-                                onDeleteClick = {
-                                    viewModel.onEvent(TrainingTemplatesEvent.DeleteTemplate(template.id))
-                                }
-                            )
+                        state.templatesByCategory.forEach { (category, templates) ->
+                            item(key = "category_${category.name}") {
+                                // Category header
+                                Text(
+                                    text = category.displayName(),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                                )
+                            }
+
+                            items(
+                                items = templates,
+                                key = { template -> template.id }
+                            ) { template ->
+                                Spacer(modifier = Modifier.height(8.dp))
+                                TemplateCard(
+                                    template = template,
+                                    onTemplateClick = { onNavigateToDetail(template.id) },
+                                    onDeleteClick = {
+                                        viewModel.onEvent(TrainingTemplatesEvent.DeleteTemplate(template.id))
+                                    }
+                                )
+                            }
+                        }
+
+                        // Bottom spacer for FAB
+                        item {
+                            Spacer(modifier = Modifier.height(80.dp))
                         }
                     }
                 }
@@ -92,10 +207,10 @@ fun TrainingTemplatesScreen(
  * Empty state for templates
  */
 @Composable
-private fun EmptyTemplatesContent() {
+private fun EmptyTemplatesContent(modifier: Modifier = Modifier) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
+        modifier = modifier
+            .fillMaxWidth()
             .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -165,7 +280,9 @@ private fun TemplateCard(
 ) {
     Card(
         onClick = onTemplateClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant
         )
@@ -235,20 +352,18 @@ private fun TemplateCard(
                         )
                     }
 
-                    // Difficulty badge
-                    AssistChip(
-                        onClick = { },
-                        label = {
-                            Text(
-                                text = when (template.difficulty) {
-                                    TemplateDifficulty.BEGINNER -> "Principiante"
-                                    TemplateDifficulty.INTERMEDIATE -> "Intermedio"
-                                    TemplateDifficulty.ADVANCED -> "Avanzado"
+                    // Difficulty indicator — colored dot
+                    Box(
+                        modifier = Modifier
+                            .size(14.dp)
+                            .background(
+                                color = when (template.difficulty) {
+                                    TemplateDifficulty.BEGINNER -> Color(0xFF059669)
+                                    TemplateDifficulty.INTERMEDIATE -> Color(0xFFF59E0B)
+                                    TemplateDifficulty.ADVANCED -> Color(0xFFEF4444)
                                 },
-                                style = MaterialTheme.typography.labelSmall
+                                shape = CircleShape
                             )
-                        },
-                        modifier = Modifier.height(24.dp)
                     )
                 }
             }

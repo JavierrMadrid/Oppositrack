@@ -73,7 +73,7 @@ private fun StatsScreenClient(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    Scaffold { paddingValues ->
+    Scaffold(contentWindowInsets = WindowInsets(0)) { paddingValues ->
         Box(
             modifier = Modifier
                 .fillMaxSize()

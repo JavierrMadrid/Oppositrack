@@ -21,6 +21,7 @@ import com.oppositrack.presentation.profile.ProfileScreen
 import com.oppositrack.presentation.trainer.clients.TrainerClientsScreen
 import com.oppositrack.presentation.trainer.templates.TrainingTemplatesScreen
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import org.koin.compose.koinInject
 
 /**
@@ -45,6 +46,7 @@ import org.koin.compose.koinInject
  * @param onNavigateToClientDetail Callback to navigate to client detail (TRAINER only)
  * @param onNavigateToGroupDetail Callback to navigate to group detail (TRAINER only)
  * @param onNavigateToTemplateDetail Callback to navigate to template detail (TRAINER only)
+ * @param onNavigateToSelectTemplate Callback to navigate to template selection for client (TRAINER only)
  * @param onLogout Callback when user logs out
  */
 @Composable
@@ -52,7 +54,7 @@ fun MainScreen(
     viewModel: MainViewModel = koinInject(),
     onNavigateToSelectOpposition: (() -> Unit)? = null,
     onNavigateToCreateTraining: (() -> Unit)? = null,
-    onNavigateToCreateTrainingForClient: ((String, String, LocalDate) -> Unit)? = null,
+    onNavigateToCreateTrainingForClient: ((String, String, LocalDateTime) -> Unit)? = null,
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
     onNavigateToTrainerInfo: (() -> Unit)? = null,
     onNavigateToManageGroups: (() -> Unit)? = null,
@@ -60,6 +62,9 @@ fun MainScreen(
     onNavigateToClientDetail: ((String) -> Unit)? = null,
     onNavigateToGroupDetail: ((String) -> Unit)? = null,
     onNavigateToTemplateDetail: ((String?) -> Unit)? = null,
+    onNavigateToSelectTemplate: ((String?, String?, LocalDateTime) -> Unit)? = null,  // clientId, groupId, dateTime
+    onNavigateToCreateTestSimulation: ((String, LocalDateTime) -> Unit)? = null,  // clientId, dateTime (TRAINER only)
+    onNavigateToCreateGroupTestSimulation: ((String, LocalDateTime) -> Unit)? = null,  // groupId, dateTime (TRAINER only)
     onLogout: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -148,8 +153,17 @@ fun MainScreen(
                                 UserRole.TRAINER -> CalendarScreen(
                                     isClient = false,
                                     onNavigateToTrainingDetail = onNavigateToTrainingDetail,
-                                    onNavigateToCreateTrainingForClient = { clientId, trainingType, selectedDate ->
-                                        onNavigateToCreateTrainingForClient?.invoke(clientId, trainingType, selectedDate)
+                                    onNavigateToCreateTrainingForClient = { clientId, trainingType, selectedDateTime ->
+                                        onNavigateToCreateTrainingForClient?.invoke(clientId, trainingType, selectedDateTime)
+                                    },
+                                    onNavigateToSelectTemplate = { clientId, groupId, selectedDateTime ->
+                                        onNavigateToSelectTemplate?.invoke(clientId, groupId, selectedDateTime)
+                                    },
+                                    onNavigateToCreateTestSimulation = { clientId, selectedDateTime ->
+                                        onNavigateToCreateTestSimulation?.invoke(clientId, selectedDateTime)
+                                    },
+                                    onNavigateToCreateGroupTestSimulation = { groupId, selectedDateTime ->
+                                        onNavigateToCreateGroupTestSimulation?.invoke(groupId, selectedDateTime)
                                     }
                                 )
                                 else -> PlaceholderContent("Cargando...")

@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
+import com.oppositrack.presentation.theme.TextFieldShape
 import kotlinx.datetime.*
 import kotlin.time.Instant
 import org.koin.compose.koinInject
@@ -30,7 +31,7 @@ import org.koin.compose.koinInject
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateFreeTrainingScreen(
-    viewModel: CreateFreeTrainingViewModel = koinInject(),
+    viewModel: CreateFreeTrainingViewModel,
     onNavigateBack: (() -> Unit)? = null,
     onTrainingCreated: ((String) -> Unit)? = null
 ) {
@@ -52,11 +53,17 @@ fun CreateFreeTrainingScreen(
                     IconButton(onClick = { onNavigateBack?.invoke() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
             )
         }
     ) { paddingValues ->
         var showDatePicker by remember { mutableStateOf(false) }
+        var showTimePicker by remember { mutableStateOf(false) }
 
         Column(
             modifier = Modifier
@@ -92,6 +99,7 @@ fun CreateFreeTrainingScreen(
                         supportingText = state.titleError?.let {
                             { Text(it, color = MaterialTheme.colorScheme.error) }
                         },
+                        shape = TextFieldShape,
                         singleLine = true
                     )
                 }
@@ -114,6 +122,7 @@ fun CreateFreeTrainingScreen(
                             .fillMaxWidth()
                             .height(120.dp),
                         placeholder = { Text("Añade notas sobre este entrenamiento...") },
+                        shape = TextFieldShape,
                         maxLines = 5
                     )
                 }
@@ -150,6 +159,37 @@ fun CreateFreeTrainingScreen(
 
                     Icon(
                         imageVector = Icons.Default.CalendarMonth,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+
+            // Time selector
+            ModernCard(
+                onClick = { showTimePicker = true }
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Hora",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "${state.selectedHour.toString().padStart(2, '0')}:${state.selectedMinute.toString().padStart(2, '0')}",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Default.Schedule,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary
                     )
@@ -220,13 +260,25 @@ fun CreateFreeTrainingScreen(
                     .toLocalDateTime(TimeZone.currentSystemDefault())
                     .date,
                 onDateSelected = { date ->
-                    // Convert LocalDate to Instant at noon
-                    val instant = date.atTime(12, 0)
+                    val instant = date.atTime(state.selectedHour, state.selectedMinute)
                         .toInstant(TimeZone.currentSystemDefault())
                     viewModel.onEvent(CreateFreeTrainingEvent.DateChanged(instant))
                     showDatePicker = false
                 },
                 onDismiss = { showDatePicker = false }
+            )
+        }
+
+        // Time picker dialog
+        if (showTimePicker) {
+            TimePickerModal(
+                initialHour = state.selectedHour,
+                initialMinute = state.selectedMinute,
+                onTimeSelected = { hour, minute ->
+                    viewModel.onEvent(CreateFreeTrainingEvent.TimeChanged(hour, minute))
+                    showTimePicker = false
+                },
+                onDismiss = { showTimePicker = false }
             )
         }
     }
@@ -269,6 +321,42 @@ private fun DatePickerModal(
     ) {
         DatePicker(state = datePickerState)
     }
+}
+
+/**
+ * Material3 TimePicker modal dialog
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimePickerModal(
+    initialHour: Int,
+    initialMinute: Int,
+    onTimeSelected: (hour: Int, minute: Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val timePickerState = rememberTimePickerState(
+        initialHour = initialHour,
+        initialMinute = initialMinute,
+        is24Hour = true
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Seleccionar hora") },
+        text = { TimePicker(state = timePickerState) },
+        confirmButton = {
+            TextButton(onClick = {
+                onTimeSelected(timePickerState.hour, timePickerState.minute)
+            }) {
+                Text("Aceptar")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar")
+            }
+        }
+    )
 }
 
 /**

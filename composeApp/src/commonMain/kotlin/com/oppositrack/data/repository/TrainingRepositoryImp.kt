@@ -42,6 +42,10 @@ class TrainingRepositoryImp : TrainingRepository {
     // No duplica datos - solo notifica cambios por clientId
     private val _trainingUpdates = MutableSharedFlow<Pair<String, List<Training>>>(replay = 0)
 
+    // SharedFlow para emitir eventos de cambios en entrenamientos del entrenador
+    // No duplica datos - solo notifica cambios por trainerId
+    private val _trainerTrainingUpdates = MutableSharedFlow<Pair<String, List<Training>>>(replay = 0)
+
     // Training cache with TTL (1 minute - trainings change frequently)
     // Cache key: "clientId:status" (e.g., "user123:SCHEDULED" or "user123:null" for all)
     private val trainingCache = mutableMapOf<String, List<Training>>()
@@ -161,6 +165,9 @@ class TrainingRepositoryImp : TrainingRepository {
         description: String?,
         physicalTestId: String?,
         templateId: String?,
+        difficulty: TemplateDifficulty?,
+        category: TemplateCategory?,
+        estimatedDuration: Int?,
         scheduledDate: Instant,
         exercises: List<TrainingExercise>
     ): Result<Training> {
@@ -175,6 +182,9 @@ class TrainingRepositoryImp : TrainingRepository {
                 description = description,
                 physicalTestId = physicalTestId,
                 templateId = templateId,
+                difficulty = difficulty?.name,
+                category = category?.name,
+                estimatedDuration = estimatedDuration,
                 scheduledDate = scheduledDate.toString(),
                 status = TrainingStatus.SCHEDULED.name
             )
@@ -191,6 +201,7 @@ class TrainingRepositoryImp : TrainingRepository {
                 val exercisesInsert = exercises.map { exercise ->
                     TrainingExerciseInsert(
                         trainingId = createdTraining.id,
+                        exerciseName = exercise.exerciseName,
                         physicalTestId = exercise.physicalTestId,
                         targetValue = exercise.targetValue,
                         sets = exercise.sets,
@@ -207,8 +218,13 @@ class TrainingRepositoryImp : TrainingRepository {
 
             val training = loadTrainingWithDetails(createdTraining)
 
-            // Emitir evento de actualización para observadores
+            // Emitir evento de actualización para observadores (client)
             emitTrainingUpdate(clientId)
+
+            // Emitir evento de actualización para observadores (trainer)
+            if (trainerId != null) {
+                emitTrainerTrainingUpdate(trainerId)
+            }
 
             Result.success(training)
         } catch (e: Exception) {
@@ -226,26 +242,34 @@ class TrainingRepositoryImp : TrainingRepository {
         description: String?,
         scheduledDate: Instant?,
         status: TrainingStatus?,
-        exercises: List<TrainingExercise>?
+        exercises: List<TrainingExercise>?,
+        difficulty: TemplateDifficulty?,
+        category: TemplateCategory?,
+        estimatedDuration: Int?
     ): Result<Training> {
         return try {
-            val updates = mutableMapOf<String, String>()
-            title?.let { updates["title"] = it }
-            description?.let { updates["description"] = it }
-            scheduledDate?.let { updates["scheduled_date"] = it.toString() }
-            status?.let { updates["status"] = it.name }
+            val now = Clock.System.now()
 
-            // Always update updated_at
-            updates["updated_at"] = Clock.System.now().toString()
+            // Build update map with only non-null values
+            val updateData = buildMap<String, Any> {
+                title?.let { put("title", it) }
+                description?.let { put("description", it) }
+                scheduledDate?.let { put("scheduled_date", it.toString()) }
+                status?.let { put("status", it.name) }
+                difficulty?.let { put("difficulty", it.name) }
+                category?.let { put("category", it.name) }
+                estimatedDuration?.let { put("estimated_duration", it) }
 
-            // If status is COMPLETED, set completed_at
-            if (status == TrainingStatus.COMPLETED) {
-                updates["completed_at"] = Clock.System.now().toString()
+                // Always update these fields
+                put("updated_at", now.toString())
+                if (status == TrainingStatus.COMPLETED) {
+                    put("completed_at", now.toString())
+                }
             }
 
             val updatedTraining = postgrest
                 .from("trainings")
-                .update(updates) {
+                .update(updateData) {
                     filter {
                         eq("id", trainingId)
                     }
@@ -269,6 +293,7 @@ class TrainingRepositoryImp : TrainingRepository {
                     val exercisesInsert = exercises.map { exercise ->
                         TrainingExerciseInsert(
                             trainingId = trainingId,
+                            exerciseName = exercise.exerciseName,
                             physicalTestId = exercise.physicalTestId,
                             targetValue = exercise.targetValue,
                             sets = exercise.sets,
@@ -286,8 +311,13 @@ class TrainingRepositoryImp : TrainingRepository {
 
             val training = loadTrainingWithDetails(updatedTraining)
 
-            // Emitir evento de actualización para observadores
+            // Emitir evento de actualización para observadores (client)
             emitTrainingUpdate(training.clientId)
+
+            // Emitir evento de actualización para observadores (trainer)
+            if (training.trainerId != null) {
+                emitTrainerTrainingUpdate(training.trainerId)
+            }
 
             Result.success(training)
         } catch (e: Exception) {
@@ -308,10 +338,13 @@ class TrainingRepositoryImp : TrainingRepository {
 
     override suspend fun deleteTraining(trainingId: String): Result<Unit> {
         return try {
-            // Obtener clientId antes de eliminar para emitir actualización
+            // Obtener clientId y trainerId antes de eliminar para emitir actualización
             val trainingResult = getTrainingById(trainingId)
             val clientId = if (trainingResult is Result.Success) {
                 trainingResult.data.clientId
+            } else null
+            val trainerId = if (trainingResult is Result.Success) {
+                trainingResult.data.trainerId
             } else null
 
             postgrest
@@ -324,6 +357,9 @@ class TrainingRepositoryImp : TrainingRepository {
 
             // Emitir actualización si tenemos el clientId
             clientId?.let { emitTrainingUpdate(it) }
+
+            // Emitir actualización si tenemos el trainerId
+            trainerId?.let { emitTrainerTrainingUpdate(it) }
 
             Result.success(Unit)
         } catch (e: Exception) {
@@ -430,6 +466,19 @@ class TrainingRepositoryImp : TrainingRepository {
             }
     }
 
+    override fun observeTrainingsForTrainer(trainerId: String): Flow<Result<List<Training>>> {
+        // Retorna Flow que emite el valor actual + cualquier actualización futura
+        return _trainerTrainingUpdates
+            .filter { it.first == trainerId }
+            .map { Result.success(it.second) }
+            .onStart {
+                val initialTrainings = getTrainingsForTrainer(trainerId)
+                if (initialTrainings is Result.Success) {
+                    emit(initialTrainings)
+                }
+            }
+    }
+
     // =========================================================================
     // PRIVATE HELPER METHODS
     // =========================================================================
@@ -457,6 +506,13 @@ class TrainingRepositoryImp : TrainingRepository {
         val trainingsResult = getTrainingsForClient(clientId)
         if (trainingsResult is Result.Success) {
             _trainingUpdates.emit(clientId to trainingsResult.data)
+        }
+    }
+
+    private suspend fun emitTrainerTrainingUpdate(trainerId: String) {
+        val trainingsResult = getTrainingsForTrainer(trainerId)
+        if (trainingsResult is Result.Success) {
+            _trainerTrainingUpdates.emit(trainerId to trainingsResult.data)
         }
     }
 
@@ -594,6 +650,9 @@ class TrainingRepositoryImp : TrainingRepository {
         @SerialName("description") val description: String? = null,
         @SerialName("physical_test_id") val physicalTestId: String? = null,
         @SerialName("template_id") val templateId: String? = null,
+        @SerialName("difficulty") val difficulty: String? = null,
+        @SerialName("category") val category: String? = null,
+        @SerialName("estimated_duration") val estimatedDuration: Int? = null,
         @SerialName("scheduled_date") val scheduledDate: String,
         @SerialName("status") val status: String,
         @SerialName("created_at") val createdAt: String,
@@ -615,6 +674,9 @@ class TrainingRepositoryImp : TrainingRepository {
                 description = description,
                 physicalTestId = physicalTestId,
                 templateId = templateId,
+                difficulty = difficulty?.let { TemplateDifficulty.valueOf(it) },
+                category = category?.let { TemplateCategory.valueOf(it) },
+                estimatedDuration = estimatedDuration,
                 scheduledDate = Instant.parse(scheduledDate),
                 status = TrainingStatus.valueOf(status),
                 exercises = exercises,
@@ -637,15 +699,20 @@ class TrainingRepositoryImp : TrainingRepository {
         @SerialName("description") val description: String?,
         @SerialName("physical_test_id") val physicalTestId: String?,
         @SerialName("template_id") val templateId: String?,
+        @SerialName("difficulty") val difficulty: String?,
+        @SerialName("category") val category: String?,
+        @SerialName("estimated_duration") val estimatedDuration: Int?,
         @SerialName("scheduled_date") val scheduledDate: String,
         @SerialName("status") val status: String
     )
+
 
     @Serializable
     private data class TrainingExerciseData(
         @SerialName("id") val id: String,
         @SerialName("training_id") val trainingId: String,
-        @SerialName("physical_test_id") val physicalTestId: String,
+        @SerialName("exercise_name") val exerciseName: String,
+        @SerialName("physical_test_id") val physicalTestId: String? = null,
         @SerialName("target_value") val targetValue: Double? = null,
         @SerialName("sets") val sets: Int? = null,
         @SerialName("repetitions") val repetitions: Int? = null,
@@ -656,6 +723,7 @@ class TrainingRepositoryImp : TrainingRepository {
             return TrainingExercise(
                 id = id,
                 trainingId = trainingId,
+                exerciseName = exerciseName,
                 physicalTestId = physicalTestId,
                 targetValue = targetValue,
                 sets = sets,
@@ -669,7 +737,8 @@ class TrainingRepositoryImp : TrainingRepository {
     @Serializable
     private data class TrainingExerciseInsert(
         @SerialName("training_id") val trainingId: String,
-        @SerialName("physical_test_id") val physicalTestId: String,
+        @SerialName("exercise_name") val exerciseName: String,
+        @SerialName("physical_test_id") val physicalTestId: String? = null,
         @SerialName("target_value") val targetValue: Double?,
         @SerialName("sets") val sets: Int?,
         @SerialName("repetitions") val repetitions: Int?,

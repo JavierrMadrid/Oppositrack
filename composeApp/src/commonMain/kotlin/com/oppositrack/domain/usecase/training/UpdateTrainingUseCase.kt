@@ -2,6 +2,8 @@ package com.oppositrack.domain.usecase.training
 
 import com.oppositrack.core.domain.ParamsUseCase
 import com.oppositrack.core.util.Result
+import com.oppositrack.domain.model.TemplateCategory
+import com.oppositrack.domain.model.TemplateDifficulty
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainingExercise
 import com.oppositrack.domain.model.TrainingStatus
@@ -22,7 +24,10 @@ class UpdateTrainingUseCase(
         val description: String? = null,
         val scheduledDate: Instant? = null,
         val status: TrainingStatus? = null,
-        val exercises: List<TrainingExercise>? = null
+        val exercises: List<TrainingExercise>? = null,
+        val difficulty: TemplateDifficulty? = null,
+        val category: TemplateCategory? = null,
+        val estimatedDuration: Int? = null
     )
 
     override suspend fun execute(params: Params): Result<Training> {
@@ -31,7 +36,10 @@ class UpdateTrainingUseCase(
             params.description == null &&
             params.scheduledDate == null &&
             params.status == null &&
-            params.exercises == null) {
+            params.exercises == null &&
+            params.difficulty == null &&
+            params.category == null &&
+            params.estimatedDuration == null) {
             return Result.error(
                 IllegalArgumentException("No fields to update"),
                 "Debe especificar al menos un campo para actualizar"
@@ -44,7 +52,10 @@ class UpdateTrainingUseCase(
             description = params.description,
             scheduledDate = params.scheduledDate,
             status = params.status,
-            exercises = params.exercises
+            exercises = params.exercises,
+            difficulty = params.difficulty,
+            category = params.category,
+            estimatedDuration = params.estimatedDuration
         )
     }
 }

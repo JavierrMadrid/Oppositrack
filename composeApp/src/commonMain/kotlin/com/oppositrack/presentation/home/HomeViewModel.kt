@@ -38,14 +38,53 @@ class HomeViewModel(
     override fun initialState() = HomeState()
 
     init {
-        loadHomeData()
-        observeUserChanges()
-        observeTrainingChanges()
+        // Obtener el usuario una sola vez y luego iniciar todas las operaciones
+        launch {
+            val userResult = getCurrentUserUseCase()
+            userResult.handleResult(
+                onSuccess = { user ->
+                    if (user != null) {
+                        // Iniciar las 3 operaciones en paralelo, pero reutilizando el user obtenido
+                        launch { loadHomeData(user) }
+                        launch { observeUserChanges(user) }
+                        launch { observeTrainingChanges(user) }
+                    } else {
+                        updateState {
+                            copy(
+                                isLoading = false,
+                                error = "Usuario no autenticado"
+                            )
+                        }
+                    }
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isLoading = false,
+                            error = message ?: "Error al cargar usuario"
+                        )
+                    }
+                }
+            )
+        }
     }
 
     override fun onEvent(event: HomeEvent) {
         when (event) {
-            HomeEvent.Refresh -> loadHomeData()
+            HomeEvent.Refresh -> {
+                // Para refresh, obtener el usuario de nuevo
+                launch {
+                    val userResult = getCurrentUserUseCase()
+                    userResult.handleResult(
+                        onSuccess = { user ->
+                            if (user != null) {
+                                loadHomeData(user)
+                            }
+                        },
+                        onError = { _, _ -> }
+                    )
+                }
+            }
             is HomeEvent.StartTraining -> {
                 // Navigation handled by screen
             }
@@ -68,42 +107,32 @@ class HomeViewModel(
      * Observa cambios en el usuario de forma reactiva
      * Se actualiza automáticamente cuando cambia la oposición u otros datos
      */
-    private fun observeUserChanges() {
+    private fun observeUserChanges(user: com.oppositrack.domain.model.User) {
         launch {
-            val userResult = getCurrentUserUseCase()
-            userResult.handleResult(
-                onSuccess = { user ->
-                    if (user != null) {
-                        // Observar cambios reactivos del usuario
-                        userRepository.observeUserProfile(user.id).collectLatest { result ->
-                            result.handleResult(
-                                onSuccess = { updatedUser ->
-                                    updateState {
-                                        copy(
-                                            userId = updatedUser.id,
-                                            userName = updatedUser.name,
-                                            oppositionId = updatedUser.oppositionId
-                                        )
-                                    }
-
-                                    // Cargar oposición si cambió
-                                    updatedUser.oppositionId?.let { oppId ->
-                                        if (oppId != state.value.oppositionId) {
-                                            loadOpposition(oppId)
-                                        }
-                                    }
-                                },
-                                onError = { _, _ ->
-                                    // Ignorar errores de observación
-                                }
+            // Observar cambios reactivos del usuario
+            userRepository.observeUserProfile(user.id).collectLatest { result ->
+                result.handleResult(
+                    onSuccess = { updatedUser ->
+                        updateState {
+                            copy(
+                                userId = updatedUser.id,
+                                userName = updatedUser.name,
+                                oppositionId = updatedUser.oppositionId
                             )
                         }
+
+                        // Cargar oposición si cambió
+                        updatedUser.oppositionId?.let { oppId ->
+                            if (oppId != state.value.oppositionId) {
+                                loadOpposition(oppId)
+                            }
+                        }
+                    },
+                    onError = { _, _ ->
+                        // Ignorar errores de observación
                     }
-                },
-                onError = { _, _ ->
-                    // Error manejado en loadHomeData
-                }
-            )
+                )
+            }
         }
     }
 
@@ -111,102 +140,69 @@ class HomeViewModel(
      * Observa cambios en entrenamientos de forma reactiva
      * Se actualiza automáticamente cuando se crea/edita/elimina un entrenamiento
      */
-    private fun observeTrainingChanges() {
+    private fun observeTrainingChanges(user: com.oppositrack.domain.model.User) {
         launch {
-            val userResult = getCurrentUserUseCase()
-            userResult.handleResult(
-                onSuccess = { user ->
-                    if (user != null) {
-                        // Observar cambios reactivos de entrenamientos
-                        trainingRepository.observeTrainings(user.id).collectLatest { result ->
-                            result.handleResult(
-                                onSuccess = { trainings ->
-                                    val today = Clock.System.now()
-                                    val todayDate = today.toLocalDateTime(TimeZone.currentSystemDefault()).date
+            // Observar cambios reactivos de entrenamientos
+            trainingRepository.observeTrainings(user.id).collectLatest { result ->
+                result.handleResult(
+                    onSuccess = { trainings ->
+                        val today = Clock.System.now()
+                        val todayDate = today.toLocalDateTime(TimeZone.currentSystemDefault()).date
 
-                                    // Find today's training (not completed)
-                                    val todayTraining = trainings.firstOrNull { training ->
-                                        val trainingDate = training.scheduledDate
-                                            .toLocalDateTime(TimeZone.currentSystemDefault()).date
-                                        trainingDate == todayDate && training.status == TrainingStatus.SCHEDULED
-                                    }
+                        // Find today's training (not completed)
+                        val todayTraining = trainings.firstOrNull { training ->
+                            val trainingDate = training.scheduledDate
+                                .toLocalDateTime(TimeZone.currentSystemDefault()).date
+                            trainingDate == todayDate && training.status == TrainingStatus.SCHEDULED
+                        }
 
-                                    // Check if there are completed trainings today
-                                    val hasCompletedToday = trainings.any { training ->
-                                        val trainingDate = training.scheduledDate
-                                            .toLocalDateTime(TimeZone.currentSystemDefault()).date
-                                        trainingDate == todayDate && training.status == TrainingStatus.COMPLETED
-                                    }
+                        // Check if there are completed trainings today
+                        val hasCompletedToday = trainings.any { training ->
+                            val trainingDate = training.scheduledDate
+                                .toLocalDateTime(TimeZone.currentSystemDefault()).date
+                            trainingDate == todayDate && training.status == TrainingStatus.COMPLETED
+                        }
 
-                                    // Calculate 7-day streak
-                                    val streak = calculateStreak(trainings, todayDate)
+                        // Calculate 7-day streak
+                        val streak = calculateStreak(trainings, todayDate)
 
-                                    updateState {
-                                        copy(
-                                            entrenamientoHoy = todayTraining,
-                                            racha = streak,
-                                            hasCompletedTrainingsToday = hasCompletedToday
-                                        )
-                                    }
-                                },
-                                onError = { _, _ ->
-                                    // Ignorar errores de observación
-                                }
+                        updateState {
+                            copy(
+                                entrenamientoHoy = todayTraining,
+                                racha = streak,
+                                hasCompletedTrainingsToday = hasCompletedToday
                             )
                         }
+                    },
+                    onError = { _, _ ->
+                        // Ignorar errores de observación
                     }
-                },
-                onError = { _, _ ->
-                    // Error manejado en loadHomeData
-                }
-            )
+                )
+            }
         }
     }
 
-    private fun loadHomeData() {
+    private fun loadHomeData(user: com.oppositrack.domain.model.User) {
         updateState { copy(isLoading = true, error = null) }
         launch {
-            // Get current user
-            val userResult = getCurrentUserUseCase()
-            userResult.handleResult(
-                onSuccess = { user ->
-                    if (user != null) {
-                        updateState {
-                            copy(
-                                userId = user.id,
-                                userName = user.name,
-                                oppositionId = user.oppositionId
-                            )
-                        }
+            updateState {
+                copy(
+                    userId = user.id,
+                    userName = user.name,
+                    oppositionId = user.oppositionId
+                )
+            }
 
-                        // Load opposition and trainings in parallel for better performance
-                        coroutineScope {
-                            val oppositionDeferred = user.oppositionId?.let { oppId ->
-                                async { loadOpposition(oppId) }
-                            }
-                            val trainingsDeferred = async { loadTrainings(user.id) }
-
-                            oppositionDeferred?.await()
-                            trainingsDeferred.await()
-                        }
-                    } else {
-                        updateState {
-                            copy(
-                                isLoading = false,
-                                error = "Usuario no autenticado"
-                            )
-                        }
-                    }
-                },
-                onError = { _, message ->
-                    updateState {
-                        copy(
-                            isLoading = false,
-                            error = message ?: "Error al cargar usuario"
-                        )
-                    }
+            // Load opposition and trainings in parallel for better performance
+            coroutineScope {
+                val oppositionDeferred = user.oppositionId?.let { oppId ->
+                    async { loadOpposition(oppId) }
                 }
-            )
+                val trainingsDeferred = async { loadTrainings(user.id) }
+
+                oppositionDeferred?.await()
+                trainingsDeferred.await()
+            }
         }
     }
 
@@ -310,7 +306,15 @@ class HomeViewModel(
             result.handleResult(
                 onSuccess = {
                     // Reload home data to update streak and today's training
-                    loadHomeData()
+                    val userResult = getCurrentUserUseCase()
+                    userResult.handleResult(
+                        onSuccess = { user ->
+                            if (user != null) {
+                                loadHomeData(user)
+                            }
+                        },
+                        onError = { _, _ -> }
+                    )
                 },
                 onError = { _, message ->
                     updateState {

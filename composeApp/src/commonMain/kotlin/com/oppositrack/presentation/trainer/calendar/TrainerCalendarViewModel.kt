@@ -17,11 +17,21 @@ import com.oppositrack.domain.usecase.group.GetMyGroupsUseCase
 import com.oppositrack.domain.usecase.trainer.GetTrainerClientsUseCase
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import kotlin.time.Instant
+
+/**
+ * Filter type for training display
+ */
+enum class TrainingFilterType {
+    ALL,          // Todos los entrenamientos
+    INDIVIDUAL,   // Solo entrenamientos individuales (groupId == null)
+    GROUP         // Solo entrenamientos de grupo (groupId != null)
+}
 
 /**
  * ViewModel for Trainer Calendar screen
@@ -52,6 +62,7 @@ class TrainerCalendarViewModel(
 
     init {
         loadData()
+        observeTrainingChanges()
     }
 
     override fun onEvent(event: TrainerCalendarEvent) {
@@ -85,9 +96,21 @@ class TrainerCalendarViewModel(
             is TrainerCalendarEvent.FilterByOpposition -> {
                 updateState { copy(selectedOpposition = event.opposition) }
             }
+            is TrainerCalendarEvent.FilterByType -> {
+                updateState {
+                    copy(
+                        trainingFilterType = event.type,
+                        // Cuando se cambia a INDIVIDUAL, limpiar filtro de grupo
+                        selectedGroup = if (event.type == TrainingFilterType.INDIVIDUAL) null else selectedGroup,
+                        // Cuando se cambia a GROUP, limpiar filtro de cliente individual
+                        selectedClient = if (event.type == TrainingFilterType.GROUP) null else selectedClient
+                    )
+                }
+            }
             TrainerCalendarEvent.ClearFilters -> {
                 updateState {
                     copy(
+                        trainingFilterType = TrainingFilterType.ALL,
                         selectedGroup = null,
                         selectedClient = null,
                         selectedOpposition = null
@@ -100,6 +123,46 @@ class TrainerCalendarViewModel(
             is TrainerCalendarEvent.NavigateToTrainingDetail -> {
                 // Navigation handled by screen
             }
+        }
+    }
+
+    /**
+     * Observa cambios en entrenamientos de forma reactiva
+     * Se actualiza automáticamente cuando se crea/edita/elimina un entrenamiento
+     */
+    private fun observeTrainingChanges() {
+        launch {
+            val userResult = getCurrentUserUseCase()
+            userResult.handleResult(
+                onSuccess = { user ->
+                    if (user != null) {
+                        // Observar cambios reactivos de entrenamientos del entrenador
+                        trainingRepository.observeTrainingsForTrainer(user.id).collectLatest { result ->
+                            result.handleResult(
+                                onSuccess = { allTrainings ->
+                                    // Filtrar entrenamientos FREE (personales de clientes)
+                                    val filtered = allTrainings.filter {
+                                        it.trainingType != TrainingType.FREE
+                                    }
+
+                                    updateState {
+                                        copy(
+                                            allTrainings = filtered,
+                                            isLoading = false
+                                        )
+                                    }
+                                },
+                                onError = { _, _ ->
+                                    // Ignorar errores de observación
+                                }
+                            )
+                        }
+                    }
+                },
+                onError = { _, _ ->
+                    // Error manejado en loadData
+                }
+            )
         }
     }
 
@@ -210,6 +273,7 @@ data class TrainerCalendarState(
     val selectedGroup: TrainerGroup? = null,
     val selectedClient: User? = null,
     val selectedOpposition: Opposition? = null,
+    val trainingFilterType: TrainingFilterType = TrainingFilterType.ALL,
     val availableGroups: List<TrainerGroup> = emptyList(),
     val availableClients: List<User> = emptyList(),
     val availableOppositions: List<Opposition> = emptyList(),
@@ -219,7 +283,7 @@ data class TrainerCalendarState(
     val error: String? = null
 ) : UiState {
     /**
-     * Filter trainings by selected date, group, client, and opposition
+     * Filter trainings by selected date, type (ALL/INDIVIDUAL/GROUP), group, client, and opposition
      */
     val filteredTrainings: List<Training>
         get() {
@@ -232,28 +296,38 @@ data class TrainerCalendarState(
                 trainingDate == selectedDate
             }
 
-            // Filter by selected client
-            selectedClient?.let { client ->
-                result = result.filter { it.clientId == client.id }
+            // Filter by training type (ALL/INDIVIDUAL/GROUP)
+            result = when (trainingFilterType) {
+                TrainingFilterType.INDIVIDUAL -> result.filter { it.groupId == null }
+                TrainingFilterType.GROUP -> result.filter { it.groupId != null }
+                TrainingFilterType.ALL -> result
             }
 
-            // Filter by selected group
-            selectedGroup?.let { group ->
-                // Only show trainings for clients in this group
-                result = result.filter { training ->
-                    training.groupId == group.id
+            // Filter by selected client (only if filter type allows it)
+            // When filter type is GROUP, ignore client filter
+            if (trainingFilterType != TrainingFilterType.GROUP) {
+                selectedClient?.let { client ->
+                    result = result.filter { it.clientId == client.id }
                 }
             }
 
-            // Filter by selected opposition
+            // Filter by selected group (only if filter type allows it)
+            // When filter type is INDIVIDUAL, ignore group filter
+            if (trainingFilterType != TrainingFilterType.INDIVIDUAL) {
+                selectedGroup?.let { group ->
+                    result = result.filter { training ->
+                        training.groupId == group.id
+                    }
+                }
+            }
+
+            // Filter by selected opposition (applies to all types)
             selectedOpposition?.let { opposition ->
-                // Build a set of client IDs that have this opposition
                 val clientIdsWithOpposition = availableClients
                     .filter { it.oppositionId == opposition.id }
                     .map { it.id }
                     .toSet()
 
-                // Only show trainings for clients with this opposition
                 result = result.filter { training ->
                     training.clientId in clientIdsWithOpposition
                 }
@@ -285,6 +359,42 @@ data class TrainerCalendarState(
                 .toMap()
                 .toSortedMap(compareBy { it.name })
         }
+
+    /**
+     * Count of all trainings for selected date
+     */
+    val allCount: Int
+        get() = allTrainings.count { training ->
+            val trainingDate = training.scheduledDate
+                .toLocalDateTime(TimeZone.currentSystemDefault()).date
+            trainingDate == selectedDate
+        }
+
+    /**
+     * Count of individual trainings for selected date (groupId == null)
+     */
+    val individualCount: Int
+        get() = allTrainings.count { training ->
+            val trainingDate = training.scheduledDate
+                .toLocalDateTime(TimeZone.currentSystemDefault()).date
+            trainingDate == selectedDate && training.groupId == null
+        }
+
+    /**
+     * Count of group trainings for selected date (groupId != null)
+     */
+    val groupCount: Int
+        get() = allTrainings.count { training ->
+            val trainingDate = training.scheduledDate
+                .toLocalDateTime(TimeZone.currentSystemDefault()).date
+            trainingDate == selectedDate && training.groupId != null
+        }
+
+    /**
+     * Map of groupId to group name for displaying badges
+     */
+    val groupIdToNameMap: Map<String, String>
+        get() = availableGroups.associate { it.id to it.name }
 }
 
 /**
@@ -299,6 +409,7 @@ sealed class TrainerCalendarEvent : UiEvent {
     data class FilterByGroup(val group: TrainerGroup?) : TrainerCalendarEvent()
     data class FilterByClient(val client: User?) : TrainerCalendarEvent()
     data class FilterByOpposition(val opposition: Opposition?) : TrainerCalendarEvent()
+    data class FilterByType(val type: TrainingFilterType) : TrainerCalendarEvent()
     data object ClearFilters : TrainerCalendarEvent()
     data object Refresh : TrainerCalendarEvent()
     data class NavigateToTrainingDetail(val trainingId: String) : TrainerCalendarEvent()

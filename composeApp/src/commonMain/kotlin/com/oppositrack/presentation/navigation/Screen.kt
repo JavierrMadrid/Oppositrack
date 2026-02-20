@@ -39,6 +39,11 @@ sealed interface Screen {
     ) : Screen
 
     @Serializable
+    data class EditTestSimulation(
+        val trainingId: String
+    ) : Screen
+
+    @Serializable
     data object CreateTraining : Screen  // Legacy - redirects to SelectTrainingType
 
     @Serializable
@@ -57,7 +62,18 @@ sealed interface Screen {
     ) : Screen
 
     @Serializable
-    data object RecordResult : Screen
+    data class CreateGroupTestSimulation(
+        val groupId: String,
+        val selectedDate: String? = null
+    ) : Screen
+
+    @Serializable
+    data class RecordResult(
+        val physicalTestId: String,
+        val testName: String,
+        val testUnit: String,  // TestUnit serialized as string
+        val trainingId: String? = null
+    ) : Screen
 
     @Serializable
     data object Progress : Screen
@@ -80,7 +96,11 @@ sealed interface Screen {
 
     // Template screens (TRAINER role)
     @Serializable
-    data object TemplateList : Screen
+    data class TemplateList(
+        val clientId: String? = null,       // For individual client context
+        val groupId: String? = null,        // For group context
+        val selectedDate: String? = null    // ISO format - context for creating training from template
+    ) : Screen
 
     @Serializable
     data class TemplateDetail(
@@ -92,11 +112,13 @@ sealed interface Screen {
         val templateId: String
     ) : Screen
 
-    // Create training directly for client (TRAINER role)
+    // Create training directly for client or group (TRAINER role)
     @Serializable
     data class CreateTrainingForClient(
-        val clientId: String,
-        val selectedDate: String  // ISO format
+        val clientId: String? = null,       // For individual client
+        val groupId: String? = null,        // For group (creates for all members)
+        val selectedDate: String,           // ISO format
+        val templateId: String? = null      // Optional template to base training on
     ) : Screen
 
     // Main navigation tabs (with BottomBar)

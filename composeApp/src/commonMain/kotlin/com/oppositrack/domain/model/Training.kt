@@ -44,6 +44,11 @@ data class Training(
     // For TRAINER_ASSIGNED: reference to the template used (optional for tracking)
     val templateId: String? = null,
 
+    // For TRAINER_ASSIGNED: template metadata (difficulty, category, duration)
+    val difficulty: TemplateDifficulty? = null,
+    val category: TemplateCategory? = null,
+    val estimatedDuration: Int? = null,  // Minutes
+
     val scheduledDate: Instant,
     val status: TrainingStatus,
     val exercises: List<TrainingExercise> = emptyList(),
@@ -81,12 +86,21 @@ enum class TrainingStatus {
 
 /**
  * Individual exercise within a training session
+ *
+ * For TRAINER_ASSIGNED trainings:
+ * - exerciseName: Free text name (e.g., "Press banca", "Dominadas")
+ * - physicalTestId: NULL (not linked to opposition tests)
+ *
+ * For TEST_SIMULATION trainings:
+ * - physicalTestId: References PhysicalTest from opposition catalog
+ * - exerciseName: Can be derived from PhysicalTest
  */
 @Serializable
 data class TrainingExercise(
     val id: String,
     val trainingId: String,
-    val physicalTestId: String,  // References PhysicalTest
+    val exerciseName: String,  // Free text exercise name (e.g., "Press banca")
+    val physicalTestId: String? = null,  // Only for TEST_SIMULATION, references PhysicalTest
     val targetValue: Double? = null,
     val sets: Int? = null,
     val repetitions: Int? = null,

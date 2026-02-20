@@ -59,9 +59,11 @@ fun TrainerClientsScreen(
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0),
         topBar = {
             TopAppBar(
                 title = { Text("Mis Clientes") },
+                windowInsets = WindowInsets(0),
                 navigationIcon = {
                     onNavigateBack?.let {
                         IconButton(onClick = it) {
@@ -217,7 +219,9 @@ fun TrainerClientsScreen(
 
                         // Clients list
                         LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
                             contentPadding = PaddingValues(16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {

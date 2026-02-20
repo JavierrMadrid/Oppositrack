@@ -27,12 +27,13 @@ data class TrainingTemplate(
 
 /**
  * Exercise within a training template
+ * Uses free text exercise names instead of linking to opposition physical tests
  */
 @Serializable
 data class TemplateExercise(
     val id: String,
     val templateId: String,
-    val physicalTestId: String,  // References PhysicalTest
+    val exerciseName: String,  // Free text exercise name (e.g., "Press banca", "Sentadillas")
     val sets: Int? = null,
     val repetitions: Int? = null,
     val restTime: Int? = null, // seconds

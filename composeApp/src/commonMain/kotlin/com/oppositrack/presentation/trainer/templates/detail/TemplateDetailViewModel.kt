@@ -7,6 +7,7 @@ import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.*
 import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
+import com.oppositrack.domain.usecase.group.GetGroupMembersUseCase
 import com.oppositrack.domain.usecase.template.CreateTemplateUseCase
 import com.oppositrack.domain.usecase.template.GetTemplateByIdUseCase
 import com.oppositrack.domain.usecase.template.UpdateTemplateUseCase
@@ -26,17 +27,19 @@ enum class DetailMode {
  * ViewModel for Template Detail/Edit screen
  * Supports two modes:
  * - TEMPLATE: Creates/edits a reusable template
- * - TRAINING: Creates a training directly for a client with detailed exercises
+ * - TRAINING: Creates a training directly for a client or group with detailed exercises
  */
 class TemplateDetailViewModel(
     private val templateId: String?,
     private val mode: DetailMode = DetailMode.TEMPLATE,
-    private val clientId: String? = null,  // Required when mode = TRAINING
+    private val clientId: String? = null,  // For individual client (mode = TRAINING)
+    private val groupId: String? = null,   // For group - creates trainings for all members (mode = TRAINING)
     private val scheduledDate: Instant? = null,  // Required when mode = TRAINING
     private val getTemplateByIdUseCase: GetTemplateByIdUseCase,
     private val createTemplateUseCase: CreateTemplateUseCase,
     private val updateTemplateUseCase: UpdateTemplateUseCase,
     private val createTrainingUseCase: CreateTrainingUseCase,
+    private val getGroupMembersUseCase: GetGroupMembersUseCase,
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val oppositionRepository: OppositionRepository
 ) : BaseViewModel<TemplateDetailState, TemplateDetailEvent>() {
@@ -71,6 +74,21 @@ class TemplateDetailViewModel(
             is TemplateDetailEvent.DurationChanged -> {
                 updateState { copy(estimatedDuration = event.duration) }
             }
+            is TemplateDetailEvent.ScheduledDateChanged -> {
+                updateState { copy(scheduledDate = event.date) }
+            }
+            TemplateDetailEvent.OpenDatePicker -> {
+                updateState { copy(showDatePicker = true) }
+            }
+            TemplateDetailEvent.CloseDatePicker -> {
+                updateState { copy(showDatePicker = false) }
+            }
+            TemplateDetailEvent.OpenTimePicker -> {
+                updateState { copy(showTimePicker = true) }
+            }
+            TemplateDetailEvent.CloseTimePicker -> {
+                updateState { copy(showTimePicker = false) }
+            }
             TemplateDetailEvent.ShowAddExerciseDialog -> {
                 updateState { copy(showAddExerciseDialog = true) }
             }
@@ -78,8 +96,8 @@ class TemplateDetailViewModel(
                 updateState {
                     copy(
                         showAddExerciseDialog = false,
-                        selectedExerciseCategory = null,
-                        selectedPhysicalTestId = null,
+                        editingExerciseIndex = null,
+                        selectedExerciseName = "",
                         selectedSets = null,
                         selectedRepetitions = null,
                         selectedRestTime = null,
@@ -87,11 +105,22 @@ class TemplateDetailViewModel(
                     )
                 }
             }
-            is TemplateDetailEvent.SelectExerciseCategory -> {
-                updateState { copy(selectedExerciseCategory = event.category) }
+            is TemplateDetailEvent.ExerciseNameChanged -> {
+                updateState { copy(selectedExerciseName = event.name) }
             }
-            is TemplateDetailEvent.SelectPhysicalTest -> {
-                updateState { copy(selectedPhysicalTestId = event.testId) }
+            is TemplateDetailEvent.EditExercise -> {
+                val exercise = state.value.exercises.find { it.orderIndex == event.orderIndex } ?: return
+                updateState {
+                    copy(
+                        showAddExerciseDialog = true,
+                        editingExerciseIndex = exercise.orderIndex,
+                        selectedExerciseName = exercise.exerciseName,
+                        selectedSets = exercise.sets,
+                        selectedRepetitions = exercise.repetitions,
+                        selectedRestTime = exercise.restTime,
+                        selectedNotes = exercise.notes ?: ""
+                    )
+                }
             }
             is TemplateDetailEvent.SetsChanged -> {
                 updateState { copy(selectedSets = event.sets) }
@@ -160,33 +189,58 @@ class TemplateDetailViewModel(
     }
 
     private fun addExercise() {
-        val testId = state.value.selectedPhysicalTestId
-        if (testId == null) {
-            updateState { copy(error = "Selecciona un ejercicio") }
+        val exerciseName = state.value.selectedExerciseName.trim()
+        if (exerciseName.isBlank()) {
+            updateState { copy(error = "Escribe el nombre del ejercicio") }
             return
         }
 
-        val newExercise = TemplateExercise(
-            id = "", // Will be generated when saving
-            templateId = templateId ?: "",
-            physicalTestId = testId,
-            sets = state.value.selectedSets,
-            repetitions = state.value.selectedRepetitions,
-            restTime = state.value.selectedRestTime,
-            notes = state.value.selectedNotes.takeIf { it.isNotBlank() },
-            orderIndex = state.value.exercises.size
-        )
-
-        updateState {
-            copy(
-                exercises = exercises + newExercise,
-                showAddExerciseDialog = false,
-                selectedPhysicalTestId = null,
-                selectedSets = null,
-                selectedRepetitions = null,
-                selectedRestTime = null,
-                selectedNotes = ""
+        val editingIndex = state.value.editingExerciseIndex
+        if (editingIndex != null) {
+            // Update existing exercise
+            updateState {
+                copy(
+                    exercises = exercises.map { ex ->
+                        if (ex.orderIndex == editingIndex) ex.copy(
+                            exerciseName = exerciseName,
+                            sets = selectedSets,
+                            repetitions = selectedRepetitions,
+                            restTime = selectedRestTime,
+                            notes = selectedNotes.takeIf { it.isNotBlank() }
+                        ) else ex
+                    },
+                    showAddExerciseDialog = false,
+                    editingExerciseIndex = null,
+                    selectedExerciseName = "",
+                    selectedSets = null,
+                    selectedRepetitions = null,
+                    selectedRestTime = null,
+                    selectedNotes = ""
+                )
+            }
+        } else {
+            // Add new exercise
+            val newExercise = TemplateExercise(
+                id = "",
+                templateId = templateId ?: "",
+                exerciseName = exerciseName,
+                sets = state.value.selectedSets,
+                repetitions = state.value.selectedRepetitions,
+                restTime = state.value.selectedRestTime,
+                notes = state.value.selectedNotes.takeIf { it.isNotBlank() },
+                orderIndex = state.value.exercises.size
             )
+            updateState {
+                copy(
+                    exercises = exercises + newExercise,
+                    showAddExerciseDialog = false,
+                    selectedExerciseName = "",
+                    selectedSets = null,
+                    selectedRepetitions = null,
+                    selectedRestTime = null,
+                    selectedNotes = ""
+                )
+            }
         }
     }
 
@@ -233,6 +287,17 @@ class TemplateDetailViewModel(
                 updateState {
                     copy(
                         error = if (mode == DetailMode.TEMPLATE) "El nombre es requerido" else "El título es requerido",
+                        isSaving = false
+                    )
+                }
+                return@launch
+            }
+
+            // Validate at least one exercise
+            if (state.value.exercises.isEmpty()) {
+                updateState {
+                    copy(
+                        error = "Debes agregar al menos un ejercicio",
                         isSaving = false
                     )
                 }
@@ -316,10 +381,10 @@ class TemplateDetailViewModel(
 
     private suspend fun saveAsTraining() {
         // Validate training-specific requirements
-        if (clientId == null || scheduledDate == null) {
+        if ((clientId == null && groupId == null) || scheduledDate == null) {
             updateState {
                 copy(
-                    error = "Datos de cliente y fecha requeridos",
+                    error = "Datos de cliente/grupo y fecha requeridos",
                     isSaving = false
                 )
             }
@@ -331,7 +396,8 @@ class TemplateDetailViewModel(
             TrainingExercise(
                 id = "", // Will be generated by backend
                 trainingId = "", // Will be set by backend
-                physicalTestId = exercise.physicalTestId,
+                exerciseName = exercise.exerciseName,
+                physicalTestId = null,
                 sets = exercise.sets,
                 repetitions = exercise.repetitions,
                 notes = exercise.notes,
@@ -339,24 +405,143 @@ class TemplateDetailViewModel(
             )
         }
 
-        createTrainingUseCase(
-            CreateTrainingUseCase.Params(
-                clientId = clientId,
-                trainerId = null,  // Will be set by use case from current user
-                groupId = null,
-                trainingType = TrainingType.TRAINER_ASSIGNED,
-                title = state.value.name.trim(),
-                description = state.value.description.trim().ifBlank { null },
-                physicalTestId = null,
-                scheduledDate = scheduledDate,
-                exercises = exercisesList
-            )
-        ).onSuccess { _ ->
-            updateState { copy(isSaving = false, saveSuccess = true) }
+        // If it's a group, create trainings for all members
+        if (groupId != null) {
+            createTrainingsForGroup(groupId, exercisesList)
+        } else {
+            // Single client
+            createTrainingForClient(clientId!!, exercisesList)
+        }
+    }
+
+    private suspend fun createTrainingForClient(targetClientId: String, exercisesList: List<TrainingExercise>) {
+        // Get current user (trainer) first
+        getCurrentUserUseCase().onSuccess { user ->
+            if (user == null) {
+                updateState {
+                    copy(
+                        error = "No se pudo obtener el usuario actual",
+                        isSaving = false
+                    )
+                }
+                return
+            }
+
+            createTrainingUseCase(
+                CreateTrainingUseCase.Params(
+                    clientId = targetClientId,
+                    trainerId = user.id,  // Set trainer ID from current user
+                    groupId = null,
+                    trainingType = TrainingType.TRAINER_ASSIGNED,
+                    title = state.value.name.trim(),
+                    description = state.value.description.trim().ifBlank { null },
+                    physicalTestId = null,
+                    difficulty = state.value.difficulty,
+                    category = state.value.category,
+                    estimatedDuration = state.value.estimatedDuration,
+                    scheduledDate = scheduledDate!!,
+                    exercises = exercisesList
+                )
+            ).onSuccess { _ ->
+                updateState { copy(isSaving = false, saveSuccess = true) }
+            }.onError { _, message ->
+                updateState {
+                    copy(
+                        error = message ?: "Error al crear entrenamiento",
+                        isSaving = false
+                    )
+                }
+            }
         }.onError { _, message ->
             updateState {
                 copy(
-                    error = message ?: "Error al crear entrenamiento",
+                    error = message ?: "Error al obtener usuario",
+                    isSaving = false
+                )
+            }
+        }
+    }
+
+    private suspend fun createTrainingsForGroup(targetGroupId: String, exercisesList: List<TrainingExercise>) {
+        // Get current user first to set trainerId
+        getCurrentUserUseCase().onSuccess { user ->
+            if (user == null) {
+                updateState {
+                    copy(
+                        error = "No se pudo obtener el usuario actual",
+                        isSaving = false
+                    )
+                }
+                return
+            }
+
+            // Get all members of the group
+            getGroupMembersUseCase(targetGroupId).onSuccess { members ->
+                if (members.isEmpty()) {
+                    updateState {
+                        copy(
+                            error = "El grupo no tiene miembros",
+                            isSaving = false
+                        )
+                    }
+                    return
+                }
+
+                // Create a training for each member
+                var successCount = 0
+                var errorOccurred = false
+
+                members.forEach { member ->
+                    createTrainingUseCase(
+                        CreateTrainingUseCase.Params(
+                            clientId = member.id,
+                            trainerId = user.id,  // Use current user's ID
+                            groupId = targetGroupId,
+                            trainingType = TrainingType.TRAINER_ASSIGNED,
+                            title = state.value.name.trim(),
+                            description = state.value.description.trim().ifBlank { null },
+                            physicalTestId = null,
+                            difficulty = state.value.difficulty,
+                            category = state.value.category,
+                            estimatedDuration = state.value.estimatedDuration,
+                            scheduledDate = scheduledDate!!,
+                            exercises = exercisesList
+                        )
+                    ).onSuccess { _ ->
+                        successCount++
+                    }.onError { _, message ->
+                        errorOccurred = true
+                    }
+                }
+
+                if (errorOccurred) {
+                    updateState {
+                        copy(
+                            error = "Se crearon $successCount de ${members.size} entrenamientos. Algunos fallaron.",
+                            isSaving = false,
+                            saveSuccess = successCount > 0
+                        )
+                    }
+                } else {
+                    updateState {
+                        copy(
+                            isSaving = false,
+                            saveSuccess = true
+                        )
+                    }
+                }
+            }.onError { _, message ->
+                updateState {
+                    copy(
+                        error = message ?: "Error al obtener miembros del grupo",
+                        isSaving = false
+                    )
+                }
+            }
+        }.onError { _, message ->
+            updateState {
+                copy(
+                    error = message ?: "Error al obtener usuario",
                     isSaving = false
                 )
             }
@@ -388,68 +573,22 @@ data class TemplateDetailState(
 
     // Training-only fields (hidden when mode = TEMPLATE)
     val scheduledDate: Instant? = null,
+    val showDatePicker: Boolean = false,
+    val showTimePicker: Boolean = false,
 
-    // Add exercise dialog
+    // Add/edit exercise dialog
     val showAddExerciseDialog: Boolean = false,
     val availablePhysicalTests: List<PhysicalTest> = emptyList(),
-    val selectedExerciseCategory: TemplateCategory? = null,
-    val selectedPhysicalTestId: String? = null,
+    val editingExerciseIndex: Int? = null,
+    val selectedExerciseName: String = "",
     val selectedSets: Int? = null,
     val selectedRepetitions: Int? = null,
     val selectedRestTime: Int? = null,
     val selectedNotes: String = "",
 
     val error: String? = null
-) : UiState {
-    // Get unique exercises filtered by category
-    val filteredExercises: List<PhysicalTest>
-        get() {
-            val uniqueTests = availablePhysicalTests.distinctBy { it.name.trim().lowercase() }
-            return if (selectedExerciseCategory != null) {
-                uniqueTests.filter { categorizeExercise(it) == selectedExerciseCategory }
-            } else {
-                uniqueTests
-            }
-        }
-}
+) : UiState
 
-/**
- * Categorize exercise based on its name and characteristics
- */
-private fun categorizeExercise(test: PhysicalTest): TemplateCategory {
-    val name = test.name.lowercase()
-
-    return when {
-        // Cardio keywords
-        name.contains("carrera") || name.contains("correr") ||
-        name.contains("natación") || name.contains("nadar") ||
-        name.contains("ciclismo") || name.contains("bici") ||
-        name.contains("remo") || name.contains("cardio") ||
-        name.contains("resistencia aeróbica") ||
-        name.contains("cooper") || name.contains("1000") ||
-        name.contains("2000") || name.contains("3000") -> TemplateCategory.CARDIO
-
-        // Strength keywords
-        name.contains("fuerza") || name.contains("press") ||
-        name.contains("dominada") || name.contains("flexion") ||
-        name.contains("sentadilla") || name.contains("peso muerto") ||
-        name.contains("levantamiento") || name.contains("curl") ||
-        name.contains("banco") || name.contains("barra") ||
-        name.contains("tracción") -> TemplateCategory.STRENGTH
-
-        // Flexibility keywords
-        name.contains("flexibilidad") || name.contains("estiramiento") ||
-        name.contains("movilidad") || name.contains("yoga") ||
-        name.contains("pilates") -> TemplateCategory.FLEXIBILITY
-
-        // Test simulation - if it's part of a physical test
-        name.contains("prueba") || name.contains("test") ||
-        name.contains("oposición") || name.contains("examen") -> TemplateCategory.TEST_SIMULATION
-
-        // Default to mixed
-        else -> TemplateCategory.MIXED
-    }
-}
 
 /**
  * Events for Template Detail screen
@@ -461,10 +600,17 @@ sealed class TemplateDetailEvent : UiEvent {
     data class DifficultyChanged(val difficulty: TemplateDifficulty) : TemplateDetailEvent()
     data class DurationChanged(val duration: Int) : TemplateDetailEvent()
 
+    // Training mode - date/time selection
+    data class ScheduledDateChanged(val date: Instant) : TemplateDetailEvent()
+    data object OpenDatePicker : TemplateDetailEvent()
+    data object CloseDatePicker : TemplateDetailEvent()
+    data object OpenTimePicker : TemplateDetailEvent()
+    data object CloseTimePicker : TemplateDetailEvent()
+
     data object ShowAddExerciseDialog : TemplateDetailEvent()
     data object HideAddExerciseDialog : TemplateDetailEvent()
-    data class SelectExerciseCategory(val category: TemplateCategory?) : TemplateDetailEvent()
-    data class SelectPhysicalTest(val testId: String) : TemplateDetailEvent()
+    data class ExerciseNameChanged(val name: String) : TemplateDetailEvent()
+    data class EditExercise(val orderIndex: Int) : TemplateDetailEvent()
     data class SetsChanged(val sets: Int?) : TemplateDetailEvent()
     data class RepetitionsChanged(val repetitions: Int?) : TemplateDetailEvent()
     data class RestTimeChanged(val restTime: Int?) : TemplateDetailEvent()

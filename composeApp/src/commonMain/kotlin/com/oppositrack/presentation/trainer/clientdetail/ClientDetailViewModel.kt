@@ -53,6 +53,7 @@ class ClientDetailViewModel(
                             totalTrainings = clientDetail.totalTrainings,
                             completedTrainings = clientDetail.completedTrainings,
                             upcomingTrainings = clientDetail.upcomingTrainings,
+                            recentAssignedTrainings = clientDetail.recentAssignedTrainings,
                             recentResults = clientDetail.recentResults,
                             isLoading = false
                         )
@@ -81,6 +82,7 @@ data class ClientDetailState(
     val totalTrainings: Int = 0,
     val completedTrainings: Int = 0,
     val upcomingTrainings: List<Training> = emptyList(),
+    val recentAssignedTrainings: List<Training> = emptyList(),
     val recentResults: List<TestResult> = emptyList(),
     val selectedTab: Int = 0,
     val isLoading: Boolean = true,

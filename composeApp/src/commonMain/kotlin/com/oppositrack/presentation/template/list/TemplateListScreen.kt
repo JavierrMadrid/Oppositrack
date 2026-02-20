@@ -1,8 +1,13 @@
 package com.oppositrack.presentation.template.list
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -88,6 +93,7 @@ fun TemplateListScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -167,7 +173,7 @@ fun TemplateListScreen(
                     }
                 }
 
-                // Templates list
+                // Templates list grouped by category
                 val filteredTemplates = state.templates.filter { template ->
                     val matchesSearch = state.searchQuery.isBlank() ||
                             template.name.contains(state.searchQuery, ignoreCase = true) ||
@@ -179,21 +185,37 @@ fun TemplateListScreen(
                     matchesSearch && matchesCategory
                 }
 
-                items(filteredTemplates) { template ->
-                    TemplateCard(
-                        template = template,
-                        onCardClick = {
-                            viewModel.onEvent(TemplateListEvent.NavigateToTemplateDetail(template.id))
-                            onNavigateToTemplateDetail(template.id)
-                        },
-                        onAssignClick = {
-                            viewModel.onEvent(TemplateListEvent.NavigateToAssignTemplate(template.id))
-                            onNavigateToAssignTemplate(template.id)
-                        },
-                        onDeleteClick = {
-                            viewModel.onEvent(TemplateListEvent.DeleteTemplate(template.id))
-                        }
-                    )
+                // Group templates by category
+                val groupedTemplates = filteredTemplates.groupBy { it.category }
+
+                groupedTemplates.forEach { (category, templates) ->
+                    item(key = "category_${category.name}") {
+                        // Category header
+                        Text(
+                            text = category.displayName(),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                        )
+                    }
+
+                    items(templates, key = { template -> template.id }) { template ->
+                        TemplateCard(
+                            template = template,
+                            onCardClick = {
+                                viewModel.onEvent(TemplateListEvent.NavigateToTemplateDetail(template.id))
+                                onNavigateToTemplateDetail(template.id)
+                            },
+                            onAssignClick = {
+                                viewModel.onEvent(TemplateListEvent.NavigateToAssignTemplate(template.id))
+                                onNavigateToAssignTemplate(template.id)
+                            },
+                            onDeleteClick = {
+                                viewModel.onEvent(TemplateListEvent.DeleteTemplate(template.id))
+                            }
+                        )
+                    }
                 }
 
                 // Bottom spacer for FAB
@@ -307,13 +329,18 @@ private fun TemplateCard(
                     }
                 )
 
-                // Difficulty chip
-                AssistChip(
-                    onClick = {},
-                    label = { Text(template.difficulty.displayName(), style = MaterialTheme.typography.labelSmall) },
-                    colors = AssistChipDefaults.assistChipColors(
-                        containerColor = template.difficulty.color()
-                    )
+                // Difficulty indicator — colored dot
+                Box(
+                    modifier = Modifier
+                        .size(14.dp)
+                        .background(
+                            color = when (template.difficulty) {
+                                TemplateDifficulty.BEGINNER -> Color(0xFF059669)
+                                TemplateDifficulty.INTERMEDIATE -> Color(0xFFF59E0B)
+                                TemplateDifficulty.ADVANCED -> Color(0xFFEF4444)
+                            },
+                            shape = CircleShape
+                        )
                 )
 
                 // Exercises count
@@ -373,9 +400,3 @@ private fun TemplateDifficulty.displayName(): String = when (this) {
     TemplateDifficulty.ADVANCED -> "Avanzado"
 }
 
-@Composable
-private fun TemplateDifficulty.color() = when (this) {
-    TemplateDifficulty.BEGINNER -> MaterialTheme.colorScheme.primaryContainer
-    TemplateDifficulty.INTERMEDIATE -> MaterialTheme.colorScheme.tertiaryContainer
-    TemplateDifficulty.ADVANCED -> MaterialTheme.colorScheme.errorContainer
-}

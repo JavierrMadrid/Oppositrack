@@ -13,6 +13,7 @@ import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.repository.TestResultRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.training.CompleteTrainingUseCase
+import com.oppositrack.domain.usecase.training.DeleteTrainingUseCase
 import com.oppositrack.domain.usecase.training.GetTrainingDetailUseCase
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -28,6 +29,7 @@ import kotlinx.coroutines.coroutineScope
 class TrainingDetailViewModel(
     private val getTrainingDetailUseCase: GetTrainingDetailUseCase,
     private val completeTrainingUseCase: CompleteTrainingUseCase,
+    private val deleteTrainingUseCase: DeleteTrainingUseCase,
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val oppositionRepository: OppositionRepository,
     private val testResultRepository: TestResultRepository,
@@ -58,6 +60,13 @@ class TrainingDetailViewModel(
             TrainingDetailEvent.NavigateBack -> {
                 // Navigation handled by screen
             }
+            TrainingDetailEvent.OpenDeleteDialog -> {
+                updateState { copy(showDeleteDialog = true) }
+            }
+            TrainingDetailEvent.CloseDeleteDialog -> {
+                updateState { copy(showDeleteDialog = false) }
+            }
+            TrainingDetailEvent.DeleteTraining -> deleteTraining()
         }
     }
 
@@ -74,10 +83,10 @@ class TrainingDetailViewModel(
                 userDeferred.await() to trainingDeferred.await()
             }
 
-            // Update user gender
+            // Update user gender and ID
             userResult.handleResult(
                 onSuccess = { user ->
-                    updateState { copy(userGender = user?.gender) }
+                    updateState { copy(userGender = user?.gender, currentUserId = user?.id) }
                 },
                 onError = { _, _ ->
                     // Continue without gender
@@ -107,6 +116,14 @@ class TrainingDetailViewModel(
                             testResultDeferred?.await()
                         }
                     }
+
+                    // Load physical tests for all exercises (only for TEST_SIMULATION trainings)
+                    if (training.exercises.isNotEmpty()) {
+                        val testIds = training.exercises.mapNotNull { it.physicalTestId }
+                        if (testIds.isNotEmpty()) {
+                            loadExercisePhysicalTests(testIds)
+                        }
+                    }
                 },
                 onError = { _, message ->
                     updateState {
@@ -132,6 +149,27 @@ class TrainingDetailViewModel(
                     println("Warning: Could not load physical test details")
                 }
             )
+        }
+    }
+
+    private fun loadExercisePhysicalTests(physicalTestIds: List<String>) {
+        launch {
+            val testsMap = mutableMapOf<String, PhysicalTest>()
+
+            physicalTestIds.forEach { testId ->
+                val result = oppositionRepository.getPhysicalTestById(testId)
+                result.handleResult(
+                    onSuccess = { physicalTest ->
+                        testsMap[testId] = physicalTest
+                    },
+                    onError = { _, _ ->
+                        // Non-critical error, continue loading others
+                        println("Warning: Could not load physical test $testId")
+                    }
+                )
+            }
+
+            updateState { copy(exerciseTests = testsMap) }
         }
     }
 
@@ -226,6 +264,38 @@ class TrainingDetailViewModel(
             )
         }
     }
+
+    /**
+     * Delete the training
+     * Only client or trainer can delete
+     */
+    private fun deleteTraining() {
+        updateState { copy(isLoading = true, showDeleteDialog = false) }
+
+        launch {
+            val result = deleteTrainingUseCase(trainingId)
+
+            result.handleResult(
+                onSuccess = {
+                    updateState {
+                        copy(
+                            isLoading = false,
+                            trainingDeleted = true
+                        )
+                    }
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isLoading = false,
+                            showDeleteDialog = false,
+                            error = message ?: "Error al eliminar entrenamiento"
+                        )
+                    }
+                }
+            )
+        }
+    }
 }
 
 /**
@@ -236,14 +306,31 @@ data class TrainingDetailState(
     val physicalTest: PhysicalTest? = null,
     val testResult: TestResult? = null,
     val userGender: Gender? = null,
+    val currentUserId: String? = null,
+    val exerciseTests: Map<String, PhysicalTest> = emptyMap(), // physicalTestId -> PhysicalTest
     val isEditMode: Boolean = false,
     val isLoading: Boolean = true,
     val error: String? = null,
     val trainingCompleted: Boolean = false,
-    val showResultDialog: Boolean = false
+    val showResultDialog: Boolean = false,
+    val showDeleteDialog: Boolean = false,
+    val trainingDeleted: Boolean = false
 ) : UiState {
     val canEdit: Boolean
         get() = !isEditMode && training?.canBeEdited == true
+
+    // Solo el cliente del entrenamiento puede completarlo, no el entrenador
+    val canComplete: Boolean
+        get() = training?.canBeEdited == true && currentUserId == training.clientId
+
+    // Solo el cliente del entrenamiento puede registrar resultados, no el entrenador
+    val canRegisterResult: Boolean
+        get() = training?.canBeEdited == true && currentUserId == training.clientId
+
+    // Permisos de eliminación: cliente o entrenador que creó el entrenamiento
+    val canDelete: Boolean
+        get() = currentUserId != null && training != null &&
+                (currentUserId == training.clientId || currentUserId == training.trainerId)
 }
 
 /**
@@ -259,4 +346,7 @@ sealed class TrainingDetailEvent : UiEvent {
     data object DismissResultDialog : TrainingDetailEvent()
     data object EditTraining : TrainingDetailEvent()
     data object NavigateBack : TrainingDetailEvent()
+    data object OpenDeleteDialog : TrainingDetailEvent()
+    data object CloseDeleteDialog : TrainingDetailEvent()
+    data object DeleteTraining : TrainingDetailEvent()
 }

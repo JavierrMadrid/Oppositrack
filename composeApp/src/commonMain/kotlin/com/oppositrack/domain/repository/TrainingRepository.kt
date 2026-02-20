@@ -40,6 +40,9 @@ interface TrainingRepository {
         description: String?,
         physicalTestId: String?,
         templateId: String? = null,
+        difficulty: TemplateDifficulty? = null,
+        category: TemplateCategory? = null,
+        estimatedDuration: Int? = null,
         scheduledDate: Instant,
         exercises: List<TrainingExercise>
     ): Result<Training>
@@ -53,7 +56,10 @@ interface TrainingRepository {
         description: String? = null,
         scheduledDate: Instant? = null,
         status: TrainingStatus? = null,
-        exercises: List<TrainingExercise>? = null
+        exercises: List<TrainingExercise>? = null,
+        difficulty: TemplateDifficulty? = null,
+        category: TemplateCategory? = null,
+        estimatedDuration: Int? = null
     ): Result<Training>
 
     /**
@@ -87,7 +93,12 @@ interface TrainingRepository {
     ): Result<Attachment>
 
     /**
-     * Observe trainings for real-time updates
+     * Observe trainings for real-time updates (for clients)
      */
     fun observeTrainings(clientId: String): Flow<Result<List<Training>>>
+
+    /**
+     * Observe trainings for real-time updates (for trainers)
+     */
+    fun observeTrainingsForTrainer(trainerId: String): Flow<Result<List<Training>>>
 }

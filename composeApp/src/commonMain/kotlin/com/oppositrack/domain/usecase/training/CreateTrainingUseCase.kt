@@ -2,6 +2,8 @@ package com.oppositrack.domain.usecase.training
 
 import com.oppositrack.core.domain.ParamsUseCase
 import com.oppositrack.core.util.Result
+import com.oppositrack.domain.model.TemplateCategory
+import com.oppositrack.domain.model.TemplateDifficulty
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainingExercise
 import com.oppositrack.domain.model.TrainingType
@@ -27,6 +29,9 @@ class CreateTrainingUseCase(
         val title: String,
         val description: String?,
         val physicalTestId: String?,
+        val difficulty: TemplateDifficulty? = null,
+        val category: TemplateCategory? = null,
+        val estimatedDuration: Int? = null,
         val scheduledDate: Instant,
         val exercises: List<TrainingExercise> = emptyList()
     )
@@ -69,6 +74,9 @@ class CreateTrainingUseCase(
             description = params.description,
             physicalTestId = params.physicalTestId,
             templateId = null,
+            difficulty = params.difficulty,
+            category = params.category,
+            estimatedDuration = params.estimatedDuration,
             scheduledDate = params.scheduledDate,
             exercises = params.exercises
         )

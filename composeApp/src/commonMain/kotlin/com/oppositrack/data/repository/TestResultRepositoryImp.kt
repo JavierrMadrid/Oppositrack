@@ -9,6 +9,9 @@ import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -195,7 +198,7 @@ class TestResultRepositoryImp : TestResultRepository {
                     }
                     .decodeSingle<PhysicalTestData>()
 
-                updates["passed"] = checkIfPassed(it, physicalTestData)
+                updates["passed"] = checkIfPassed(it, physicalTestData, existingResult.clientId)
             }
             notes?.let { updates["notes"] = it }
 
@@ -342,12 +345,81 @@ class TestResultRepositoryImp : TestResultRepository {
 
     /**
      * Check if a test result passes based on criteria
-     * TODO: Implement proper gender-based criteria checking
+     * Properly checks gender-based criteria
      */
-    private fun checkIfPassed(value: Double, physicalTest: PhysicalTestData): Boolean {
-        // Simplified logic - in reality you'd parse passing_criteria JSON
-        // and check against gender-specific thresholds
-        return value > 0 // Placeholder
+    private suspend fun checkIfPassed(
+        value: Double,
+        physicalTest: PhysicalTestData,
+        userId: String
+    ): Boolean {
+        try {
+            // Get user's gender
+            val userData = postgrest
+                .from("users")
+                .select {
+                    filter {
+                        eq("id", userId)
+                    }
+                }
+                .decodeSingle<UserGenderData>()
+
+            // Parse passing criteria
+            val criteriaMap = parsePassingCriteriaSimple(physicalTest.passingCriteria)
+
+            // Select criteria based on gender
+            val criteria = when (userData.gender?.lowercase()) {
+                "male" -> criteriaMap["male"]
+                "female" -> criteriaMap["female"]
+                else -> criteriaMap["male"] // Default to male if gender not specified
+            } ?: return value > 0 // Fallback if no criteria
+
+            // Check based on measurement unit
+            val measurementUnit = TestUnit.valueOf(physicalTest.measurementUnit.uppercase())
+            return when (measurementUnit) {
+                TestUnit.TIME -> {
+                    // For time-based tests, lower is better (must be under maxValue)
+                    criteria.maxValue?.let { value <= it } ?: true
+                }
+                else -> {
+                    // For reps, distance, points, cm - higher is better (must exceed minValue)
+                    criteria.minValue?.let { value >= it } ?: true
+                }
+            }
+        } catch (e: Exception) {
+            // If anything fails, use simple heuristic
+            return value > 0
+        }
+    }
+
+    /**
+     * Parse passing criteria JSON to map of male/female criteria
+     */
+    private fun parsePassingCriteriaSimple(json: JsonObject): Map<String, PassingCriteria> {
+        val result = mutableMapOf<String, PassingCriteria>()
+
+        try {
+            // Parse male criteria
+            json["male"]?.jsonObject?.let { maleJson ->
+                result["male"] = PassingCriteria(
+                    minValue = maleJson["min"]?.jsonPrimitive?.doubleOrNull,
+                    maxValue = maleJson["max"]?.jsonPrimitive?.doubleOrNull,
+                    targetValue = maleJson["target"]?.jsonPrimitive?.doubleOrNull
+                )
+            }
+
+            // Parse female criteria
+            json["female"]?.jsonObject?.let { femaleJson ->
+                result["female"] = PassingCriteria(
+                    minValue = femaleJson["min"]?.jsonPrimitive?.doubleOrNull,
+                    maxValue = femaleJson["max"]?.jsonPrimitive?.doubleOrNull,
+                    targetValue = femaleJson["target"]?.jsonPrimitive?.doubleOrNull
+                )
+            }
+        } catch (_: Exception) {
+            // Return empty map on parse failure
+        }
+
+        return result
     }
 
     /**
@@ -512,5 +584,11 @@ class TestResultRepositoryImp : TestResultRepository {
         @SerialName("name") val name: String,
         @SerialName("measurement_unit") val measurementUnit: String,
         @SerialName("passing_criteria") val passingCriteria: JsonObject
+    )
+
+    @Serializable
+    private data class UserGenderData(
+        @SerialName("id") val id: String,
+        @SerialName("gender") val gender: String?
     )
 }
