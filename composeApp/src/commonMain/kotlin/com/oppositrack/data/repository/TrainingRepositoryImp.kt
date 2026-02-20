@@ -249,17 +249,23 @@ class TrainingRepositoryImp : TrainingRepository {
     ): Result<Training> {
         return try {
             val now = Clock.System.now()
-            val updateData = TrainingUpdate(
-                title = title,
-                description = description,
-                scheduledDate = scheduledDate?.toString(),
-                status = status?.name,
-                difficulty = difficulty?.name,
-                category = category?.name,
-                estimatedDuration = estimatedDuration,
-                updatedAt = now.toString(),
-                completedAt = if (status == TrainingStatus.COMPLETED) now.toString() else null
-            )
+
+            // Build update map with only non-null values
+            val updateData = buildMap<String, Any> {
+                title?.let { put("title", it) }
+                description?.let { put("description", it) }
+                scheduledDate?.let { put("scheduled_date", it.toString()) }
+                status?.let { put("status", it.name) }
+                difficulty?.let { put("difficulty", it.name) }
+                category?.let { put("category", it.name) }
+                estimatedDuration?.let { put("estimated_duration", it) }
+
+                // Always update these fields
+                put("updated_at", now.toString())
+                if (status == TrainingStatus.COMPLETED) {
+                    put("completed_at", now.toString())
+                }
+            }
 
             val updatedTraining = postgrest
                 .from("trainings")
@@ -700,18 +706,6 @@ class TrainingRepositoryImp : TrainingRepository {
         @SerialName("status") val status: String
     )
 
-    @Serializable
-    private data class TrainingUpdate(
-        @SerialName("title") val title: String? = null,
-        @SerialName("description") val description: String? = null,
-        @SerialName("scheduled_date") val scheduledDate: String? = null,
-        @SerialName("status") val status: String? = null,
-        @SerialName("difficulty") val difficulty: String? = null,
-        @SerialName("category") val category: String? = null,
-        @SerialName("estimated_duration") val estimatedDuration: Int? = null,
-        @SerialName("updated_at") val updatedAt: String,
-        @SerialName("completed_at") val completedAt: String? = null
-    )
 
     @Serializable
     private data class TrainingExerciseData(
