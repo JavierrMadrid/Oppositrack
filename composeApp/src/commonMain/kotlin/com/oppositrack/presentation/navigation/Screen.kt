@@ -13,9 +13,6 @@ sealed interface Screen {
     data object Register : Screen
 
     @Serializable
-    data object Home : Screen
-
-    @Serializable
     data object ClientDashboard : Screen
 
     @Serializable
@@ -42,9 +39,6 @@ sealed interface Screen {
     data class EditTestSimulation(
         val trainingId: String
     ) : Screen
-
-    @Serializable
-    data object CreateTraining : Screen  // Legacy - redirects to SelectTrainingType
 
     @Serializable
     data object SelectTrainingType : Screen

@@ -174,17 +174,6 @@ fun NavGraph(
             )
         }
 
-        // Home Screen (LEGACY - kept for backwards compatibility)
-        composable<Screen.Home> {
-            // TODO: This screen is being deprecated in favor of MainScreen with tabs
-            // Redirect to Main for now
-            LaunchedEffect(Unit) {
-                navController.navigate(Screen.Main) {
-                    popUpTo(Screen.Home) { inclusive = true }
-                }
-            }
-        }
-
         // Client Dashboard Screen
         composable<Screen.ClientDashboard> {
             val viewModel = koinViewModel<ClientDashboardViewModel>()
