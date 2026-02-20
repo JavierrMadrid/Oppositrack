@@ -171,8 +171,7 @@ fun EditTrainingScreen(
         ExerciseDialog(
             state = state,
             onDismiss = { viewModel.onEvent(EditTrainingEvent.HideExerciseDialog) },
-            onCategoryChange = { viewModel.onEvent(EditTrainingEvent.SelectExerciseCategory(it)) },
-            onPhysicalTestChange = { viewModel.onEvent(EditTrainingEvent.SelectPhysicalTest(it)) },
+            onExerciseNameChange = { viewModel.onEvent(EditTrainingEvent.ExerciseNameChanged(it)) },
             onSetsChange = { viewModel.onEvent(EditTrainingEvent.UpdateSets(it)) },
             onRepsChange = { viewModel.onEvent(EditTrainingEvent.UpdateRepetitions(it)) },
             onNotesChange = { viewModel.onEvent(EditTrainingEvent.UpdateExerciseNotes(it)) },
@@ -581,7 +580,7 @@ private fun ExerciseItem(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "${index + 1}. ${physicalTest?.name ?: "Ejercicio desconocido"}",
+                    text = "${index + 1}. ${physicalTest?.name ?: exercise.physicalTestId}",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium
                 )
@@ -667,15 +666,12 @@ private fun ExerciseItem(
 private fun ExerciseDialog(
     state: EditTrainingState,
     onDismiss: () -> Unit,
-    onCategoryChange: (TemplateCategory?) -> Unit,
-    onPhysicalTestChange: (String) -> Unit,
+    onExerciseNameChange: (String) -> Unit,
     onSetsChange: (Int?) -> Unit,
     onRepsChange: (Int?) -> Unit,
     onNotesChange: (String) -> Unit,
     onSave: () -> Unit
 ) {
-    var expandedCategory by remember { mutableStateOf(false) }
-    var expandedTest by remember { mutableStateOf(false) }
     var setsText by remember(state.selectedSets) { mutableStateOf(state.selectedSets?.toString() ?: "") }
     var repsText by remember(state.selectedRepetitions) { mutableStateOf(state.selectedRepetitions?.toString() ?: "") }
 
@@ -689,83 +685,15 @@ private fun ExerciseDialog(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier.verticalScroll(rememberScrollState())
             ) {
-                // Category filter (optional)
-                ExposedDropdownMenuBox(
-                    expanded = expandedCategory,
-                    onExpandedChange = { expandedCategory = !expandedCategory }
-                ) {
-                    OutlinedTextField(
-                        value = state.selectedExerciseCategory?.displayName() ?: "Todas las categorías",
-                        onValueChange = {},
-                        label = { Text("Filtrar por categoría") },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-                        readOnly = true,
-                        trailingIcon = {
-                            Row {
-                                if (state.selectedExerciseCategory != null) {
-                                    IconButton(onClick = { onCategoryChange(null) }) {
-                                        Icon(Icons.Default.Clear, contentDescription = "Limpiar")
-                                    }
-                                }
-                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedCategory)
-                            }
-                        }
-                    )
-
-                    ExposedDropdownMenu(
-                        expanded = expandedCategory,
-                        onDismissRequest = { expandedCategory = false }
-                    ) {
-                        TemplateCategory.entries.forEach { cat ->
-                            DropdownMenuItem(
-                                text = { Text(cat.displayName()) },
-                                onClick = {
-                                    onCategoryChange(cat)
-                                    expandedCategory = false
-                                }
-                            )
-                        }
-                    }
-                }
-
-                // Physical test selection (required)
-                ExposedDropdownMenuBox(
-                    expanded = expandedTest,
-                    onExpandedChange = { expandedTest = !expandedTest }
-                ) {
-                    OutlinedTextField(
-                        value = state.selectedPhysicalTestId?.let { id ->
-                            state.availablePhysicalTests.find { it.id == id }?.name
-                        } ?: "Seleccionar ejercicio",
-                        onValueChange = {},
-                        label = { Text("Ejercicio *") },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-                        readOnly = true,
-                        isError = state.selectedPhysicalTestId == null,
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedTest)
-                        }
-                    )
-
-                    ExposedDropdownMenu(
-                        expanded = expandedTest,
-                        onDismissRequest = { expandedTest = false }
-                    ) {
-                        state.filteredExercises.forEach { test ->
-                            DropdownMenuItem(
-                                text = { Text(test.name) },
-                                onClick = {
-                                    onPhysicalTestChange(test.id)
-                                    expandedTest = false
-                                }
-                            )
-                        }
-                    }
-                }
+                // Exercise name (free text)
+                OutlinedTextField(
+                    value = state.selectedExerciseName,
+                    onValueChange = onExerciseNameChange,
+                    label = { Text("Nombre del ejercicio") },
+                    placeholder = { Text("Ej: Dominadas, Carrera 1000m, Press banca...") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
 
                 // Sets
                 OutlinedTextField(
@@ -818,7 +746,7 @@ private fun ExerciseDialog(
         confirmButton = {
             Button(
                 onClick = onSave,
-                enabled = state.selectedPhysicalTestId != null
+                enabled = state.selectedExerciseName.isNotBlank()
             ) {
                 Text(if (state.editingExerciseIndex != null) "Guardar" else "Añadir")
             }

@@ -167,13 +167,6 @@ fun TemplateDetailScreen(
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
-                                Text(
-                                    text = if (state.mode == DetailMode.TEMPLATE) {
-                                        "Guardar"
-                                    } else {
-                                        "Asignar"
-                                    }
-                                )
                             }
                         }
                     }
