@@ -31,7 +31,6 @@ import org.koin.core.parameter.parametersOf
  * - List of members with option to remove
  * - Actions: Edit, Delete, Add members
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GroupDetailScreen(
     groupId: String,
@@ -42,7 +41,6 @@ fun GroupDetailScreen(
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    // Navigate back if group was deleted
     LaunchedEffect(state.groupDeleted) {
         if (state.groupDeleted) {
             onNavigateBack()
@@ -51,25 +49,32 @@ fun GroupDetailScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    val group = state.group
-                    Text(
-                        text = if (group != null) "Grupo: ${group.name}" else "Grupo",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                },
-                navigationIcon = {
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 3.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .height(64.dp)
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     IconButton(onClick = onNavigateBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Volver"
                         )
                     }
-                },
-                actions = {
-                    // Edit button
+                    Text(
+                        text = if (state.group != null) "Grupo: ${state.group!!.name}" else "Grupo",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 8.dp)
+                    )
                     IconButton(
                         onClick = { viewModel.onEvent(GroupDetailEvent.OpenEditDialog) },
                         enabled = !state.isLoading
@@ -79,8 +84,6 @@ fun GroupDetailScreen(
                             contentDescription = "Editar grupo"
                         )
                     }
-
-                    // Delete button
                     IconButton(
                         onClick = { viewModel.onEvent(GroupDetailEvent.OpenDeleteDialog) },
                         enabled = !state.isLoading
@@ -91,7 +94,7 @@ fun GroupDetailScreen(
                         )
                     }
                 }
-            )
+            }
         },
         floatingActionButton = {
             if (!state.isLoading && state.group != null) {
@@ -362,7 +365,6 @@ private fun GroupInfoCard(group: com.oppositrack.domain.model.TrainerGroup) {
 /**
  * Card for individual member
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MemberCard(
     member: User,
