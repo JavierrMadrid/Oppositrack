@@ -13,14 +13,17 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /**
  * ViewModel for the full-screen monthly calendar.
  *
  * Loads all trainings for the current user, filters by displayed month,
- * and groups them by day-of-month for dot rendering.
+ * and groups them by day-of-month for dot/text rendering.
  *
- * Month navigation (prev/next) reloads the training list filtered to the new month.
+ * Month navigation (prev/next) re-filters from the in-memory cache (TTL 5 min).
+ * A new network request is only made when the cache is stale or missing.
  */
 class MonthlyCalendarViewModel(
     private val initialYear: Int,
@@ -28,6 +31,25 @@ class MonthlyCalendarViewModel(
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val getMyTrainingsUseCase: GetMyTrainingsUseCase
 ) : BaseViewModel<MonthlyCalendarState, MonthlyCalendarEvent>() {
+
+    companion object {
+        private const val CACHE_TTL_MS = 5 * 60 * 1000L
+        private var cachedAt: Instant? = null
+        private var cachedUserId: String? = null
+        private var cachedTrainings: List<Training>? = null
+
+        private fun isCacheValid(userId: String): Boolean {
+            val at = cachedAt ?: return false
+            val ageMs = (Clock.System.now() - at).inWholeMilliseconds
+            return cachedUserId == userId && ageMs < CACHE_TTL_MS
+        }
+
+        fun invalidateCache() {
+            cachedAt = null
+            cachedUserId = null
+            cachedTrainings = null
+        }
+    }
 
     override fun initialState() = MonthlyCalendarState(
         year = initialYear,
@@ -42,19 +64,32 @@ class MonthlyCalendarViewModel(
         when (event) {
             MonthlyCalendarEvent.PrevMonth -> {
                 val newDate = state.value.firstDayOfMonth.plus(-1, DateTimeUnit.MONTH)
-                updateState { copy(year = newDate.year, month = newDate.month.number, selectedDay = null, trainingsForSelectedDay = emptyList()) }
-                loadTrainings()
+                updateState { copy(year = newDate.year, month = newDate.month.number) }
+                applyCurrentMonthFilter()
             }
             MonthlyCalendarEvent.NextMonth -> {
                 val newDate = state.value.firstDayOfMonth.plus(1, DateTimeUnit.MONTH)
-                updateState { copy(year = newDate.year, month = newDate.month.number, selectedDay = null, trainingsForSelectedDay = emptyList()) }
+                updateState { copy(year = newDate.year, month = newDate.month.number) }
+                applyCurrentMonthFilter()
+            }
+            MonthlyCalendarEvent.Refresh -> {
+                invalidateCache()
                 loadTrainings()
             }
-            is MonthlyCalendarEvent.SelectDay -> {
-                val trainings = state.value.trainingsByDay[event.day] ?: emptyList()
-                updateState { copy(selectedDay = event.day, trainingsForSelectedDay = trainings) }
-            }
-            MonthlyCalendarEvent.Refresh -> loadTrainings()
+        }
+    }
+
+    /**
+     * Re-filter the cached training list for the current month without a network call.
+     * Falls back to a network load if the cache is stale.
+     */
+    private fun applyCurrentMonthFilter() {
+        val cached = cachedTrainings
+        val cachedUser = cachedUserId
+        if (cached != null && cachedUser != null && isCacheValid(cachedUser)) {
+            filterAndUpdateState(cached)
+        } else {
+            loadTrainings()
         }
     }
 
@@ -71,33 +106,48 @@ class MonthlyCalendarViewModel(
                 return@launch
             }
 
+            // Use cache if valid
+            val cached = cachedTrainings
+            if (cached != null && isCacheValid(userId)) {
+                filterAndUpdateState(cached)
+                return@launch
+            }
+
+            // Fetch from network
             val result = getMyTrainingsUseCase(
                 GetMyTrainingsUseCase.Params(clientId = userId, status = null)
             )
             result.handleResult(
                 onSuccess = { trainings ->
-                    val currentState = state.value
-                    val filtered = trainings.filter { training ->
-                        val d = training.scheduledDate
-                            .toLocalDateTime(TimeZone.currentSystemDefault())
-                        d.year == currentState.year && d.month.number == currentState.month
-                    }
-                    val byDay = filtered.groupBy { training ->
-                        training.scheduledDate
-                            .toLocalDateTime(TimeZone.currentSystemDefault())
-                            .day
-                    }
-                    updateState {
-                        copy(
-                            trainingsByDay = byDay,
-                            trainingsForSelectedDay = if (selectedDay != null) byDay[selectedDay] ?: emptyList() else emptyList(),
-                            isLoading = false
-                        )
-                    }
+                    // Populate cache
+                    cachedAt = Clock.System.now()
+                    cachedUserId = userId
+                    cachedTrainings = trainings
+                    filterAndUpdateState(trainings)
                 },
                 onError = { _, message ->
                     updateState { copy(isLoading = false, error = message ?: "Error al cargar entrenamientos") }
                 }
+            )
+        }
+    }
+
+    private fun filterAndUpdateState(allTrainings: List<Training>) {
+        val currentState = state.value
+        val filtered = allTrainings.filter { training ->
+            val d = training.scheduledDate
+                .toLocalDateTime(TimeZone.currentSystemDefault())
+            d.year == currentState.year && d.month.number == currentState.month
+        }
+        val byDay = filtered.groupBy { training ->
+            training.scheduledDate
+                .toLocalDateTime(TimeZone.currentSystemDefault())
+                .day
+        }
+        updateState {
+            copy(
+                trainingsByDay = byDay,
+                isLoading = false
             )
         }
     }
@@ -107,8 +157,6 @@ data class MonthlyCalendarState(
     val year: Int,
     val month: Int,
     val trainingsByDay: Map<Int, List<Training>> = emptyMap(),
-    val selectedDay: Int? = null,
-    val trainingsForSelectedDay: List<Training> = emptyList(),
     val isLoading: Boolean = true,
     val error: String? = null
 ) : UiState {
@@ -141,6 +189,5 @@ data class MonthlyCalendarState(
 sealed class MonthlyCalendarEvent : UiEvent {
     data object PrevMonth : MonthlyCalendarEvent()
     data object NextMonth : MonthlyCalendarEvent()
-    data class SelectDay(val day: Int) : MonthlyCalendarEvent()
     data object Refresh : MonthlyCalendarEvent()
 }

@@ -3,28 +3,28 @@ package com.oppositrack.presentation.calendar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainingType
-import com.oppositrack.presentation.components.TrainingCard
+import kotlinx.datetime.LocalDate
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -38,12 +38,11 @@ private val DAY_HEADERS = listOf("L", "M", "X", "J", "V", "S", "D")
 /**
  * Full-screen monthly calendar.
  *
- * Shows a month grid with:
- * - Colored dots under days that have trainings
- * - Note color dots for NOTE-type trainings
- * - Tapping a day reveals the training list for that day
- * - Prev / Next month navigation
- * - Legend at the bottom
+ * - Calendar grid fills most of the screen.
+ * - Colored dots for non-NOTE trainings.
+ * - Note text shown as a small colored chip directly in the day cell.
+ * - Tapping a day calls [onDaySelected] and navigates back to the week calendar for that day.
+ * - Legend available via info icon button in the top bar (modal dialog).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,120 +50,135 @@ fun MonthlyCalendarScreen(
     year: Int,
     month: Int,
     onNavigateBack: () -> Unit,
-    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null
+    onDaySelected: ((LocalDate) -> Unit)? = null
 ) {
     val viewModel = koinViewModel<MonthlyCalendarViewModel> { parametersOf(year, month) }
     val state by viewModel.state.collectAsStateWithLifecycle()
 
+    var showLegendDialog by remember { mutableStateOf(false) }
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Calendario") },
+                title = { Text("${state.monthName} ${state.year}") },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showLegendDialog = true }) {
+                        Icon(Icons.Default.Info, contentDescription = "Leyenda")
                     }
                 }
             )
         }
     ) { paddingValues ->
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(paddingValues)
         ) {
-            // Month/year header with navigation
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            // Month / year navigation row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = { viewModel.onEvent(MonthlyCalendarEvent.PrevMonth) }) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Mes anterior")
+                }
+                Text(
+                    text = "${state.monthName} ${state.year}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                IconButton(onClick = { viewModel.onEvent(MonthlyCalendarEvent.NextMonth) }) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Mes siguiente")
+                }
+            }
+
+            // Calendar grid — takes all remaining space
+            if (state.isLoading) {
+                Box(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentAlignment = Alignment.Center
                 ) {
-                    IconButton(onClick = { viewModel.onEvent(MonthlyCalendarEvent.PrevMonth) }) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Mes anterior")
-                    }
+                    CircularProgressIndicator()
+                }
+            } else if (state.error != null) {
+                Box(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
                     Text(
-                        text = "${state.monthName} ${state.year}",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                    IconButton(onClick = { viewModel.onEvent(MonthlyCalendarEvent.NextMonth) }) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Mes siguiente")
-                    }
-                }
-            }
-
-            // Calendar grid
-            item {
-                if (state.isLoading) {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().height(240.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator()
-                    }
-                } else {
-                    CalendarGrid(
-                        state = state,
-                        onDayClick = { day -> viewModel.onEvent(MonthlyCalendarEvent.SelectDay(day)) }
+                        text = state.error!!,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(16.dp)
                     )
                 }
-            }
-
-            // Selected day trainings
-            if (state.selectedDay != null) {
-                item {
-                    Text(
-                        text = "${state.selectedDay} de ${state.monthName}",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-
-                if (state.trainingsForSelectedDay.isEmpty()) {
-                    item {
-                        Text(
-                            text = "Sin entrenamientos este día",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+            } else {
+                CalendarGrid(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                    state = state,
+                    onDayClick = { day ->
+                        onDaySelected?.invoke(LocalDate(state.year, state.month, day))
                     }
-                } else {
-                    items(state.trainingsForSelectedDay) { training ->
-                        TrainingCard(
-                            training = training,
-                            onClick = { onNavigateToTrainingDetail?.invoke(training.id, false) }
-                        )
-                    }
-                }
-            }
-
-            // Legend
-            item {
-                CalendarLegend()
+                )
             }
         }
+    }
+
+    // Legend dialog
+    if (showLegendDialog) {
+        AlertDialog(
+            onDismissRequest = { showLegendDialog = false },
+            title = { Text("Leyenda") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LegendItem(color = DOT_COLOR_TEST, label = "Simulación de prueba")
+                    LegendItem(color = DOT_COLOR_FREE, label = "Entrenamiento libre")
+                    LegendItem(color = DOT_COLOR_ASSIGNED, label = "Asignado por entrenador")
+                    LegendItem(color = DOT_COLOR_NOTE_DEFAULT, label = "Nota (color personalizado)")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLegendDialog = false }) {
+                    Text("Cerrar")
+                }
+            }
+        )
     }
 }
 
 @Composable
 private fun CalendarGrid(
+    modifier: Modifier = Modifier,
     state: MonthlyCalendarState,
     onDayClick: (Int) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        // Day headers row
+    val offset = state.firstDayWeekOffset
+    val totalCells = offset + state.daysInMonth
+    val rows = (totalCells + 6) / 7  // ceil division
+
+    Column(modifier = modifier) {
+        // Day-of-week header row
         Row(modifier = Modifier.fillMaxWidth()) {
             DAY_HEADERS.forEach { header ->
                 Box(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).padding(vertical = 4.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = header,
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
@@ -173,25 +187,25 @@ private fun CalendarGrid(
             }
         }
 
-        // Calendar rows
-        val offset = state.firstDayWeekOffset
-        val totalCells = offset + state.daysInMonth
-        val rows = (totalCells + 6) / 7  // ceil division
-
+        // Calendar rows — each has equal weight so they fill available height
         for (row in 0 until rows) {
-            Row(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
                 for (col in 0 until 7) {
                     val cellIndex = row * 7 + col
                     val day = cellIndex - offset + 1
                     Box(
-                        modifier = Modifier.weight(1f),
-                        contentAlignment = Alignment.Center
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
                     ) {
                         if (day in 1..state.daysInMonth) {
                             DayCell(
                                 day = day,
                                 trainings = state.trainingsByDay[day] ?: emptyList(),
-                                isSelected = state.selectedDay == day,
                                 onClick = { onDayClick(day) }
                             )
                         }
@@ -206,39 +220,37 @@ private fun CalendarGrid(
 private fun DayCell(
     day: Int,
     trainings: List<Training>,
-    isSelected: Boolean,
     onClick: () -> Unit
 ) {
+    val notes = trainings.filter { it.isNote }
+    val nonNotes = trainings.filter { !it.isNote }
+    val dotColors = nonNotes.map { it.trainingDotColor() }.distinct().take(3)
+
     Column(
         modifier = Modifier
-            .padding(2.dp)
+            .fillMaxSize()
+            .padding(1.dp)
             .clip(MaterialTheme.shapes.small)
-            .background(
-                if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                else Color.Transparent
-            )
             .clickable(onClick = onClick)
-            .padding(4.dp),
+            .padding(horizontal = 2.dp, vertical = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        verticalArrangement = Arrangement.Top
     ) {
+        // Day number
         Text(
             text = day.toString(),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-            color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
-            else MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center
         )
 
-        // Dots row (max 3)
-        if (trainings.isNotEmpty()) {
-            val dotColors = trainings
-                .map { it.dotColor() }
-                .distinct()
-                .take(3)
-
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        // Dots for non-NOTE trainings
+        if (dotColors.isNotEmpty()) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.padding(top = 2.dp)
+            ) {
                 dotColors.forEach { color ->
                     Box(
                         modifier = Modifier
@@ -248,34 +260,29 @@ private fun DayCell(
                     )
                 }
             }
-        } else {
-            // Placeholder to keep row height consistent
-            Spacer(modifier = Modifier.height(5.dp))
         }
-    }
-}
 
-@Composable
-private fun CalendarLegend() {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Text(
-                text = "Leyenda",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            LegendItem(color = DOT_COLOR_TEST, label = "Simulación de prueba")
-            LegendItem(color = DOT_COLOR_FREE, label = "Entrenamiento libre")
-            LegendItem(color = DOT_COLOR_ASSIGNED, label = "Asignado por entrenador")
-            LegendItem(color = DOT_COLOR_NOTE_DEFAULT, label = "Nota (color personalizado)")
+        // Note text chips (up to 3)
+        notes.take(3).forEach { note ->
+            val noteColor = note.color?.parseHexColor() ?: DOT_COLOR_NOTE_DEFAULT
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(noteColor),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Text(
+                    text = note.title,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 8.sp,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 2.dp, vertical = 1.dp)
+                )
+            }
         }
     }
 }
@@ -284,28 +291,28 @@ private fun CalendarLegend() {
 private fun LegendItem(color: Color, label: String) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(10.dp)
+                .size(12.dp)
                 .clip(CircleShape)
                 .background(color)
         )
         Text(
             text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }
 
-/** Returns the display dot color for a training based on its type and optional color field. */
-private fun Training.dotColor(): Color = when (trainingType) {
+/** Returns the dot color for a non-NOTE training based on its type. */
+private fun Training.trainingDotColor(): Color = when (trainingType) {
     TrainingType.TEST_SIMULATION -> DOT_COLOR_TEST
     TrainingType.FREE -> DOT_COLOR_FREE
     TrainingType.TRAINER_ASSIGNED -> DOT_COLOR_ASSIGNED
-    TrainingType.NOTE -> color?.parseHexColor() ?: DOT_COLOR_NOTE_DEFAULT
+    TrainingType.NOTE -> DOT_COLOR_NOTE_DEFAULT
 }
 
 /** Parses a hex color string (e.g. "#E53935") to a Compose Color. */

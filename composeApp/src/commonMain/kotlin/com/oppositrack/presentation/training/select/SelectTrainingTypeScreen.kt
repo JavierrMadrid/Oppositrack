@@ -109,17 +109,6 @@ private fun SelectTypeContent(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Instructions
-        Text(
-            text = "Selecciona el tipo de entrenamiento que deseas crear",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
         // FREE Training Card
         TrainingTypeCard(
             icon = Icons.Default.FitnessCenter,

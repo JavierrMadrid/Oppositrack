@@ -38,12 +38,15 @@ import com.oppositrack.presentation.result.RecordResultScreen
 import com.oppositrack.presentation.result.RecordResultViewModel
 import com.oppositrack.presentation.trainings.TrainingsListScreen
 import com.oppositrack.presentation.trainings.TrainingsListViewModel
+import com.oppositrack.presentation.calendar.CalendarEvent
+import com.oppositrack.presentation.calendar.CalendarViewModel
 import com.oppositrack.presentation.calendar.MonthlyCalendarScreen
 import com.oppositrack.presentation.note.CreateNoteScreen
 import com.oppositrack.presentation.note.NoteDetailScreen
 import com.oppositrack.presentation.history.TrainingHistoryScreen
 import com.oppositrack.presentation.history.ResultHistoryScreen
 import com.oppositrack.domain.model.TestUnit
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import org.koin.compose.viewmodel.koinViewModel
@@ -114,6 +117,18 @@ fun NavGraph(
                 if (mainState.navigateToLogin) {
                     navController.navigate(Screen.Login) {
                         popUpTo(0) { inclusive = true }
+                    }
+                }
+            }
+
+            // Observe date selected from MonthlyCalendarScreen and forward it to CalendarViewModel
+            val calendarViewModel = koinViewModel<CalendarViewModel>()
+            val savedStateHandle = it.savedStateHandle
+            LaunchedEffect(Unit) {
+                savedStateHandle.getStateFlow("calendar_selected_date", null as String?).collect { dateStr ->
+                    if (dateStr != null) {
+                        calendarViewModel.onEvent(CalendarEvent.SelectDate(LocalDate.parse(dateStr)))
+                        savedStateHandle.remove<String>("calendar_selected_date")
                     }
                 }
             }
@@ -600,8 +615,13 @@ fun NavGraph(
                 onNavigateBack = {
                     navController.popBackStack()
                 },
-                onNavigateToTrainingDetail = { trainingId, isEditMode ->
-                    navController.navigate(Screen.TrainingDetail(trainingId, isEditMode))
+                onDaySelected = { localDate ->
+                    // Store the selected date in the Main screen's savedStateHandle so
+                    // CalendarViewModel can pick it up when we return to the calendar tab.
+                    navController.previousBackStackEntry
+                        ?.savedStateHandle
+                        ?.set("calendar_selected_date", localDate.toString())
+                    navController.popBackStack()
                 }
             )
         }
