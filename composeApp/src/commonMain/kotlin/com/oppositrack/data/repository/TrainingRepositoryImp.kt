@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -253,8 +255,9 @@ class TrainingRepositoryImp : TrainingRepository {
         return try {
             val now = Clock.System.now()
 
-            // Build update map with only non-null values
-            val updateData = buildMap<String, Any> {
+            // Build update body with only non-null values using JsonObject
+            // (JsonObject is fully serializable in KMP, unlike Map<String, Any>)
+            val updateData = buildJsonObject {
                 title?.let { put("title", it) }
                 description?.let { put("description", it) }
                 scheduledDate?.let { put("scheduled_date", it.toString()) }

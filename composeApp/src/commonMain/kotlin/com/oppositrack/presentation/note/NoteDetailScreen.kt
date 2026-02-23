@@ -21,11 +21,11 @@ import com.oppositrack.presentation.theme.ButtonShape
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
-/** Preset colors for notes — same as CreateNoteScreen. */
+/** Preset colors for notes — all work well with white text. Same as CreateNoteScreen. */
 private val NOTE_COLORS = listOf(
     "#E53935",  // Red
     "#FF9800",  // Orange
-    "#FDD835",  // Yellow
+    "#00897B",  // Teal
     "#43A047",  // Green
     "#1E88E5",  // Blue
     "#8E24AA",  // Purple

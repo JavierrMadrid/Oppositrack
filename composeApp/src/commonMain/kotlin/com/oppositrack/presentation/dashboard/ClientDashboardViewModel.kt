@@ -7,6 +7,7 @@ import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.ClientProgress
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainingStatus
+import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.progress.GetMyProgressUseCase
 import com.oppositrack.domain.usecase.training.GetMyTrainingsUseCase
@@ -101,12 +102,14 @@ class ClientDashboardViewModel(
             )
         ).handleResult(
             onSuccess = { trainings ->
+                // Exclude NOTE-type entries — notes are calendar annotations, not trainings
+                val nonNoteTrainings = trainings.filter { it.trainingType != TrainingType.NOTE }
                 updateState {
                     copy(
                         isRefreshing = false,
                         upcomingTrainings = LoadingState(
                             isLoading = false,
-                            data = trainings.take(5) // Show only next 5 trainings
+                            data = nonNoteTrainings.take(5)
                         )
                     )
                 }

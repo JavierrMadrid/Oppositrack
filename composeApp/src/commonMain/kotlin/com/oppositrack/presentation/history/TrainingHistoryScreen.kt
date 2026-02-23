@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.presentation.components.TrainingCard
 import com.oppositrack.presentation.theme.ButtonShape
 import org.koin.compose.viewmodel.koinViewModel
@@ -93,6 +94,47 @@ fun TrainingHistoryScreen(
                     singleLine = true,
                     shape = ButtonShape
                 )
+            }
+
+            // Training type filter chips
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item {
+                        FilterChip(
+                            selected = state.selectedType == null,
+                            onClick = { viewModel.onEvent(TrainingHistoryEvent.FilterByType(null)) },
+                            label = { Text("Todos") }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = state.selectedType == TrainingType.FREE,
+                            onClick = { viewModel.onEvent(TrainingHistoryEvent.FilterByType(TrainingType.FREE)) },
+                            label = { Text("Libre") }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = state.selectedType == TrainingType.TEST_SIMULATION,
+                            onClick = { viewModel.onEvent(TrainingHistoryEvent.FilterByType(TrainingType.TEST_SIMULATION)) },
+                            label = { Text("Simulación") }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = state.selectedType == TrainingType.TRAINER_ASSIGNED,
+                            onClick = { viewModel.onEvent(TrainingHistoryEvent.FilterByType(TrainingType.TRAINER_ASSIGNED)) },
+                            label = { Text("Asignado") }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = state.selectedType == TrainingType.NOTE,
+                            onClick = { viewModel.onEvent(TrainingHistoryEvent.FilterByType(TrainingType.NOTE)) },
+                            label = { Text("Notas") }
+                        )
+                    }
+                }
             }
 
             // Group filter chips (only if client belongs to multiple groups)

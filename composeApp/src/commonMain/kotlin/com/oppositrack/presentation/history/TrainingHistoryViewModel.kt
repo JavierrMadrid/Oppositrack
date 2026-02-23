@@ -6,6 +6,7 @@ import com.oppositrack.core.presentation.UiState
 import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainerGroup
+import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.domain.repository.GroupRepository
 import com.oppositrack.domain.repository.TrainingRepository
 import kotlin.time.Clock
@@ -51,6 +52,9 @@ class TrainingHistoryViewModel(
             is TrainingHistoryEvent.LoadMore -> loadMore()
             is TrainingHistoryEvent.FilterByGroup -> updateState {
                 copy(selectedGroupId = event.groupId, currentPage = 1).withFiltered(allTrainings)
+            }
+            is TrainingHistoryEvent.FilterByType -> updateState {
+                copy(selectedType = event.type, currentPage = 1).withFiltered(allTrainings)
             }
             is TrainingHistoryEvent.Search -> updateState {
                 copy(searchQuery = event.query, currentPage = 1).withFiltered(allTrainings)
@@ -124,9 +128,10 @@ class TrainingHistoryViewModel(
 private fun TrainingHistoryState.withFiltered(all: List<Training>): TrainingHistoryState {
     val filtered = all.filter { training ->
         val matchesGroup = selectedGroupId == null || training.groupId == selectedGroupId
+        val matchesType = selectedType == null || training.trainingType == selectedType
         val matchesSearch = searchQuery.isBlank() ||
             training.title.contains(searchQuery, ignoreCase = true)
-        matchesGroup && matchesSearch
+        matchesGroup && matchesType && matchesSearch
     }
     val displayed = filtered.take(currentPage * PAGE_SIZE)
     return copy(
@@ -146,6 +151,7 @@ data class TrainingHistoryState(
     val displayedTrainings: List<Training> = emptyList(),
     val groups: List<TrainerGroup> = emptyList(),
     val selectedGroupId: String? = null,
+    val selectedType: TrainingType? = null,
     val searchQuery: String = "",
     val currentPage: Int = 1,
     val hasMorePages: Boolean = false,
@@ -157,5 +163,6 @@ sealed class TrainingHistoryEvent : UiEvent {
     data object LoadMore : TrainingHistoryEvent()
     data object Refresh : TrainingHistoryEvent()
     data class FilterByGroup(val groupId: String?) : TrainingHistoryEvent()
+    data class FilterByType(val type: TrainingType?) : TrainingHistoryEvent()
     data class Search(val query: String) : TrainingHistoryEvent()
 }
