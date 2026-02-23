@@ -146,7 +146,6 @@ fun MonthlyCalendarScreen(
                     LegendItem(color = DOT_COLOR_TEST, label = "Simulación de prueba")
                     LegendItem(color = DOT_COLOR_FREE, label = "Entrenamiento libre")
                     LegendItem(color = DOT_COLOR_ASSIGNED, label = "Asignado por entrenador")
-                    LegendItem(color = DOT_COLOR_NOTE_DEFAULT, label = "Nota (color personalizado)")
                 }
             },
             confirmButton = {
@@ -319,7 +318,7 @@ private fun Training.trainingDotColor(): Color = when (trainingType) {
 private fun String.parseHexColor(): Color? = try {
     val clean = removePrefix("#")
     if (clean.length == 6) {
-        val r = clean.substring(0, 2).toInt(16)
+        val r = clean.take(2).toInt(16)
         val g = clean.substring(2, 4).toInt(16)
         val b = clean.substring(4, 6).toInt(16)
         Color(r / 255f, g / 255f, b / 255f)
