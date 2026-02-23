@@ -65,6 +65,8 @@ fun MainScreen(
     onNavigateToSelectTemplate: ((String?, String?, LocalDateTime) -> Unit)? = null,  // clientId, groupId, dateTime
     onNavigateToCreateTestSimulation: ((String, LocalDateTime) -> Unit)? = null,  // clientId, dateTime (TRAINER only)
     onNavigateToCreateGroupTestSimulation: ((String, LocalDateTime) -> Unit)? = null,  // groupId, dateTime (TRAINER only)
+    onNavigateToMonthlyCalendar: ((Int, Int) -> Unit)? = null,
+    onNavigateToResultHistory: ((String?) -> Unit)? = null,
     onLogout: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -148,7 +150,8 @@ fun MainScreen(
                                 UserRole.CLIENT -> CalendarScreen(
                                     isClient = true,
                                     onNavigateToTrainingDetail = onNavigateToTrainingDetail,
-                                    onNavigateToCreateTraining = onNavigateToCreateTraining
+                                    onNavigateToCreateTraining = onNavigateToCreateTraining,
+                                    onNavigateToMonthlyCalendar = onNavigateToMonthlyCalendar
                                 )
                                 UserRole.TRAINER -> CalendarScreen(
                                     isClient = false,
@@ -196,7 +199,8 @@ fun MainScreen(
                             when (state.userRole) {
                                 UserRole.CLIENT -> StatsScreen(
                                     isClient = true,
-                                    onNavigateToCreateTraining = onNavigateToCreateTraining
+                                    onNavigateToCreateTraining = onNavigateToCreateTraining,
+                                    onNavigateToResultHistory = onNavigateToResultHistory
                                 )
                                 UserRole.TRAINER -> StatsScreen(isClient = false)
                                 else -> PlaceholderContent("Cargando...")

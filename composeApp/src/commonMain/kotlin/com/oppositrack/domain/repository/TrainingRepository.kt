@@ -44,7 +44,8 @@ interface TrainingRepository {
         category: TemplateCategory? = null,
         estimatedDuration: Int? = null,
         scheduledDate: Instant,
-        exercises: List<TrainingExercise>
+        exercises: List<TrainingExercise>,
+        color: String? = null
     ): Result<Training>
 
     /**

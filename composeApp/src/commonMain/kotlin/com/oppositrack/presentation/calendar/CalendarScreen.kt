@@ -60,14 +60,16 @@ fun CalendarScreen(
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
     onNavigateToCreateTraining: (() -> Unit)? = null,
     onNavigateToCreateTrainingForClient: ((String, String, LocalDateTime) -> Unit)? = null,
-    onNavigateToSelectTemplate: ((String?, String?, LocalDateTime) -> Unit)? = null,  // clientId, groupId, dateTime
-    onNavigateToCreateTestSimulation: ((String, LocalDateTime) -> Unit)? = null,  // clientId, dateTime (TRAINER only)
-    onNavigateToCreateGroupTestSimulation: ((String, LocalDateTime) -> Unit)? = null  // groupId, dateTime (TRAINER only)
+    onNavigateToSelectTemplate: ((String?, String?, LocalDateTime) -> Unit)? = null,
+    onNavigateToCreateTestSimulation: ((String, LocalDateTime) -> Unit)? = null,
+    onNavigateToCreateGroupTestSimulation: ((String, LocalDateTime) -> Unit)? = null,
+    onNavigateToMonthlyCalendar: ((year: Int, month: Int) -> Unit)? = null
 ) {
     if (isClient) {
         CalendarScreenClient(
             onNavigateToTrainingDetail = onNavigateToTrainingDetail,
-            onNavigateToCreateTraining = onNavigateToCreateTraining
+            onNavigateToCreateTraining = onNavigateToCreateTraining,
+            onNavigateToMonthlyCalendar = onNavigateToMonthlyCalendar
         )
     } else {
         CalendarScreenTrainer(
@@ -87,7 +89,8 @@ fun CalendarScreen(
 private fun CalendarScreenClient(
     viewModel: CalendarViewModel = koinViewModel(),
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?,
-    onNavigateToCreateTraining: (() -> Unit)?
+    onNavigateToCreateTraining: (() -> Unit)?,
+    onNavigateToMonthlyCalendar: ((year: Int, month: Int) -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -128,9 +131,14 @@ private fun CalendarScreenClient(
                     fontWeight = FontWeight.Bold
                 )
 
-                // Month picker button
+                // Month picker button — opens full monthly calendar screen
                 FilledTonalButton(
-                    onClick = { viewModel.onEvent(CalendarEvent.OpenMonthPicker) },
+                    onClick = {
+                        onNavigateToMonthlyCalendar?.invoke(
+                            state.selectedDate.year,
+                            state.selectedDate.monthNumber
+                        )
+                    },
                     shape = ButtonShape
                 ) {
                     Icon(
@@ -274,19 +282,8 @@ private fun CalendarScreenClient(
         }
     }
 
-    // Month picker dialog (Material3 DatePicker)
-    if (state.showMonthPicker) {
-        DatePickerModal(
-            selectedDate = state.selectedDate,
-            onDateSelected = { date ->
-                viewModel.onEvent(CalendarEvent.SelectDate(date))
-            },
-            onDismiss = {
-                viewModel.onEvent(CalendarEvent.CloseMonthPicker)
-            }
-        )
-    }
 }
+// Note: DatePickerModal removed – month selection is now handled via MonthlyCalendarScreen
 
 /**
  * Material3 DatePicker modal dialog

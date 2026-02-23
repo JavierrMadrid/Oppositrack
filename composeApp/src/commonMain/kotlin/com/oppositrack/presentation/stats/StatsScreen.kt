@@ -49,7 +49,8 @@ import kotlin.time.Instant
 fun StatsScreen(
     isClient: Boolean,
     clientId: String? = null,
-    onNavigateToCreateTraining: (() -> Unit)? = null
+    onNavigateToCreateTraining: (() -> Unit)? = null,
+    onNavigateToResultHistory: ((clientId: String?) -> Unit)? = null
 ) {
     if (isClient) {
         // Get ViewModel with or without clientId
@@ -58,7 +59,11 @@ fun StatsScreen(
         } else {
             koinViewModel<StatsViewModel>()
         }
-        StatsScreenClient(viewModel = viewModel, onNavigateToCreateTraining = onNavigateToCreateTraining)
+        StatsScreenClient(
+            viewModel = viewModel,
+            onNavigateToCreateTraining = onNavigateToCreateTraining,
+            onNavigateToResultHistory = onNavigateToResultHistory
+        )
     } else {
         StatsScreenTrainer()
     }
@@ -71,7 +76,8 @@ fun StatsScreen(
 @Composable
 private fun StatsScreenClient(
     viewModel: StatsViewModel,
-    onNavigateToCreateTraining: (() -> Unit)? = null
+    onNavigateToCreateTraining: (() -> Unit)? = null,
+    onNavigateToResultHistory: ((clientId: String?) -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -99,7 +105,8 @@ private fun StatsScreenClient(
                 else -> {
                     StatsContent(
                         state = state,
-                        onEvent = viewModel::onEvent
+                        onEvent = viewModel::onEvent,
+                        onNavigateToResultHistory = onNavigateToResultHistory
                     )
                 }
             }
@@ -114,10 +121,11 @@ private fun StatsScreenClient(
 @Composable
 fun StatsContent(
     state: StatsState,
-    onEvent: (StatsEvent) -> Unit
+    onEvent: (StatsEvent) -> Unit,
+    onNavigateToResultHistory: ((clientId: String?) -> Unit)? = null
 ) {
-    // State for pagination (how many results to show) - starts with 10
-    var resultsToShow by remember { mutableStateOf(10) }
+    // Show only the last 5 results inline; full history is a separate screen
+    val resultsToShow = 5
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -239,13 +247,11 @@ fun StatsContent(
             )
         }
 
-        // "Load More" button if there are more results
+        // "Ver historial completo" button when there are more than 5 results
         if (hasMoreResults) {
             item {
                 OutlinedButton(
-                    onClick = {
-                        resultsToShow += 10 // Load 10 more each time
-                    },
+                    onClick = { onNavigateToResultHistory?.invoke(state.clientId) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 8.dp),
@@ -255,12 +261,12 @@ fun StatsContent(
                     )
                 ) {
                     Icon(
-                        imageVector = Icons.Default.ExpandMore,
+                        imageVector = Icons.Default.History,
                         contentDescription = null,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Cargar más (${state.filteredResults.size - resultsToShow} restantes)")
+                    Text("Consultar historial completo (${state.filteredResults.size} resultados)")
                 }
             }
         }

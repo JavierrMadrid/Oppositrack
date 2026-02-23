@@ -115,6 +115,35 @@ sealed interface Screen {
         val templateId: String? = null      // Optional template to base training on
     ) : Screen
 
+    // Legacy redirect screen
+    @Serializable
+    data object CreateTraining : Screen
+
+    // Monthly calendar (full-screen grid, CLIENT role)
+    @Serializable
+    data class MonthlyCalendar(
+        val year: Int,
+        val month: Int
+    ) : Screen
+
+    // Create a NOTE-type training entry
+    @Serializable
+    data class CreateNote(
+        val selectedDate: String? = null
+    ) : Screen
+
+    // Paginated training history for a specific client (TRAINER view)
+    @Serializable
+    data class TrainingHistory(
+        val clientId: String
+    ) : Screen
+
+    // Paginated test result history (CLIENT or TRAINER view)
+    @Serializable
+    data class ResultHistory(
+        val clientId: String? = null
+    ) : Screen
+
     // Main navigation tabs (with BottomBar)
     @Serializable
     data object Main : Screen  // Main container with BottomBar

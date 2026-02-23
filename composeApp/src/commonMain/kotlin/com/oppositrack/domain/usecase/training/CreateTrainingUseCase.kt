@@ -33,7 +33,8 @@ class CreateTrainingUseCase(
         val category: TemplateCategory? = null,
         val estimatedDuration: Int? = null,
         val scheduledDate: Instant,
-        val exercises: List<TrainingExercise> = emptyList()
+        val exercises: List<TrainingExercise> = emptyList(),
+        val color: String? = null
     )
 
     override suspend fun execute(params: Params): Result<Training> {
@@ -78,7 +79,8 @@ class CreateTrainingUseCase(
             category = params.category,
             estimatedDuration = params.estimatedDuration,
             scheduledDate = params.scheduledDate,
-            exercises = params.exercises
+            exercises = params.exercises,
+            color = params.color
         )
     }
 }

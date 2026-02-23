@@ -38,7 +38,8 @@ import org.koin.core.parameter.parametersOf
 fun ClientDetailScreen(
     clientId: String,
     onNavigateBack: (() -> Unit)? = null,
-    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null
+    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
+    onNavigateToTrainingHistory: ((clientId: String) -> Unit)? = null
 ) {
     val viewModel = koinViewModel<ClientDetailViewModel> {
         parametersOf(clientId)
@@ -298,24 +299,52 @@ private fun InfoTab(
             }
         }
 
-        // Recent assigned trainings section
+        // Recent assigned trainings section — last 5 only
         if (state.recentAssignedTrainings.isNotEmpty()) {
             item {
-                Text(
-                    text = "Últimos Entrenamientos (${state.recentAssignedTrainings.size})",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Últimos Entrenamientos",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "${state.recentAssignedTrainings.size} total",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
 
-            items(state.recentAssignedTrainings) { training ->
+            items(state.recentAssignedTrainings.take(5)) { training ->
                 TrainingCard(
                     training = training,
                     onClick = {
                         onNavigateToTrainingDetail?.invoke(training.id, false)
                     }
                 )
+            }
+
+            if (state.recentAssignedTrainings.size > 5) {
+                item {
+                    OutlinedButton(
+                        onClick = { onNavigateToTrainingHistory?.invoke(clientId) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = com.oppositrack.presentation.theme.ButtonShape
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.History,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Consultar historial completo (${state.recentAssignedTrainings.size} entrenos)")
+                    }
+                }
             }
         }
 

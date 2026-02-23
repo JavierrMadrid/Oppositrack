@@ -38,6 +38,10 @@ import com.oppositrack.presentation.result.RecordResultScreen
 import com.oppositrack.presentation.result.RecordResultViewModel
 import com.oppositrack.presentation.trainings.TrainingsListScreen
 import com.oppositrack.presentation.trainings.TrainingsListViewModel
+import com.oppositrack.presentation.calendar.MonthlyCalendarScreen
+import com.oppositrack.presentation.note.CreateNoteScreen
+import com.oppositrack.presentation.history.TrainingHistoryScreen
+import com.oppositrack.presentation.history.ResultHistoryScreen
 import com.oppositrack.domain.model.TestUnit
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
@@ -174,6 +178,12 @@ fun NavGraph(
                     val dateString = instant.toString()
 
                     navController.navigate(Screen.CreateGroupTestSimulation(groupId, dateString))
+                },
+                onNavigateToMonthlyCalendar = { year, month ->
+                    navController.navigate(Screen.MonthlyCalendar(year, month))
+                },
+                onNavigateToResultHistory = { clientId ->
+                    navController.navigate(Screen.ResultHistory(clientId))
                 },
                 onLogout = {
                     navController.navigate(Screen.Login) {
@@ -312,6 +322,9 @@ fun NavGraph(
                 },
                 onNavigateToSelectOpposition = {
                     navController.navigate(Screen.SelectOpposition)
+                },
+                onNavigateToCreateNote = {
+                    navController.navigate(Screen.CreateNote())
                 }
             )
         }
@@ -448,6 +461,9 @@ fun NavGraph(
                 },
                 onNavigateToTrainingDetail = { trainingId, isEditMode ->
                     navController.navigate(Screen.TrainingDetail(trainingId, isEditMode))
+                },
+                onNavigateToTrainingHistory = { clientId ->
+                    navController.navigate(Screen.TrainingHistory(clientId))
                 }
             )
         }
@@ -567,6 +583,60 @@ fun NavGraph(
                             inclusive = false
                         }
                     }
+                }
+            )
+        }
+
+        // Monthly Calendar Screen (CLIENT role — full-screen month grid)
+        composable<Screen.MonthlyCalendar> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.MonthlyCalendar>()
+            MonthlyCalendarScreen(
+                year = args.year,
+                month = args.month,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onNavigateToTrainingDetail = { trainingId, isEditMode ->
+                    navController.navigate(Screen.TrainingDetail(trainingId, isEditMode))
+                }
+            )
+        }
+
+        // Create Note Screen
+        composable<Screen.CreateNote> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.CreateNote>()
+            CreateNoteScreen(
+                selectedDate = args.selectedDate,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onNoteSaved = {
+                    navController.popBackStack(Screen.Main, inclusive = false)
+                }
+            )
+        }
+
+        // Training History Screen (TRAINER view of a specific client's trainings)
+        composable<Screen.TrainingHistory> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.TrainingHistory>()
+            TrainingHistoryScreen(
+                clientId = args.clientId,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onNavigateToTrainingDetail = { trainingId, isEditMode ->
+                    navController.navigate(Screen.TrainingDetail(trainingId, isEditMode))
+                }
+            )
+        }
+
+        // Result History Screen (paginated test results for a client)
+        composable<Screen.ResultHistory> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.ResultHistory>()
+            ResultHistoryScreen(
+                clientId = args.clientId,
+                onNavigateBack = {
+                    navController.popBackStack()
                 }
             )
         }

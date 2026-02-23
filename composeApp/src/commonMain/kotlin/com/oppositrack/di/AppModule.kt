@@ -58,6 +58,10 @@ import com.oppositrack.domain.usecase.template.*
 import com.oppositrack.presentation.auth.login.LoginViewModel
 import com.oppositrack.presentation.auth.register.RegisterViewModel
 import com.oppositrack.presentation.calendar.CalendarViewModel
+import com.oppositrack.presentation.calendar.MonthlyCalendarViewModel
+import com.oppositrack.presentation.note.CreateNoteViewModel
+import com.oppositrack.presentation.history.TrainingHistoryViewModel
+import com.oppositrack.presentation.history.ResultHistoryViewModel
 import com.oppositrack.presentation.dashboard.ClientDashboardViewModel
 import com.oppositrack.presentation.home.HomeViewModel
 import com.oppositrack.presentation.main.MainViewModel
@@ -337,6 +341,46 @@ val presentationModule = module {
             testName = testName,
             testUnit = testUnit,
             trainingId = trainingId
+        )
+    }
+
+    // TrainingHistoryViewModel — TRAINER view of a specific client's training history
+    factory { (clientId: String) ->
+        TrainingHistoryViewModel(
+            clientId = clientId,
+            getCurrentUserUseCase = get(),
+            getMyTrainingsUseCase = get(),
+            getMyGroupsUseCase = get()
+        )
+    }
+
+    // ResultHistoryViewModel — paginated test result history (clientId nullable = current user)
+    factory<ResultHistoryViewModel> { params ->
+        val clientId = params.values.getOrNull(0) as? String
+        ResultHistoryViewModel(
+            clientId = clientId,
+            getCurrentUserUseCase = get(),
+            testResultRepository = get()
+        )
+    }
+
+    // MonthlyCalendarViewModel — full-screen monthly grid for CLIENT
+    factory { (year: Int, month: Int) ->
+        MonthlyCalendarViewModel(
+            initialYear = year,
+            initialMonth = month,
+            getCurrentUserUseCase = get(),
+            getMyTrainingsUseCase = get()
+        )
+    }
+
+    // CreateNoteViewModel — creates a NOTE-type training entry
+    factory<CreateNoteViewModel> { params ->
+        val selectedDate = params.values.getOrNull(0) as? String
+        CreateNoteViewModel(
+            selectedDateStr = selectedDate,
+            getCurrentUserUseCase = get(),
+            createTrainingUseCase = get()
         )
     }
 }

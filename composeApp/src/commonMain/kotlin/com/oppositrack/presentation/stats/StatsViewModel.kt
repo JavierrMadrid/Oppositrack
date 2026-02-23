@@ -40,7 +40,7 @@ class StatsViewModel(
     private val clientId: String? = null
 ) : BaseViewModel<StatsState, StatsEvent>() {
 
-    override fun initialState() = StatsState()
+    override fun initialState() = StatsState(clientId = clientId)
 
     init {
         loadProgress()
@@ -234,6 +234,7 @@ class StatsViewModel(
  * State for Stats screen
  */
 data class StatsState(
+    val clientId: String? = null,
     val allProgress: List<TestProgress> = emptyList(),
     val selectedTestId: String? = null,
     val selectedTestProgress: TestProgress? = null,

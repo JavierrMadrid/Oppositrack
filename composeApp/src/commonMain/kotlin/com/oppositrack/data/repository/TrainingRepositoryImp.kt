@@ -169,7 +169,8 @@ class TrainingRepositoryImp : TrainingRepository {
         category: TemplateCategory?,
         estimatedDuration: Int?,
         scheduledDate: Instant,
-        exercises: List<TrainingExercise>
+        exercises: List<TrainingExercise>,
+        color: String?
     ): Result<Training> {
         return try {
             // Create training record
@@ -185,6 +186,7 @@ class TrainingRepositoryImp : TrainingRepository {
                 difficulty = difficulty?.name,
                 category = category?.name,
                 estimatedDuration = estimatedDuration,
+                color = color,
                 scheduledDate = scheduledDate.toString(),
                 status = TrainingStatus.SCHEDULED.name
             )
@@ -653,6 +655,7 @@ class TrainingRepositoryImp : TrainingRepository {
         @SerialName("difficulty") val difficulty: String? = null,
         @SerialName("category") val category: String? = null,
         @SerialName("estimated_duration") val estimatedDuration: Int? = null,
+        @SerialName("color") val color: String? = null,
         @SerialName("scheduled_date") val scheduledDate: String,
         @SerialName("status") val status: String,
         @SerialName("created_at") val createdAt: String,
@@ -677,6 +680,7 @@ class TrainingRepositoryImp : TrainingRepository {
                 difficulty = difficulty?.let { TemplateDifficulty.valueOf(it) },
                 category = category?.let { TemplateCategory.valueOf(it) },
                 estimatedDuration = estimatedDuration,
+                color = color,
                 scheduledDate = Instant.parse(scheduledDate),
                 status = TrainingStatus.valueOf(status),
                 exercises = exercises,
@@ -702,6 +706,7 @@ class TrainingRepositoryImp : TrainingRepository {
         @SerialName("difficulty") val difficulty: String?,
         @SerialName("category") val category: String?,
         @SerialName("estimated_duration") val estimatedDuration: Int?,
+        @SerialName("color") val color: String?,
         @SerialName("scheduled_date") val scheduledDate: String,
         @SerialName("status") val status: String
     )
