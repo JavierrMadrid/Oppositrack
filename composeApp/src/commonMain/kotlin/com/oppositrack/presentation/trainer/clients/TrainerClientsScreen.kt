@@ -1,4 +1,4 @@
-package com.oppositrack.presentation.trainer.clients
+﻿package com.oppositrack.presentation.trainer.clients
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -496,7 +496,7 @@ private fun FilterDialog(
                         colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, true)
                     )
 
                     ExposedDropdownMenu(
@@ -568,7 +568,7 @@ private fun FilterDialog(
                         colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, true)
                     )
 
                     ExposedDropdownMenu(

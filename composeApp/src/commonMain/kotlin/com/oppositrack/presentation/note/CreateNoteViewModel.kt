@@ -4,7 +4,6 @@ import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
 import com.oppositrack.core.util.Result
-import com.oppositrack.domain.model.TrainingStatus
 import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.training.CreateTrainingUseCase
@@ -63,11 +62,13 @@ class CreateNoteViewModel(
             val result = createTrainingUseCase(
                 CreateTrainingUseCase.Params(
                     clientId = userId,
+                    trainerId = null,
+                    groupId = null,
                     trainingType = TrainingType.NOTE,
                     title = current.text.trim(),
                     description = null,
+                    physicalTestId = null,
                     scheduledDate = current.scheduledDate,
-                    status = TrainingStatus.SCHEDULED,
                     color = current.selectedColor
                 )
             )

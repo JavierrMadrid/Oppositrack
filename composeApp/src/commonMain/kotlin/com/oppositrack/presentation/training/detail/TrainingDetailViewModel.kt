@@ -9,6 +9,7 @@ import com.oppositrack.domain.model.PhysicalTest
 import com.oppositrack.domain.model.TestResult
 import com.oppositrack.domain.model.TestResultInput
 import com.oppositrack.domain.model.Training
+import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.repository.TestResultRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase

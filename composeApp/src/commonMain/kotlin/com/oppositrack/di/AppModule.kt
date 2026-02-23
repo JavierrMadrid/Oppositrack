@@ -348,9 +348,8 @@ val presentationModule = module {
     factory { (clientId: String) ->
         TrainingHistoryViewModel(
             clientId = clientId,
-            getCurrentUserUseCase = get(),
-            getMyTrainingsUseCase = get(),
-            getMyGroupsUseCase = get()
+            trainingRepository = get(),
+            groupRepository = get()
         )
     }
 

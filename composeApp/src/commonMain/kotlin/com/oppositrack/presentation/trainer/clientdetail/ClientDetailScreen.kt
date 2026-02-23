@@ -33,7 +33,6 @@ import org.koin.core.parameter.parametersOf
  * - Payments: Placeholder for future payment management
  * - Stats: Client's statistics (reuses StatsScreen)
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ClientDetailScreen(
     clientId: String,
@@ -48,9 +47,25 @@ fun ClientDetailScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 3.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .height(64.dp)
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = { onNavigateBack?.invoke() }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Volver"
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
                         Text(
                             text = state.client?.name ?: "Cliente",
                             style = MaterialTheme.typography.titleLarge,
@@ -64,19 +79,8 @@ fun ClientDetailScreen(
                             )
                         }
                     }
-                },
-                navigationIcon = {
-                    IconButton(onClick = { onNavigateBack?.invoke() }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Volver"
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
-            )
+                }
+            }
         }
     ) { paddingValues ->
         Box(
@@ -102,7 +106,8 @@ fun ClientDetailScreen(
                         onTabSelected = { index ->
                             viewModel.onEvent(ClientDetailEvent.SelectTab(index))
                         },
-                        onNavigateToTrainingDetail = onNavigateToTrainingDetail
+                        onNavigateToTrainingDetail = onNavigateToTrainingDetail,
+                        onNavigateToTrainingHistory = onNavigateToTrainingHistory
                     )
                 }
             }
@@ -117,13 +122,14 @@ fun ClientDetailScreen(
 private fun ClientDetailContent(
     state: ClientDetailState,
     onTabSelected: (Int) -> Unit,
-    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?
+    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?,
+    onNavigateToTrainingHistory: ((clientId: String) -> Unit)? = null
 ) {
     Column(
         modifier = Modifier.fillMaxSize()
     ) {
         // Tab row
-        PrimaryTabRow(
+        TabRow(
             selectedTabIndex = state.selectedTab,
             containerColor = MaterialTheme.colorScheme.surface
         ) {
@@ -151,7 +157,8 @@ private fun ClientDetailContent(
         when (state.selectedTab) {
             0 -> InfoTab(
                 state = state,
-                onNavigateToTrainingDetail = onNavigateToTrainingDetail
+                onNavigateToTrainingDetail = onNavigateToTrainingDetail,
+                onNavigateToTrainingHistory = onNavigateToTrainingHistory
             )
             1 -> PaymentsTab()
             2 -> StatsTab(clientId = state.clientId)
@@ -165,7 +172,8 @@ private fun ClientDetailContent(
 @Composable
 private fun InfoTab(
     state: ClientDetailState,
-    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?
+    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?,
+    onNavigateToTrainingHistory: ((clientId: String) -> Unit)? = null
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -332,7 +340,7 @@ private fun InfoTab(
             if (state.recentAssignedTrainings.size > 5) {
                 item {
                     OutlinedButton(
-                        onClick = { onNavigateToTrainingHistory?.invoke(clientId) },
+                        onClick = { onNavigateToTrainingHistory?.invoke(state.clientId) },
                         modifier = Modifier.fillMaxWidth(),
                         shape = com.oppositrack.presentation.theme.ButtonShape
                     ) {

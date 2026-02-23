@@ -1,4 +1,4 @@
-package com.oppositrack.presentation.calendar
+﻿package com.oppositrack.presentation.calendar
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
@@ -12,7 +12,6 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.*
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -38,6 +37,8 @@ import com.oppositrack.presentation.trainer.calendar.TrainerCalendarState
 import com.oppositrack.presentation.trainer.calendar.TrainerCalendarViewModel
 import com.oppositrack.presentation.trainer.calendar.TrainingFilterType
 import kotlinx.datetime.*
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.number
 import kotlin.time.Instant
 import kotlin.time.Clock
 import org.koin.compose.viewmodel.koinViewModel
@@ -136,7 +137,7 @@ private fun CalendarScreenClient(
                     onClick = {
                         onNavigateToMonthlyCalendar?.invoke(
                             state.selectedDate.year,
-                            state.selectedDate.monthNumber
+                            state.selectedDate.month.number
                         )
                     },
                     shape = ButtonShape
@@ -900,7 +901,7 @@ private fun CreateTrainingDialog(
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable, true)
                         )
 
                         ExposedDropdownMenu(
@@ -937,7 +938,7 @@ private fun CreateTrainingDialog(
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable, true)
                         )
 
                         ExposedDropdownMenu(
@@ -1254,7 +1255,7 @@ private fun TrainerCalendarFilterDialog(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
                         supportingText = if (!groupFilterEnabled) {
                             { Text("No disponible con filtro 'Individuales'", style = MaterialTheme.typography.bodySmall) }
                         } else null
@@ -1301,7 +1302,7 @@ private fun TrainerCalendarFilterDialog(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
                         supportingText = if (!clientFilterEnabled) {
                             { Text("No disponible con filtro 'Grupos'", style = MaterialTheme.typography.bodySmall) }
                         } else null
@@ -1345,7 +1346,7 @@ private fun TrainerCalendarFilterDialog(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, true)
                     )
 
                     ExposedDropdownMenu(

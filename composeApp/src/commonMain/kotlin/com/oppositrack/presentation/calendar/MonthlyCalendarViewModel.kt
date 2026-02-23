@@ -10,6 +10,7 @@ import com.oppositrack.domain.usecase.training.GetMyTrainingsUseCase
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.number
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 
@@ -41,12 +42,12 @@ class MonthlyCalendarViewModel(
         when (event) {
             MonthlyCalendarEvent.PrevMonth -> {
                 val newDate = state.value.firstDayOfMonth.plus(-1, DateTimeUnit.MONTH)
-                updateState { copy(year = newDate.year, month = newDate.monthNumber, selectedDay = null, trainingsForSelectedDay = emptyList()) }
+                updateState { copy(year = newDate.year, month = newDate.month.number, selectedDay = null, trainingsForSelectedDay = emptyList()) }
                 loadTrainings()
             }
             MonthlyCalendarEvent.NextMonth -> {
                 val newDate = state.value.firstDayOfMonth.plus(1, DateTimeUnit.MONTH)
-                updateState { copy(year = newDate.year, month = newDate.monthNumber, selectedDay = null, trainingsForSelectedDay = emptyList()) }
+                updateState { copy(year = newDate.year, month = newDate.month.number, selectedDay = null, trainingsForSelectedDay = emptyList()) }
                 loadTrainings()
             }
             is MonthlyCalendarEvent.SelectDay -> {
@@ -79,12 +80,12 @@ class MonthlyCalendarViewModel(
                     val filtered = trainings.filter { training ->
                         val d = training.scheduledDate
                             .toLocalDateTime(TimeZone.currentSystemDefault())
-                        d.year == currentState.year && d.monthNumber == currentState.month
+                        d.year == currentState.year && d.month.number == currentState.month
                     }
                     val byDay = filtered.groupBy { training ->
                         training.scheduledDate
                             .toLocalDateTime(TimeZone.currentSystemDefault())
-                            .dayOfMonth
+                            .day
                     }
                     updateState {
                         copy(
@@ -120,7 +121,14 @@ data class MonthlyCalendarState(
     }
 
     /** 0 = Monday offset, 6 = Sunday offset (ISO week) */
-    val firstDayWeekOffset: Int get() = firstDayOfMonth.dayOfWeek.isoDayNumber - 1
+    val firstDayWeekOffset: Int get() {
+        val dow = firstDayOfMonth.dayOfWeek.name
+        return when (dow) {
+            "MONDAY" -> 0; "TUESDAY" -> 1; "WEDNESDAY" -> 2
+            "THURSDAY" -> 3; "FRIDAY" -> 4; "SATURDAY" -> 5
+            else -> 6 // SUNDAY
+        }
+    }
 
     val monthName: String get() = when (month) {
         1 -> "Enero"; 2 -> "Febrero"; 3 -> "Marzo"; 4 -> "Abril"

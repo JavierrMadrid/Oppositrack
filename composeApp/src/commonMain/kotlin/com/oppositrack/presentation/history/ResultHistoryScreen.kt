@@ -17,6 +17,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.TestResult
 import com.oppositrack.presentation.components.ModernCard
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -209,8 +210,8 @@ private fun ResultCard(result: TestResult) {
 
 private fun formatResultDate(instant: kotlin.time.Instant): String {
     val local = instant.toLocalDateTime(TimeZone.currentSystemDefault())
-    return "${local.dayOfMonth.toString().padStart(2, '0')}/" +
-            "${local.monthNumber.toString().padStart(2, '0')}/" +
+    return "${local.day.toString().padStart(2, '0')}/" +
+            "${local.month.number.toString().padStart(2, '0')}/" +
             "${local.year}"
 }
 
