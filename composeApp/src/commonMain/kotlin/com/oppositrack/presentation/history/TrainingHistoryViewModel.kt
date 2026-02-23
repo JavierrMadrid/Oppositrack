@@ -3,17 +3,22 @@ package com.oppositrack.presentation.history
 import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
+import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainerGroup
-import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.domain.repository.GroupRepository
 import com.oppositrack.domain.repository.TrainingRepository
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /**
  * ViewModel for paginated training history screen (trainer view of client).
  *
  * Loads all trainings for a client, then paginates + filters in-memory.
- * Filters: training type, group, search by title.
+ * Filters: group, search by title.
+ *
+ * Results are cached per clientId for 5 minutes to avoid repeated network calls
+ * when the user navigates back and forth.
  */
 class TrainingHistoryViewModel(
     private val clientId: String,
@@ -23,6 +28,16 @@ class TrainingHistoryViewModel(
 
     companion object {
         private const val PAGE_SIZE = 10
+        private const val CACHE_TTL_MS = 5 * 60 * 1000L // 5 minutes
+
+        // In-memory cache: clientId → (timestamp, trainings)
+        private val trainingsCache = mutableMapOf<String, Pair<Instant, List<Training>>>()
+        private val groupsCache = mutableMapOf<String, Pair<Instant, List<TrainerGroup>>>()
+
+        fun invalidateCache(clientId: String) {
+            trainingsCache.remove(clientId)
+            groupsCache.remove(clientId)
+        }
     }
 
     override fun initialState() = TrainingHistoryState(clientId = clientId)
@@ -34,33 +49,56 @@ class TrainingHistoryViewModel(
     override fun onEvent(event: TrainingHistoryEvent) {
         when (event) {
             is TrainingHistoryEvent.LoadMore -> loadMore()
-            is TrainingHistoryEvent.FilterByType -> updateState {
-                copy(selectedType = event.type, currentPage = 1).withFiltered(allTrainings)
-            }
             is TrainingHistoryEvent.FilterByGroup -> updateState {
                 copy(selectedGroupId = event.groupId, currentPage = 1).withFiltered(allTrainings)
             }
             is TrainingHistoryEvent.Search -> updateState {
                 copy(searchQuery = event.query, currentPage = 1).withFiltered(allTrainings)
             }
-            TrainingHistoryEvent.Refresh -> loadData()
+            TrainingHistoryEvent.Refresh -> {
+                invalidateCache(clientId)
+                loadData()
+            }
         }
     }
 
     private fun loadData() {
+        val now = Clock.System.now()
+
+        // Check cache validity
+        val cachedTrainings = trainingsCache[clientId]
+        val cachedGroups = groupsCache[clientId]
+        val cacheValid = cachedTrainings != null &&
+                (now.toEpochMilliseconds() - cachedTrainings.first.toEpochMilliseconds()) < CACHE_TTL_MS
+
+        if (cacheValid && cachedTrainings != null) {
+            val trainings = cachedTrainings.second
+            val groups = cachedGroups?.second ?: emptyList()
+            updateState {
+                copy(
+                    allTrainings = trainings,
+                    groups = groups,
+                    isLoading = false
+                ).withFiltered(trainings)
+            }
+            return
+        }
+
         updateState { copy(isLoading = true, error = null) }
         launch {
-            // Load trainings and groups in parallel
             val trainingsResult = trainingRepository.getTrainingsForClient(clientId)
             val groupsResult = groupRepository.getGroupsForClient(clientId)
 
-            val groups = if (groupsResult is com.oppositrack.core.util.Result.Success) {
-                groupsResult.data
-            } else emptyList()
+            val groups = if (groupsResult is Result.Success) groupsResult.data else emptyList()
 
             trainingsResult.handleResult(
                 onSuccess = { trainings ->
                     val sorted = trainings.sortedByDescending { it.scheduledDate }
+
+                    // Populate cache
+                    trainingsCache[clientId] = Pair(Clock.System.now(), sorted)
+                    groupsCache[clientId] = Pair(Clock.System.now(), groups)
+
                     updateState {
                         copy(
                             allTrainings = sorted,
@@ -77,23 +115,20 @@ class TrainingHistoryViewModel(
     }
 
     private fun loadMore() {
-        val s = state.value
-        if (s.hasMorePages) {
+        if (state.value.hasMorePages) {
             updateState { copy(currentPage = currentPage + 1).withFiltered(allTrainings) }
         }
     }
 }
 
 private fun TrainingHistoryState.withFiltered(all: List<Training>): TrainingHistoryState {
-    val filtered = all
-        .filter { training ->
-            val matchesType = selectedType == null || training.trainingType == selectedType
-            val matchesGroup = selectedGroupId == null || training.groupId == selectedGroupId
-            val matchesSearch = searchQuery.isBlank() ||
-                training.title.contains(searchQuery, ignoreCase = true)
-            matchesType && matchesGroup && matchesSearch
-        }
-    val displayed = filtered.take(currentPage * TrainingHistoryViewModel_PAGE_SIZE)
+    val filtered = all.filter { training ->
+        val matchesGroup = selectedGroupId == null || training.groupId == selectedGroupId
+        val matchesSearch = searchQuery.isBlank() ||
+            training.title.contains(searchQuery, ignoreCase = true)
+        matchesGroup && matchesSearch
+    }
+    val displayed = filtered.take(currentPage * PAGE_SIZE)
     return copy(
         allTrainings = all,
         filteredTrainings = filtered,
@@ -102,8 +137,7 @@ private fun TrainingHistoryState.withFiltered(all: List<Training>): TrainingHist
     )
 }
 
-// Constant accessible from extension function
-private const val TrainingHistoryViewModel_PAGE_SIZE = 10
+private const val PAGE_SIZE = 10
 
 data class TrainingHistoryState(
     val clientId: String,
@@ -111,7 +145,6 @@ data class TrainingHistoryState(
     val filteredTrainings: List<Training> = emptyList(),
     val displayedTrainings: List<Training> = emptyList(),
     val groups: List<TrainerGroup> = emptyList(),
-    val selectedType: TrainingType? = null,
     val selectedGroupId: String? = null,
     val searchQuery: String = "",
     val currentPage: Int = 1,
@@ -123,7 +156,6 @@ data class TrainingHistoryState(
 sealed class TrainingHistoryEvent : UiEvent {
     data object LoadMore : TrainingHistoryEvent()
     data object Refresh : TrainingHistoryEvent()
-    data class FilterByType(val type: TrainingType?) : TrainingHistoryEvent()
     data class FilterByGroup(val groupId: String?) : TrainingHistoryEvent()
     data class Search(val query: String) : TrainingHistoryEvent()
 }

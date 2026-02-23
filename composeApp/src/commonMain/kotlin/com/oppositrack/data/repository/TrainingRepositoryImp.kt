@@ -247,7 +247,8 @@ class TrainingRepositoryImp : TrainingRepository {
         exercises: List<TrainingExercise>?,
         difficulty: TemplateDifficulty?,
         category: TemplateCategory?,
-        estimatedDuration: Int?
+        estimatedDuration: Int?,
+        color: String?
     ): Result<Training> {
         return try {
             val now = Clock.System.now()
@@ -261,6 +262,7 @@ class TrainingRepositoryImp : TrainingRepository {
                 difficulty?.let { put("difficulty", it.name) }
                 category?.let { put("category", it.name) }
                 estimatedDuration?.let { put("estimated_duration", it) }
+                color?.let { put("color", it) }
 
                 // Always update these fields
                 put("updated_at", now.toString())

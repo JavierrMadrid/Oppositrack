@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.Opposition
 import com.oppositrack.domain.model.TrainerGroup
 import com.oppositrack.domain.model.User
+import com.oppositrack.presentation.components.NoteCard
 import com.oppositrack.presentation.components.TrainingCard
 import com.oppositrack.presentation.components.WeekStrip
 import com.oppositrack.presentation.theme.ButtonShape
@@ -64,13 +65,15 @@ fun CalendarScreen(
     onNavigateToSelectTemplate: ((String?, String?, LocalDateTime) -> Unit)? = null,
     onNavigateToCreateTestSimulation: ((String, LocalDateTime) -> Unit)? = null,
     onNavigateToCreateGroupTestSimulation: ((String, LocalDateTime) -> Unit)? = null,
-    onNavigateToMonthlyCalendar: ((year: Int, month: Int) -> Unit)? = null
+    onNavigateToMonthlyCalendar: ((year: Int, month: Int) -> Unit)? = null,
+    onNavigateToNoteDetail: ((String) -> Unit)? = null
 ) {
     if (isClient) {
         CalendarScreenClient(
             onNavigateToTrainingDetail = onNavigateToTrainingDetail,
             onNavigateToCreateTraining = onNavigateToCreateTraining,
-            onNavigateToMonthlyCalendar = onNavigateToMonthlyCalendar
+            onNavigateToMonthlyCalendar = onNavigateToMonthlyCalendar,
+            onNavigateToNoteDetail = onNavigateToNoteDetail
         )
     } else {
         CalendarScreenTrainer(
@@ -91,7 +94,8 @@ private fun CalendarScreenClient(
     viewModel: CalendarViewModel = koinViewModel(),
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?,
     onNavigateToCreateTraining: (() -> Unit)?,
-    onNavigateToMonthlyCalendar: ((year: Int, month: Int) -> Unit)? = null
+    onNavigateToMonthlyCalendar: ((year: Int, month: Int) -> Unit)? = null,
+    onNavigateToNoteDetail: ((String) -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -264,13 +268,22 @@ private fun CalendarScreenClient(
                         }
 
                         items(state.trainings) { training ->
-                            TrainingCard(
-                                training = training,
-                                onClick = {
-                                    viewModel.onEvent(CalendarEvent.NavigateToTrainingDetail(training.id))
-                                    onNavigateToTrainingDetail?.invoke(training.id, false)
-                                }
-                            )
+                            if (training.isNote) {
+                                NoteCard(
+                                    training = training,
+                                    onClick = {
+                                        onNavigateToNoteDetail?.invoke(training.id)
+                                    }
+                                )
+                            } else {
+                                TrainingCard(
+                                    training = training,
+                                    onClick = {
+                                        viewModel.onEvent(CalendarEvent.NavigateToTrainingDetail(training.id))
+                                        onNavigateToTrainingDetail?.invoke(training.id, false)
+                                    }
+                                )
+                            }
                         }
 
                         // Bottom spacer for FAB

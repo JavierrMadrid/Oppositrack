@@ -60,6 +60,7 @@ import com.oppositrack.presentation.auth.register.RegisterViewModel
 import com.oppositrack.presentation.calendar.CalendarViewModel
 import com.oppositrack.presentation.calendar.MonthlyCalendarViewModel
 import com.oppositrack.presentation.note.CreateNoteViewModel
+import com.oppositrack.presentation.note.NoteDetailViewModel
 import com.oppositrack.presentation.history.TrainingHistoryViewModel
 import com.oppositrack.presentation.history.ResultHistoryViewModel
 import com.oppositrack.presentation.dashboard.ClientDashboardViewModel
@@ -380,6 +381,15 @@ val presentationModule = module {
             selectedDateStr = selectedDate,
             getCurrentUserUseCase = get(),
             createTrainingUseCase = get()
+        )
+    }
+
+    // NoteDetailViewModel — views / edits an existing NOTE-type training entry
+    factory { (trainingId: String) ->
+        NoteDetailViewModel(
+            trainingId = trainingId,
+            getTrainingDetailUseCase = get(),
+            updateTrainingUseCase = get()
         )
     }
 }

@@ -40,6 +40,7 @@ import com.oppositrack.presentation.trainings.TrainingsListScreen
 import com.oppositrack.presentation.trainings.TrainingsListViewModel
 import com.oppositrack.presentation.calendar.MonthlyCalendarScreen
 import com.oppositrack.presentation.note.CreateNoteScreen
+import com.oppositrack.presentation.note.NoteDetailScreen
 import com.oppositrack.presentation.history.TrainingHistoryScreen
 import com.oppositrack.presentation.history.ResultHistoryScreen
 import com.oppositrack.domain.model.TestUnit
@@ -184,6 +185,9 @@ fun NavGraph(
                 },
                 onNavigateToResultHistory = { clientId ->
                     navController.navigate(Screen.ResultHistory(clientId))
+                },
+                onNavigateToNoteDetail = { trainingId ->
+                    navController.navigate(Screen.NoteDetail(trainingId))
                 },
                 onLogout = {
                     navController.navigate(Screen.Login) {
@@ -612,6 +616,17 @@ fun NavGraph(
                 },
                 onNoteSaved = {
                     navController.popBackStack(Screen.Main, inclusive = false)
+                }
+            )
+        }
+
+        // Note Detail Screen (view / edit an existing NOTE-type entry)
+        composable<Screen.NoteDetail> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.NoteDetail>()
+            NoteDetailScreen(
+                trainingId = args.trainingId,
+                onNavigateBack = {
+                    navController.popBackStack()
                 }
             )
         }

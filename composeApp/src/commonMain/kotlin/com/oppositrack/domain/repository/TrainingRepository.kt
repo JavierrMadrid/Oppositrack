@@ -60,7 +60,8 @@ interface TrainingRepository {
         exercises: List<TrainingExercise>? = null,
         difficulty: TemplateDifficulty? = null,
         category: TemplateCategory? = null,
-        estimatedDuration: Int? = null
+        estimatedDuration: Int? = null,
+        color: String? = null
     ): Result<Training>
 
     /**

@@ -67,6 +67,7 @@ fun MainScreen(
     onNavigateToCreateGroupTestSimulation: ((String, LocalDateTime) -> Unit)? = null,  // groupId, dateTime (TRAINER only)
     onNavigateToMonthlyCalendar: ((Int, Int) -> Unit)? = null,
     onNavigateToResultHistory: ((String?) -> Unit)? = null,
+    onNavigateToNoteDetail: ((String) -> Unit)? = null,
     onLogout: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -151,7 +152,8 @@ fun MainScreen(
                                     isClient = true,
                                     onNavigateToTrainingDetail = onNavigateToTrainingDetail,
                                     onNavigateToCreateTraining = onNavigateToCreateTraining,
-                                    onNavigateToMonthlyCalendar = onNavigateToMonthlyCalendar
+                                    onNavigateToMonthlyCalendar = onNavigateToMonthlyCalendar,
+                                    onNavigateToNoteDetail = onNavigateToNoteDetail
                                 )
                                 UserRole.TRAINER -> CalendarScreen(
                                     isClient = false,

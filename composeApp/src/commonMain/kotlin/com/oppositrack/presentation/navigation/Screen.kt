@@ -132,6 +132,12 @@ sealed interface Screen {
         val selectedDate: String? = null
     ) : Screen
 
+    // View / edit an existing NOTE-type training entry
+    @Serializable
+    data class NoteDetail(
+        val trainingId: String
+    ) : Screen
+
     // Paginated training history for a specific client (TRAINER view)
     @Serializable
     data class TrainingHistory(
