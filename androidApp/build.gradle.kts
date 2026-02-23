@@ -1,18 +1,8 @@
-import java.util.Properties
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-
 plugins {
     alias(libs.plugins.androidApplication)
+    kotlin("android")
+    alias(libs.plugins.composeCompiler)
 }
-
-// Load Supabase credentials from local.properties (gitignored)
-val localProperties = Properties()
-val localPropertiesFile = rootProject.file("local.properties")
-if (localPropertiesFile.exists()) {
-    localPropertiesFile.inputStream().use { localProperties.load(it) }
-}
-val supabaseUrl = (localProperties["supabase.url"] as? String).orEmpty()
-val supabaseKey = (localProperties["supabase.key"] as? String).orEmpty()
 
 android {
     namespace = "com.example.oppositrack"
@@ -41,6 +31,10 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+    }
+
+    kotlinOptions {
+        jvmTarget = "11"
     }
 }
 
