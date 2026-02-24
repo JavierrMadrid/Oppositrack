@@ -2,7 +2,7 @@ package com.oppositrack.presentation.home
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -19,7 +19,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -225,12 +229,10 @@ private fun HomeScreenClient(
             )
 
             // === Sección 2: Progreso de simulaciones por prueba ===
-            if (state.testTypeCounts.isNotEmpty()) {
-                TestTypeProgressSection(
-                    testCounts = state.testTypeCounts,
-                    totalCount = state.totalTestCount
-                )
-            }
+            TestTypeProgressSection(
+                testCounts = state.testTypeCounts,
+                totalCount = state.totalTestCount
+            )
 
             // Quick Actions
             Text(
@@ -313,7 +315,8 @@ private fun QuickActionButton(
 }
 
 /**
- * Training type stats section with CircularProgressIndicators per type
+ * Training type stats section — single donut chart with the 3 training types inside.
+ * Shows an empty circle when there is no data.
  */
 @Composable
 private fun TrainingTypeProgressSection(
@@ -322,9 +325,19 @@ private fun TrainingTypeProgressSection(
     selectedFilter: TrainingStatsFilter,
     onFilterChange: (TrainingStatsFilter) -> Unit
 ) {
+    val primary = MaterialTheme.colorScheme.primary
+    val tertiary = MaterialTheme.colorScheme.tertiary
+    val secondary = MaterialTheme.colorScheme.secondary
+
+    val segments = listOf(
+        Triple(primary, typeCounts[TrainingType.FREE] ?: 0, "Libre"),
+        Triple(tertiary, typeCounts[TrainingType.TRAINER_ASSIGNED] ?: 0, "Entrenador"),
+        Triple(secondary, typeCounts[TrainingType.TEST_SIMULATION] ?: 0, "Simulación")
+    )
+
     ModernCard {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Header + filter chips
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            // Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -342,7 +355,7 @@ private fun TrainingTypeProgressSection(
                 )
             }
 
-            // Filter row
+            // Filter chips
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TrainingStatsFilter.entries.forEach { filter ->
                     FilterChip(
@@ -362,37 +375,30 @@ private fun TrainingTypeProgressSection(
                 }
             }
 
-            if (totalCount == 0) {
-                Text(
-                    text = "Sin entrenamientos completados en este período",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            // Donut chart + legend side by side
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(24.dp)
+            ) {
+                DonutChart(
+                    segments = segments,
+                    totalCount = totalCount,
+                    modifier = Modifier.size(148.dp)
                 )
-            } else {
-                val typeEntries = listOf(
-                    Triple(TrainingType.FREE, "Libre", MaterialTheme.colorScheme.primary),
-                    Triple(TrainingType.TRAINER_ASSIGNED, "Entrenador", MaterialTheme.colorScheme.tertiary),
-                    Triple(TrainingType.TEST_SIMULATION, "Simulación", MaterialTheme.colorScheme.secondary)
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    typeEntries.forEach { (type, label, color) ->
-                        val count = typeCounts[type] ?: 0
-                        val fraction = if (totalCount > 0) count.toFloat() / totalCount else 0f
-                        val animatedFraction by animateFloatAsState(
-                            targetValue = fraction,
-                            animationSpec = tween(800),
-                            label = "progress_$type"
-                        )
-                        TrainingTypeIndicator(
-                            label = label,
-                            count = count,
-                            fraction = animatedFraction,
-                            color = color
-                        )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    segments.forEach { (color, count, label) ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(modifier = Modifier.size(10.dp), shape = CircleShape, color = color) {}
+                            Text(
+                                text = "$label: $count",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
@@ -400,50 +406,29 @@ private fun TrainingTypeProgressSection(
     }
 }
 
-@Composable
-private fun TrainingTypeIndicator(
-    label: String,
-    count: Int,
-    fraction: Float,
-    color: Color
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(
-                progress = { fraction },
-                modifier = Modifier.size(60.dp),
-                strokeWidth = 5.dp,
-                color = color,
-                trackColor = color.copy(alpha = 0.15f)
-            )
-            Text(
-                text = "$count",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-    }
-}
-
 /**
- * Test type stats section with CircularProgressIndicators per test name
+ * Test type stats section — single donut chart with all test types inside.
+ * Always visible; shows an empty circle when there is no data.
  */
 @Composable
 private fun TestTypeProgressSection(
     testCounts: Map<String, Int>,
     totalCount: Int
 ) {
+    val palette = listOf(
+        MaterialTheme.colorScheme.primary,
+        MaterialTheme.colorScheme.secondary,
+        MaterialTheme.colorScheme.tertiary,
+        MaterialTheme.colorScheme.error,
+        MaterialTheme.colorScheme.primaryContainer
+    )
+
+    val segments = testCounts.entries.mapIndexed { idx, (name, count) ->
+        Triple(palette[idx % palette.size], count, name)
+    }
+
     ModernCard {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -461,79 +446,116 @@ private fun TestTypeProgressSection(
                 )
             }
 
-            // Color palette for different tests
-            val palette = listOf(
-                MaterialTheme.colorScheme.primary,
-                MaterialTheme.colorScheme.secondary,
-                MaterialTheme.colorScheme.tertiary,
-                MaterialTheme.colorScheme.error,
-                MaterialTheme.colorScheme.primaryContainer
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(24.dp)
+            ) {
+                DonutChart(
+                    segments = segments,
+                    totalCount = totalCount,
+                    modifier = Modifier.size(148.dp)
+                )
+                if (segments.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        segments.forEach { (color, count, label) ->
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(modifier = Modifier.size(10.dp), shape = CircleShape, color = color) {}
+                                Text(
+                                    text = "${if (label.length > 14) label.take(14) + "…" else label}: $count",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Text(
+                        text = "Sin simulaciones completadas",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Donut / pie chart drawn with Canvas.
+ * Segments are rendered from -90° (top) clockwise.
+ * When totalCount == 0, draws an empty circle using surfaceVariant color.
+ */
+@Composable
+private fun DonutChart(
+    segments: List<Triple<Color, Int, String>>,
+    totalCount: Int,
+    modifier: Modifier = Modifier
+) {
+    val animatedProgress by animateFloatAsState(
+        targetValue = 1f,
+        animationSpec = tween(durationMillis = 900),
+        label = "donut_fill"
+    )
+    val emptyColor = MaterialTheme.colorScheme.surfaceVariant
+    val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
+
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val strokePx = 38.dp.toPx()
+            val diameter = minOf(size.width, size.height)
+            val arcSz = Size(diameter - strokePx, diameter - strokePx)
+            val topLeft = Offset(
+                x = (size.width - arcSz.width) / 2f,
+                y = (size.height - arcSz.height) / 2f
             )
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                testCounts.entries.forEachIndexed { idx, (testName, count) ->
-                    val color = palette[idx % palette.size]
-                    val fraction = if (totalCount > 0) count.toFloat() / totalCount else 0f
-                    val animatedFraction by animateFloatAsState(
-                        targetValue = fraction,
-                        animationSpec = tween(800),
-                        label = "test_progress_$testName"
-                    )
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(
-                                progress = { animatedFraction },
-                                modifier = Modifier.size(64.dp),
-                                strokeWidth = 5.dp,
-                                color = color,
-                                trackColor = color.copy(alpha = 0.15f)
-                            )
-                            Text(
-                                text = "$count",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Text(
-                            text = if (testName.length > 10) testName.take(10) + "…" else testName,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            maxLines = 2
+            if (totalCount == 0 || segments.isEmpty()) {
+                drawArc(
+                    color = emptyColor,
+                    startAngle = -90f,
+                    sweepAngle = 360f,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSz,
+                    style = Stroke(width = strokePx, cap = StrokeCap.Butt)
+                )
+            } else {
+                var startAngle = -90f
+                segments.forEach { (color, value, _) ->
+                    val fraction = value.toFloat() / totalCount
+                    val sweep = fraction * 360f * animatedProgress
+                    if (sweep > 0f) {
+                        drawArc(
+                            color = color,
+                            startAngle = startAngle,
+                            sweepAngle = sweep,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSz,
+                            style = Stroke(width = strokePx, cap = StrokeCap.Butt)
                         )
                     }
+                    startAngle += fraction * 360f * animatedProgress
                 }
             }
+        }
 
-            // Legend row
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                testCounts.entries.forEachIndexed { idx, (testName, count) ->
-                    val color = palette[idx % palette.size]
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            modifier = Modifier.size(10.dp),
-                            shape = CircleShape,
-                            color = color
-                        ) {}
-                        Text(
-                            text = "$testName: $count",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
+        // Center label
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = "$totalCount",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "total",
+                style = MaterialTheme.typography.labelSmall,
+                color = onSurfaceVariant
+            )
         }
     }
 }
