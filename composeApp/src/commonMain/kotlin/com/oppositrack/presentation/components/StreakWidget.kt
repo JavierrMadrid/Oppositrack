@@ -16,8 +16,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oppositrack.presentation.home.DayStreak
-import com.oppositrack.presentation.theme.Secondary
-import com.oppositrack.presentation.theme.Gray300
 
 /**
  * 7-day streak widget
@@ -64,7 +62,7 @@ fun StreakWidget(
                     text = "$completedCount/7",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = if (completedCount >= 5) Secondary else MaterialTheme.colorScheme.onSurface
+                    color = if (completedCount >= 5) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface
                 )
             }
 
@@ -131,11 +129,11 @@ private fun DayCircle(
                 .then(
                     if (isCompleted) {
                         // Completed: green filled
-                        Modifier.background(Secondary)
+                        Modifier.background(MaterialTheme.colorScheme.secondary)
                     } else {
-                        // Not completed: gray border
+                        // Not completed: muted border
                         Modifier.border(
-                            border = BorderStroke(2.dp, Gray300),
+                            border = BorderStroke(2.dp, MaterialTheme.colorScheme.outlineVariant),
                             shape = CircleShape
                         )
                     }

@@ -20,7 +20,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.components.StreakWidget
 import com.oppositrack.presentation.components.TrainingHeroCard
-import com.oppositrack.presentation.theme.ButtonShape
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -252,7 +251,8 @@ private fun HomeScreenClient(
 }
 
 /**
- * Quick action button (pill shape)
+ * Quick action button — filled tonal tile with rounded corners.
+ * Visible in both light and dark mode without needing an outline.
  */
 @Composable
 private fun QuickActionButton(
@@ -261,23 +261,24 @@ private fun QuickActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    OutlinedButton(
+    Surface(
         onClick = onClick,
         modifier = modifier.height(80.dp),
-        shape = ButtonShape,
-        border = ButtonDefaults.outlinedButtonBorder(enabled = true).copy(
-            width = 1.5.dp
-        )
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
     ) {
         Column(
+            modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = text,
                 modifier = Modifier.size(24.dp)
             )
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelMedium,

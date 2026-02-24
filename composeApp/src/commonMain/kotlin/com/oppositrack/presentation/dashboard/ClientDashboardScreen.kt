@@ -1,43 +1,30 @@
 package com.oppositrack.presentation.dashboard
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import com.oppositrack.domain.model.Training
+import com.oppositrack.domain.model.TrainingType
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 /**
- * Client Dashboard screen UI
- * Shows upcoming trainings, progress, and quick actions
+ * Client Dashboard screen UI.
+ * Shows upcoming trainings, progress, and quick actions.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,11 +41,7 @@ fun ClientDashboardScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = if (state.userName.isNotEmpty()) {
-                            "Hola, ${state.userName}"
-                        } else {
-                            "Dashboard"
-                        }
+                        text = if (state.userName.isNotEmpty()) "Hola, ${state.userName}" else "Dashboard"
                     )
                 },
                 actions = {
@@ -69,23 +52,16 @@ fun ClientDashboardScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = { onNavigateToRecordResult() }
-            ) {
+            FloatingActionButton(onClick = onNavigateToRecordResult) {
                 Icon(Icons.Default.Add, contentDescription = "Registrar resultado")
             }
         }
     ) { paddingValues ->
         if (state.isRefreshing && !state.hasUpcomingTrainings) {
-            // Show loading on first load
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
+                modifier = Modifier.fillMaxSize().padding(paddingValues),
                 contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator()
-            }
+            ) { CircularProgressIndicator() }
         } else {
             LazyColumn(
                 modifier = Modifier
@@ -96,7 +72,6 @@ fun ClientDashboardScreen(
             ) {
                 item { Spacer(modifier = Modifier.height(8.dp)) }
 
-                // Quick Actions Card
                 item {
                     QuickActionsCard(
                         onNavigateToTrainingsList = onNavigateToTrainingsList,
@@ -105,7 +80,6 @@ fun ClientDashboardScreen(
                     )
                 }
 
-                // Upcoming Trainings Card
                 item {
                     UpcomingTrainingsCard(
                         loadingState = state.upcomingTrainings,
@@ -117,7 +91,6 @@ fun ClientDashboardScreen(
                     )
                 }
 
-                // Progress Card (if available)
                 if (state.hasProgress) {
                     item {
                         ProgressCard(
@@ -127,11 +100,13 @@ fun ClientDashboardScreen(
                     }
                 }
 
-                item { Spacer(modifier = Modifier.height(80.dp)) } // Space for FAB
+                item { Spacer(modifier = Modifier.height(80.dp)) }
             }
         }
     }
 }
+
+// ─── Quick actions ────────────────────────────────────────────────────────────
 
 @Composable
 private fun QuickActionsCard(
@@ -139,37 +114,45 @@ private fun QuickActionsCard(
     onNavigateToProgress: () -> Unit,
     onNavigateToRecordResult: () -> Unit
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth()
+    ElevatedCard(
+        modifier = Modifier.fillMaxWidth(),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
-        ) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Text(
-                text = "Acciones Rápidas",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+                text = "Acciones rápidas",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 12.dp)
             )
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                QuickActionButton(
+                QuickActionTile(
                     icon = Icons.AutoMirrored.Filled.List,
                     label = "Entrenamientos",
-                    onClick = onNavigateToTrainingsList
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    onClick = onNavigateToTrainingsList,
+                    modifier = Modifier.weight(1f)
                 )
-                QuickActionButton(
+                QuickActionTile(
                     icon = Icons.Default.Add,
                     label = "Registrar",
-                    onClick = onNavigateToRecordResult
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    onClick = onNavigateToRecordResult,
+                    modifier = Modifier.weight(1f)
                 )
-                QuickActionButton(
-                    icon = Icons.Default.Star,
+                QuickActionTile(
+                    icon = Icons.Default.BarChart,
                     label = "Progreso",
-                    onClick = onNavigateToProgress
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    onClick = onNavigateToProgress,
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
@@ -177,24 +160,44 @@ private fun QuickActionsCard(
 }
 
 @Composable
-private fun QuickActionButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+private fun QuickActionTile(
+    icon: ImageVector,
     label: String,
-    onClick: () -> Unit
+    containerColor: Color,
+    contentColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    FilledTonalButton(
+    Surface(
         onClick = onClick,
-        modifier = Modifier.width(100.dp)
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = containerColor
     ) {
         Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 14.dp, horizontal = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Icon(icon, contentDescription = label, modifier = Modifier.size(24.dp))
-            Text(text = label, style = MaterialTheme.typography.labelSmall)
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                modifier = Modifier.size(22.dp),
+                tint = contentColor
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Medium,
+                color = contentColor
+            )
         }
     }
 }
+
+// ─── Upcoming trainings ───────────────────────────────────────────────────────
 
 @Composable
 private fun UpcomingTrainingsCard(
@@ -202,37 +205,32 @@ private fun UpcomingTrainingsCard(
     onTrainingClick: (String) -> Unit,
     onSeeAllClick: () -> Unit
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth()
+    ElevatedCard(
+        modifier = Modifier.fillMaxWidth(),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
-        ) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Próximos Entrenamientos",
+                    text = "Próximos entrenamientos",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
                 TextButton(onClick = onSeeAllClick) {
-                    Text("Ver todos")
+                    Text("Ver todos", style = MaterialTheme.typography.labelMedium)
                 }
             }
 
             when {
                 loadingState.isLoading -> {
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 32.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
                         contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator()
-                    }
+                    ) { CircularProgressIndicator() }
                 }
                 loadingState.hasError -> {
                     Text(
@@ -244,34 +242,28 @@ private fun UpcomingTrainingsCard(
                 }
                 loadingState.data.isNullOrEmpty() -> {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
-                            Icons.Default.Info,
+                            imageVector = Icons.Default.CalendarToday,
                             contentDescription = null,
-                            modifier = Modifier.size(48.dp),
-                            tint = MaterialTheme.colorScheme.outline
+                            modifier = Modifier.size(40.dp),
+                            tint = MaterialTheme.colorScheme.outlineVariant
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "No tienes entrenamientos programados",
+                            text = "Sin entrenamientos programados",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.outline
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
                 else -> {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         loadingState.data.forEach { training ->
-                            TrainingListItem(
-                                training = training,
-                                onClick = { onTrainingClick(training.id) }
-                            )
+                            TrainingListItem(training = training, onClick = { onTrainingClick(training.id) })
                         }
                     }
                 }
@@ -281,102 +273,102 @@ private fun UpcomingTrainingsCard(
 }
 
 @Composable
-private fun TrainingListItem(
-    training: Training,
-    onClick: () -> Unit
-) {
-    Card(
+private fun TrainingListItem(training: Training, onClick: () -> Unit) {
+    Surface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth()
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(
-                modifier = Modifier.weight(1f)
+            // Type icon badge
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(trainingTypeColor(training.trainingType).copy(alpha = 0.15f)),
+                contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = training.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium
-                )
-                if (training.description != null) {
-                    Text(
-                        text = training.description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline,
-                        maxLines = 1
-                    )
-                }
-                Text(
-                    text = "${training.exercises.size} ejercicios",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
+                Icon(
+                    imageVector = trainingTypeIcon(training.trainingType),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = trainingTypeColor(training.trainingType)
                 )
             }
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = training.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = formatTrainingDate(training.scheduledDate),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
             Icon(
-                Icons.AutoMirrored.Filled.ArrowForward,
-                contentDescription = "Ver detalle",
-                tint = MaterialTheme.colorScheme.outline
+                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
 }
+
+// ─── Progress ─────────────────────────────────────────────────────────────────
 
 @Composable
 private fun ProgressCard(
     progressData: com.oppositrack.domain.model.ClientProgress,
     onNavigateToProgress: () -> Unit
 ) {
-    Card(
+    ElevatedCard(
+        onClick = onNavigateToProgress,
         modifier = Modifier.fillMaxWidth(),
-        onClick = onNavigateToProgress
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
-        ) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Tu Progreso",
+                    text = "Tu progreso",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
                 Icon(
-                    Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = "Ver más",
-                    tint = MaterialTheme.colorScheme.outline
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceAround
             ) {
-                ProgressStat(
-                    label = "Total Tests",
-                    value = progressData.statistics.totalTests.toString()
-                )
-                ProgressStat(
-                    label = "Aprobados",
-                    value = progressData.statistics.passedTests.toString()
-                )
+                ProgressStat(label = "Pruebas", value = progressData.statistics.totalTests.toString())
+                ProgressStat(label = "Aprobadas", value = progressData.statistics.passedTests.toString())
                 ProgressStat(
                     label = "Tendencia",
                     value = when (progressData.statistics.trend) {
-                        com.oppositrack.domain.model.ProgressTrend.IMPROVING -> "↑ Mejorando"
+                        com.oppositrack.domain.model.ProgressTrend.IMPROVING -> "↑ Sube"
                         com.oppositrack.domain.model.ProgressTrend.STABLE -> "→ Estable"
-                        com.oppositrack.domain.model.ProgressTrend.DECLINING -> "↓ Bajando"
-                        com.oppositrack.domain.model.ProgressTrend.INSUFFICIENT_DATA -> "📊 Sin datos"
+                        com.oppositrack.domain.model.ProgressTrend.DECLINING -> "↓ Baja"
+                        com.oppositrack.domain.model.ProgressTrend.INSUFFICIENT_DATA -> "Sin datos"
                     }
                 )
             }
@@ -385,23 +377,44 @@ private fun ProgressCard(
 }
 
 @Composable
-private fun ProgressStat(
-    label: String,
-    value: String
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
+private fun ProgressStat(label: String, value: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = value,
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary
         )
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.outline
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+@Composable
+private fun trainingTypeColor(type: TrainingType): Color = when (type) {
+    TrainingType.FREE -> MaterialTheme.colorScheme.primary
+    TrainingType.TEST_SIMULATION -> Color(0xFFF59E0B)
+    TrainingType.TRAINER_ASSIGNED -> MaterialTheme.colorScheme.tertiary
+    TrainingType.NOTE -> Color(0xFF10B981)
+}
+
+private fun trainingTypeIcon(type: TrainingType) = when (type) {
+    TrainingType.FREE -> Icons.Default.FitnessCenter
+    TrainingType.TEST_SIMULATION -> Icons.Default.Assignment
+    TrainingType.TRAINER_ASSIGNED -> Icons.Default.Person
+    TrainingType.NOTE -> Icons.Default.EditNote
+}
+
+private fun formatTrainingDate(instant: kotlin.time.Instant): String {
+    val ldt = instant.toLocalDateTime(TimeZone.currentSystemDefault())
+    val day = ldt.dayOfMonth.toString().padStart(2, '0')
+    val month = ldt.monthNumber.toString().padStart(2, '0')
+    val hour = ldt.hour.toString().padStart(2, '0')
+    val min = ldt.minute.toString().padStart(2, '0')
+    return "$day/$month  $hour:$min"
 }

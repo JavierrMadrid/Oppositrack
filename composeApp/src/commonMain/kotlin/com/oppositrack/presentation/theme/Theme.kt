@@ -8,23 +8,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 /**
- * Light color scheme for OpposiTrack
+ * Light color scheme for OpposiTrack.
+ * Uses light tonal containers so hero cards feel airy, not heavy.
  */
 private val LightColorScheme = lightColorScheme(
     primary = Primary,
     onPrimary = OnPrimary,
-    primaryContainer = PrimaryVariant,
-    onPrimaryContainer = OnPrimary,
+    primaryContainer = LightPrimaryContainer,       // blue-100 (was dark navy)
+    onPrimaryContainer = LightOnPrimaryContainer,   // blue-900 — high contrast
 
     secondary = Secondary,
     onSecondary = OnSecondary,
-    secondaryContainer = SecondaryVariant,
-    onSecondaryContainer = OnSecondary,
+    secondaryContainer = LightSecondaryContainer,   // emerald-100
+    onSecondaryContainer = LightOnSecondaryContainer,
 
-    tertiary = Success,  // Green for approved/success
+    tertiary = Success,
     onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFD1FAE5),  // Light green background
-    onTertiaryContainer = Color(0xFF065F46),  // Dark green text
+    tertiaryContainer = Color(0xFFD1FAE5),
+    onTertiaryContainer = Color(0xFF065F46),
 
     background = Background,
     onBackground = OnBackground,
@@ -32,59 +33,63 @@ private val LightColorScheme = lightColorScheme(
     surface = Surface,
     onSurface = OnSurface,
     surfaceVariant = Gray100,
-    onSurfaceVariant = Gray700,
+    onSurfaceVariant = Gray600,   // slightly darker for better label contrast
 
     error = Error,
     onError = Color.White,
+    errorContainer = Color(0xFFFFE4E6),   // rose-100
+    onErrorContainer = Color(0xFF9F1239), // rose-800
 
     outline = Gray300,
     outlineVariant = Gray200
 )
 
 /**
- * Dark color scheme for OpposiTrack
- * Currently using the same as light - can be customized later
+ * Dark color scheme for OpposiTrack.
+ * Slate palette: clear delta between surface and background so cards
+ * are always visible without heavy elevation or borders.
  */
 private val DarkColorScheme = darkColorScheme(
-    primary = Primary,
-    onPrimary = OnPrimary,
-    primaryContainer = PrimaryVariant,
-    onPrimaryContainer = OnPrimary,
+    primary = DarkPrimary,
+    onPrimary = DarkOnPrimary,
+    primaryContainer = DarkPrimaryContainer,
+    onPrimaryContainer = DarkOnPrimaryContainer,
 
-    secondary = Secondary,
-    onSecondary = OnSecondary,
-    secondaryContainer = SecondaryVariant,
-    onSecondaryContainer = OnSecondary,
+    secondary = DarkSecondary,
+    onSecondary = DarkOnSecondary,
+    secondaryContainer = DarkSecondaryContainer,
+    onSecondaryContainer = DarkOnSecondaryContainer,
 
-    tertiary = Success,  // Green for approved/success
-    onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFD1FAE5),  // Light green background
-    onTertiaryContainer = Color(0xFF065F46),  // Dark green text
+    tertiary = DarkSecondary,
+    onTertiary = DarkOnSecondary,
+    tertiaryContainer = Color(0xFF064E3B),
+    onTertiaryContainer = Color(0xFFA7F3D0),
 
-    background = Gray900,
-    onBackground = Gray100,
+    background = DarkBackground,
+    onBackground = DarkOnBackground,
 
-    surface = Gray800,
-    onSurface = Gray100,
-    surfaceVariant = Gray700,
-    onSurfaceVariant = Gray300,
+    surface = DarkSurface,
+    onSurface = DarkOnSurface,
+    surfaceVariant = DarkSurfaceVariant,
+    onSurfaceVariant = DarkOnSurfaceVariant,
 
-    error = Error,
-    onError = Color.White,
+    error = DarkError,
+    onError = Color(0xFF7F1D1D),
+    errorContainer = DarkErrorContainer,
+    onErrorContainer = DarkOnErrorContainer,
 
-    outline = Gray600,
-    outlineVariant = Gray700
+    outline = DarkOutline,
+    outlineVariant = DarkOutlineVariant
 )
 
 /**
- * Main theme for OpposiTrack app
+ * Main theme for OpposiTrack app.
  *
  * Features:
- * - Modern Material3 design
- * - Light/Dark mode support
- * - Custom color palette with Electric Blue primary and Mint Green secondary
- * - Rounded shapes for modern feel
- * - Material3 typography
+ * - Material3 design with proper tonal surfaces
+ * - True dark mode support (slate-based palette — clear contrast)
+ * - Light mode with airy tonal containers (blue-100 / emerald-100)
+ * - Electric Blue primary, Mint Green secondary
  *
  * @param darkTheme Whether to use dark theme (follows system by default)
  * @param content The content to be wrapped with the theme
@@ -94,11 +99,7 @@ fun OpposiTrackTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) {
-        DarkColorScheme
-    } else {
-        LightColorScheme
-    }
+    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
 
     MaterialTheme(
         colorScheme = colorScheme,
