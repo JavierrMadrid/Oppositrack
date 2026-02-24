@@ -6,7 +6,7 @@ import com.oppositrack.core.presentation.UiState
 import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
-import com.oppositrack.domain.usecase.training.GetMyTrainingsUseCase
+import com.oppositrack.domain.usecase.training.GetMyTrainingsBasicUseCase
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -29,7 +29,7 @@ class MonthlyCalendarViewModel(
     private val initialYear: Int,
     private val initialMonth: Int,
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
-    private val getMyTrainingsUseCase: GetMyTrainingsUseCase
+    private val getMyTrainingsBasicUseCase: GetMyTrainingsBasicUseCase
 ) : BaseViewModel<MonthlyCalendarState, MonthlyCalendarEvent>() {
 
     companion object {
@@ -113,9 +113,9 @@ class MonthlyCalendarViewModel(
                 return@launch
             }
 
-            // Fetch from network
-            val result = getMyTrainingsUseCase(
-                GetMyTrainingsUseCase.Params(clientId = userId, status = null)
+            // Fetch from network (lightweight — no exercises/comments/attachments)
+            val result = getMyTrainingsBasicUseCase(
+                GetMyTrainingsBasicUseCase.Params(clientId = userId, status = null)
             )
             result.handleResult(
                 onSuccess = { trainings ->

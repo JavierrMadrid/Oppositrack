@@ -82,7 +82,7 @@ fun NoteDetailScreen(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
-                    // Note text field
+                    // Note text field — rectangular (4dp corners)
                     OutlinedTextField(
                         value = state.text,
                         onValueChange = { viewModel.onEvent(NoteDetailEvent.SetText(it)) },
@@ -90,7 +90,7 @@ fun NoteDetailScreen(
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 3,
                         maxLines = 6,
-                        shape = ButtonShape
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(4.dp)
                     )
 
                     // Color picker

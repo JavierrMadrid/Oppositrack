@@ -11,9 +11,18 @@ import kotlin.time.Instant
 interface TrainingRepository {
 
     /**
-     * Get trainings for a specific client
+     * Get trainings for a specific client (with exercises, comments, attachments)
      */
     suspend fun getTrainingsForClient(
+        clientId: String,
+        status: TrainingStatus? = null
+    ): Result<List<Training>>
+
+    /**
+     * Lightweight version: basic training fields only (no exercises/comments/attachments).
+     * 1 DB query — used for views that don't need detail data (monthly calendar, etc.)
+     */
+    suspend fun getTrainingsForClientBasic(
         clientId: String,
         status: TrainingStatus? = null
     ): Result<List<Training>>

@@ -7,6 +7,10 @@ import com.oppositrack.domain.repository.TrainingRepository
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.storage.storage
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.filter
@@ -40,16 +44,15 @@ class TrainingRepositoryImp : TrainingRepository {
     private val supabase = SupabaseClientProvider.client
     private val postgrest = supabase.postgrest
 
-    // SharedFlow para emitir eventos de cambios en entrenamientos
-    // No duplica datos - solo notifica cambios por clientId
-    private val _trainingUpdates = MutableSharedFlow<Pair<String, List<Training>>>(replay = 0)
+    // Scope for fire-and-forget background work (reactive emissions after writes).
+    // Singleton repository → scope lives for the app's lifetime, no leak.
+    private val backgroundScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
-    // SharedFlow para emitir eventos de cambios en entrenamientos del entrenador
-    // No duplica datos - solo notifica cambios por trainerId
+    // SharedFlow para emitir eventos de cambios en entrenamientos
+    private val _trainingUpdates = MutableSharedFlow<Pair<String, List<Training>>>(replay = 0)
     private val _trainerTrainingUpdates = MutableSharedFlow<Pair<String, List<Training>>>(replay = 0)
 
     // Training cache with TTL (1 minute - trainings change frequently)
-    // Cache key: "clientId:status" (e.g., "user123:SCHEDULED" or "user123:null" for all)
     private val trainingCache = mutableMapOf<String, List<Training>>()
     private val trainingCacheTime = mutableMapOf<String, Instant>()
     private val trainingCacheDuration = 1.minutes
@@ -60,6 +63,41 @@ class TrainingRepositoryImp : TrainingRepository {
     // =========================================================================
     // READ OPERATIONS
     // =========================================================================
+
+    /**
+     * Lightweight fetch — no exercises/comments/attachments.
+     * 1 DB query instead of 1 + N×3.
+     * Used for reactive emissions and for the monthly calendar grid.
+     */
+    override suspend fun getTrainingsForClientBasic(
+        clientId: String,
+        status: TrainingStatus?
+    ): Result<List<Training>> = try {
+        Result.success(fetchTrainingsBasic(clientId, status))
+    } catch (e: Exception) {
+        Result.error(e, "Error al cargar entrenamientos")
+    }
+
+    private suspend fun fetchTrainingsBasic(
+        clientId: String,
+        status: TrainingStatus? = null
+    ): List<Training> {
+        val data = if (status != null) {
+            postgrest.from("trainings").select {
+                filter {
+                    eq("client_id", clientId)
+                    eq("status", status.name)
+                }
+                order(column = "scheduled_date", order = Order.DESCENDING)
+            }.decodeList<TrainingData>()
+        } else {
+            postgrest.from("trainings").select {
+                filter { eq("client_id", clientId) }
+                order(column = "scheduled_date", order = Order.DESCENDING)
+            }.decodeList<TrainingData>()
+        }
+        return data.map { it.toDomain(emptyList(), emptyList(), emptyList()) }
+    }
 
     override suspend fun getTrainingsForClient(
         clientId: String,
@@ -222,12 +260,10 @@ class TrainingRepositoryImp : TrainingRepository {
 
             val training = loadTrainingWithDetails(createdTraining)
 
-            // Emitir evento de actualización para observadores (client)
-            emitTrainingUpdate(clientId)
-
-            // Emitir evento de actualización para observadores (trainer)
-            if (trainerId != null) {
-                emitTrainerTrainingUpdate(trainerId)
+            // Fire-and-forget: emit reactive updates without blocking the create result.
+            backgroundScope.launch {
+                emitTrainingUpdate(clientId)
+                if (trainerId != null) emitTrainerTrainingUpdate(trainerId)
             }
 
             Result.success(training)
@@ -318,12 +354,10 @@ class TrainingRepositoryImp : TrainingRepository {
 
             val training = loadTrainingWithDetails(updatedTraining)
 
-            // Emitir evento de actualización para observadores (client)
-            emitTrainingUpdate(training.clientId)
-
-            // Emitir evento de actualización para observadores (trainer)
-            if (training.trainerId != null) {
-                emitTrainerTrainingUpdate(training.trainerId)
+            // Fire-and-forget: emit reactive updates without blocking the update result.
+            backgroundScope.launch {
+                emitTrainingUpdate(training.clientId)
+                if (training.trainerId != null) emitTrainerTrainingUpdate(training.trainerId)
             }
 
             Result.success(training)
@@ -362,11 +396,11 @@ class TrainingRepositoryImp : TrainingRepository {
                     }
                 }
 
-            // Emitir actualización si tenemos el clientId
-            clientId?.let { emitTrainingUpdate(it) }
-
-            // Emitir actualización si tenemos el trainerId
-            trainerId?.let { emitTrainerTrainingUpdate(it) }
+            // Fire-and-forget
+            backgroundScope.launch {
+                clientId?.let { emitTrainingUpdate(it) }
+                trainerId?.let { emitTrainerTrainingUpdate(it) }
+            }
 
             Result.success(Unit)
         } catch (e: Exception) {

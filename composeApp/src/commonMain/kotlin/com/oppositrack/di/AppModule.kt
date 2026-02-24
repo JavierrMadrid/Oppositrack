@@ -27,6 +27,7 @@ import com.oppositrack.domain.usecase.opposition.GetPhysicalTestsForOppositionUs
 import com.oppositrack.domain.usecase.opposition.SearchOppositionsUseCase
 import com.oppositrack.domain.usecase.training.CreateTrainingUseCase
 import com.oppositrack.domain.usecase.training.GetMyTrainingsUseCase
+import com.oppositrack.domain.usecase.training.GetMyTrainingsBasicUseCase
 import com.oppositrack.domain.usecase.training.GetTrainingDetailUseCase
 import com.oppositrack.domain.usecase.training.CompleteTrainingUseCase
 import com.oppositrack.domain.usecase.training.AddCommentUseCase
@@ -130,6 +131,7 @@ val domainModule = module {
 
     // Training Use Cases
     singleOf(::GetMyTrainingsUseCase)
+    singleOf(::GetMyTrainingsBasicUseCase)
     singleOf(::CreateTrainingUseCase)
     singleOf(::GetTrainingDetailUseCase)
     singleOf(::CompleteTrainingUseCase)
@@ -370,7 +372,7 @@ val presentationModule = module {
             initialYear = year,
             initialMonth = month,
             getCurrentUserUseCase = get(),
-            getMyTrainingsUseCase = get()
+            getMyTrainingsBasicUseCase = get()
         )
     }
 
