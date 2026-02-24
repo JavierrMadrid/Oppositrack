@@ -136,27 +136,27 @@ fun CreateTrainerTrainingScreen(
             // ── Sección 1: asignar a ──────────────────────────────────────
             SectionLabel("Asignar a")
 
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 SelectableActivityCard(
                     icon = Icons.Default.Person,
                     accentColor = MaterialTheme.colorScheme.primary,
                     title = "Cliente",
-                    description = "Individual",
+                    description = "Asigna el entrenamiento a un cliente individual.",
                     selected = assignmentType == "CLIENT",
                     onClick = { assignmentType = "CLIENT"; selectedGroup = null },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.fillMaxWidth()
                 )
                 SelectableActivityCard(
                     icon = Icons.Default.Groups,
                     accentColor = MaterialTheme.colorScheme.secondary,
                     title = "Grupo",
-                    description = "Todos los miembros",
+                    description = "Asigna el entrenamiento a todos los miembros de un grupo.",
                     selected = assignmentType == "GROUP",
                     onClick = { assignmentType = "GROUP"; selectedClient = null },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
 
