@@ -43,7 +43,6 @@ private val LightColorScheme = lightColorScheme(
 
 /**
  * Dark color scheme for OpposiTrack
- * Currently using the same as light - can be customized later
  */
 private val DarkColorScheme = darkColorScheme(
     primary = Primary,
@@ -62,17 +61,17 @@ private val DarkColorScheme = darkColorScheme(
     onTertiaryContainer = Color(0xFF065F46),  // Dark green text
 
     background = Gray900,
-    onBackground = Gray100,
+    onBackground = Color.White,
 
     surface = Gray800,
-    onSurface = Gray100,
-    surfaceVariant = Gray700,
-    onSurfaceVariant = Gray300,
+    onSurface = Color.White,
+    surfaceVariant = Gray800,
+    onSurfaceVariant = Gray100,
 
     error = Error,
     onError = Color.White,
 
-    outline = Gray600,
+    outline = Gray400,
     outlineVariant = Gray700
 )
 

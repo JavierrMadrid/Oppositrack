@@ -253,13 +253,13 @@ private fun UpcomingTrainingsCard(
                             Icons.Default.Info,
                             contentDescription = null,
                             modifier = Modifier.size(48.dp),
-                            tint = MaterialTheme.colorScheme.outline
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = "No tienes entrenamientos programados",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.outline
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -308,7 +308,7 @@ private fun TrainingListItem(
                     Text(
                         text = training.description,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1
                     )
                 }
@@ -321,7 +321,7 @@ private fun TrainingListItem(
             Icon(
                 Icons.AutoMirrored.Filled.ArrowForward,
                 contentDescription = "Ver detalle",
-                tint = MaterialTheme.colorScheme.outline
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -352,7 +352,7 @@ private fun ProgressCard(
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowForward,
                     contentDescription = "Ver más",
-                    tint = MaterialTheme.colorScheme.outline
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
@@ -401,7 +401,7 @@ private fun ProgressStat(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.outline
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
