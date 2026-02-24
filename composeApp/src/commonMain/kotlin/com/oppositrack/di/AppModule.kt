@@ -391,7 +391,8 @@ val presentationModule = module {
         NoteDetailViewModel(
             trainingId = trainingId,
             getTrainingDetailUseCase = get(),
-            updateTrainingUseCase = get()
+            updateTrainingUseCase = get(),
+            deleteTrainingUseCase = get()
         )
     }
 }
