@@ -48,6 +48,10 @@ class UserRepositoryImp : UserRepository {
     private val userCacheTime = mutableMapOf<String, Instant>()
     private val userCacheDuration = 2.minutes
 
+    // Client list cache per trainer (avoids N+1 on every tab switch)
+    private val clientsCache = mutableMapOf<String, List<User>>()
+    private val clientsCacheTime = mutableMapOf<String, Instant>()
+
     // Cache metrics
     val cacheMetrics = CacheMetrics()
 
@@ -139,6 +143,16 @@ class UserRepositoryImp : UserRepository {
 
     override suspend fun getClientsByTrainerId(trainerId: String): Result<List<User>> {
         return try {
+            // Check client list cache
+            val now = Clock.System.now()
+            val cachedClients = clientsCache[trainerId]
+            val cacheTime = clientsCacheTime[trainerId]
+            if (cachedClients != null && cacheTime != null && (now - cacheTime) < userCacheDuration) {
+                cacheMetrics.recordHit()
+                return Result.success(cachedClients)
+            }
+            cacheMetrics.recordMiss()
+
             val profilesData = postgrest
                 .from("profiles")
                 .select {
@@ -149,28 +163,33 @@ class UserRepositoryImp : UserRepository {
                 }
                 .decodeList<ProfileData>()
 
-            // Map to users and fetch opposition names for those who have one
-            val users = profilesData.map { profile ->
-                val oppositionName = if (profile.oppositionId != null) {
-                    try {
-                        val opposition = postgrest
-                            .from("opposition_types")
-                            .select {
-                                filter {
-                                    eq("id", profile.oppositionId)
-                                }
+            // Batch-fetch all unique opposition names in a single query (fixes N+1)
+            val oppositionIds = profilesData.mapNotNull { it.oppositionId }.distinct()
+            val oppositionNames: Map<String, String> = if (oppositionIds.isNotEmpty()) {
+                try {
+                    postgrest
+                        .from("opposition_types")
+                        .select {
+                            filter {
+                                isIn("id", oppositionIds)
                             }
-                            .decodeSingle<OppositionNameData>()
-                        opposition.name
-                    } catch (_: Exception) {
-                        null
-                    }
-                } else {
-                    null
+                        }
+                        .decodeList<OppositionNameData>()
+                        .associate { it.id to it.name }
+                } catch (_: Exception) {
+                    emptyMap()
                 }
-
-                profile.toDomain(oppositionName)
+            } else {
+                emptyMap()
             }
+
+            val users = profilesData.map { profile ->
+                profile.toDomain(oppositionNames[profile.oppositionId])
+            }
+
+            // Update client list cache
+            clientsCache[trainerId] = users
+            clientsCacheTime[trainerId] = now
 
             Result.success(users)
         } catch (e: Exception) {
@@ -327,9 +346,13 @@ class UserRepositoryImp : UserRepository {
 
             val user = updatedProfile.toDomain()
 
-            // Update cache
+            // Update user cache
             userCache[userId] = user
             userCacheTime[userId] = Clock.System.now()
+
+            // Invalidate client list cache (trainer assignment changed)
+            clientsCache.clear()
+            clientsCacheTime.clear()
 
             // Emitir evento de actualización para observadores
             _userUpdates.emit(user)

@@ -33,12 +33,12 @@ import org.koin.core.parameter.parametersOf
  * - Payments: Placeholder for future payment management
  * - Stats: Client's statistics (reuses StatsScreen)
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ClientDetailScreen(
     clientId: String,
     onNavigateBack: (() -> Unit)? = null,
-    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null
+    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
+    onNavigateToTrainingHistory: ((clientId: String) -> Unit)? = null
 ) {
     val viewModel = koinViewModel<ClientDetailViewModel> {
         parametersOf(clientId)
@@ -47,9 +47,25 @@ fun ClientDetailScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 3.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .height(64.dp)
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = { onNavigateBack?.invoke() }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Volver"
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
                         Text(
                             text = state.client?.name ?: "Cliente",
                             style = MaterialTheme.typography.titleLarge,
@@ -63,19 +79,8 @@ fun ClientDetailScreen(
                             )
                         }
                     }
-                },
-                navigationIcon = {
-                    IconButton(onClick = { onNavigateBack?.invoke() }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Volver"
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
-            )
+                }
+            }
         }
     ) { paddingValues ->
         Box(
@@ -101,7 +106,8 @@ fun ClientDetailScreen(
                         onTabSelected = { index ->
                             viewModel.onEvent(ClientDetailEvent.SelectTab(index))
                         },
-                        onNavigateToTrainingDetail = onNavigateToTrainingDetail
+                        onNavigateToTrainingDetail = onNavigateToTrainingDetail,
+                        onNavigateToTrainingHistory = onNavigateToTrainingHistory
                     )
                 }
             }
@@ -116,13 +122,14 @@ fun ClientDetailScreen(
 private fun ClientDetailContent(
     state: ClientDetailState,
     onTabSelected: (Int) -> Unit,
-    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?
+    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?,
+    onNavigateToTrainingHistory: ((clientId: String) -> Unit)? = null
 ) {
     Column(
         modifier = Modifier.fillMaxSize()
     ) {
         // Tab row
-        PrimaryTabRow(
+        TabRow(
             selectedTabIndex = state.selectedTab,
             containerColor = MaterialTheme.colorScheme.surface
         ) {
@@ -150,7 +157,8 @@ private fun ClientDetailContent(
         when (state.selectedTab) {
             0 -> InfoTab(
                 state = state,
-                onNavigateToTrainingDetail = onNavigateToTrainingDetail
+                onNavigateToTrainingDetail = onNavigateToTrainingDetail,
+                onNavigateToTrainingHistory = onNavigateToTrainingHistory
             )
             1 -> PaymentsTab()
             2 -> StatsTab(clientId = state.clientId)
@@ -164,7 +172,8 @@ private fun ClientDetailContent(
 @Composable
 private fun InfoTab(
     state: ClientDetailState,
-    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?
+    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?,
+    onNavigateToTrainingHistory: ((clientId: String) -> Unit)? = null
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -298,24 +307,52 @@ private fun InfoTab(
             }
         }
 
-        // Recent assigned trainings section
+        // Recent assigned trainings section — last 5 only
         if (state.recentAssignedTrainings.isNotEmpty()) {
             item {
-                Text(
-                    text = "Últimos Entrenamientos (${state.recentAssignedTrainings.size})",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Últimos Entrenamientos",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "${state.recentAssignedTrainings.size} total",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
 
-            items(state.recentAssignedTrainings) { training ->
+            items(state.recentAssignedTrainings.take(5)) { training ->
                 TrainingCard(
                     training = training,
                     onClick = {
                         onNavigateToTrainingDetail?.invoke(training.id, false)
                     }
                 )
+            }
+
+            if (state.recentAssignedTrainings.size > 5) {
+                item {
+                    OutlinedButton(
+                        onClick = { onNavigateToTrainingHistory?.invoke(state.clientId) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = com.oppositrack.presentation.theme.ButtonShape
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.History,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Consultar historial completo (${state.recentAssignedTrainings.size} entrenos)")
+                    }
+                }
             }
         }
 
@@ -325,25 +362,14 @@ private fun InfoTab(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 32.dp),
+                        .padding(vertical = 24.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.FitnessCenter,
-                            contentDescription = null,
-                            modifier = Modifier.size(48.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                        )
-                        Text(
-                            text = "Sin actividad reciente",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    Text(
+                        text = "No hay entrenamientos recientes",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }

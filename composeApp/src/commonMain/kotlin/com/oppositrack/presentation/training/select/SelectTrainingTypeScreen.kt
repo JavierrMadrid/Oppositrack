@@ -34,7 +34,8 @@ fun SelectTrainingTypeScreen(
     onNavigateBack: (() -> Unit)? = null,
     onNavigateToCreateFree: (() -> Unit)? = null,
     onNavigateToCreateTestSimulation: (() -> Unit)? = null,
-    onNavigateToSelectOpposition: (() -> Unit)? = null
+    onNavigateToSelectOpposition: (() -> Unit)? = null,
+    onNavigateToCreateNote: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -76,6 +77,7 @@ fun SelectTrainingTypeScreen(
                     SelectTypeContent(
                         state = state,
                         onSelectFree = { onNavigateToCreateFree?.invoke() },
+                        onSelectNote = { onNavigateToCreateNote?.invoke() },
                         onSelectTestSimulation = {
                             if (state.hasOppositionConfigured) {
                                 onNavigateToCreateTestSimulation?.invoke()
@@ -98,7 +100,8 @@ fun SelectTrainingTypeScreen(
 private fun SelectTypeContent(
     state: SelectTrainingTypeState,
     onSelectFree: () -> Unit,
-    onSelectTestSimulation: () -> Unit
+    onSelectTestSimulation: () -> Unit,
+    onSelectNote: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -106,17 +109,6 @@ private fun SelectTypeContent(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Instructions
-        Text(
-            text = "Selecciona el tipo de entrenamiento que deseas crear",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
         // FREE Training Card
         TrainingTypeCard(
             icon = Icons.Default.FitnessCenter,
@@ -146,6 +138,16 @@ private fun SelectTypeContent(
             } else {
                 "Configurar Oposición"
             }
+        )
+
+        // NOTE Card
+        TrainingTypeCard(
+            icon = Icons.Default.EditNote,
+            title = "Nota",
+            description = "Añade una nota de texto a un día del calendario. " +
+                    "Puedes elegir el color para identificarla rápidamente.",
+            enabled = true,
+            onClick = onSelectNote
         )
 
         Spacer(modifier = Modifier.weight(1f))

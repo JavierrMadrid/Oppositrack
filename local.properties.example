@@ -1,0 +1,5 @@
+## Template for local.properties — copy to local.properties and fill in your values.
+## local.properties is gitignored and must NOT be committed.
+
+supabase.url=https://YOUR_PROJECT_ID.supabase.co
+supabase.key=YOUR_SUPABASE_ANON_KEY

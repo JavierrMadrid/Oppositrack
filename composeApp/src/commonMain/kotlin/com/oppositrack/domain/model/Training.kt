@@ -14,7 +14,8 @@ import kotlinx.serialization.Serializable
 enum class TrainingType {
     FREE,              // Entrenamiento libre personalizado
     TEST_SIMULATION,   // Simulación de prueba física de oposición
-    TRAINER_ASSIGNED   // Entrenamiento asignado por entrenador desde plantilla
+    TRAINER_ASSIGNED,  // Entrenamiento asignado por entrenador desde plantilla
+    NOTE               // Nota de texto con color asociada a un día del calendario
 }
 
 /**
@@ -49,6 +50,9 @@ data class Training(
     val category: TemplateCategory? = null,
     val estimatedDuration: Int? = null,  // Minutes
 
+    // For NOTE type: hex color string (e.g. "#E53935"). Also used as note text via `title`.
+    val color: String? = null,
+
     val scheduledDate: Instant,
     val status: TrainingStatus,
     val exercises: List<TrainingExercise> = emptyList(),
@@ -73,6 +77,12 @@ data class Training(
 
     val isTestSimulation: Boolean
         get() = trainingType == TrainingType.TEST_SIMULATION
+
+    val isNote: Boolean
+        get() = trainingType == TrainingType.NOTE
+
+    val isTrainerAssigned: Boolean
+        get() = trainingType == TrainingType.TRAINER_ASSIGNED
 }
 
 @Serializable

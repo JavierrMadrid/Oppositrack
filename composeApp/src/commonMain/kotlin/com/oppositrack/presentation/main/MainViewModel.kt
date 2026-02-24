@@ -58,13 +58,11 @@ class MainViewModel(
                             )
                         }
                     } else {
-                        updateState { copy(isLoading = false) }
-                        // TODO: Handle null user - navigate to login
+                        updateState { copy(isLoading = false, navigateToLogin = true) }
                     }
                 },
                 onError = { _, _ ->
-                    updateState { copy(isLoading = false) }
-                    // TODO: Handle error - maybe navigate to login
+                    updateState { copy(isLoading = false, navigateToLogin = true) }
                 }
             )
         }
@@ -82,7 +80,8 @@ data class MainState(
     val userId: String = "",
     val userName: String = "",
     val selectedTab: BottomNavTab = BottomNavTab.HOME, // Default, will be updated based on role
-    val isLoading: Boolean = true
+    val isLoading: Boolean = true,
+    val navigateToLogin: Boolean = false
 ) : UiState
 
 /**

@@ -7,6 +7,10 @@ import com.oppositrack.domain.repository.TrainingRepository
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.storage.storage
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.filter
@@ -14,6 +18,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -38,16 +44,15 @@ class TrainingRepositoryImp : TrainingRepository {
     private val supabase = SupabaseClientProvider.client
     private val postgrest = supabase.postgrest
 
-    // SharedFlow para emitir eventos de cambios en entrenamientos
-    // No duplica datos - solo notifica cambios por clientId
-    private val _trainingUpdates = MutableSharedFlow<Pair<String, List<Training>>>(replay = 0)
+    // Scope for fire-and-forget background work (reactive emissions after writes).
+    // Singleton repository → scope lives for the app's lifetime, no leak.
+    private val backgroundScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
-    // SharedFlow para emitir eventos de cambios en entrenamientos del entrenador
-    // No duplica datos - solo notifica cambios por trainerId
+    // SharedFlow para emitir eventos de cambios en entrenamientos
+    private val _trainingUpdates = MutableSharedFlow<Pair<String, List<Training>>>(replay = 0)
     private val _trainerTrainingUpdates = MutableSharedFlow<Pair<String, List<Training>>>(replay = 0)
 
     // Training cache with TTL (1 minute - trainings change frequently)
-    // Cache key: "clientId:status" (e.g., "user123:SCHEDULED" or "user123:null" for all)
     private val trainingCache = mutableMapOf<String, List<Training>>()
     private val trainingCacheTime = mutableMapOf<String, Instant>()
     private val trainingCacheDuration = 1.minutes
@@ -58,6 +63,41 @@ class TrainingRepositoryImp : TrainingRepository {
     // =========================================================================
     // READ OPERATIONS
     // =========================================================================
+
+    /**
+     * Lightweight fetch — no exercises/comments/attachments.
+     * 1 DB query instead of 1 + N×3.
+     * Used for reactive emissions and for the monthly calendar grid.
+     */
+    override suspend fun getTrainingsForClientBasic(
+        clientId: String,
+        status: TrainingStatus?
+    ): Result<List<Training>> = try {
+        Result.success(fetchTrainingsBasic(clientId, status))
+    } catch (e: Exception) {
+        Result.error(e, "Error al cargar entrenamientos")
+    }
+
+    private suspend fun fetchTrainingsBasic(
+        clientId: String,
+        status: TrainingStatus? = null
+    ): List<Training> {
+        val data = if (status != null) {
+            postgrest.from("trainings").select {
+                filter {
+                    eq("client_id", clientId)
+                    eq("status", status.name)
+                }
+                order(column = "scheduled_date", order = Order.DESCENDING)
+            }.decodeList<TrainingData>()
+        } else {
+            postgrest.from("trainings").select {
+                filter { eq("client_id", clientId) }
+                order(column = "scheduled_date", order = Order.DESCENDING)
+            }.decodeList<TrainingData>()
+        }
+        return data.map { it.toDomain(emptyList(), emptyList(), emptyList()) }
+    }
 
     override suspend fun getTrainingsForClient(
         clientId: String,
@@ -169,7 +209,8 @@ class TrainingRepositoryImp : TrainingRepository {
         category: TemplateCategory?,
         estimatedDuration: Int?,
         scheduledDate: Instant,
-        exercises: List<TrainingExercise>
+        exercises: List<TrainingExercise>,
+        color: String?
     ): Result<Training> {
         return try {
             // Create training record
@@ -185,6 +226,7 @@ class TrainingRepositoryImp : TrainingRepository {
                 difficulty = difficulty?.name,
                 category = category?.name,
                 estimatedDuration = estimatedDuration,
+                color = color,
                 scheduledDate = scheduledDate.toString(),
                 status = TrainingStatus.SCHEDULED.name
             )
@@ -218,12 +260,10 @@ class TrainingRepositoryImp : TrainingRepository {
 
             val training = loadTrainingWithDetails(createdTraining)
 
-            // Emitir evento de actualización para observadores (client)
-            emitTrainingUpdate(clientId)
-
-            // Emitir evento de actualización para observadores (trainer)
-            if (trainerId != null) {
-                emitTrainerTrainingUpdate(trainerId)
+            // Fire-and-forget: emit reactive updates without blocking the create result.
+            backgroundScope.launch {
+                emitTrainingUpdate(clientId)
+                if (trainerId != null) emitTrainerTrainingUpdate(trainerId)
             }
 
             Result.success(training)
@@ -245,13 +285,15 @@ class TrainingRepositoryImp : TrainingRepository {
         exercises: List<TrainingExercise>?,
         difficulty: TemplateDifficulty?,
         category: TemplateCategory?,
-        estimatedDuration: Int?
+        estimatedDuration: Int?,
+        color: String?
     ): Result<Training> {
         return try {
             val now = Clock.System.now()
 
-            // Build update map with only non-null values
-            val updateData = buildMap<String, Any> {
+            // Build update body with only non-null values using JsonObject
+            // (JsonObject is fully serializable in KMP, unlike Map<String, Any>)
+            val updateData = buildJsonObject {
                 title?.let { put("title", it) }
                 description?.let { put("description", it) }
                 scheduledDate?.let { put("scheduled_date", it.toString()) }
@@ -259,6 +301,7 @@ class TrainingRepositoryImp : TrainingRepository {
                 difficulty?.let { put("difficulty", it.name) }
                 category?.let { put("category", it.name) }
                 estimatedDuration?.let { put("estimated_duration", it) }
+                color?.let { put("color", it) }
 
                 // Always update these fields
                 put("updated_at", now.toString())
@@ -311,12 +354,10 @@ class TrainingRepositoryImp : TrainingRepository {
 
             val training = loadTrainingWithDetails(updatedTraining)
 
-            // Emitir evento de actualización para observadores (client)
-            emitTrainingUpdate(training.clientId)
-
-            // Emitir evento de actualización para observadores (trainer)
-            if (training.trainerId != null) {
-                emitTrainerTrainingUpdate(training.trainerId)
+            // Fire-and-forget: emit reactive updates without blocking the update result.
+            backgroundScope.launch {
+                emitTrainingUpdate(training.clientId)
+                if (training.trainerId != null) emitTrainerTrainingUpdate(training.trainerId)
             }
 
             Result.success(training)
@@ -355,11 +396,11 @@ class TrainingRepositoryImp : TrainingRepository {
                     }
                 }
 
-            // Emitir actualización si tenemos el clientId
-            clientId?.let { emitTrainingUpdate(it) }
-
-            // Emitir actualización si tenemos el trainerId
-            trainerId?.let { emitTrainerTrainingUpdate(it) }
+            // Fire-and-forget
+            backgroundScope.launch {
+                clientId?.let { emitTrainingUpdate(it) }
+                trainerId?.let { emitTrainerTrainingUpdate(it) }
+            }
 
             Result.success(Unit)
         } catch (e: Exception) {
@@ -391,7 +432,8 @@ class TrainingRepositoryImp : TrainingRepository {
                 .decodeSingle<CommentData>()
 
             // Fetch author name from profiles
-            val authorName = getAuthorName(authorId)
+            val authorNames = batchFetchAuthorNames(listOf(authorId))
+            val authorName = authorNames[authorId] ?: "Usuario"
 
             Result.success(commentData.toDomain(authorName))
         } catch (e: Exception) {
@@ -532,25 +574,6 @@ class TrainingRepositoryImp : TrainingRepository {
     }
 
     /**
-     * Gets author name from profile
-     */
-    private suspend fun getAuthorName(authorId: String): String {
-        return try {
-            val profile = postgrest
-                .from("profiles")
-                .select {
-                    filter {
-                        eq("id", authorId)
-                    }
-                }
-                .decodeSingle<ProfileData>()
-            profile.fullName ?: "Usuario"
-        } catch (_: Exception) {
-            "Usuario"
-        }
-    }
-
-    /**
      * Loads exercises for a training
      */
     @Suppress("SwallowedException")
@@ -573,7 +596,9 @@ class TrainingRepositoryImp : TrainingRepository {
     }
 
     /**
-     * Loads comments for a training
+     * Loads comments for a training.
+     * Author names are batch-fetched in a single query (1 query for all authors
+     * instead of 1 query per comment).
      */
     @Suppress("SwallowedException")
     private suspend fun loadComments(trainingId: String): List<Comment> {
@@ -588,13 +613,35 @@ class TrainingRepositoryImp : TrainingRepository {
                 }
                 .decodeList<CommentData>()
 
-            // Fetch author names for all comments
+            // Batch-fetch all author names in a single query
+            val authorIds = commentsData.map { it.authorId }.distinct()
+            val authorNames = batchFetchAuthorNames(authorIds)
+
             commentsData.map { commentData ->
-                val authorName = getAuthorName(commentData.authorId)
-                commentData.toDomain(authorName)
+                commentData.toDomain(authorNames[commentData.authorId] ?: "Usuario")
             }
         } catch (_: Exception) {
             emptyList()
+        }
+    }
+
+    /**
+     * Batch-fetches author names for a list of user IDs in a single DB query.
+     */
+    private suspend fun batchFetchAuthorNames(authorIds: List<String>): Map<String, String> {
+        if (authorIds.isEmpty()) return emptyMap()
+        return try {
+            postgrest
+                .from("profiles")
+                .select {
+                    filter {
+                        isIn("id", authorIds)
+                    }
+                }
+                .decodeList<ProfileData>()
+                .associate { it.id to (it.fullName ?: "Usuario") }
+        } catch (_: Exception) {
+            emptyMap()
         }
     }
 
@@ -653,6 +700,7 @@ class TrainingRepositoryImp : TrainingRepository {
         @SerialName("difficulty") val difficulty: String? = null,
         @SerialName("category") val category: String? = null,
         @SerialName("estimated_duration") val estimatedDuration: Int? = null,
+        @SerialName("color") val color: String? = null,
         @SerialName("scheduled_date") val scheduledDate: String,
         @SerialName("status") val status: String,
         @SerialName("created_at") val createdAt: String,
@@ -677,6 +725,7 @@ class TrainingRepositoryImp : TrainingRepository {
                 difficulty = difficulty?.let { TemplateDifficulty.valueOf(it) },
                 category = category?.let { TemplateCategory.valueOf(it) },
                 estimatedDuration = estimatedDuration,
+                color = color,
                 scheduledDate = Instant.parse(scheduledDate),
                 status = TrainingStatus.valueOf(status),
                 exercises = exercises,
@@ -702,6 +751,7 @@ class TrainingRepositoryImp : TrainingRepository {
         @SerialName("difficulty") val difficulty: String?,
         @SerialName("category") val category: String?,
         @SerialName("estimated_duration") val estimatedDuration: Int?,
+        @SerialName("color") val color: String?,
         @SerialName("scheduled_date") val scheduledDate: String,
         @SerialName("status") val status: String
     )

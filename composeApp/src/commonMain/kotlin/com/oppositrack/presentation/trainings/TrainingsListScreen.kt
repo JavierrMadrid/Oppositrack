@@ -3,16 +3,12 @@ package com.oppositrack.presentation.trainings
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -20,10 +16,13 @@ import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainingStatus
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
-import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.viewmodel.koinViewModel
+import androidx.compose.material.icons.Icons
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 
 /**
  * TrainingsList Screen - Shows all trainings for a client
@@ -33,7 +32,6 @@ import org.koin.compose.viewmodel.koinViewModel
  * - FAB to create new training
  * - Pull to refresh
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrainingsListScreen(
     onNavigateBack: () -> Unit,
@@ -58,17 +56,32 @@ fun TrainingsListScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Entrenamientos") },
-                navigationIcon = {
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 3.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .height(64.dp)
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     IconButton(onClick = onNavigateBack) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Volver"
                         )
                     }
+                    Text(
+                        text = "Entrenamientos",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp)
+                    )
                 }
-            )
+            }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
@@ -142,7 +155,7 @@ private fun StatusFilterTabs(
     completedCount: Int,
     missedCount: Int
 ) {
-    SecondaryTabRow(
+    TabRow(
         selectedTabIndex = when (selectedStatus) {
             TrainingStatus.SCHEDULED -> 0
             TrainingStatus.COMPLETED -> 1

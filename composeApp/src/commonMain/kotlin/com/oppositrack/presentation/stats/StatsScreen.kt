@@ -48,7 +48,9 @@ import kotlin.time.Instant
 @Composable
 fun StatsScreen(
     isClient: Boolean,
-    clientId: String? = null
+    clientId: String? = null,
+    onNavigateToCreateTraining: (() -> Unit)? = null,
+    onNavigateToResultHistory: ((clientId: String?) -> Unit)? = null
 ) {
     if (isClient) {
         // Get ViewModel with or without clientId
@@ -57,7 +59,11 @@ fun StatsScreen(
         } else {
             koinViewModel<StatsViewModel>()
         }
-        StatsScreenClient(viewModel = viewModel)
+        StatsScreenClient(
+            viewModel = viewModel,
+            onNavigateToCreateTraining = onNavigateToCreateTraining,
+            onNavigateToResultHistory = onNavigateToResultHistory
+        )
     } else {
         StatsScreenTrainer()
     }
@@ -69,7 +75,9 @@ fun StatsScreen(
  */
 @Composable
 private fun StatsScreenClient(
-    viewModel: StatsViewModel
+    viewModel: StatsViewModel,
+    onNavigateToCreateTraining: (() -> Unit)? = null,
+    onNavigateToResultHistory: ((clientId: String?) -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -92,12 +100,13 @@ private fun StatsScreenClient(
                     )
                 }
                 !state.hasData -> {
-                    EmptyStateContent()
+                    EmptyStateContent(onNavigateToCreateTraining = onNavigateToCreateTraining)
                 }
                 else -> {
                     StatsContent(
                         state = state,
-                        onEvent = viewModel::onEvent
+                        onEvent = viewModel::onEvent,
+                        onNavigateToResultHistory = onNavigateToResultHistory
                     )
                 }
             }
@@ -112,10 +121,11 @@ private fun StatsScreenClient(
 @Composable
 fun StatsContent(
     state: StatsState,
-    onEvent: (StatsEvent) -> Unit
+    onEvent: (StatsEvent) -> Unit,
+    onNavigateToResultHistory: ((clientId: String?) -> Unit)? = null
 ) {
-    // State for pagination (how many results to show) - starts with 10
-    var resultsToShow by remember { mutableStateOf(10) }
+    // Show only the last 5 results inline; full history is a separate screen
+    val resultsToShow = 5
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -237,13 +247,11 @@ fun StatsContent(
             )
         }
 
-        // "Load More" button if there are more results
+        // "Ver historial completo" button when there are more than 5 results
         if (hasMoreResults) {
             item {
                 OutlinedButton(
-                    onClick = {
-                        resultsToShow += 10 // Load 10 more each time
-                    },
+                    onClick = { onNavigateToResultHistory?.invoke(state.clientId) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 8.dp),
@@ -253,12 +261,12 @@ fun StatsContent(
                     )
                 ) {
                     Icon(
-                        imageVector = Icons.Default.ExpandMore,
+                        imageVector = Icons.Default.History,
                         contentDescription = null,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Cargar más (${state.filteredResults.size - resultsToShow} restantes)")
+                    Text("Consultar historial completo (${state.filteredResults.size} resultados)")
                 }
             }
         }
@@ -269,85 +277,6 @@ fun StatsContent(
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }
-    }
-}
-
-/**
- * Summary card with trend counts
- */
-@Composable
-private fun SummaryCard(
-    improvingCount: Int,
-    stableCount: Int,
-    decliningCount: Int
-) {
-    ModernCard(
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-        elevation = 3.dp
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
-            TrendSummaryItem(
-                count = improvingCount,
-                label = "Mejorando",
-                icon = Icons.AutoMirrored.Filled.TrendingUp,
-                color = MaterialTheme.colorScheme.tertiary
-            )
-
-            VerticalDivider(modifier = Modifier.height(60.dp))
-
-            TrendSummaryItem(
-                count = stableCount,
-                label = "Estables",
-                icon = Icons.AutoMirrored.Filled.TrendingFlat,
-                color = MaterialTheme.colorScheme.onPrimaryContainer
-            )
-
-            VerticalDivider(modifier = Modifier.height(60.dp))
-
-            TrendSummaryItem(
-                count = decliningCount,
-                label = "Bajando",
-                icon = Icons.AutoMirrored.Filled.TrendingDown,
-                color = MaterialTheme.colorScheme.error
-            )
-        }
-    }
-}
-
-/**
- * Individual trend summary item
- */
-@Composable
-private fun TrendSummaryItem(
-    count: Int,
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    color: androidx.compose.ui.graphics.Color
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = color,
-            modifier = Modifier.size(32.dp)
-        )
-        Text(
-            text = count.toString(),
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            color = color
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onPrimaryContainer
-        )
     }
 }
 
@@ -562,7 +491,7 @@ private fun HistoricalResultCard(
  * Made public so it can be reused in ClientDetailScreen for trainers
  */
 @Composable
-fun EmptyStateContent() {
+fun EmptyStateContent(onNavigateToCreateTraining: (() -> Unit)? = null) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -594,12 +523,13 @@ fun EmptyStateContent() {
         Spacer(modifier = Modifier.height(16.dp))
 
         Button(
-            onClick = { /* Navigate to record result */ },
+            onClick = { onNavigateToCreateTraining?.invoke() },
+            enabled = onNavigateToCreateTraining != null,
             shape = ButtonShape
         ) {
             Icon(imageVector = Icons.Default.Add, contentDescription = null)
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Registrar Resultado")
+            Text("Crear Entrenamiento")
         }
     }
 }

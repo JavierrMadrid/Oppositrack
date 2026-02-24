@@ -11,9 +11,18 @@ import kotlin.time.Instant
 interface TrainingRepository {
 
     /**
-     * Get trainings for a specific client
+     * Get trainings for a specific client (with exercises, comments, attachments)
      */
     suspend fun getTrainingsForClient(
+        clientId: String,
+        status: TrainingStatus? = null
+    ): Result<List<Training>>
+
+    /**
+     * Lightweight version: basic training fields only (no exercises/comments/attachments).
+     * 1 DB query — used for views that don't need detail data (monthly calendar, etc.)
+     */
+    suspend fun getTrainingsForClientBasic(
         clientId: String,
         status: TrainingStatus? = null
     ): Result<List<Training>>
@@ -44,7 +53,8 @@ interface TrainingRepository {
         category: TemplateCategory? = null,
         estimatedDuration: Int? = null,
         scheduledDate: Instant,
-        exercises: List<TrainingExercise>
+        exercises: List<TrainingExercise>,
+        color: String? = null
     ): Result<Training>
 
     /**
@@ -59,7 +69,8 @@ interface TrainingRepository {
         exercises: List<TrainingExercise>? = null,
         difficulty: TemplateDifficulty? = null,
         category: TemplateCategory? = null,
-        estimatedDuration: Int? = null
+        estimatedDuration: Int? = null,
+        color: String? = null
     ): Result<Training>
 
     /**

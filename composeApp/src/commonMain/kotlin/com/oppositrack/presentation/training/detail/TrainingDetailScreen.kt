@@ -289,6 +289,7 @@ private fun TrainingDetailContent(
                             TrainingType.FREE -> "Entrenamiento Libre"
                             TrainingType.TEST_SIMULATION -> "Simulación de Prueba"
                             TrainingType.TRAINER_ASSIGNED -> "Asignado por Entrenador"
+                            TrainingType.NOTE -> "Nota"
                         },
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         style = MaterialTheme.typography.labelMedium,

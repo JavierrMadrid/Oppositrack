@@ -1,4 +1,4 @@
-package com.oppositrack.presentation.calendar
+﻿package com.oppositrack.presentation.calendar
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
@@ -12,7 +12,6 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.*
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -30,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.Opposition
 import com.oppositrack.domain.model.TrainerGroup
 import com.oppositrack.domain.model.User
+import com.oppositrack.presentation.components.NoteCard
 import com.oppositrack.presentation.components.TrainingCard
 import com.oppositrack.presentation.components.WeekStrip
 import com.oppositrack.presentation.theme.ButtonShape
@@ -38,6 +38,8 @@ import com.oppositrack.presentation.trainer.calendar.TrainerCalendarState
 import com.oppositrack.presentation.trainer.calendar.TrainerCalendarViewModel
 import com.oppositrack.presentation.trainer.calendar.TrainingFilterType
 import kotlinx.datetime.*
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.number
 import kotlin.time.Instant
 import kotlin.time.Clock
 import org.koin.compose.viewmodel.koinViewModel
@@ -60,14 +62,18 @@ fun CalendarScreen(
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
     onNavigateToCreateTraining: (() -> Unit)? = null,
     onNavigateToCreateTrainingForClient: ((String, String, LocalDateTime) -> Unit)? = null,
-    onNavigateToSelectTemplate: ((String?, String?, LocalDateTime) -> Unit)? = null,  // clientId, groupId, dateTime
-    onNavigateToCreateTestSimulation: ((String, LocalDateTime) -> Unit)? = null,  // clientId, dateTime (TRAINER only)
-    onNavigateToCreateGroupTestSimulation: ((String, LocalDateTime) -> Unit)? = null  // groupId, dateTime (TRAINER only)
+    onNavigateToSelectTemplate: ((String?, String?, LocalDateTime) -> Unit)? = null,
+    onNavigateToCreateTestSimulation: ((String, LocalDateTime) -> Unit)? = null,
+    onNavigateToCreateGroupTestSimulation: ((String, LocalDateTime) -> Unit)? = null,
+    onNavigateToMonthlyCalendar: ((year: Int, month: Int) -> Unit)? = null,
+    onNavigateToNoteDetail: ((String) -> Unit)? = null
 ) {
     if (isClient) {
         CalendarScreenClient(
             onNavigateToTrainingDetail = onNavigateToTrainingDetail,
-            onNavigateToCreateTraining = onNavigateToCreateTraining
+            onNavigateToCreateTraining = onNavigateToCreateTraining,
+            onNavigateToMonthlyCalendar = onNavigateToMonthlyCalendar,
+            onNavigateToNoteDetail = onNavigateToNoteDetail
         )
     } else {
         CalendarScreenTrainer(
@@ -87,7 +93,9 @@ fun CalendarScreen(
 private fun CalendarScreenClient(
     viewModel: CalendarViewModel = koinViewModel(),
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?,
-    onNavigateToCreateTraining: (() -> Unit)?
+    onNavigateToCreateTraining: (() -> Unit)?,
+    onNavigateToMonthlyCalendar: ((year: Int, month: Int) -> Unit)? = null,
+    onNavigateToNoteDetail: ((String) -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -128,9 +136,14 @@ private fun CalendarScreenClient(
                     fontWeight = FontWeight.Bold
                 )
 
-                // Month picker button
+                // Month picker button — opens full monthly calendar screen
                 FilledTonalButton(
-                    onClick = { viewModel.onEvent(CalendarEvent.OpenMonthPicker) },
+                    onClick = {
+                        onNavigateToMonthlyCalendar?.invoke(
+                            state.selectedDate.year,
+                            state.selectedDate.month.number
+                        )
+                    },
                     shape = ButtonShape
                 ) {
                     Icon(
@@ -255,13 +268,22 @@ private fun CalendarScreenClient(
                         }
 
                         items(state.trainings) { training ->
-                            TrainingCard(
-                                training = training,
-                                onClick = {
-                                    viewModel.onEvent(CalendarEvent.NavigateToTrainingDetail(training.id))
-                                    onNavigateToTrainingDetail?.invoke(training.id, false)
-                                }
-                            )
+                            if (training.isNote) {
+                                NoteCard(
+                                    training = training,
+                                    onClick = {
+                                        onNavigateToNoteDetail?.invoke(training.id)
+                                    }
+                                )
+                            } else {
+                                TrainingCard(
+                                    training = training,
+                                    onClick = {
+                                        viewModel.onEvent(CalendarEvent.NavigateToTrainingDetail(training.id))
+                                        onNavigateToTrainingDetail?.invoke(training.id, false)
+                                    }
+                                )
+                            }
                         }
 
                         // Bottom spacer for FAB
@@ -274,19 +296,8 @@ private fun CalendarScreenClient(
         }
     }
 
-    // Month picker dialog (Material3 DatePicker)
-    if (state.showMonthPicker) {
-        DatePickerModal(
-            selectedDate = state.selectedDate,
-            onDateSelected = { date ->
-                viewModel.onEvent(CalendarEvent.SelectDate(date))
-            },
-            onDismiss = {
-                viewModel.onEvent(CalendarEvent.CloseMonthPicker)
-            }
-        )
-    }
 }
+// Note: DatePickerModal removed – month selection is now handled via MonthlyCalendarScreen
 
 /**
  * Material3 DatePicker modal dialog
@@ -903,7 +914,7 @@ private fun CreateTrainingDialog(
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable, true)
                         )
 
                         ExposedDropdownMenu(
@@ -940,7 +951,7 @@ private fun CreateTrainingDialog(
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable, true)
                         )
 
                         ExposedDropdownMenu(
@@ -1257,7 +1268,7 @@ private fun TrainerCalendarFilterDialog(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
                         supportingText = if (!groupFilterEnabled) {
                             { Text("No disponible con filtro 'Individuales'", style = MaterialTheme.typography.bodySmall) }
                         } else null
@@ -1304,7 +1315,7 @@ private fun TrainerCalendarFilterDialog(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
                         supportingText = if (!clientFilterEnabled) {
                             { Text("No disponible con filtro 'Grupos'", style = MaterialTheme.typography.bodySmall) }
                         } else null
@@ -1348,7 +1359,7 @@ private fun TrainerCalendarFilterDialog(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, true)
                     )
 
                     ExposedDropdownMenu(

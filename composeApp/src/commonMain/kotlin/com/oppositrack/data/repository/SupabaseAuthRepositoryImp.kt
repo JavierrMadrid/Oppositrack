@@ -106,7 +106,6 @@ class SupabaseAuthRepositoryImp : AuthRepository {
             try {
                 postgrest.from("profiles").insert(profile)
             } catch (e: Exception) {
-                println("Error al crear perfil: ${e.message}")
                 return Result.error(e, "Error al crear perfil de usuario: ${e.message}")
             }
 
@@ -114,7 +113,6 @@ class SupabaseAuthRepositoryImp : AuthRepository {
 
             Result.success(user, "Usuario registrado correctamente")
         } catch (e: Exception) {
-            println("Error en registro: ${e.message}")
             Result.error(e, "Error al registrar usuario: ${e.message}")
         }
     }
@@ -223,8 +221,20 @@ class SupabaseAuthRepositoryImp : AuthRepository {
 
     override suspend fun updatePassword(oldPassword: String, newPassword: String): Result<Unit> {
         return try {
-            // Supabase doesn't have a direct way to verify old password before updating
-            // We'll just update the password
+            // Verify old password by re-authenticating
+            val currentEmail = auth.currentSessionOrNull()?.user?.email
+                ?: return Result.error(Exception("No active session"), "No hay sesión activa")
+
+            try {
+                auth.signInWith(Email) {
+                    email = currentEmail
+                    password = oldPassword
+                }
+            } catch (e: Exception) {
+                return Result.error(e, "La contraseña actual es incorrecta")
+            }
+
+            // Old password verified — update to new password
             auth.updateUser {
                 password = newPassword
             }

@@ -38,7 +38,15 @@ import com.oppositrack.presentation.result.RecordResultScreen
 import com.oppositrack.presentation.result.RecordResultViewModel
 import com.oppositrack.presentation.trainings.TrainingsListScreen
 import com.oppositrack.presentation.trainings.TrainingsListViewModel
+import com.oppositrack.presentation.calendar.CalendarEvent
+import com.oppositrack.presentation.calendar.CalendarViewModel
+import com.oppositrack.presentation.calendar.MonthlyCalendarScreen
+import com.oppositrack.presentation.note.CreateNoteScreen
+import com.oppositrack.presentation.note.NoteDetailScreen
+import com.oppositrack.presentation.history.TrainingHistoryScreen
+import com.oppositrack.presentation.history.ResultHistoryScreen
 import com.oppositrack.domain.model.TestUnit
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import org.koin.compose.viewmodel.koinViewModel
@@ -103,6 +111,27 @@ fun NavGraph(
         // Main Screen with BottomBar (NEW NAVIGATION)
         composable<Screen.Main> {
             val viewModel = koinViewModel<MainViewModel>()
+            val mainState by viewModel.state.collectAsStateWithLifecycle()
+
+            LaunchedEffect(mainState.navigateToLogin) {
+                if (mainState.navigateToLogin) {
+                    navController.navigate(Screen.Login) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                }
+            }
+
+            // Observe date selected from MonthlyCalendarScreen and forward it to CalendarViewModel
+            val calendarViewModel = koinViewModel<CalendarViewModel>()
+            val savedStateHandle = it.savedStateHandle
+            LaunchedEffect(Unit) {
+                savedStateHandle.getStateFlow("calendar_selected_date", null as String?).collect { dateStr ->
+                    if (dateStr != null) {
+                        calendarViewModel.onEvent(CalendarEvent.SelectDate(LocalDate.parse(dateStr)))
+                        savedStateHandle.remove<String>("calendar_selected_date")
+                    }
+                }
+            }
 
             MainScreen(
                 viewModel = viewModel,
@@ -166,23 +195,21 @@ fun NavGraph(
 
                     navController.navigate(Screen.CreateGroupTestSimulation(groupId, dateString))
                 },
+                onNavigateToMonthlyCalendar = { year, month ->
+                    navController.navigate(Screen.MonthlyCalendar(year, month))
+                },
+                onNavigateToResultHistory = { clientId ->
+                    navController.navigate(Screen.ResultHistory(clientId))
+                },
+                onNavigateToNoteDetail = { trainingId ->
+                    navController.navigate(Screen.NoteDetail(trainingId))
+                },
                 onLogout = {
                     navController.navigate(Screen.Login) {
                         popUpTo(0) { inclusive = true }
                     }
                 }
             )
-        }
-
-        // Home Screen (LEGACY - kept for backwards compatibility)
-        composable<Screen.Home> {
-            // TODO: This screen is being deprecated in favor of MainScreen with tabs
-            // Redirect to Main for now
-            LaunchedEffect(Unit) {
-                navController.navigate(Screen.Main) {
-                    popUpTo(Screen.Home) { inclusive = true }
-                }
-            }
         }
 
         // Client Dashboard Screen
@@ -314,6 +341,9 @@ fun NavGraph(
                 },
                 onNavigateToSelectOpposition = {
                     navController.navigate(Screen.SelectOpposition)
+                },
+                onNavigateToCreateNote = {
+                    navController.navigate(Screen.CreateNote())
                 }
             )
         }
@@ -450,6 +480,9 @@ fun NavGraph(
                 },
                 onNavigateToTrainingDetail = { trainingId, isEditMode ->
                     navController.navigate(Screen.TrainingDetail(trainingId, isEditMode))
+                },
+                onNavigateToTrainingHistory = { clientId ->
+                    navController.navigate(Screen.TrainingHistory(clientId))
                 }
             )
         }
@@ -569,6 +602,76 @@ fun NavGraph(
                             inclusive = false
                         }
                     }
+                }
+            )
+        }
+
+        // Monthly Calendar Screen (CLIENT role — full-screen month grid)
+        composable<Screen.MonthlyCalendar> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.MonthlyCalendar>()
+            MonthlyCalendarScreen(
+                year = args.year,
+                month = args.month,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onDaySelected = { localDate ->
+                    // Store the selected date in the Main screen's savedStateHandle so
+                    // CalendarViewModel can pick it up when we return to the calendar tab.
+                    navController.previousBackStackEntry
+                        ?.savedStateHandle
+                        ?.set("calendar_selected_date", localDate.toString())
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        // Create Note Screen
+        composable<Screen.CreateNote> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.CreateNote>()
+            CreateNoteScreen(
+                selectedDate = args.selectedDate,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onNoteSaved = {
+                    navController.popBackStack(Screen.Main, inclusive = false)
+                }
+            )
+        }
+
+        // Note Detail Screen (view / edit an existing NOTE-type entry)
+        composable<Screen.NoteDetail> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.NoteDetail>()
+            NoteDetailScreen(
+                trainingId = args.trainingId,
+                onNavigateBack = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        // Training History Screen (TRAINER view of a specific client's trainings)
+        composable<Screen.TrainingHistory> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.TrainingHistory>()
+            TrainingHistoryScreen(
+                clientId = args.clientId,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onNavigateToTrainingDetail = { trainingId, isEditMode ->
+                    navController.navigate(Screen.TrainingDetail(trainingId, isEditMode))
+                }
+            )
+        }
+
+        // Result History Screen (paginated test results for a client)
+        composable<Screen.ResultHistory> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.ResultHistory>()
+            ResultHistoryScreen(
+                clientId = args.clientId,
+                onNavigateBack = {
+                    navController.popBackStack()
                 }
             )
         }

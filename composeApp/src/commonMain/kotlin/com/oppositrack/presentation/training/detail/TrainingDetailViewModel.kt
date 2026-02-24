@@ -9,6 +9,7 @@ import com.oppositrack.domain.model.PhysicalTest
 import com.oppositrack.domain.model.TestResult
 import com.oppositrack.domain.model.TestResultInput
 import com.oppositrack.domain.model.Training
+import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.repository.TestResultRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
@@ -145,8 +146,7 @@ class TrainingDetailViewModel(
                     updateState { copy(physicalTest = physicalTest) }
                 },
                 onError = { _, _ ->
-                    // Non-critical error, just log it
-                    println("Warning: Could not load physical test details")
+                    // Non-critical error, continue without physical test details
                 }
             )
         }
@@ -164,7 +164,6 @@ class TrainingDetailViewModel(
                     },
                     onError = { _, _ ->
                         // Non-critical error, continue loading others
-                        println("Warning: Could not load physical test $testId")
                     }
                 )
             }
@@ -182,26 +181,40 @@ class TrainingDetailViewModel(
                 },
                 onError = { _, _ ->
                     // Non-critical error, test result might not exist yet
-                    println("Info: No test result found for this training")
                 }
             )
         }
     }
 
     /**
-     * Handle complete training button click
-     * For TEST_SIMULATION, show result input dialog
-     * For FREE training, complete immediately
+     * Handle complete training button click.
+     * - TEST_SIMULATION: show result input dialog (records test result)
+     * - FREE / TRAINER_ASSIGNED: mark as COMPLETED directly with no extra steps
+     * - NOTE: cannot be completed
      */
     private fun handleCompleteTraining() {
         val training = state.value.training ?: return
+        when (training.trainingType) {
+            TrainingType.TEST_SIMULATION -> updateState { copy(showResultDialog = true) }
+            TrainingType.FREE, TrainingType.TRAINER_ASSIGNED -> completeTrainingDirectly()
+            TrainingType.NOTE -> { /* Notes are not completable */ }
+        }
+    }
 
-        if (training.isTestSimulation) {
-            // Show result input dialog
-            updateState { copy(showResultDialog = true) }
-        } else {
-            // Complete immediately for FREE training
-            completeTrainingWithResult(null, null)
+    /**
+     * Directly marks a FREE or TRAINER_ASSIGNED training as COMPLETED.
+     * No test result dialog, no extra user fetch – just marks it done.
+     */
+    private fun completeTrainingDirectly() {
+        launch {
+            updateState { copy(isLoading = true) }
+            val result = completeTrainingUseCase(CompleteTrainingUseCase.Params(trainingId = trainingId))
+            result.handleResult(
+                onSuccess = { updateState { copy(isLoading = false, trainingCompleted = true) } },
+                onError = { _, message ->
+                    updateState { copy(isLoading = false, error = message ?: "Error al completar entrenamiento") }
+                }
+            )
         }
     }
 

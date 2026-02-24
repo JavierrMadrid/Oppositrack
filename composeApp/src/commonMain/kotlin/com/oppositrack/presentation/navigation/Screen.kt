@@ -13,9 +13,6 @@ sealed interface Screen {
     data object Register : Screen
 
     @Serializable
-    data object Home : Screen
-
-    @Serializable
     data object ClientDashboard : Screen
 
     @Serializable
@@ -42,9 +39,6 @@ sealed interface Screen {
     data class EditTestSimulation(
         val trainingId: String
     ) : Screen
-
-    @Serializable
-    data object CreateTraining : Screen  // Legacy - redirects to SelectTrainingType
 
     @Serializable
     data object SelectTrainingType : Screen
@@ -119,6 +113,41 @@ sealed interface Screen {
         val groupId: String? = null,        // For group (creates for all members)
         val selectedDate: String,           // ISO format
         val templateId: String? = null      // Optional template to base training on
+    ) : Screen
+
+    // Legacy redirect screen
+    @Serializable
+    data object CreateTraining : Screen
+
+    // Monthly calendar (full-screen grid, CLIENT role)
+    @Serializable
+    data class MonthlyCalendar(
+        val year: Int,
+        val month: Int
+    ) : Screen
+
+    // Create a NOTE-type training entry
+    @Serializable
+    data class CreateNote(
+        val selectedDate: String? = null
+    ) : Screen
+
+    // View / edit an existing NOTE-type training entry
+    @Serializable
+    data class NoteDetail(
+        val trainingId: String
+    ) : Screen
+
+    // Paginated training history for a specific client (TRAINER view)
+    @Serializable
+    data class TrainingHistory(
+        val clientId: String
+    ) : Screen
+
+    // Paginated test result history (CLIENT or TRAINER view)
+    @Serializable
+    data class ResultHistory(
+        val clientId: String? = null
     ) : Screen
 
     // Main navigation tabs (with BottomBar)

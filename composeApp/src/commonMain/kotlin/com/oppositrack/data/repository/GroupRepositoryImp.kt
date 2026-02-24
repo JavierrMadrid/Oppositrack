@@ -175,20 +175,23 @@ class GroupRepositoryImp : GroupRepository {
                 }
                 .decodeList<GroupMembershipData>()
 
-            // Get groups for these memberships
-            val groups = membershipsData.mapNotNull { membership ->
+            // Batch-fetch all groups in a single query (1 query instead of N)
+            val groupIds = membershipsData.map { it.groupId }
+            val groups = if (groupIds.isEmpty()) {
+                emptyList()
+            } else {
                 try {
-                    val groupData = postgrest
+                    postgrest
                         .from("trainer_groups")
                         .select {
                             filter {
-                                eq("id", membership.groupId)
+                                isIn("id", groupIds)
                             }
                         }
-                        .decodeSingle<TrainerGroupData>()
-                    groupData.toDomain()
+                        .decodeList<TrainerGroupData>()
+                        .map { it.toDomain() }
                 } catch (e: Exception) {
-                    null
+                    emptyList()
                 }
             }
 
@@ -246,20 +249,28 @@ class GroupRepositoryImp : GroupRepository {
                 }
                 .decodeList<GroupMembershipData>()
 
-            // Get user profiles for members
-            val members = membershipsData.mapNotNull { membership ->
+            // Batch-fetch all profiles in a single query (1 query instead of N),
+            // preserving the original joined_at order from membershipsData.
+            val clientIds = membershipsData.map { it.clientId }
+            val members = if (clientIds.isEmpty()) {
+                emptyList()
+            } else {
                 try {
-                    val profileData = postgrest
+                    val profilesById = postgrest
                         .from("profiles")
                         .select {
                             filter {
-                                eq("id", membership.clientId)
+                                isIn("id", clientIds)
                             }
                         }
-                        .decodeSingle<ProfileData>()
-                    profileData.toDomain()
+                        .decodeList<ProfileData>()
+                        .associateBy { it.id }
+                    // Rebuild in joined_at order (same order as membershipsData)
+                    membershipsData.mapNotNull { membership ->
+                        profilesById[membership.clientId]?.toDomain()
+                    }
                 } catch (e: Exception) {
-                    null
+                    emptyList()
                 }
             }
 

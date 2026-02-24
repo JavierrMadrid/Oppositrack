@@ -27,7 +27,8 @@ class UpdateTrainingUseCase(
         val exercises: List<TrainingExercise>? = null,
         val difficulty: TemplateDifficulty? = null,
         val category: TemplateCategory? = null,
-        val estimatedDuration: Int? = null
+        val estimatedDuration: Int? = null,
+        val color: String? = null
     )
 
     override suspend fun execute(params: Params): Result<Training> {
@@ -39,7 +40,8 @@ class UpdateTrainingUseCase(
             params.exercises == null &&
             params.difficulty == null &&
             params.category == null &&
-            params.estimatedDuration == null) {
+            params.estimatedDuration == null &&
+            params.color == null) {
             return Result.error(
                 IllegalArgumentException("No fields to update"),
                 "Debe especificar al menos un campo para actualizar"
@@ -55,7 +57,8 @@ class UpdateTrainingUseCase(
             exercises = params.exercises,
             difficulty = params.difficulty,
             category = params.category,
-            estimatedDuration = params.estimatedDuration
+            estimatedDuration = params.estimatedDuration,
+            color = params.color
         )
     }
 }

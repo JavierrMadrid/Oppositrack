@@ -98,10 +98,8 @@ class OppositionRepositoryImp : OppositionRepository {
 
             val oppositions = oppositionsData.map { it.toDomain() }
 
-            // Load physical tests for each opposition
-            val oppositionsWithTests = oppositions.map { opposition ->
-                loadPhysicalTestsForOpposition(opposition)
-            }
+            // Batch-fetch all physical tests in a single query
+            val oppositionsWithTests = batchLoadPhysicalTests(oppositions)
 
             // Update cache
             cachedOppositions = oppositionsWithTests
@@ -134,9 +132,9 @@ class OppositionRepositoryImp : OppositionRepository {
                 .decodeSingle<OppositionTypeData>()
 
             val opposition = oppositionData.toDomain()
-            val oppositionWithTests = loadPhysicalTestsForOpposition(opposition)
+            val results = batchLoadPhysicalTests(listOf(opposition))
 
-            Result.success(oppositionWithTests)
+            Result.success(results.first())
         } catch (e: Exception) {
             Result.error(e, "Error al cargar oposición")
         }
@@ -159,10 +157,8 @@ class OppositionRepositoryImp : OppositionRepository {
 
             val oppositions = oppositionsData.map { it.toDomain() }
 
-            // Load physical tests for each opposition
-            val oppositionsWithTests = oppositions.map { opposition ->
-                loadPhysicalTestsForOpposition(opposition)
-            }
+            // Batch-fetch all physical tests in a single query
+            val oppositionsWithTests = batchLoadPhysicalTests(oppositions)
 
             Result.success(oppositionsWithTests)
         } catch (e: Exception) {
@@ -228,10 +224,8 @@ class OppositionRepositoryImp : OppositionRepository {
 
             val oppositions = oppositionsData.map { it.toDomain() }
 
-            // Load physical tests for each opposition
-            val oppositionsWithTests = oppositions.map { opposition ->
-                loadPhysicalTestsForOpposition(opposition)
-            }
+            // Batch-fetch all physical tests in a single query
+            val oppositionsWithTests = batchLoadPhysicalTests(oppositions)
 
             Result.success(oppositionsWithTests)
         } catch (e: Exception) {
@@ -240,13 +234,32 @@ class OppositionRepositoryImp : OppositionRepository {
     }
 
     /**
-     * Helper function to load physical tests for an opposition
-     * Reuses getPhysicalTestsForOpposition to avoid code duplication
+     * Batch-fetches physical tests for a list of oppositions in a single DB query.
+     * Replaces the previous per-opposition loop (N queries → 1 query).
      */
-    private suspend fun loadPhysicalTestsForOpposition(opposition: Opposition): Opposition {
-        return when (val result = getPhysicalTestsForOpposition(opposition.id)) {
-            is Result.Success -> opposition.copy(physicalTests = result.data)
-            is Result.Error -> opposition.copy(physicalTests = emptyList())
+    private suspend fun batchLoadPhysicalTests(oppositions: List<Opposition>): List<Opposition> {
+        if (oppositions.isEmpty()) return oppositions
+        val ids = oppositions.map { it.id }
+        return try {
+            val allTests = postgrest
+                .from("physical_tests")
+                .select {
+                    filter {
+                        isIn("opposition_type_id", ids)
+                    }
+                    order(column = "order_index", order = Order.ASCENDING)
+                }
+                .decodeList<PhysicalTestData>()
+
+            val testsByOppositionId = allTests.groupBy { it.oppositionTypeId }
+            oppositions.map { opposition ->
+                opposition.copy(
+                    physicalTests = testsByOppositionId[opposition.id]
+                        ?.map { it.toDomain() } ?: emptyList()
+                )
+            }
+        } catch (_: Exception) {
+            oppositions.map { it.copy(physicalTests = emptyList()) }
         }
     }
 

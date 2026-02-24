@@ -5,6 +5,7 @@ import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainingStatus
+import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.training.CompleteTrainingUseCase
 import com.oppositrack.domain.usecase.training.GetMyTrainingsUseCase
@@ -149,11 +150,13 @@ class HomeViewModel(
                         val today = Clock.System.now()
                         val todayDate = today.toLocalDateTime(TimeZone.currentSystemDefault()).date
 
-                        // Find today's training (not completed)
+                        // Find today's training (not completed, not a note)
                         val todayTraining = trainings.firstOrNull { training ->
                             val trainingDate = training.scheduledDate
                                 .toLocalDateTime(TimeZone.currentSystemDefault()).date
-                            trainingDate == todayDate && training.status == TrainingStatus.SCHEDULED
+                            trainingDate == todayDate &&
+                                training.status == TrainingStatus.SCHEDULED &&
+                                training.trainingType != TrainingType.NOTE
                         }
 
                         // Check if there are completed trainings today
