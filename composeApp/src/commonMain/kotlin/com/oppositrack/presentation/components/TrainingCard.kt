@@ -55,7 +55,7 @@ fun TrainingCard(
             // Left side: Training info
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 // Title
                 Text(
