@@ -46,10 +46,32 @@ class TrainingTemplateRepositoryImp(
                 }
                 .decodeList<TrainingTemplateData>()
 
-            // Load exercises for each template
+            // Batch-fetch all exercises in a single query (1 query instead of N),
+            // then associate them by template_id.
+            val templateIds = templatesData.map { it.id }
+            val allExercisesByTemplateId = if (templateIds.isEmpty()) {
+                emptyMap()
+            } else {
+                try {
+                    postgrest
+                        .from("template_exercises")
+                        .select {
+                            filter {
+                                isIn("template_id", templateIds)
+                            }
+                            order("order_index", Order.ASCENDING)
+                        }
+                        .decodeList<TemplateExerciseData>()
+                        .groupBy { it.templateId }
+                } catch (e: Exception) {
+                    emptyMap()
+                }
+            }
+
             val templates = templatesData.map { templateData ->
-                val exercises = getExercisesForTemplate(templateData.id)
-                templateData.toDomain(exercises.getOrNull() ?: emptyList())
+                val exercises = allExercisesByTemplateId[templateData.id]
+                    ?.map { it.toDomain() } ?: emptyList()
+                templateData.toDomain(exercises)
             }
 
             Result.success(templates)

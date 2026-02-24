@@ -432,7 +432,8 @@ class TrainingRepositoryImp : TrainingRepository {
                 .decodeSingle<CommentData>()
 
             // Fetch author name from profiles
-            val authorName = getAuthorName(authorId)
+            val authorNames = batchFetchAuthorNames(listOf(authorId))
+            val authorName = authorNames[authorId] ?: "Usuario"
 
             Result.success(commentData.toDomain(authorName))
         } catch (e: Exception) {
@@ -573,25 +574,6 @@ class TrainingRepositoryImp : TrainingRepository {
     }
 
     /**
-     * Gets author name from profile
-     */
-    private suspend fun getAuthorName(authorId: String): String {
-        return try {
-            val profile = postgrest
-                .from("profiles")
-                .select {
-                    filter {
-                        eq("id", authorId)
-                    }
-                }
-                .decodeSingle<ProfileData>()
-            profile.fullName ?: "Usuario"
-        } catch (_: Exception) {
-            "Usuario"
-        }
-    }
-
-    /**
      * Loads exercises for a training
      */
     @Suppress("SwallowedException")
@@ -614,7 +596,9 @@ class TrainingRepositoryImp : TrainingRepository {
     }
 
     /**
-     * Loads comments for a training
+     * Loads comments for a training.
+     * Author names are batch-fetched in a single query (1 query for all authors
+     * instead of 1 query per comment).
      */
     @Suppress("SwallowedException")
     private suspend fun loadComments(trainingId: String): List<Comment> {
@@ -629,13 +613,35 @@ class TrainingRepositoryImp : TrainingRepository {
                 }
                 .decodeList<CommentData>()
 
-            // Fetch author names for all comments
+            // Batch-fetch all author names in a single query
+            val authorIds = commentsData.map { it.authorId }.distinct()
+            val authorNames = batchFetchAuthorNames(authorIds)
+
             commentsData.map { commentData ->
-                val authorName = getAuthorName(commentData.authorId)
-                commentData.toDomain(authorName)
+                commentData.toDomain(authorNames[commentData.authorId] ?: "Usuario")
             }
         } catch (_: Exception) {
             emptyList()
+        }
+    }
+
+    /**
+     * Batch-fetches author names for a list of user IDs in a single DB query.
+     */
+    private suspend fun batchFetchAuthorNames(authorIds: List<String>): Map<String, String> {
+        if (authorIds.isEmpty()) return emptyMap()
+        return try {
+            postgrest
+                .from("profiles")
+                .select {
+                    filter {
+                        isIn("id", authorIds)
+                    }
+                }
+                .decodeList<ProfileData>()
+                .associate { it.id to (it.fullName ?: "Usuario") }
+        } catch (_: Exception) {
+            emptyMap()
         }
     }
 
