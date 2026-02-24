@@ -220,18 +220,14 @@ private fun HomeScreenClient(
                 StreakWidget(streak = state.racha)
             }
 
-            // === Sección 1: Progreso de entrenamientos por tipo ===
-            TrainingTypeProgressSection(
+            // === Sección de estadísticas (entrenamientos + simulaciones, filtro compartido) ===
+            TrainingStatsSection(
                 typeCounts = state.trainingTypeCounts,
-                totalCount = state.totalTrainingCount,
+                totalTrainingCount = state.totalTrainingCount,
+                testCounts = state.testTypeCounts,
+                totalTestCount = state.totalTestCount,
                 selectedFilter = state.trainingStatsFilter,
                 onFilterChange = { viewModel.onEvent(HomeEvent.ChangeStatsFilter(it)) }
-            )
-
-            // === Sección 2: Progreso de simulaciones por prueba ===
-            TestTypeProgressSection(
-                testCounts = state.testTypeCounts,
-                totalCount = state.totalTestCount
             )
 
             // Quick Actions
@@ -315,79 +311,96 @@ private fun QuickActionButton(
 }
 
 /**
- * Training type stats section — single donut chart with the 3 training types inside.
- * Shows an empty circle when there is no data.
+ * Unified stats section — training type donut + test simulation donut in a single card.
+ * The Semana/Mes/Año filter applies to BOTH charts.
+ *
+ * Colors are visually distinct: blue (Libre), amber (Entrenador), emerald (Simulación).
  */
 @Composable
-private fun TrainingTypeProgressSection(
+private fun TrainingStatsSection(
     typeCounts: Map<TrainingType, Int>,
-    totalCount: Int,
+    totalTrainingCount: Int,
+    testCounts: Map<String, Int>,
+    totalTestCount: Int,
     selectedFilter: TrainingStatsFilter,
     onFilterChange: (TrainingStatsFilter) -> Unit
 ) {
-    val primary = MaterialTheme.colorScheme.primary
-    val tertiary = MaterialTheme.colorScheme.tertiary
-    val secondary = MaterialTheme.colorScheme.secondary
+    // 3 visually distinct colors — no greens repeated
+    val colorFree      = MaterialTheme.colorScheme.primary         // blue
+    val colorTrainer   = Color(0xFFF59E0B)                         // amber
+    val colorSim       = MaterialTheme.colorScheme.secondary       // emerald
 
-    val segments = listOf(
-        Triple(primary, typeCounts[TrainingType.FREE] ?: 0, "Libre"),
-        Triple(tertiary, typeCounts[TrainingType.TRAINER_ASSIGNED] ?: 0, "Entrenador"),
-        Triple(secondary, typeCounts[TrainingType.TEST_SIMULATION] ?: 0, "Simulación")
+    val trainingSegments = listOf(
+        Triple(colorFree,    typeCounts[TrainingType.FREE]             ?: 0, "Libre"),
+        Triple(colorTrainer, typeCounts[TrainingType.TRAINER_ASSIGNED] ?: 0, "Entrenador"),
+        Triple(colorSim,     typeCounts[TrainingType.TEST_SIMULATION]  ?: 0, "Simulación")
     )
+
+    // Test palette: blue, emerald, amber, red, purple — no duplicates
+    val testPalette = listOf(
+        MaterialTheme.colorScheme.primary,
+        MaterialTheme.colorScheme.secondary,
+        Color(0xFFF59E0B),
+        MaterialTheme.colorScheme.error,
+        Color(0xFF8B5CF6)
+    )
+    val testSegments = testCounts.entries.mapIndexed { idx, (name, count) ->
+        Triple(testPalette[idx % testPalette.size], count, name)
+    }
 
     ModernCard {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            // Header
+
+            // ── Header + filter (compartido para ambas gráficas) ──────────
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Entrenamientos completados",
+                    text = "Estadísticas",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
-                Text(
-                    text = "$totalCount total",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            // Filter chips
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TrainingStatsFilter.entries.forEach { filter ->
-                    FilterChip(
-                        selected = filter == selectedFilter,
-                        onClick = { onFilterChange(filter) },
-                        label = {
-                            Text(
-                                text = when (filter) {
-                                    TrainingStatsFilter.WEEKLY -> "Semana"
-                                    TrainingStatsFilter.MONTHLY -> "Mes"
-                                    TrainingStatsFilter.YEARLY -> "Año"
-                                },
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        }
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TrainingStatsFilter.entries.forEach { filter ->
+                        FilterChip(
+                            selected = filter == selectedFilter,
+                            onClick = { onFilterChange(filter) },
+                            label = {
+                                Text(
+                                    text = when (filter) {
+                                        TrainingStatsFilter.WEEKLY  -> "Semana"
+                                        TrainingStatsFilter.MONTHLY -> "Mes"
+                                        TrainingStatsFilter.YEARLY  -> "Año"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                        )
+                    }
                 }
             }
 
-            // Donut chart + legend side by side
+            // ── Gráfica 1: Entrenamientos por tipo ───────────────────────
+            Text(
+                text = "Entrenamientos completados",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.Medium
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(24.dp)
             ) {
                 DonutChart(
-                    segments = segments,
-                    totalCount = totalCount,
-                    modifier = Modifier.size(148.dp)
+                    segments = trainingSegments,
+                    totalCount = totalTrainingCount,
+                    modifier = Modifier.size(140.dp)
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    segments.forEach { (color, count, label) ->
+                    trainingSegments.forEach { (color, count, label) ->
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -402,63 +415,29 @@ private fun TrainingTypeProgressSection(
                     }
                 }
             }
-        }
-    }
-}
 
-/**
- * Test type stats section — single donut chart with all test types inside.
- * Always visible; shows an empty circle when there is no data.
- */
-@Composable
-private fun TestTypeProgressSection(
-    testCounts: Map<String, Int>,
-    totalCount: Int
-) {
-    val palette = listOf(
-        MaterialTheme.colorScheme.primary,
-        MaterialTheme.colorScheme.secondary,
-        MaterialTheme.colorScheme.tertiary,
-        MaterialTheme.colorScheme.error,
-        MaterialTheme.colorScheme.primaryContainer
-    )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-    val segments = testCounts.entries.mapIndexed { idx, (name, count) ->
-        Triple(palette[idx % palette.size], count, name)
-    }
-
-    ModernCard {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Simulaciones completadas",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = "$totalCount total",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
+            // ── Gráfica 2: Simulaciones por prueba ───────────────────────
+            Text(
+                text = "Simulaciones completadas",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.Medium
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(24.dp)
             ) {
                 DonutChart(
-                    segments = segments,
-                    totalCount = totalCount,
-                    modifier = Modifier.size(148.dp)
+                    segments = testSegments,
+                    totalCount = totalTestCount,
+                    modifier = Modifier.size(140.dp)
                 )
-                if (segments.isNotEmpty()) {
+                if (testSegments.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        segments.forEach { (color, count, label) ->
+                        testSegments.forEach { (color, count, label) ->
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically

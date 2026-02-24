@@ -278,14 +278,12 @@ private fun TemplateCard(
     onTemplateClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
-    Card(
+    ElevatedCard(
         onClick = onTemplateClick,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
     ) {
         Row(
             modifier = Modifier
