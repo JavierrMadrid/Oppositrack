@@ -13,11 +13,17 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.presentation.components.TrainingCard
 import com.oppositrack.presentation.theme.ButtonShape
+import kotlinx.datetime.Month
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -127,13 +133,6 @@ fun TrainingHistoryScreen(
                             label = { Text("Asignado") }
                         )
                     }
-                    item {
-                        FilterChip(
-                            selected = state.selectedType == TrainingType.NOTE,
-                            onClick = { viewModel.onEvent(TrainingHistoryEvent.FilterByType(TrainingType.NOTE)) },
-                            label = { Text("Notas") }
-                        )
-                    }
                 }
             }
 
@@ -206,7 +205,7 @@ fun TrainingHistoryScreen(
                 }
                 else -> {
                     items(state.displayedTrainings, key = { it.id }) { training ->
-                        TrainingCard(
+                        TrainingHistoryCard(
                             training = training,
                             onClick = { onNavigateToTrainingDetail?.invoke(training.id, false) }
                         )
@@ -228,3 +227,49 @@ fun TrainingHistoryScreen(
         }
     }
 }
+
+/**
+ * Training card variant for history – shows the date prominently above the standard card
+ */
+@Composable
+private fun TrainingHistoryCard(
+    training: Training,
+    onClick: () -> Unit
+) {
+    val localDate = training.scheduledDate
+        .toLocalDateTime(TimeZone.currentSystemDefault()).date
+    val dateText = formatHistoryDate(localDate)
+
+    Column {
+        Text(
+            text = dateText,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(bottom = 4.dp)
+        )
+        TrainingCard(training = training, onClick = onClick)
+    }
+}
+
+/**
+ * Format date as "dd MMM yyyy" (e.g. "24 feb. 2026")
+ */
+private fun formatHistoryDate(date: kotlinx.datetime.LocalDate): String {
+    val month = when (date.month) {
+        Month.JANUARY -> "ene."
+        Month.FEBRUARY -> "feb."
+        Month.MARCH -> "mar."
+        Month.APRIL -> "abr."
+        Month.MAY -> "may."
+        Month.JUNE -> "jun."
+        Month.JULY -> "jul."
+        Month.AUGUST -> "ago."
+        Month.SEPTEMBER -> "sep."
+        Month.OCTOBER -> "oct."
+        Month.NOVEMBER -> "nov."
+        Month.DECEMBER -> "dic."
+    }
+    return "${date.dayOfMonth} $month ${date.year}"
+}
+

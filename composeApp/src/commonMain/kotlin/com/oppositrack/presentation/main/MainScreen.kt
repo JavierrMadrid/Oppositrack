@@ -68,6 +68,7 @@ fun MainScreen(
     onNavigateToMonthlyCalendar: ((Int, Int) -> Unit)? = null,
     onNavigateToResultHistory: ((String?) -> Unit)? = null,
     onNavigateToNoteDetail: ((String) -> Unit)? = null,
+    onNavigateToCreateTrainerTraining: ((LocalDate) -> Unit)? = null,
     onLogout: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -169,7 +170,8 @@ fun MainScreen(
                                     },
                                     onNavigateToCreateGroupTestSimulation = { groupId, selectedDateTime ->
                                         onNavigateToCreateGroupTestSimulation?.invoke(groupId, selectedDateTime)
-                                    }
+                                    },
+                                    onNavigateToCreateTrainerTraining = onNavigateToCreateTrainerTraining
                                 )
                                 else -> PlaceholderContent("Cargando...")
                             }

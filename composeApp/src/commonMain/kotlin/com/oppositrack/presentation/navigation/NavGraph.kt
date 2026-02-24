@@ -45,9 +45,11 @@ import com.oppositrack.presentation.note.CreateNoteScreen
 import com.oppositrack.presentation.note.NoteDetailScreen
 import com.oppositrack.presentation.history.TrainingHistoryScreen
 import com.oppositrack.presentation.history.ResultHistoryScreen
+import com.oppositrack.presentation.trainer.training.CreateTrainerTrainingScreen
 import com.oppositrack.domain.model.TestUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atTime
 import kotlinx.datetime.toInstant
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Instant
@@ -203,6 +205,9 @@ fun NavGraph(
                 },
                 onNavigateToNoteDetail = { trainingId ->
                     navController.navigate(Screen.NoteDetail(trainingId))
+                },
+                onNavigateToCreateTrainerTraining = { localDate: LocalDate ->
+                    navController.navigate(Screen.CreateTrainerTraining(localDate.toString()))
                 },
                 onLogout = {
                     navController.navigate(Screen.Login) {
@@ -672,6 +677,53 @@ fun NavGraph(
                 clientId = args.clientId,
                 onNavigateBack = {
                     navController.popBackStack()
+                }
+            )
+        }
+
+        // Create Trainer Training Screen (TRAINER role — replaces AlertDialog in calendar)
+        composable<Screen.CreateTrainerTraining> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.CreateTrainerTraining>()
+            val selectedDate = LocalDate.parse(args.selectedDate)
+
+            // Obtain trainer state from TrainerCalendarViewModel (already in scope)
+            val trainerCalendarViewModel = koinViewModel<com.oppositrack.presentation.trainer.calendar.TrainerCalendarViewModel>()
+            val trainerCalendarState by trainerCalendarViewModel.state.collectAsStateWithLifecycle()
+
+            CreateTrainerTrainingScreen(
+                selectedDate = selectedDate,
+                clients = trainerCalendarState.availableClients,
+                groups = trainerCalendarState.availableGroups,
+                onNavigateBack = { navController.popBackStack() },
+                onTemplateSelected = { clientId ->
+                    val dateString = selectedDate.atTime(12, 0)
+                        .toInstant(TimeZone.currentSystemDefault()).toString()
+                    navController.navigate(Screen.TemplateList(clientId = clientId, groupId = null, selectedDate = dateString))
+                },
+                onGroupTemplateSelected = { groupId ->
+                    val dateString = selectedDate.atTime(12, 0)
+                        .toInstant(TimeZone.currentSystemDefault()).toString()
+                    navController.navigate(Screen.TemplateList(clientId = null, groupId = groupId, selectedDate = dateString))
+                },
+                onBlankSelected = { clientId ->
+                    val dateString = selectedDate.atTime(12, 0)
+                        .toInstant(TimeZone.currentSystemDefault()).toString()
+                    navController.navigate(Screen.CreateTrainingForClient(clientId = clientId, groupId = null, selectedDate = dateString, templateId = null))
+                },
+                onGroupBlankSelected = { groupId ->
+                    val dateString = selectedDate.atTime(12, 0)
+                        .toInstant(TimeZone.currentSystemDefault()).toString()
+                    navController.navigate(Screen.CreateTrainingForClient(clientId = null, groupId = groupId, selectedDate = dateString, templateId = null))
+                },
+                onTestSimulationSelected = { clientId ->
+                    val dateString = selectedDate.atTime(12, 0)
+                        .toInstant(TimeZone.currentSystemDefault()).toString()
+                    navController.navigate(Screen.CreateTestSimulation(clientId = clientId, selectedDate = dateString))
+                },
+                onGroupTestSimulationSelected = { groupId ->
+                    val dateString = selectedDate.atTime(12, 0)
+                        .toInstant(TimeZone.currentSystemDefault()).toString()
+                    navController.navigate(Screen.CreateGroupTestSimulation(groupId = groupId, selectedDate = dateString))
                 }
             )
         }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -20,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainingType
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 
 /**
@@ -405,15 +407,15 @@ private fun trainingTypeColor(type: TrainingType): Color = when (type) {
 
 private fun trainingTypeIcon(type: TrainingType) = when (type) {
     TrainingType.FREE -> Icons.Default.FitnessCenter
-    TrainingType.TEST_SIMULATION -> Icons.Default.Assignment
+    TrainingType.TEST_SIMULATION -> Icons.AutoMirrored.Filled.Assignment
     TrainingType.TRAINER_ASSIGNED -> Icons.Default.Person
     TrainingType.NOTE -> Icons.Default.EditNote
 }
 
 private fun formatTrainingDate(instant: kotlin.time.Instant): String {
     val ldt = instant.toLocalDateTime(TimeZone.currentSystemDefault())
-    val day = ldt.dayOfMonth.toString().padStart(2, '0')
-    val month = ldt.monthNumber.toString().padStart(2, '0')
+    val day = ldt.day.toString().padStart(2, '0')
+    val month = ldt.month.number.toString().padStart(2, '0')
     val hour = ldt.hour.toString().padStart(2, '0')
     val min = ldt.minute.toString().padStart(2, '0')
     return "$day/$month  $hour:$min"
