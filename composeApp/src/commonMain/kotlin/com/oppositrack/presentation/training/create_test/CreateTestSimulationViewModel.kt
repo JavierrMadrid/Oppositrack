@@ -301,10 +301,11 @@ data class CreateTestSimulationState(
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
     val error: String? = null,
-    val createdTrainingId: String? = null  // Non-null when training created successfully
+    val createdTrainingId: String? = null,  // Non-null when training created successfully
+    val oppositionMissing: Boolean = false  // Group has no opposition configured
 ) : UiState {
     val canSave: Boolean
-        get() = selectedTest != null && (clientId.isNotEmpty() || groupId.isNotEmpty()) && !isSaving
+        get() = selectedTest != null && (clientId.isNotEmpty() || groupId.isNotEmpty()) && !isSaving && !oppositionMissing
 }
 
 /**

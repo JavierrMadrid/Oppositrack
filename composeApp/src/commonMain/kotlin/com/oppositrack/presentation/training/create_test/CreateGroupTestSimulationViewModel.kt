@@ -99,7 +99,7 @@ class CreateGroupTestSimulationViewModel(
                         updateState {
                             copy(
                                 isLoading = false,
-                                error = "El grupo debe tener una oposición configurada"
+                                oppositionMissing = true
                             )
                         }
                         return@handleResult

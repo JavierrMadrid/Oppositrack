@@ -111,7 +111,8 @@ fun CreateTestSimulationScreen(
 internal fun CreateTestSimulationContent(
     state: CreateTestSimulationState,
     onEvent: (CreateTestSimulationEvent) -> Unit,
-    saveButtonLabel: String = "Crear Simulación"
+    saveButtonLabel: String = "Crear Simulación",
+    oppositionWarning: String? = null
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
@@ -123,6 +124,33 @@ internal fun CreateTestSimulationContent(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // Opposition warning banner (shown when group has no opposition)
+        if (oppositionWarning != null) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer
+                )
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                    Text(
+                        text = oppositionWarning,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                }
+            }
+        }
+
         // Instructions
         Text(
             text = "Selecciona una prueba física de tu oposición para simular",
@@ -709,7 +737,10 @@ fun CreateGroupTestSimulationScreen(
                 else -> {
                     CreateTestSimulationContent(
                         state = state,
-                        onEvent = viewModel::onEvent
+                        onEvent = viewModel::onEvent,
+                        oppositionWarning = if (state.oppositionMissing)
+                            "Este grupo no tiene oposición configurada. Asigna una oposición al grupo para poder crear simulaciones de prueba."
+                        else null
                     )
                 }
             }

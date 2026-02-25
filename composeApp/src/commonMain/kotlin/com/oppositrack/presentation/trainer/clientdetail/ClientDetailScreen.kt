@@ -381,8 +381,8 @@ private fun InfoTab(
             }
         }
 
-        // Empty state if no trainings or results
-        if (state.upcomingTrainings.isEmpty()) {
+        // Empty state only if neither upcoming nor recent assigned trainings exist
+        if (state.upcomingTrainings.isEmpty() && state.recentAssignedTrainings.isEmpty()) {
             item {
                 Box(
                     modifier = Modifier
