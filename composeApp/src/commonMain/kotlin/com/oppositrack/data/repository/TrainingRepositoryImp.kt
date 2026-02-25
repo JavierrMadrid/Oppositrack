@@ -260,11 +260,10 @@ class TrainingRepositoryImp : TrainingRepository {
 
             val training = loadTrainingWithDetails(createdTraining)
 
-            // Fire-and-forget: emit reactive updates without blocking the create result.
-            backgroundScope.launch {
-                emitTrainingUpdate(clientId)
-                if (trainerId != null) emitTrainerTrainingUpdate(trainerId)
-            }
+            // Emit reactive updates synchronously so that observers (Home, Calendar)
+            // already have fresh data by the time the create screen navigates away.
+            emitTrainingUpdate(clientId)
+            if (trainerId != null) backgroundScope.launch { emitTrainerTrainingUpdate(trainerId) }
 
             Result.success(training)
         } catch (e: Exception) {

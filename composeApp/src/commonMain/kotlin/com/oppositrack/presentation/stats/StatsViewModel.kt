@@ -253,7 +253,9 @@ data class StatsState(
      */
     val filteredResults: List<TestResult>
         get() = if (selectedTestId != null) {
-            historicalResults.filter { it.physicalTestId == selectedTestId }
+            historicalResults
+                .filter { it.physicalTestId == selectedTestId }
+                .sortedByDescending { it.recordedDate }
         } else {
             resultsByTestId.values.flatten().sortedByDescending { it.recordedDate }
         }

@@ -488,6 +488,9 @@ fun NavGraph(
                 },
                 onNavigateToTrainingHistory = { clientId ->
                     navController.navigate(Screen.TrainingHistory(clientId))
+                },
+                onNavigateToResultHistory = { clientId ->
+                    navController.navigate(Screen.ResultHistory(clientId))
                 }
             )
         }

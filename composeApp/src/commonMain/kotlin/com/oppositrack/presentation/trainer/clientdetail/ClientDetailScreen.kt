@@ -38,7 +38,8 @@ fun ClientDetailScreen(
     clientId: String,
     onNavigateBack: (() -> Unit)? = null,
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
-    onNavigateToTrainingHistory: ((clientId: String) -> Unit)? = null
+    onNavigateToTrainingHistory: ((clientId: String) -> Unit)? = null,
+    onNavigateToResultHistory: ((clientId: String?) -> Unit)? = null
 ) {
     val viewModel = koinViewModel<ClientDetailViewModel> {
         parametersOf(clientId)
@@ -107,7 +108,8 @@ fun ClientDetailScreen(
                             viewModel.onEvent(ClientDetailEvent.SelectTab(index))
                         },
                         onNavigateToTrainingDetail = onNavigateToTrainingDetail,
-                        onNavigateToTrainingHistory = onNavigateToTrainingHistory
+                        onNavigateToTrainingHistory = onNavigateToTrainingHistory,
+                        onNavigateToResultHistory = onNavigateToResultHistory
                     )
                 }
             }
@@ -123,7 +125,8 @@ private fun ClientDetailContent(
     state: ClientDetailState,
     onTabSelected: (Int) -> Unit,
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?,
-    onNavigateToTrainingHistory: ((clientId: String) -> Unit)? = null
+    onNavigateToTrainingHistory: ((clientId: String) -> Unit)? = null,
+    onNavigateToResultHistory: ((clientId: String?) -> Unit)? = null
 ) {
     Column(
         modifier = Modifier.fillMaxSize()
@@ -161,7 +164,10 @@ private fun ClientDetailContent(
                 onNavigateToTrainingHistory = onNavigateToTrainingHistory
             )
             1 -> PaymentsTab()
-            2 -> StatsTab(clientId = state.clientId)
+            2 -> StatsTab(
+                clientId = state.clientId,
+                onNavigateToResultHistory = onNavigateToResultHistory
+            )
         }
     }
 }
@@ -419,7 +425,10 @@ private fun PaymentsTab() {
  * Tab 3: Statistics (Reuses Stats logic for specific client)
  */
 @Composable
-private fun StatsTab(clientId: String) {
+private fun StatsTab(
+    clientId: String,
+    onNavigateToResultHistory: ((clientId: String?) -> Unit)? = null
+) {
     // Get StatsViewModel for this specific client
     val statsViewModel = koinViewModel<StatsViewModel> {
         parametersOf(clientId)
@@ -448,7 +457,8 @@ private fun StatsTab(clientId: String) {
             else -> {
                 StatsContent(
                     state = statsState,
-                    onEvent = statsViewModel::onEvent
+                    onEvent = statsViewModel::onEvent,
+                    onNavigateToResultHistory = onNavigateToResultHistory
                 )
             }
         }
