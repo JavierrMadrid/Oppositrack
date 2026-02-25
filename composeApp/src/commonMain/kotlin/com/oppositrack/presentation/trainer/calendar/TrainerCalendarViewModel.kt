@@ -398,6 +398,16 @@ data class TrainerCalendarState(
      */
     val groupIdToNameMap: Map<String, String>
         get() = availableGroups.associate { it.id to it.name }
+
+    /**
+     * Trainer's own NOTE-type trainings for the selected date.
+     * These are excluded from trainingsGroupedByClient because the trainer
+     * is not in availableClients, so they must be rendered separately.
+     */
+    val trainerOwnNotes: List<Training>
+        get() = filteredTrainings.filter {
+            it.trainingType == TrainingType.NOTE && it.trainerId == trainerId
+        }
 }
 
 /**

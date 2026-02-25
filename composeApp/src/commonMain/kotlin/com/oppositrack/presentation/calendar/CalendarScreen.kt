@@ -629,6 +629,18 @@ private fun CalendarScreenTrainer(
                             )
                         }
 
+                        // Trainer's own notes (NOTE type — clientId == trainerId, excluded from trainingsGroupedByClient)
+                        state.trainerOwnNotes.forEach { note ->
+                            item(key = "note_${note.id}") {
+                                NoteCard(
+                                    training = note,
+                                    onClick = {
+                                        onNavigateToTrainingDetail?.invoke(note.id, false)
+                                    }
+                                )
+                            }
+                        }
+
                         // Group trainings by client
                         state.trainingsGroupedByClient.entries.forEach { (client, trainings) ->
                             trainings.forEach { training ->
