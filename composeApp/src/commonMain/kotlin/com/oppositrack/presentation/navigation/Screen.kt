@@ -132,6 +132,13 @@ sealed interface Screen {
         val month: Int
     ) : Screen
 
+    // Monthly calendar (full-screen grid, TRAINER role)
+    @Serializable
+    data class TrainerMonthlyCalendar(
+        val year: Int,
+        val month: Int
+    ) : Screen
+
     // Create a NOTE-type training entry
     @Serializable
     data class CreateNote(

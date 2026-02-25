@@ -10,6 +10,7 @@ import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.training.CompleteTrainingUseCase
 import com.oppositrack.domain.usecase.training.GetMyTrainingsUseCase
 import com.oppositrack.domain.usecase.opposition.GetOppositionByIdUseCase
+import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.repository.UserRepository
 import com.oppositrack.domain.repository.TrainingRepository
 import kotlinx.coroutines.async
@@ -33,7 +34,8 @@ class HomeViewModel(
     private val getOppositionByIdUseCase: GetOppositionByIdUseCase,
     private val completeTrainingUseCase: CompleteTrainingUseCase,
     private val userRepository: UserRepository,
-    private val trainingRepository: TrainingRepository
+    private val trainingRepository: TrainingRepository,
+    private val oppositionRepository: OppositionRepository
 ) : BaseViewModel<HomeState, HomeEvent>() {
 
     override fun initialState() = HomeState()
@@ -183,6 +185,16 @@ class HomeViewModel(
                                 testTypeCounts = testStats
                             )
                         }
+
+                        // Load physical test details for TEST_SIMULATION
+                        val testId = todayTraining
+                            ?.takeIf { it.trainingType == TrainingType.TEST_SIMULATION }
+                            ?.physicalTestId
+                        if (testId != null) {
+                            loadPhysicalTestDetails(testId)
+                        } else {
+                            updateState { copy(entrenamientoHoyTestName = null, entrenamientoHoyTestUnit = null) }
+                        }
                     },
                     onError = { _, _ ->
                         // Ignorar errores de observación
@@ -190,6 +202,21 @@ class HomeViewModel(
                 )
             }
         }
+    }
+
+    private suspend fun loadPhysicalTestDetails(physicalTestId: String) {
+        val result = oppositionRepository.getPhysicalTestById(physicalTestId)
+        result.handleResult(
+            onSuccess = { test ->
+                updateState {
+                    copy(
+                        entrenamientoHoyTestName = test.name,
+                        entrenamientoHoyTestUnit = test.measurementUnit.name
+                    )
+                }
+            },
+            onError = { _, _ -> }
+        )
     }
 
     private fun loadHomeData(user: com.oppositrack.domain.model.User) {
@@ -412,6 +439,8 @@ data class HomeState(
     val oppositionId: String? = null,
     val oppositionName: String? = null,
     val entrenamientoHoy: Training? = null,
+    val entrenamientoHoyTestName: String? = null,   // Only for TEST_SIMULATION
+    val entrenamientoHoyTestUnit: String? = null,   // TestUnit.name, only for TEST_SIMULATION
     val racha: List<DayStreak> = emptyList(),
     val hasCompletedTrainingsToday: Boolean = false,
     val isLoading: Boolean = true,

@@ -60,6 +60,7 @@ import com.oppositrack.presentation.auth.login.LoginViewModel
 import com.oppositrack.presentation.auth.register.RegisterViewModel
 import com.oppositrack.presentation.calendar.CalendarViewModel
 import com.oppositrack.presentation.calendar.MonthlyCalendarViewModel
+import com.oppositrack.presentation.trainer.calendar.TrainerMonthlyCalendarViewModel
 import com.oppositrack.presentation.note.CreateNoteViewModel
 import com.oppositrack.presentation.note.NoteDetailViewModel
 import com.oppositrack.presentation.history.TrainingHistoryViewModel
@@ -362,7 +363,8 @@ val presentationModule = module {
         ResultHistoryViewModel(
             clientId = clientId,
             getCurrentUserUseCase = get(),
-            testResultRepository = get()
+            testResultRepository = get(),
+            oppositionRepository = get()
         )
     }
 
@@ -373,6 +375,17 @@ val presentationModule = module {
             initialMonth = month,
             getCurrentUserUseCase = get(),
             getMyTrainingsBasicUseCase = get()
+        )
+    }
+
+    // TrainerMonthlyCalendarViewModel — full-screen monthly grid for TRAINER
+    factory { (year: Int, month: Int) ->
+        TrainerMonthlyCalendarViewModel(
+            initialYear = year,
+            initialMonth = month,
+            getCurrentUserUseCase = get(),
+            getTrainerClientsUseCase = get(),
+            trainingRepository = get()
         )
     }
 

@@ -77,7 +77,8 @@ fun CalendarScreen(
     } else {
         CalendarScreenTrainer(
             onNavigateToTrainingDetail = onNavigateToTrainingDetail,
-            onNavigateToCreateTrainerTraining = onNavigateToCreateTrainerTraining
+            onNavigateToCreateTrainerTraining = onNavigateToCreateTrainerTraining,
+            onNavigateToMonthlyCalendar = onNavigateToMonthlyCalendar
         )
     }
 }
@@ -342,7 +343,8 @@ private fun DatePickerModal(
 private fun CalendarScreenTrainer(
     viewModel: TrainerCalendarViewModel = koinViewModel(),
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
-    onNavigateToCreateTrainerTraining: ((LocalDate) -> Unit)? = null
+    onNavigateToCreateTrainerTraining: ((LocalDate) -> Unit)? = null,
+    onNavigateToMonthlyCalendar: ((year: Int, month: Int) -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -413,14 +415,19 @@ private fun CalendarScreenTrainer(
                         }
                     }
 
-                    // Month picker button
+                    // Month picker button — opens full monthly calendar screen
                     FilledTonalButton(
-                        onClick = { viewModel.onEvent(TrainerCalendarEvent.OpenMonthPicker) },
+                        onClick = {
+                            onNavigateToMonthlyCalendar?.invoke(
+                                state.selectedDate.year,
+                                state.selectedDate.month.number
+                            )
+                        },
                         shape = ButtonShape
                     ) {
                         Icon(
                             imageVector = Icons.Default.CalendarMonth,
-                            contentDescription = "Seleccionar mes",
+                            contentDescription = "Ver mes completo",
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))

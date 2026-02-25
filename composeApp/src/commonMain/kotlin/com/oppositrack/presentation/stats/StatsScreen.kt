@@ -157,7 +157,7 @@ fun StatsContent(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Solo se muestran simulaciones de pruebas físicas",
+                    text = "Se muestran estadísticas sobre las simulaciones de pruebas físicas",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -477,21 +477,46 @@ private fun ProgressCard(
                 }
             }
 
-            // Progress indicator (linear progress showing current vs best)
-            if (progress.bestValue > 0) {
-                val progressFraction = (progress.currentValue / progress.bestValue).coerceIn(0.0, 1.0)
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    LinearProgressIndicator(
-                        progress = { progressFraction.toFloat() },
-                        modifier = Modifier.fillMaxWidth().height(8.dp),
-                        color = trendColor,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                    Text(
-                        text = "${(progressFraction * 100).toInt()}% de tu mejor marca",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+            // Approved / failed attempt counts
+            if (historicalResults.isNotEmpty()) {
+                val passed = historicalResults.count { it.passed }
+                val failed = historicalResults.size - passed
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.tertiary
+                        )
+                        Text(
+                            text = "$passed aprobados",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.tertiary
+                        )
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Cancel,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                        Text(
+                            text = "$failed suspendidos",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                 }
             }
         }

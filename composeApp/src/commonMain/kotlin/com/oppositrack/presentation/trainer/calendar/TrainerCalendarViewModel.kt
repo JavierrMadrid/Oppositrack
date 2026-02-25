@@ -6,7 +6,6 @@ import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.Opposition
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainerGroup
-import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.domain.model.User
 import com.oppositrack.domain.repository.GroupRepository
 import com.oppositrack.domain.repository.OppositionRepository
@@ -127,8 +126,9 @@ class TrainerCalendarViewModel(
     }
 
     /**
-     * Observa cambios en entrenamientos de forma reactiva
-     * Se actualiza automáticamente cuando se crea/edita/elimina un entrenamiento
+     * Observa cambios en entrenamientos de forma reactiva.
+     * When trainer-assigned trainings update, also re-fetch client self-created
+     * trainings and merge them so both types appear on the calendar.
      */
     private fun observeTrainingChanges() {
         launch {
@@ -136,32 +136,29 @@ class TrainerCalendarViewModel(
             userResult.handleResult(
                 onSuccess = { user ->
                     if (user != null) {
-                        // Observar cambios reactivos de entrenamientos del entrenador
                         trainingRepository.observeTrainingsForTrainer(user.id).collectLatest { result ->
                             result.handleResult(
-                                onSuccess = { allTrainings ->
-                                    // Filtrar entrenamientos FREE (personales de clientes)
-                                    val filtered = allTrainings.filter {
-                                        it.trainingType != TrainingType.FREE
-                                    }
+                                onSuccess = { trainerTrainings ->
+                                    val clientIds = state.value.availableClients.map { it.id }
+                                    val clientTrainings = if (clientIds.isNotEmpty()) {
+                                        val res = trainingRepository.getTrainingsForClients(clientIds)
+                                        if (res is com.oppositrack.core.util.Result.Success) res.data
+                                        else emptyList()
+                                    } else emptyList()
+
+                                    val merged = (trainerTrainings + clientTrainings)
+                                        .distinctBy { it.id }
 
                                     updateState {
-                                        copy(
-                                            allTrainings = filtered,
-                                            isLoading = false
-                                        )
+                                        copy(allTrainings = merged, isLoading = false)
                                     }
                                 },
-                                onError = { _, _ ->
-                                    // Ignorar errores de observación
-                                }
+                                onError = { _, _ -> }
                             )
                         }
                     }
                 },
-                onError = { _, _ ->
-                    // Error manejado en loadData
-                }
+                onError = { _, _ -> }
             )
         }
     }
@@ -211,14 +208,22 @@ class TrainerCalendarViewModel(
                         // Handle results
                         when (trainingsResult) {
                             is com.oppositrack.core.util.Result.Success -> {
-                                val allTrainings = trainingsResult.data
-                                    // Filter out FREE trainings (client's personal trainings)
-                                    .filter { it.trainingType != TrainingType.FREE }
-
                                 val clients = when (clientsResult) {
                                     is com.oppositrack.core.util.Result.Success -> clientsResult.data
                                     is com.oppositrack.core.util.Result.Error -> emptyList()
                                 }
+
+                                // Also load client self-created trainings (FREE / TEST_SIMULATION)
+                                val clientIds = clients.map { it.id }
+                                val clientTrainings = if (clientIds.isNotEmpty()) {
+                                    val res = trainingRepository.getTrainingsForClients(clientIds)
+                                    if (res is com.oppositrack.core.util.Result.Success) res.data
+                                    else emptyList()
+                                } else emptyList()
+
+                                // Merge trainer-assigned + client self-created, deduplicated
+                                val allTrainings = (trainingsResult.data + clientTrainings)
+                                    .distinctBy { it.id }
 
                                 val groups = when (groupsResult) {
                                     is com.oppositrack.core.util.Result.Success -> groupsResult.data

@@ -54,7 +54,8 @@ fun HomeScreen(
     onNavigateToCalendar: (() -> Unit)? = null,
     onNavigateToStats: (() -> Unit)? = null,
     onNavigateToCreateTraining: (() -> Unit)? = null,
-    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null
+    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
+    onNavigateToRecordResult: ((physicalTestId: String, testName: String, testUnit: String, trainingId: String) -> Unit)? = null
 ) {
     if (isClient) {
         HomeScreenClient(
@@ -62,7 +63,8 @@ fun HomeScreen(
             onNavigateToCalendar = onNavigateToCalendar,
             onNavigateToStats = onNavigateToStats,
             onNavigateToCreateTraining = onNavigateToCreateTraining,
-            onNavigateToTrainingDetail = onNavigateToTrainingDetail
+            onNavigateToTrainingDetail = onNavigateToTrainingDetail,
+            onNavigateToRecordResult = onNavigateToRecordResult
         )
     } else {
         HomeScreenTrainer()
@@ -82,7 +84,8 @@ private fun HomeScreenClient(
     onNavigateToCalendar: (() -> Unit)?,
     onNavigateToStats: (() -> Unit)?,
     onNavigateToCreateTraining: (() -> Unit)?,
-    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?
+    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?,
+    onNavigateToRecordResult: ((physicalTestId: String, testName: String, testUnit: String, trainingId: String) -> Unit)?
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
@@ -209,8 +212,17 @@ private fun HomeScreenClient(
                 },
                 onEditClick = null, // No mostrar botón de editar en Home
                 onCompleteClick = { trainingId ->
-                    // Complete the training
-                    viewModel.onEvent(HomeEvent.CompleteTraining(trainingId))
+                    val training = state.entrenamientoHoy
+                    val testId = training?.physicalTestId
+                    val testName = state.entrenamientoHoyTestName
+                    val testUnit = state.entrenamientoHoyTestUnit
+                    if (training?.trainingType == TrainingType.TEST_SIMULATION &&
+                        testId != null && testName != null && testUnit != null
+                    ) {
+                        onNavigateToRecordResult?.invoke(testId, testName, testUnit, trainingId)
+                    } else {
+                        viewModel.onEvent(HomeEvent.CompleteTraining(trainingId))
+                    }
                 },
                 hasCompletedTrainings = state.hasCompletedTrainingsToday
             )

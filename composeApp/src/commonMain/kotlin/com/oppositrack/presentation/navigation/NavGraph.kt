@@ -125,11 +125,16 @@ fun NavGraph(
 
             // Observe date selected from MonthlyCalendarScreen and forward it to CalendarViewModel
             val calendarViewModel = koinViewModel<CalendarViewModel>()
+            val trainerCalendarViewModel = koinViewModel<com.oppositrack.presentation.trainer.calendar.TrainerCalendarViewModel>()
             val savedStateHandle = it.savedStateHandle
             LaunchedEffect(Unit) {
                 savedStateHandle.getStateFlow("calendar_selected_date", null as String?).collect { dateStr ->
                     if (dateStr != null) {
-                        calendarViewModel.onEvent(CalendarEvent.SelectDate(LocalDate.parse(dateStr)))
+                        val date = LocalDate.parse(dateStr)
+                        calendarViewModel.onEvent(CalendarEvent.SelectDate(date))
+                        trainerCalendarViewModel.onEvent(
+                            com.oppositrack.presentation.trainer.calendar.TrainerCalendarEvent.SelectDate(date)
+                        )
                         savedStateHandle.remove<String>("calendar_selected_date")
                     }
                 }
@@ -198,7 +203,11 @@ fun NavGraph(
                     navController.navigate(Screen.CreateGroupTestSimulation(groupId, dateString))
                 },
                 onNavigateToMonthlyCalendar = { year, month ->
-                    navController.navigate(Screen.MonthlyCalendar(year, month))
+                    if (mainState.userRole == com.oppositrack.domain.model.UserRole.TRAINER) {
+                        navController.navigate(Screen.TrainerMonthlyCalendar(year, month))
+                    } else {
+                        navController.navigate(Screen.MonthlyCalendar(year, month))
+                    }
                 },
                 onNavigateToResultHistory = { clientId ->
                     navController.navigate(Screen.ResultHistory(clientId))
@@ -208,6 +217,16 @@ fun NavGraph(
                 },
                 onNavigateToCreateTrainerTraining = { localDate: LocalDate ->
                     navController.navigate(Screen.CreateTrainerTraining(localDate.toString()))
+                },
+                onNavigateToRecordResult = { physicalTestId, testName, testUnit, trainingId ->
+                    navController.navigate(
+                        Screen.RecordResult(
+                            physicalTestId = physicalTestId,
+                            testName = testName,
+                            testUnit = testUnit,
+                            trainingId = trainingId
+                        )
+                    )
                 },
                 onLogout = {
                     navController.navigate(Screen.Login) {
@@ -631,6 +650,26 @@ fun NavGraph(
                         ?.set("calendar_selected_date", localDate.toString())
                     navController.popBackStack()
                 }
+            )
+        }
+
+        // Trainer Monthly Calendar Screen
+        composable<Screen.TrainerMonthlyCalendar> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.TrainerMonthlyCalendar>()
+            val trainerMonthlyVM = koinViewModel<com.oppositrack.presentation.trainer.calendar.TrainerMonthlyCalendarViewModel>(
+                parameters = { org.koin.core.parameter.parametersOf(args.year, args.month) }
+            )
+            MonthlyCalendarScreen(
+                year = args.year,
+                month = args.month,
+                onNavigateBack = { navController.popBackStack() },
+                onDaySelected = { localDate ->
+                    navController.previousBackStackEntry
+                        ?.savedStateHandle
+                        ?.set("calendar_selected_date", localDate.toString())
+                    navController.popBackStack()
+                },
+                viewModel = trainerMonthlyVM
             )
         }
 

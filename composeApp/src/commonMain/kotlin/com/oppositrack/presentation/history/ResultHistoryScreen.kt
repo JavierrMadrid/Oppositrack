@@ -90,7 +90,7 @@ fun ResultHistoryScreen(
                             FilterChip(
                                 selected = state.selectedTestId == testId,
                                 onClick = { viewModel.onEvent(ResultHistoryEvent.FilterByTest(testId)) },
-                                label = { Text("Prueba ${index + 1}") }
+                                label = { Text(state.testNames[testId] ?: "Prueba ${index + 1}") }
                             )
                         }
                     }

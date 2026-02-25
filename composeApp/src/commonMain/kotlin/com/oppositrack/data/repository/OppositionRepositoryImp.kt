@@ -233,6 +233,23 @@ class OppositionRepositoryImp : OppositionRepository {
         }
     }
 
+    override suspend fun getPhysicalTestsByIds(ids: List<String>): Result<Map<String, PhysicalTest>> {
+        if (ids.isEmpty()) return Result.success(emptyMap())
+        return try {
+            val tests = postgrest
+                .from("physical_tests")
+                .select {
+                    filter { isIn("id", ids) }
+                }
+                .decodeList<PhysicalTestData>()
+                .map { it.toDomain() }
+                .associateBy { it.id }
+            Result.success(tests)
+        } catch (e: Exception) {
+            Result.error(e, "Error al cargar pruebas físicas")
+        }
+    }
+
     /**
      * Batch-fetches physical tests for a list of oppositions in a single DB query.
      * Replaces the previous per-opposition loop (N queries → 1 query).

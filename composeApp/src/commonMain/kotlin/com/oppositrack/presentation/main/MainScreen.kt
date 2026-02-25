@@ -69,6 +69,7 @@ fun MainScreen(
     onNavigateToResultHistory: ((String?) -> Unit)? = null,
     onNavigateToNoteDetail: ((String) -> Unit)? = null,
     onNavigateToCreateTrainerTraining: ((LocalDate) -> Unit)? = null,
+    onNavigateToRecordResult: ((physicalTestId: String, testName: String, testUnit: String, trainingId: String) -> Unit)? = null,
     onLogout: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -141,7 +142,8 @@ fun MainScreen(
                                         viewModel.onEvent(MainEvent.SelectTab(BottomNavTab.STATS))
                                     },
                                     onNavigateToCreateTraining = onNavigateToCreateTraining,
-                                    onNavigateToTrainingDetail = onNavigateToTrainingDetail
+                                    onNavigateToTrainingDetail = onNavigateToTrainingDetail,
+                                    onNavigateToRecordResult = onNavigateToRecordResult
                                 )
                                 UserRole.TRAINER -> HomeScreen(isClient = false)
                                 else -> PlaceholderContent("Cargando...")

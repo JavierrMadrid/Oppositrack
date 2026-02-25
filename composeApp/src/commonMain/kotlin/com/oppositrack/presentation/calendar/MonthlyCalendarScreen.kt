@@ -50,10 +50,14 @@ fun MonthlyCalendarScreen(
     year: Int,
     month: Int,
     onNavigateBack: () -> Unit,
-    onDaySelected: ((LocalDate) -> Unit)? = null
+    onDaySelected: ((LocalDate) -> Unit)? = null,
+    viewModel: com.oppositrack.core.presentation.BaseViewModel<MonthlyCalendarState, MonthlyCalendarEvent>? = null
 ) {
-    val viewModel = koinViewModel<MonthlyCalendarViewModel> { parametersOf(year, month) }
-    val state by viewModel.state.collectAsStateWithLifecycle()
+    val defaultViewModel = if (viewModel == null) {
+        koinViewModel<MonthlyCalendarViewModel> { parametersOf(year, month) }
+    } else null
+    val activeViewModel = viewModel ?: defaultViewModel!!
+    val state by activeViewModel.state.collectAsStateWithLifecycle()
 
     var showLegendDialog by remember { mutableStateOf(false) }
 
@@ -87,7 +91,7 @@ fun MonthlyCalendarScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { viewModel.onEvent(MonthlyCalendarEvent.PrevMonth) }) {
+                IconButton(onClick = { activeViewModel.onEvent(MonthlyCalendarEvent.PrevMonth) }) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Mes anterior")
                 }
                 Text(
@@ -95,7 +99,7 @@ fun MonthlyCalendarScreen(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
-                IconButton(onClick = { viewModel.onEvent(MonthlyCalendarEvent.NextMonth) }) {
+                IconButton(onClick = { activeViewModel.onEvent(MonthlyCalendarEvent.NextMonth) }) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Mes siguiente")
                 }
             }
