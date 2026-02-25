@@ -227,6 +227,7 @@ private fun HomeScreenClient(
                 testCounts = state.testTypeCounts,
                 totalTestCount = state.totalTestCount,
                 selectedFilter = state.trainingStatsFilter,
+                isStatsLoading = state.isStatsLoading,
                 onFilterChange = { viewModel.onEvent(HomeEvent.ChangeStatsFilter(it)) }
             )
 
@@ -323,6 +324,7 @@ private fun TrainingStatsSection(
     testCounts: Map<String, Int>,
     totalTestCount: Int,
     selectedFilter: TrainingStatsFilter,
+    isStatsLoading: Boolean = false,
     onFilterChange: (TrainingStatsFilter) -> Unit
 ) {
     // 3 visually distinct colors — no greens repeated
@@ -381,6 +383,16 @@ private fun TrainingStatsSection(
                     }
                 }
             }
+
+            // ── Loading state ─────────────────────────────────────────────
+            if (isStatsLoading) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(160.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
+            } else {
 
             // ── Gráfica 1: Entrenamientos por tipo ───────────────────────
             Text(
@@ -459,6 +471,7 @@ private fun TrainingStatsSection(
                     )
                 }
             }
+            } // end else isStatsLoading
         }
     }
 }

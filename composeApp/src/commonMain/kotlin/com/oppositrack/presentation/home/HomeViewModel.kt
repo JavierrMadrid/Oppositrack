@@ -89,15 +89,15 @@ class HomeViewModel(
             HomeEvent.NavigateToStats -> { /* navigation handled by screen */ }
             HomeEvent.NavigateToRecordResult -> { /* navigation handled by screen */ }
             is HomeEvent.ChangeStatsFilter -> {
-                updateState { copy(trainingStatsFilter = event.filter) }
-                // Recalculate with new filter from existing loaded trainings
+                updateState { copy(trainingStatsFilter = event.filter, isStatsLoading = true) }
                 launch {
                     val userResult = getCurrentUserUseCase()
                     userResult.handleResult(
                         onSuccess = { user ->
                             if (user != null) recalculateStats(user.id, event.filter)
+                            else updateState { copy(isStatsLoading = false) }
                         },
-                        onError = { _, _ -> }
+                        onError = { _, _ -> updateState { copy(isStatsLoading = false) } }
                     )
                 }
             }
@@ -319,9 +319,9 @@ class HomeViewModel(
                 val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
                 val typeStats = calculateTrainingTypeStats(trainings, today, filter)
                 val testStats = calculateTestTypeStats(trainings, today, filter)
-                updateState { copy(trainingTypeCounts = typeStats, testTypeCounts = testStats) }
+                updateState { copy(trainingTypeCounts = typeStats, testTypeCounts = testStats, isStatsLoading = false) }
             },
-            onError = { _, _ -> }
+            onError = { _, _ -> updateState { copy(isStatsLoading = false) } }
         )
     }
 
@@ -418,6 +418,7 @@ data class HomeState(
     val error: String? = null,
     // Training type stats
     val trainingStatsFilter: TrainingStatsFilter = TrainingStatsFilter.WEEKLY,
+    val isStatsLoading: Boolean = false,
     val trainingTypeCounts: Map<TrainingType, Int> = emptyMap(),
     // Test type stats (from completed TEST_SIMULATION trainings)
     val testTypeCounts: Map<String, Int> = emptyMap()  // physicalTest name -> count

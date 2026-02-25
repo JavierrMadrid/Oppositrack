@@ -1,5 +1,6 @@
 package com.oppositrack.presentation.training.create_test
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -17,6 +18,7 @@ import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
 import kotlinx.datetime.*
 import kotlinx.datetime.LocalDate
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 /**
@@ -85,6 +87,17 @@ fun CreateTestSimulationScreen(
                         state = state,
                         onEvent = viewModel::onEvent
                     )
+                }
+            }
+            // Full-screen loading overlay during save
+            if (state.isSaving) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
                 }
             }
         }
@@ -474,10 +487,18 @@ private fun DatePickerModal(
     onDateSelected: (LocalDate) -> Unit,
     onDismiss: () -> Unit
 ) {
+    // Restrict to today and future dates
+    val todayUtcMillis = remember {
+        Clock.System.now().toLocalDateTime(TimeZone.UTC).date
+            .atTime(0, 0).toInstant(TimeZone.UTC).toEpochMilliseconds()
+    }
     val datePickerState = rememberDatePickerState(
         initialSelectedDateMillis = selectedDate.atTime(12, 0)
             .toInstant(TimeZone.currentSystemDefault())
-            .toEpochMilliseconds()
+            .toEpochMilliseconds(),
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis >= todayUtcMillis
+        }
     )
 
     DatePickerDialog(
