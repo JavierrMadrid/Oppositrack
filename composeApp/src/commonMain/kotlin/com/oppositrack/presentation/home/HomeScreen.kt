@@ -233,7 +233,7 @@ private fun HomeScreenClient(
             }
 
             // === Sección de estadísticas (entrenamientos + simulaciones, filtro compartido) ===
-            TrainingStatsSection(
+            com.oppositrack.presentation.components.TrainingStatsSection(
                 typeCounts = state.trainingTypeCounts,
                 totalTrainingCount = state.totalTrainingCount,
                 testCounts = state.testTypeCounts,

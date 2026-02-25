@@ -21,6 +21,7 @@ import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.presentation.components.TrainingCard
 import com.oppositrack.presentation.theme.ButtonShape
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -270,6 +271,6 @@ private fun formatHistoryDate(date: kotlinx.datetime.LocalDate): String {
         Month.NOVEMBER -> "nov."
         Month.DECEMBER -> "dic."
     }
-    return "${date.dayOfMonth} $month ${date.year}"
+    return "${date.day} $month ${date.year}"
 }
 

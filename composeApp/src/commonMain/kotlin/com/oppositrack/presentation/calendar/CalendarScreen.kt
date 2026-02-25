@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.FabPosition
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.*
@@ -61,11 +63,10 @@ fun CalendarScreen(
     onNavigateToCreateTraining: (() -> Unit)? = null,
     onNavigateToCreateTrainingForClient: ((String, String, LocalDateTime) -> Unit)? = null,
     onNavigateToSelectTemplate: ((String?, String?, LocalDateTime) -> Unit)? = null,
-    onNavigateToCreateTestSimulation: ((String, LocalDateTime) -> Unit)? = null,
-    onNavigateToCreateGroupTestSimulation: ((String, LocalDateTime) -> Unit)? = null,
     onNavigateToMonthlyCalendar: ((year: Int, month: Int) -> Unit)? = null,
     onNavigateToNoteDetail: ((String) -> Unit)? = null,
-    onNavigateToCreateTrainerTraining: ((LocalDate) -> Unit)? = null
+    onNavigateToCreateTrainerTraining: ((LocalDate) -> Unit)? = null,
+    onNavigateToCreateTrainerNote: ((LocalDate) -> Unit)? = null,
 ) {
     if (isClient) {
         CalendarScreenClient(
@@ -78,6 +79,7 @@ fun CalendarScreen(
         CalendarScreenTrainer(
             onNavigateToTrainingDetail = onNavigateToTrainingDetail,
             onNavigateToCreateTrainerTraining = onNavigateToCreateTrainerTraining,
+            onNavigateToCreateTrainerNote = onNavigateToCreateTrainerNote,
             onNavigateToMonthlyCalendar = onNavigateToMonthlyCalendar
         )
     }
@@ -344,6 +346,7 @@ private fun CalendarScreenTrainer(
     viewModel: TrainerCalendarViewModel = koinViewModel(),
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
     onNavigateToCreateTrainerTraining: ((LocalDate) -> Unit)? = null,
+    onNavigateToCreateTrainerNote: ((LocalDate) -> Unit)? = null,
     onNavigateToMonthlyCalendar: ((year: Int, month: Int) -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -351,6 +354,7 @@ private fun CalendarScreenTrainer(
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         floatingActionButton = {
+            // FAB principal (esquina inferior derecha): añadir entrenamiento
             FloatingActionButton(
                 onClick = {
                     onNavigateToCreateTrainerTraining?.invoke(state.selectedDate)
@@ -363,13 +367,15 @@ private fun CalendarScreenTrainer(
                     contentDescription = "Añadir entrenamiento"
                 )
             }
-        }
+        },
+        floatingActionButtonPosition = FabPosition.End
     ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+            ) {
             // Header with title and action buttons
             Row(
                 modifier = Modifier
@@ -645,6 +651,26 @@ private fun CalendarScreenTrainer(
                         }
                     }
                 }
+            }
+        }
+
+            // FAB secundario: nota del entrenador (esquina inferior izquierda)
+            FloatingActionButton(
+                onClick = { onNavigateToCreateTrainerNote?.invoke(state.selectedDate) },
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(
+                        start = 16.dp,
+                        bottom = paddingValues.calculateBottomPadding() + 16.dp
+                    ),
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                shape = ButtonShape
+            ) {
+                Icon(
+                    imageVector = Icons.Default.EditNote,
+                    contentDescription = "Añadir nota"
+                )
             }
         }
     }

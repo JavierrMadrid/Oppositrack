@@ -3,12 +3,14 @@ package com.oppositrack.presentation.trainer.groups
 import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
+import com.oppositrack.domain.model.Opposition
 import com.oppositrack.domain.model.TrainerGroup
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.group.CreateGroupUseCase
 import com.oppositrack.domain.usecase.group.DeleteGroupUseCase
 import com.oppositrack.domain.usecase.group.GetGroupMembersUseCase
 import com.oppositrack.domain.usecase.group.GetMyGroupsUseCase
+import com.oppositrack.domain.usecase.opposition.GetAllOppositionsUseCase
 
 /**
  * ViewModel for ManageGroups screen (TRAINER only)
@@ -24,7 +26,8 @@ class ManageGroupsViewModel(
     private val getMyGroupsUseCase: GetMyGroupsUseCase,
     private val createGroupUseCase: CreateGroupUseCase,
     private val deleteGroupUseCase: DeleteGroupUseCase,
-    private val getGroupMembersUseCase: GetGroupMembersUseCase
+    private val getGroupMembersUseCase: GetGroupMembersUseCase,
+    private val getAllOppositionsUseCase: GetAllOppositionsUseCase
 ) : BaseViewModel<ManageGroupsState, ManageGroupsEvent>() {
 
     override fun initialState() = ManageGroupsState()
@@ -43,30 +46,41 @@ class ManageGroupsViewModel(
                         createGroupName = "",
                         createGroupDescription = "",
                         createGroupMaxMembers = "",
+                        createGroupSelectedOppositionId = null,
                         error = null
                     )
                 }
+                loadOppositions()
             }
             ManageGroupsEvent.HideCreateDialog -> {
                 updateState { copy(showCreateDialog = false) }
             }
             is ManageGroupsEvent.CreateGroupNameChanged -> {
-                updateState {
-                    copy(createGroupName = event.name, error = null)
-                }
+                updateState { copy(createGroupName = event.name, error = null) }
             }
             is ManageGroupsEvent.CreateGroupDescriptionChanged -> {
-                updateState {
-                    copy(createGroupDescription = event.description, error = null)
-                }
+                updateState { copy(createGroupDescription = event.description, error = null) }
             }
             is ManageGroupsEvent.CreateGroupMaxMembersChanged -> {
-                updateState {
-                    copy(createGroupMaxMembers = event.maxMembers, error = null)
-                }
+                updateState { copy(createGroupMaxMembers = event.maxMembers, error = null) }
+            }
+            is ManageGroupsEvent.CreateGroupOppositionChanged -> {
+                updateState { copy(createGroupSelectedOppositionId = event.oppositionId, error = null) }
             }
             ManageGroupsEvent.CreateGroup -> createGroup()
             is ManageGroupsEvent.DeleteGroup -> deleteGroup(event.groupId)
+        }
+    }
+
+    private fun loadOppositions() {
+        launch {
+            val result = getAllOppositionsUseCase(Unit)
+            result.handleResult(
+                onSuccess = { oppositions ->
+                    updateState { copy(availableOppositions = oppositions) }
+                },
+                onError = { _, _ -> /* non-critical, ignore */ }
+            )
         }
     }
 
@@ -148,7 +162,7 @@ class ManageGroupsViewModel(
                             name = currentState.createGroupName,
                             description = currentState.createGroupDescription.ifBlank { null },
                             maxMembers = maxMembers,
-                            oppositionTypeId = null  // TODO: Add opposition selection in future
+                            oppositionTypeId = currentState.createGroupSelectedOppositionId
                         )
 
                         val result = createGroupUseCase(params)
@@ -211,19 +225,18 @@ class ManageGroupsViewModel(
  * State for ManageGroups screen
  */
 data class ManageGroupsState(
-    val groups: List<Pair<TrainerGroup, Int>> = emptyList(),  // Group with member count
+    val groups: List<Pair<TrainerGroup, Int>> = emptyList(),
+    val availableOppositions: List<Opposition> = emptyList(),
     val isLoading: Boolean = false,
     val showCreateDialog: Boolean = false,
     val isCreating: Boolean = false,
     val createGroupName: String = "",
     val createGroupDescription: String = "",
     val createGroupMaxMembers: String = "",
+    val createGroupSelectedOppositionId: String? = null,
     val error: String? = null
 ) : UiState
 
-/**
- * Events for ManageGroups screen
- */
 sealed class ManageGroupsEvent : UiEvent {
     data object Refresh : ManageGroupsEvent()
     data object ShowCreateDialog : ManageGroupsEvent()
@@ -231,6 +244,7 @@ sealed class ManageGroupsEvent : UiEvent {
     data class CreateGroupNameChanged(val name: String) : ManageGroupsEvent()
     data class CreateGroupDescriptionChanged(val description: String) : ManageGroupsEvent()
     data class CreateGroupMaxMembersChanged(val maxMembers: String) : ManageGroupsEvent()
+    data class CreateGroupOppositionChanged(val oppositionId: String?) : ManageGroupsEvent()
     data object CreateGroup : ManageGroupsEvent()
     data class DeleteGroup(val groupId: String) : ManageGroupsEvent()
 }

@@ -3,6 +3,7 @@ package com.oppositrack.presentation.trainer.groupdetail
 import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
+import com.oppositrack.domain.model.Opposition
 import com.oppositrack.domain.model.TrainerGroup
 import com.oppositrack.domain.model.User
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
@@ -12,6 +13,7 @@ import com.oppositrack.domain.usecase.group.GetGroupMembersUseCase
 import com.oppositrack.domain.usecase.group.GetGroupByIdUseCase
 import com.oppositrack.domain.usecase.group.RemoveClientFromGroupUseCase
 import com.oppositrack.domain.usecase.group.UpdateGroupUseCase
+import com.oppositrack.domain.usecase.opposition.GetAllOppositionsUseCase
 import com.oppositrack.domain.usecase.trainer.GetTrainerClientsUseCase
 import kotlinx.coroutines.coroutineScope
 
@@ -34,25 +36,35 @@ class GroupDetailViewModel(
     private val updateGroupUseCase: UpdateGroupUseCase,
     private val deleteGroupUseCase: DeleteGroupUseCase,
     private val getTrainerClientsUseCase: GetTrainerClientsUseCase,
-    private val getCurrentUserUseCase: GetCurrentUserUseCase
+    private val getCurrentUserUseCase: GetCurrentUserUseCase,
+    private val getAllOppositionsUseCase: GetAllOppositionsUseCase
 ) : BaseViewModel<GroupDetailState, GroupDetailEvent>() {
 
     override fun initialState() = GroupDetailState(groupId = groupId)
 
     init {
         loadGroupDetails()
+        loadOppositions()
     }
 
     override fun onEvent(event: GroupDetailEvent) {
         when (event) {
             is GroupDetailEvent.RemoveMember -> removeMember(event.userId)
             GroupDetailEvent.OpenEditDialog -> {
-                updateState { copy(showEditDialog = true) }
+                updateState {
+                    copy(
+                        showEditDialog = true,
+                        editOppositionId = group?.oppositionTypeId
+                    )
+                }
+                loadOppositions()
             }
             GroupDetailEvent.CloseEditDialog -> {
                 updateState { copy(showEditDialog = false) }
             }
-            is GroupDetailEvent.UpdateGroup -> updateGroup(event.name, event.description, event.maxMembers)
+            is GroupDetailEvent.UpdateGroup -> updateGroup(
+                event.name, event.description, event.maxMembers, event.oppositionTypeId, event.clearOpposition
+            )
             GroupDetailEvent.OpenDeleteDialog -> {
                 updateState { copy(showDeleteDialog = true) }
             }
@@ -66,6 +78,18 @@ class GroupDetailViewModel(
             }
             is GroupDetailEvent.AddMember -> addMember(event.userId)
             GroupDetailEvent.Refresh -> loadGroupDetails()
+        }
+    }
+
+    private fun loadOppositions() {
+        launch {
+            val result = getAllOppositionsUseCase(Unit)
+            result.handleResult(
+                onSuccess = { oppositions ->
+                    updateState { copy(availableOppositions = oppositions) }
+                },
+                onError = { _, _ -> /* non-critical */ }
+            )
         }
     }
 
@@ -136,11 +160,20 @@ class GroupDetailViewModel(
                             onSuccess = { allClients ->
                                 // Filter out clients already in the group
                                 val currentMemberIds = state.value.members.map { it.id }.toSet()
-                                val availableClients = allClients.filter { it.id !in currentMemberIds }
+                                val groupOppositionId = state.value.group?.oppositionTypeId
+
+                                // If group has an opposition assigned, only show clients with that same opposition
+                                val eligibleClients = if (groupOppositionId != null) {
+                                    allClients.filter { client ->
+                                        client.oppositionId == groupOppositionId && client.id !in currentMemberIds
+                                    }
+                                } else {
+                                    allClients.filter { it.id !in currentMemberIds }
+                                }
 
                                 updateState {
                                     copy(
-                                        availableClients = availableClients,
+                                        availableClients = eligibleClients,
                                         isLoadingClients = false
                                     )
                                 }
@@ -228,7 +261,7 @@ class GroupDetailViewModel(
         }
     }
 
-    private fun updateGroup(name: String, description: String?, maxMembers: Int?) {
+    private fun updateGroup(name: String, description: String?, maxMembers: Int?, oppositionTypeId: String?, clearOpposition: Boolean) {
         if (name.isBlank()) {
             updateState { copy(error = "El nombre no puede estar vacío") }
             return
@@ -242,7 +275,9 @@ class GroupDetailViewModel(
                     groupId = groupId,
                     name = name,
                     description = description,
-                    maxMembers = maxMembers
+                    maxMembers = maxMembers,
+                    oppositionTypeId = oppositionTypeId,
+                    clearOpposition = clearOpposition
                 )
             )
             result.handleResult(
@@ -295,14 +330,13 @@ class GroupDetailViewModel(
     }
 }
 
-/**
- * State for Group Detail screen
- */
 data class GroupDetailState(
     val groupId: String,
     val group: TrainerGroup? = null,
     val members: List<User> = emptyList(),
     val availableClients: List<User> = emptyList(),
+    val availableOppositions: List<Opposition> = emptyList(),
+    val editOppositionId: String? = null,
     val showEditDialog: Boolean = false,
     val showDeleteDialog: Boolean = false,
     val showAddMemberDialog: Boolean = false,
@@ -311,11 +345,15 @@ data class GroupDetailState(
     val isOperating: Boolean = false,
     val groupDeleted: Boolean = false,
     val error: String? = null
-) : UiState
+) : UiState {
+    val oppositionName: String?
+        get() = availableOppositions.find { it.id == group?.oppositionTypeId }?.name
 
-/**
- * Events for Group Detail screen
- */
+    /** Only allow changing the opposition when the group has no members yet */
+    val canChangeOpposition: Boolean
+        get() = members.isEmpty()
+}
+
 sealed class GroupDetailEvent : UiEvent {
     data class RemoveMember(val userId: String) : GroupDetailEvent()
     data class AddMember(val userId: String) : GroupDetailEvent()
@@ -324,7 +362,9 @@ sealed class GroupDetailEvent : UiEvent {
     data class UpdateGroup(
         val name: String,
         val description: String?,
-        val maxMembers: Int?
+        val maxMembers: Int?,
+        val oppositionTypeId: String? = null,
+        val clearOpposition: Boolean = false
     ) : GroupDetailEvent()
     data object OpenDeleteDialog : GroupDetailEvent()
     data object CloseDeleteDialog : GroupDetailEvent()

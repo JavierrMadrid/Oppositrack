@@ -1,9 +1,9 @@
 package com.oppositrack.presentation.trainer.calendar
 
 import com.oppositrack.core.presentation.BaseViewModel
-import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.Training
+import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.domain.repository.TrainingRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.trainer.GetTrainerClientsUseCase
@@ -125,11 +125,13 @@ class TrainerMonthlyCalendarViewModel(
                     val clientTrainings = if (clientIds.isNotEmpty()) {
                         trainingRepository.getTrainingsForClients(clientIds)
                             .let { if (it is Result.Success) it.data else emptyList() }
+                            .filter { it.trainingType != TrainingType.NOTE }
                     } else emptyList()
 
-                    (trainerTrainings + clientTrainings).distinctBy { it.id }
+                    val allMerged = (trainerTrainings + clientTrainings).distinctBy { it.id }
+                    allMerged
                 }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 updateState { copy(isLoading = false, error = "Error al cargar entrenamientos") }
                 return@launch
             }

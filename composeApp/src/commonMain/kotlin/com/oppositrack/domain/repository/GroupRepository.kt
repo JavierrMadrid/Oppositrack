@@ -49,7 +49,9 @@ interface GroupRepository {
         name: String? = null,
         description: String? = null,
         maxMembers: Int? = null,
-        isActive: Boolean? = null
+        isActive: Boolean? = null,
+        oppositionTypeId: String? = null,
+        clearOpposition: Boolean = false
     ): Result<TrainerGroup>
 
     /**

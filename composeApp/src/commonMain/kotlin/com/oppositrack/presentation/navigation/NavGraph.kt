@@ -188,20 +188,6 @@ fun NavGraph(
 
                     navController.navigate(Screen.TemplateList(clientId, groupId, dateString))
                 },
-                onNavigateToCreateTestSimulation = { clientId, selectedDateTime ->
-                    // Convert LocalDateTime to ISO string with selected time
-                    val instant = selectedDateTime.toInstant(TimeZone.currentSystemDefault())
-                    val dateString = instant.toString()
-
-                    navController.navigate(Screen.CreateTestSimulation(clientId, dateString))
-                },
-                onNavigateToCreateGroupTestSimulation = { groupId, selectedDateTime ->
-                    // Convert LocalDateTime to ISO string with selected time
-                    val instant = selectedDateTime.toInstant(TimeZone.currentSystemDefault())
-                    val dateString = instant.toString()
-
-                    navController.navigate(Screen.CreateGroupTestSimulation(groupId, dateString))
-                },
                 onNavigateToMonthlyCalendar = { year, month ->
                     if (mainState.userRole == com.oppositrack.domain.model.UserRole.TRAINER) {
                         navController.navigate(Screen.TrainerMonthlyCalendar(year, month))
@@ -217,6 +203,9 @@ fun NavGraph(
                 },
                 onNavigateToCreateTrainerTraining = { localDate: LocalDate ->
                     navController.navigate(Screen.CreateTrainerTraining(localDate.toString()))
+                },
+                onNavigateToCreateTrainerNote = { localDate: LocalDate ->
+                    navController.navigate(Screen.CreateNote(localDate.toString()))
                 },
                 onNavigateToRecordResult = { physicalTestId, testName, testUnit, trainingId ->
                     navController.navigate(
@@ -521,6 +510,9 @@ fun NavGraph(
                 groupId = args.groupId,
                 onNavigateBack = {
                     navController.popBackStack()
+                },
+                onNavigateToGroupSimulation = { groupId ->
+                    navController.navigate(Screen.CreateGroupTestSimulation(groupId = groupId))
                 }
             )
         }

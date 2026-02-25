@@ -85,6 +85,7 @@ import com.oppositrack.presentation.trainer.groupdetail.GroupDetailViewModel
 import com.oppositrack.presentation.trainer.clients.TrainerClientsViewModel
 import com.oppositrack.presentation.trainer.calendar.TrainerCalendarViewModel
 import com.oppositrack.presentation.trainer.clientdetail.ClientDetailViewModel
+import com.oppositrack.presentation.trainer.clientdetail.ClientStatsViewModel
 import com.oppositrack.presentation.trainer.templates.TrainingTemplatesViewModel
 import com.oppositrack.presentation.trainer.templates.detail.TemplateDetailViewModel
 import com.oppositrack.presentation.template.list.TemplateListViewModel
@@ -296,6 +297,14 @@ val presentationModule = module {
         )
     }
 
+    // ClientStatsViewModel — donut charts in InfoTab of ClientDetailScreen
+    factory<ClientStatsViewModel> { (clientId: String) ->
+        ClientStatsViewModel(
+            clientId = clientId,
+            getMyTrainingsUseCase = get()
+        )
+    }
+
     // GroupDetailViewModel with parameters
     factory { (groupId: String) ->
         GroupDetailViewModel(
@@ -307,7 +316,8 @@ val presentationModule = module {
             updateGroupUseCase = get(),
             deleteGroupUseCase = get(),
             getTrainerClientsUseCase = get(),
-            getCurrentUserUseCase = get()
+            getCurrentUserUseCase = get(),
+            getAllOppositionsUseCase = get()
         )
     }
 

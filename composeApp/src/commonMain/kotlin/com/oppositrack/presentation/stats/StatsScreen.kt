@@ -1050,7 +1050,6 @@ private fun filterByChartTime(results: List<TestResult>, filter: StatsChartFilte
         StatsChartFilter.WEEK  -> 7.days
         StatsChartFilter.MONTH -> 30.days
         StatsChartFilter.YEAR  -> 365.days
-        else -> return results
     }
     return results.filter { it.recordedDate >= cutoff }
 }

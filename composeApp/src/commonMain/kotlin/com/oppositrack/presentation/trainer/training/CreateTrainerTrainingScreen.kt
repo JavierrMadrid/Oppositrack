@@ -419,5 +419,5 @@ private fun formatDateLong(date: LocalDate): String {
         Month.NOVEMBER  -> "noviembre"
         Month.DECEMBER  -> "diciembre"
     }
-    return "${date.dayOfMonth} de $month de ${date.year}"
+    return "${date.day} de $month de ${date.year}"
 }

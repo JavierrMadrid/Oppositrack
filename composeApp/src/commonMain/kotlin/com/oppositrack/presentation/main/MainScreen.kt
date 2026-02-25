@@ -62,13 +62,12 @@ fun MainScreen(
     onNavigateToClientDetail: ((String) -> Unit)? = null,
     onNavigateToGroupDetail: ((String) -> Unit)? = null,
     onNavigateToTemplateDetail: ((String?) -> Unit)? = null,
-    onNavigateToSelectTemplate: ((String?, String?, LocalDateTime) -> Unit)? = null,  // clientId, groupId, dateTime
-    onNavigateToCreateTestSimulation: ((String, LocalDateTime) -> Unit)? = null,  // clientId, dateTime (TRAINER only)
-    onNavigateToCreateGroupTestSimulation: ((String, LocalDateTime) -> Unit)? = null,  // groupId, dateTime (TRAINER only)
+    onNavigateToSelectTemplate: ((String?, String?, LocalDateTime) -> Unit)? = null,
     onNavigateToMonthlyCalendar: ((Int, Int) -> Unit)? = null,
     onNavigateToResultHistory: ((String?) -> Unit)? = null,
     onNavigateToNoteDetail: ((String) -> Unit)? = null,
     onNavigateToCreateTrainerTraining: ((LocalDate) -> Unit)? = null,
+    onNavigateToCreateTrainerNote: ((LocalDate) -> Unit)? = null,
     onNavigateToRecordResult: ((physicalTestId: String, testName: String, testUnit: String, trainingId: String) -> Unit)? = null,
     onLogout: (() -> Unit)? = null
 ) {
@@ -167,13 +166,9 @@ fun MainScreen(
                                     onNavigateToSelectTemplate = { clientId, groupId, selectedDateTime ->
                                         onNavigateToSelectTemplate?.invoke(clientId, groupId, selectedDateTime)
                                     },
-                                    onNavigateToCreateTestSimulation = { clientId, selectedDateTime ->
-                                        onNavigateToCreateTestSimulation?.invoke(clientId, selectedDateTime)
-                                    },
-                                    onNavigateToCreateGroupTestSimulation = { groupId, selectedDateTime ->
-                                        onNavigateToCreateGroupTestSimulation?.invoke(groupId, selectedDateTime)
-                                    },
-                                    onNavigateToCreateTrainerTraining = onNavigateToCreateTrainerTraining
+                                    onNavigateToMonthlyCalendar = onNavigateToMonthlyCalendar,
+                                    onNavigateToCreateTrainerTraining = onNavigateToCreateTrainerTraining,
+                                    onNavigateToCreateTrainerNote = onNavigateToCreateTrainerNote
                                 )
                                 else -> PlaceholderContent("Cargando...")
                             }
