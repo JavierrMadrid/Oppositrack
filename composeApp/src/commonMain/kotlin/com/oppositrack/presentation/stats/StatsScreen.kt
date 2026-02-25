@@ -954,7 +954,6 @@ private fun ChartTimeFilterChips(
                 label = {
                     Text(
                         text = when (filter) {
-                            StatsChartFilter.ALL  -> "Todo"
                             StatsChartFilter.WEEK  -> "Semana"
                             StatsChartFilter.MONTH -> "Mes"
                             StatsChartFilter.YEAR  -> "Año"
@@ -1055,7 +1054,6 @@ private fun FullScreenChartDialog(
  * Filter test results by chart time range
  */
 private fun filterByChartTime(results: List<TestResult>, filter: StatsChartFilter): List<TestResult> {
-    if (filter == StatsChartFilter.ALL) return results
     val cutoff = Clock.System.now() - when (filter) {
         StatsChartFilter.WEEK  -> 7.days
         StatsChartFilter.MONTH -> 30.days

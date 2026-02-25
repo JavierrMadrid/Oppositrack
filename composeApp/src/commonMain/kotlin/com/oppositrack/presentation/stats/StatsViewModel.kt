@@ -234,7 +234,7 @@ class StatsViewModel(
 /**
  * State for Stats screen
  */
-enum class StatsChartFilter { ALL, WEEK, MONTH, YEAR }
+enum class StatsChartFilter { WEEK, MONTH, YEAR }
 
 data class StatsState(
     val clientId: String? = null,
@@ -245,7 +245,7 @@ data class StatsState(
     val resultsByTestId: Map<String, List<TestResult>> = emptyMap(),
     val isLoading: Boolean = true,
     val error: String? = null,
-    val chartFilter: StatsChartFilter = StatsChartFilter.ALL
+    val chartFilter: StatsChartFilter = StatsChartFilter.MONTH
 ) : UiState {
     /**
      * Filter historical results by selected test.
