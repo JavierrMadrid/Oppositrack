@@ -166,6 +166,16 @@ class CreateTestSimulationViewModel(
                         return@handleResult
                     }
 
+                    if (user.role == UserRole.TRAINER) {
+                        updateState {
+                            copy(
+                                isLoading = false,
+                                error = "Debes seleccionar un cliente para crear una simulación"
+                            )
+                        }
+                        return@handleResult
+                    }
+
                     if (!user.hasOppositionConfigured || user.oppositionId == null) {
                         updateState {
                             copy(

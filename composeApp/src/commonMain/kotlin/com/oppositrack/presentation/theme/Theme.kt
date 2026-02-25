@@ -33,7 +33,7 @@ private val LightColorScheme = lightColorScheme(
     surface = Surface,
     onSurface = OnSurface,
     surfaceVariant = Gray100,
-    onSurfaceVariant = Gray600,   // slightly darker for better label contrast
+    onSurfaceVariant = Gray700,
 
     error = Error,
     onError = Color.White,

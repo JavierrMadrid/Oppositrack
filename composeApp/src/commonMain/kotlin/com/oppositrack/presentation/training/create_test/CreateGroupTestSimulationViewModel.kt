@@ -84,6 +84,13 @@ class CreateGroupTestSimulationViewModel(
         updateState { copy(isLoading = true, error = null) }
 
         launch {
+            // Get current trainer ID
+            var currentTrainerId: String? = null
+            getCurrentUserUseCase().handleResult(
+                onSuccess = { user -> currentTrainerId = user?.id },
+                onError = { _, _ -> }
+            )
+
             // Load the group's opposition
             val groupResult = getGroupByIdUseCase(preselectedGroupId)
             groupResult.handleResult(
@@ -101,7 +108,8 @@ class CreateGroupTestSimulationViewModel(
                     updateState {
                         copy(
                             groupId = preselectedGroupId,
-                            oppositionId = group.oppositionTypeId
+                            oppositionId = group.oppositionTypeId,
+                            trainerId = currentTrainerId
                         )
                     }
 
@@ -160,8 +168,8 @@ class CreateGroupTestSimulationViewModel(
 
         launch {
             val params = CreateTrainingUseCase.Params(
-                clientId = "",  // Empty for group trainings (training created for whole group)
-                trainerId = null,  // TEST_SIMULATION can be self-managed for MVP
+                clientId = currentState.trainerId ?: "",  // Trainer's ID for group trainings
+                trainerId = currentState.trainerId,
                 groupId = currentState.groupId,  // Set group ID
                 trainingType = TrainingType.TEST_SIMULATION,
                 title = currentState.title,
