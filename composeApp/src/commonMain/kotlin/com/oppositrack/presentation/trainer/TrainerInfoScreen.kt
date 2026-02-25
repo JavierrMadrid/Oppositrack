@@ -110,32 +110,6 @@ private fun TrainerInfoContent(
             }
         }
 
-        // Client Info Card
-        ModernCard {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    text = "Tu Información",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-
-                HorizontalDivider()
-
-                InfoRow(
-                    icon = Icons.Default.AccountCircle,
-                    label = "Nombre",
-                    value = clientName
-                )
-
-                InfoRow(
-                    icon = Icons.Default.Email,
-                    label = "Email",
-                    value = clientEmail
-                )
-            }
-        }
     }
 }
 

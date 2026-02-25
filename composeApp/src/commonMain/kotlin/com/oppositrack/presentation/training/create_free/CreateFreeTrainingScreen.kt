@@ -16,7 +16,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
 import com.oppositrack.presentation.theme.TextFieldShape
+import androidx.compose.foundation.background
 import kotlinx.datetime.*
+import kotlin.time.Clock
 import kotlin.time.Instant
 import org.koin.compose.koinInject
 
@@ -65,6 +67,7 @@ fun CreateFreeTrainingScreen(
         var showDatePicker by remember { mutableStateOf(false) }
         var showTimePicker by remember { mutableStateOf(false) }
 
+        Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -253,6 +256,19 @@ fun CreateFreeTrainingScreen(
             }
         }
 
+        // Full-screen loading overlay during save
+        if (state.isSaving) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator()
+            }
+        }
+        } // end Box
+
         // Date picker dialog
         if (showDatePicker) {
             DatePickerModal(
@@ -294,10 +310,18 @@ private fun DatePickerModal(
     onDateSelected: (LocalDate) -> Unit,
     onDismiss: () -> Unit
 ) {
+    // Restrict to today and future dates (no past trainings)
+    val todayUtcMillis = remember {
+        Clock.System.now().toLocalDateTime(TimeZone.UTC).date
+            .atTime(0, 0).toInstant(TimeZone.UTC).toEpochMilliseconds()
+    }
     val datePickerState = rememberDatePickerState(
         initialSelectedDateMillis = selectedDate.atTime(12, 0)
             .toInstant(TimeZone.currentSystemDefault())
-            .toEpochMilliseconds()
+            .toEpochMilliseconds(),
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis >= todayUtcMillis
+        }
     )
 
     DatePickerDialog(
