@@ -750,6 +750,7 @@ fun NavGraph(
                 selectedDate = selectedDate,
                 clients = trainerCalendarState.availableClients,
                 groups = trainerCalendarState.availableGroups,
+                emptyGroupIds = trainerCalendarState.emptyGroupIds,
                 onNavigateBack = { navController.popBackStack() },
                 onTemplateSelected = { clientId ->
                     val dateString = selectedDate.atTime(12, 0)

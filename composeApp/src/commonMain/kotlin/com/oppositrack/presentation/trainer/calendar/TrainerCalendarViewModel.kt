@@ -11,6 +11,7 @@ import com.oppositrack.domain.model.User
 import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.repository.TrainingRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
+import com.oppositrack.domain.usecase.group.GetGroupMembersUseCase
 import com.oppositrack.domain.usecase.group.GetMyGroupsUseCase
 import com.oppositrack.domain.usecase.trainer.GetTrainerClientsUseCase
 import kotlinx.coroutines.async
@@ -45,6 +46,7 @@ class TrainerCalendarViewModel(
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val getTrainerClientsUseCase: GetTrainerClientsUseCase,
     private val getMyGroupsUseCase: GetMyGroupsUseCase,
+    private val getGroupMembersUseCase: GetGroupMembersUseCase,
     private val trainingRepository: TrainingRepository,
     private val oppositionRepository: OppositionRepository
 ) : BaseViewModel<TrainerCalendarState, TrainerCalendarEvent>() {
@@ -230,6 +232,18 @@ class TrainerCalendarViewModel(
                                     is com.oppositrack.core.util.Result.Error -> emptyList()
                                 }
 
+                                // Determine which groups have no active members
+                                val emptyGroupIds = groups
+                                    .filter { group ->
+                                        val membersResult = getGroupMembersUseCase(group.id)
+                                        when (membersResult) {
+                                            is com.oppositrack.core.util.Result.Success -> membersResult.data.isEmpty()
+                                            is com.oppositrack.core.util.Result.Error -> false
+                                        }
+                                    }
+                                    .map { it.id }
+                                    .toSet()
+
                                 val oppositions = when (oppositionsResult) {
                                     is com.oppositrack.core.util.Result.Success -> oppositionsResult.data
                                     is com.oppositrack.core.util.Result.Error -> emptyList()
@@ -241,6 +255,7 @@ class TrainerCalendarViewModel(
                                         allTrainings = allTrainings,
                                         availableClients = clients,
                                         availableGroups = groups,
+                                        emptyGroupIds = emptyGroupIds,
                                         availableOppositions = oppositions,
                                         isLoading = false
                                     )
@@ -282,6 +297,7 @@ data class TrainerCalendarState(
     val selectedOpposition: Opposition? = null,
     val trainingFilterType: TrainingFilterType = TrainingFilterType.ALL,
     val availableGroups: List<TrainerGroup> = emptyList(),
+    val emptyGroupIds: Set<String> = emptySet(),
     val availableClients: List<User> = emptyList(),
     val availableOppositions: List<Opposition> = emptyList(),
     val showMonthPicker: Boolean = false,
