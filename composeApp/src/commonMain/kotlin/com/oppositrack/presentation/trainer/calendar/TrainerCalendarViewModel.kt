@@ -356,11 +356,21 @@ data class TrainerCalendarState(
                 }
             }
 
-            return result.sortedBy { it.scheduledDate }
+            // Notes first, then by scheduledDate descending
+            return result.sortedWith(
+                compareByDescending<Training> { it.isNote }.thenByDescending { it.scheduledDate }
+            )
         }
 
     /**
-     * Group filtered trainings by client
+     * All NOTE-type trainings for the selected date (trainer's own + notes assigned to clients).
+     * Rendered at the top of the list before regular trainings.
+     */
+    val allNotes: List<Training>
+        get() = filteredTrainings.filter { it.isNote }
+
+    /**
+     * Group filtered NON-NOTE trainings by client
      * Returns map of Client to their trainings for the selected date
      */
     val trainingsGroupedByClient: Map<User, List<Training>>
@@ -368,8 +378,9 @@ data class TrainerCalendarState(
             // Build a map of clientId -> Client
             val clientMap = availableClients.associateBy { it.id }
 
-            // Group trainings by clientId, then convert to User objects
+            // Group non-note trainings by clientId, then convert to User objects
             return filteredTrainings
+                .filter { !it.isNote }
                 .groupBy { it.clientId }
                 .mapNotNull { (clientId, trainings) ->
                     val client = clientMap[clientId]
@@ -415,15 +426,6 @@ data class TrainerCalendarState(
     val groupIdToNameMap: Map<String, String>
         get() = availableGroups.associate { it.id to it.name }
 
-    /**
-     * Trainer's own NOTE-type trainings for the selected date.
-     * These are excluded from trainingsGroupedByClient because the trainer
-     * is not in availableClients, so they must be rendered separately.
-     */
-    val trainerOwnNotes: List<Training>
-        get() = filteredTrainings.filter {
-            it.trainingType == TrainingType.NOTE && it.trainerId == trainerId
-        }
 }
 
 /**
