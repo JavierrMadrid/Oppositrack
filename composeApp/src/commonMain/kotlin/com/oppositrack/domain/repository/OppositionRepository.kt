@@ -39,4 +39,10 @@ interface OppositionRepository {
      * Search oppositions by name
      */
     suspend fun searchOppositions(query: String): Result<List<Opposition>>
+
+    /**
+     * Batch-fetch physical tests by their IDs. Returns map of testId → PhysicalTest.
+     * Used to resolve test names without N+1 queries.
+     */
+    suspend fun getPhysicalTestsByIds(ids: List<String>): Result<Map<String, PhysicalTest>>
 }

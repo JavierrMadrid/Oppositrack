@@ -21,7 +21,12 @@ interface UserRepository {
         userId: String,
         name: String? = null,
         phoneNumber: String? = null,
-        profileImageUrl: String? = null
+        profileImageUrl: String? = null,
+        weight: Float? = null,
+        height: Float? = null,
+        location: String? = null,
+        description: String? = null,
+        socialLinks: List<String>? = null
     ): Result<User>
 
     /**

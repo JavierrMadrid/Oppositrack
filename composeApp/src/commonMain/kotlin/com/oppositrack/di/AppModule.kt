@@ -2,6 +2,7 @@ package com.oppositrack.di
 
 import com.oppositrack.core.data.SupabaseClientProvider
 import com.oppositrack.data.repository.GroupRepositoryImp
+import com.oppositrack.data.repository.NotificationRepositoryImp
 import com.oppositrack.data.repository.OppositionRepositoryImp
 import com.oppositrack.data.repository.SupabaseAuthRepositoryImp
 import com.oppositrack.data.repository.TestResultRepositoryImp
@@ -11,6 +12,7 @@ import com.oppositrack.data.repository.TrainingTemplateRepositoryImp
 import com.oppositrack.data.repository.UserRepositoryImp
 import com.oppositrack.domain.repository.AuthRepository
 import com.oppositrack.domain.repository.GroupRepository
+import com.oppositrack.domain.repository.NotificationRepository
 import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.repository.TestResultRepository
 import com.oppositrack.domain.repository.TrainerInvitationRepository
@@ -53,13 +55,19 @@ import com.oppositrack.domain.usecase.trainer.AcceptTrainerInvitationUseCase
 import com.oppositrack.domain.usecase.trainer.CancelInvitationUseCase
 import com.oppositrack.domain.usecase.trainer.GetTrainerClientsUseCase
 import com.oppositrack.domain.usecase.trainer.GetClientDetailUseCase
+import com.oppositrack.domain.usecase.notification.GetMyNotificationsUseCase
+import com.oppositrack.domain.usecase.notification.GetUnreadNotificationCountUseCase
+import com.oppositrack.domain.usecase.notification.MarkAllNotificationsReadUseCase
+import com.oppositrack.domain.usecase.notification.MarkNotificationReadUseCase
 import com.oppositrack.domain.usecase.user.UpdateUserOppositionUseCase
 import com.oppositrack.domain.usecase.user.GetUserByIdUseCase
+import com.oppositrack.domain.usecase.user.UpdateProfileUseCase
 import com.oppositrack.domain.usecase.template.*
 import com.oppositrack.presentation.auth.login.LoginViewModel
 import com.oppositrack.presentation.auth.register.RegisterViewModel
 import com.oppositrack.presentation.calendar.CalendarViewModel
 import com.oppositrack.presentation.calendar.MonthlyCalendarViewModel
+import com.oppositrack.presentation.trainer.calendar.TrainerMonthlyCalendarViewModel
 import com.oppositrack.presentation.note.CreateNoteViewModel
 import com.oppositrack.presentation.note.NoteDetailViewModel
 import com.oppositrack.presentation.history.TrainingHistoryViewModel
@@ -67,7 +75,9 @@ import com.oppositrack.presentation.history.ResultHistoryViewModel
 import com.oppositrack.presentation.dashboard.ClientDashboardViewModel
 import com.oppositrack.presentation.home.HomeViewModel
 import com.oppositrack.presentation.main.MainViewModel
+import com.oppositrack.presentation.notifications.NotificationsViewModel
 import com.oppositrack.presentation.profile.ProfileViewModel
+import com.oppositrack.presentation.profile.edit.EditProfileViewModel
 import com.oppositrack.presentation.stats.StatsViewModel
 import com.oppositrack.presentation.opposition.SelectOppositionViewModel
 import com.oppositrack.presentation.training.select.SelectTrainingTypeViewModel
@@ -84,6 +94,7 @@ import com.oppositrack.presentation.trainer.groupdetail.GroupDetailViewModel
 import com.oppositrack.presentation.trainer.clients.TrainerClientsViewModel
 import com.oppositrack.presentation.trainer.calendar.TrainerCalendarViewModel
 import com.oppositrack.presentation.trainer.clientdetail.ClientDetailViewModel
+import com.oppositrack.presentation.trainer.clientdetail.ClientStatsViewModel
 import com.oppositrack.presentation.trainer.templates.TrainingTemplatesViewModel
 import com.oppositrack.presentation.trainer.templates.detail.TemplateDetailViewModel
 import com.oppositrack.presentation.template.list.TemplateListViewModel
@@ -113,6 +124,7 @@ val dataModule = module {
     singleOf(::UserRepositoryImp) bind UserRepository::class
     singleOf(::GroupRepositoryImp) bind GroupRepository::class
     singleOf(::TrainerInvitationRepositoryImp) bind TrainerInvitationRepository::class
+    singleOf(::NotificationRepositoryImp) bind NotificationRepository::class
     singleOf(::TrainingTemplateRepositoryImp) bind TrainingTemplateRepository::class
 }
 
@@ -168,6 +180,13 @@ val domainModule = module {
     // User Use Cases
     singleOf(::UpdateUserOppositionUseCase)
     singleOf(::GetUserByIdUseCase)
+    singleOf(::UpdateProfileUseCase)
+
+    // Notification Use Cases
+    singleOf(::GetMyNotificationsUseCase)
+    singleOf(::GetUnreadNotificationCountUseCase)
+    singleOf(::MarkNotificationReadUseCase)
+    singleOf(::MarkAllNotificationsReadUseCase)
 
     // Template Use Cases
     singleOf(::GetTrainerTemplatesUseCase)
@@ -188,6 +207,8 @@ val presentationModule = module {
     viewModelOf(::HomeViewModel)
     viewModelOf(::MainViewModel)
     viewModelOf(::ProfileViewModel)
+    viewModelOf(::NotificationsViewModel)
+    viewModelOf(::EditProfileViewModel)
     viewModelOf(::SelectOppositionViewModel)
     viewModelOf(::SelectTrainingTypeViewModel)
 
@@ -295,6 +316,14 @@ val presentationModule = module {
         )
     }
 
+    // ClientStatsViewModel — donut charts in InfoTab of ClientDetailScreen
+    factory<ClientStatsViewModel> { (clientId: String) ->
+        ClientStatsViewModel(
+            clientId = clientId,
+            getMyTrainingsUseCase = get()
+        )
+    }
+
     // GroupDetailViewModel with parameters
     factory { (groupId: String) ->
         GroupDetailViewModel(
@@ -306,7 +335,8 @@ val presentationModule = module {
             updateGroupUseCase = get(),
             deleteGroupUseCase = get(),
             getTrainerClientsUseCase = get(),
-            getCurrentUserUseCase = get()
+            getCurrentUserUseCase = get(),
+            getAllOppositionsUseCase = get()
         )
     }
 
@@ -362,7 +392,8 @@ val presentationModule = module {
         ResultHistoryViewModel(
             clientId = clientId,
             getCurrentUserUseCase = get(),
-            testResultRepository = get()
+            testResultRepository = get(),
+            oppositionRepository = get()
         )
     }
 
@@ -373,6 +404,17 @@ val presentationModule = module {
             initialMonth = month,
             getCurrentUserUseCase = get(),
             getMyTrainingsBasicUseCase = get()
+        )
+    }
+
+    // TrainerMonthlyCalendarViewModel — full-screen monthly grid for TRAINER
+    factory { (year: Int, month: Int) ->
+        TrainerMonthlyCalendarViewModel(
+            initialYear = year,
+            initialMonth = month,
+            getCurrentUserUseCase = get(),
+            getTrainerClientsUseCase = get(),
+            trainingRepository = get()
         )
     }
 
@@ -391,7 +433,8 @@ val presentationModule = module {
         NoteDetailViewModel(
             trainingId = trainingId,
             getTrainingDetailUseCase = get(),
-            updateTrainingUseCase = get()
+            updateTrainingUseCase = get(),
+            deleteTrainingUseCase = get()
         )
     }
 }

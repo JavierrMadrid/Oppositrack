@@ -20,6 +20,12 @@ data class User(
     val trainerId: String? = null,  // Assigned trainer for CLIENT (null if not assigned)
     val profileImageUrl: String? = null,
     val phoneNumber: String? = null,
+    // Extended profile fields
+    val weight: Float? = null,           // CLIENT only (kg)
+    val height: Float? = null,           // CLIENT only (cm)
+    val location: String? = null,        // Both roles
+    val description: String? = null,     // TRAINER only
+    val socialLinks: List<String> = emptyList(),  // TRAINER only (URLs)
     val createdAt: Instant,
     val updatedAt: Instant,
     val subscriptionExpiresAt: Instant? = null

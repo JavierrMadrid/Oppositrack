@@ -1,10 +1,13 @@
 package com.oppositrack.presentation.stats
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingFlat
@@ -34,6 +37,8 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
 /**
@@ -124,8 +129,19 @@ fun StatsContent(
     onEvent: (StatsEvent) -> Unit,
     onNavigateToResultHistory: ((clientId: String?) -> Unit)? = null
 ) {
-    // Show only the last 5 results inline; full history is a separate screen
     val resultsToShow = 5
+    var fullScreenProgress by remember { mutableStateOf<TestProgress?>(null) }
+
+    // Full-screen chart dialog (outside LazyColumn so state survives)
+    fullScreenProgress?.let { prog ->
+        val allResults = state.resultsByTestId[prog.testId] ?: emptyList()
+        val filtered = filterByChartTime(allResults, state.chartFilter)
+        FullScreenChartDialog(
+            progress = prog,
+            historicalResults = filtered,
+            onDismiss = { fullScreenProgress = null }
+        )
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -141,7 +157,7 @@ fun StatsContent(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Solo se muestran simulaciones de pruebas físicas",
+                    text = "Se muestran estadísticas sobre las simulaciones de pruebas físicas",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -154,12 +170,16 @@ fun StatsContent(
                 TestFilterChips(
                     allProgress = state.allProgress,
                     selectedTestId = state.selectedTestId,
-                    onSelectTest = { testId ->
-                        onEvent(StatsEvent.SelectTest(testId))
-                    },
-                    onClearFilter = {
-                        onEvent(StatsEvent.ClearFilter)
-                    }
+                    onSelectTest = { testId -> onEvent(StatsEvent.SelectTest(testId)) },
+                    onClearFilter = { onEvent(StatsEvent.ClearFilter) }
+                )
+            }
+
+            // Chart time range filter chips
+            item {
+                ChartTimeFilterChips(
+                    selectedFilter = state.chartFilter,
+                    onFilterChange = { onEvent(StatsEvent.ChangeChartFilter(it)) }
                 )
             }
         }
@@ -175,10 +195,12 @@ fun StatsContent(
         }
 
         items(state.displayProgress) { progress ->
-            val historicalResults = state.resultsByTestId[progress.testId] ?: emptyList()
+            val allResults = state.resultsByTestId[progress.testId] ?: emptyList()
+            val historicalResults = filterByChartTime(allResults, state.chartFilter)
             ProgressCard(
                 progress = progress,
-                historicalResults = historicalResults
+                historicalResults = historicalResults,
+                onShowFullScreen = { fullScreenProgress = progress }
             )
         }
 
@@ -240,7 +262,11 @@ fun StatsContent(
             items = displayedResults,
             key = { it.id }
         ) { result ->
-            val testName = state.selectedTestProgress?.testName ?: ""
+            val testName = if (state.selectedTestId != null) {
+                state.selectedTestProgress?.testName ?: ""
+            } else {
+                state.allProgress.find { it.testId == result.physicalTestId }?.testName ?: ""
+            }
             HistoricalResultCard(
                 result = result,
                 testName = testName
@@ -333,7 +359,8 @@ private fun TestFilterChips(
 @Composable
 private fun ProgressCard(
     progress: TestProgress,
-    historicalResults: List<TestResult>
+    historicalResults: List<TestResult>,
+    onShowFullScreen: () -> Unit = {}
 ) {
     val trendColor = when (progress.trend) {
         ProgressTrend.IMPROVING -> MaterialTheme.colorScheme.tertiary
@@ -358,18 +385,37 @@ private fun ProgressCard(
 
     ModernCard {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Header with test name
-            Column {
-                Text(
-                    text = progress.testName,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = "${progress.totalAttempts} intentos registrados",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            // Header with test name + fullscreen button
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = progress.testName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "${progress.totalAttempts} intentos registrados",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (historicalResults.size >= 2) {
+                    IconButton(
+                        onClick = onShowFullScreen,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Fullscreen,
+                            contentDescription = "Ver gráfica completa",
+                            modifier = Modifier.size(20.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
 
             HorizontalDivider()
@@ -422,27 +468,55 @@ private fun ProgressCard(
                         lineColor = trendColor,
                         showGrid = true,
                         passingThreshold = progress.passingThreshold,
+                        passingThresholdLabel = progress.passingThreshold?.let {
+                            formatChartValue(it, progress.testName)
+                        },
                         minLabel = formatChartValue(progress.bestValue, progress.testName),
                         maxLabel = formatChartValue(historicalResults.maxOf { it.value }, progress.testName)
                     )
                 }
             }
 
-            // Progress indicator (linear progress showing current vs best)
-            if (progress.bestValue > 0) {
-                val progressFraction = (progress.currentValue / progress.bestValue).coerceIn(0.0, 1.0)
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    LinearProgressIndicator(
-                        progress = { progressFraction.toFloat() },
-                        modifier = Modifier.fillMaxWidth().height(8.dp),
-                        color = trendColor,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                    Text(
-                        text = "${(progressFraction * 100).toInt()}% de tu mejor marca",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+            // Approved / failed attempt counts
+            if (historicalResults.isNotEmpty()) {
+                val passed = historicalResults.count { it.passed }
+                val failed = historicalResults.size - passed
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.tertiary
+                        )
+                        Text(
+                            text = "$passed aprobados",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.tertiary
+                        )
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Cancel,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                        Text(
+                            text = "$failed suspendidos",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                 }
             }
         }
@@ -458,30 +532,40 @@ private fun HistoricalResultCard(
     testName: String
 ) {
     ModernCard(elevation = 1.dp) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (testName.isNotBlank()) {
                 Text(
-                    text = formatDate(result.recordedDate),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium
-                )
-                Text(
-                    text = result.notes ?: "Sin notas",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = testName,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = formatDate(result.recordedDate),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = result.notes ?: "Sin notas",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
-            Text(
-                text = formatValue(result.value, testName),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
+                Text(
+                    text = formatValue(result.value, testName),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
         }
     }
 }
@@ -844,6 +928,138 @@ private fun calculateConsecutiveTrendCount(
     }
 
     return count
+}
+
+/**
+ * Chart time range filter chips (Todos / Semana / Mes / Año)
+ */
+@Composable
+private fun ChartTimeFilterChips(
+    selectedFilter: StatsChartFilter,
+    onFilterChange: (StatsChartFilter) -> Unit
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "Período:",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        StatsChartFilter.entries.forEach { filter ->
+            FilterChip(
+                selected = filter == selectedFilter,
+                onClick = { onFilterChange(filter) },
+                label = {
+                    Text(
+                        text = when (filter) {
+                            StatsChartFilter.WEEK  -> "Semana"
+                            StatsChartFilter.MONTH -> "Mes"
+                            StatsChartFilter.YEAR  -> "Año"
+                        },
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+            )
+        }
+    }
+}
+
+/**
+ * Full-screen chart dialog
+ */
+@Composable
+private fun FullScreenChartDialog(
+    progress: TestProgress,
+    historicalResults: List<TestResult>,
+    onDismiss: () -> Unit
+) {
+    val trendColor = when (progress.trend) {
+        ProgressTrend.IMPROVING -> MaterialTheme.colorScheme.tertiary
+        ProgressTrend.DECLINING -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.primary
+    }
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = progress.testName,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "${historicalResults.size} resultados",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = "Cerrar")
+                    }
+                }
+                HorizontalDivider()
+                if (historicalResults.size >= 2) {
+                    LineChart(
+                        dataPoints = historicalResults.map { it.value },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        lineColor = trendColor,
+                        showGrid = true,
+                        passingThreshold = progress.passingThreshold,
+                        passingThresholdLabel = progress.passingThreshold?.let {
+                            formatChartValue(it, progress.testName)
+                        },
+                        minLabel = formatChartValue(progress.bestValue, progress.testName),
+                        maxLabel = historicalResults.maxOfOrNull { it.value }?.let {
+                            formatChartValue(it, progress.testName)
+                        }
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Se necesitan al menos 2 resultados para mostrar la gráfica",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Filter test results by chart time range
+ */
+private fun filterByChartTime(results: List<TestResult>, filter: StatsChartFilter): List<TestResult> {
+    val cutoff = Clock.System.now() - when (filter) {
+        StatsChartFilter.WEEK  -> 7.days
+        StatsChartFilter.MONTH -> 30.days
+        StatsChartFilter.YEAR  -> 365.days
+    }
+    return results.filter { it.recordedDate >= cutoff }
 }
 
 /**

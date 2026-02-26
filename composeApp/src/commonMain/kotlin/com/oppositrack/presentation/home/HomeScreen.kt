@@ -1,7 +1,12 @@
 package com.oppositrack.presentation.home
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarToday
@@ -14,13 +19,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.components.StreakWidget
 import com.oppositrack.presentation.components.TrainingHeroCard
-import com.oppositrack.presentation.theme.ButtonShape
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -43,7 +54,8 @@ fun HomeScreen(
     onNavigateToCalendar: (() -> Unit)? = null,
     onNavigateToStats: (() -> Unit)? = null,
     onNavigateToCreateTraining: (() -> Unit)? = null,
-    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null
+    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
+    onNavigateToRecordResult: ((physicalTestId: String, testName: String, testUnit: String, trainingId: String) -> Unit)? = null
 ) {
     if (isClient) {
         HomeScreenClient(
@@ -51,7 +63,8 @@ fun HomeScreen(
             onNavigateToCalendar = onNavigateToCalendar,
             onNavigateToStats = onNavigateToStats,
             onNavigateToCreateTraining = onNavigateToCreateTraining,
-            onNavigateToTrainingDetail = onNavigateToTrainingDetail
+            onNavigateToTrainingDetail = onNavigateToTrainingDetail,
+            onNavigateToRecordResult = onNavigateToRecordResult
         )
     } else {
         HomeScreenTrainer()
@@ -71,7 +84,8 @@ private fun HomeScreenClient(
     onNavigateToCalendar: (() -> Unit)?,
     onNavigateToStats: (() -> Unit)?,
     onNavigateToCreateTraining: (() -> Unit)?,
-    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?
+    onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?,
+    onNavigateToRecordResult: ((physicalTestId: String, testName: String, testUnit: String, trainingId: String) -> Unit)?
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
@@ -198,8 +212,17 @@ private fun HomeScreenClient(
                 },
                 onEditClick = null, // No mostrar botón de editar en Home
                 onCompleteClick = { trainingId ->
-                    // Complete the training
-                    viewModel.onEvent(HomeEvent.CompleteTraining(trainingId))
+                    val training = state.entrenamientoHoy
+                    val testId = training?.physicalTestId
+                    val testName = state.entrenamientoHoyTestName
+                    val testUnit = state.entrenamientoHoyTestUnit
+                    if (training?.trainingType == TrainingType.TEST_SIMULATION &&
+                        testId != null && testName != null && testUnit != null
+                    ) {
+                        onNavigateToRecordResult?.invoke(testId, testName, testUnit, trainingId)
+                    } else {
+                        viewModel.onEvent(HomeEvent.CompleteTraining(trainingId))
+                    }
                 },
                 hasCompletedTrainings = state.hasCompletedTrainingsToday
             )
@@ -208,6 +231,17 @@ private fun HomeScreenClient(
             if (state.racha.isNotEmpty()) {
                 StreakWidget(streak = state.racha)
             }
+
+            // === Sección de estadísticas (entrenamientos + simulaciones, filtro compartido) ===
+            com.oppositrack.presentation.components.TrainingStatsSection(
+                typeCounts = state.trainingTypeCounts,
+                totalTrainingCount = state.totalTrainingCount,
+                testCounts = state.testTypeCounts,
+                totalTestCount = state.totalTestCount,
+                selectedFilter = state.trainingStatsFilter,
+                isStatsLoading = state.isStatsLoading,
+                onFilterChange = { viewModel.onEvent(HomeEvent.ChangeStatsFilter(it)) }
+            )
 
             // Quick Actions
             Text(
@@ -252,7 +286,8 @@ private fun HomeScreenClient(
 }
 
 /**
- * Quick action button (pill shape)
+ * Quick action button — filled tonal tile with rounded corners.
+ * Visible in both light and dark mode without needing an outline.
  */
 @Composable
 private fun QuickActionButton(
@@ -261,27 +296,269 @@ private fun QuickActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    OutlinedButton(
+    Surface(
         onClick = onClick,
         modifier = modifier.height(80.dp),
-        shape = ButtonShape,
-        border = ButtonDefaults.outlinedButtonBorder(enabled = true).copy(
-            width = 1.5.dp
-        )
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
     ) {
         Column(
+            modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = text,
                 modifier = Modifier.size(24.dp)
             )
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Medium
+            )
+        }
+    }
+}
+
+/**
+ * Unified stats section — training type donut + test simulation donut in a single card.
+ * The Semana/Mes/Año filter applies to BOTH charts.
+ *
+ * Colors are visually distinct: blue (Libre), amber (Entrenador), emerald (Simulación).
+ */
+@Composable
+private fun TrainingStatsSection(
+    typeCounts: Map<TrainingType, Int>,
+    totalTrainingCount: Int,
+    testCounts: Map<String, Int>,
+    totalTestCount: Int,
+    selectedFilter: TrainingStatsFilter,
+    isStatsLoading: Boolean = false,
+    onFilterChange: (TrainingStatsFilter) -> Unit
+) {
+    // 3 visually distinct colors — no greens repeated
+    val colorFree      = MaterialTheme.colorScheme.primary         // blue
+    val colorTrainer   = Color(0xFFF59E0B)                         // amber
+    val colorSim       = MaterialTheme.colorScheme.secondary       // emerald
+
+    val trainingSegments = listOf(
+        Triple(colorFree,    typeCounts[TrainingType.FREE]             ?: 0, "Libre"),
+        Triple(colorTrainer, typeCounts[TrainingType.TRAINER_ASSIGNED] ?: 0, "Entrenador"),
+        Triple(colorSim,     typeCounts[TrainingType.TEST_SIMULATION]  ?: 0, "Simulación")
+    )
+
+    // Test palette: blue, emerald, amber, red, purple — no duplicates
+    val testPalette = listOf(
+        MaterialTheme.colorScheme.primary,
+        MaterialTheme.colorScheme.secondary,
+        Color(0xFFF59E0B),
+        MaterialTheme.colorScheme.error,
+        Color(0xFF8B5CF6)
+    )
+    val testSegments = testCounts.entries.mapIndexed { idx, (name, count) ->
+        Triple(testPalette[idx % testPalette.size], count, name)
+    }
+
+    ModernCard {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+
+            // ── Header + filter (compartido para ambas gráficas) ──────────
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Estadísticas",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TrainingStatsFilter.entries.forEach { filter ->
+                        FilterChip(
+                            selected = filter == selectedFilter,
+                            onClick = { onFilterChange(filter) },
+                            label = {
+                                Text(
+                                    text = when (filter) {
+                                        TrainingStatsFilter.WEEKLY  -> "Semana"
+                                        TrainingStatsFilter.MONTHLY -> "Mes"
+                                        TrainingStatsFilter.YEARLY  -> "Año"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                        )
+                    }
+                }
+            }
+
+            // ── Loading state ─────────────────────────────────────────────
+            if (isStatsLoading) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(160.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
+            } else {
+
+            // ── Gráfica 1: Entrenamientos por tipo ───────────────────────
+            Text(
+                text = "Entrenamientos completados",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.Medium
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(24.dp)
+            ) {
+                DonutChart(
+                    segments = trainingSegments,
+                    totalCount = totalTrainingCount,
+                    modifier = Modifier.size(140.dp)
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    trainingSegments.forEach { (color, count, label) ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(modifier = Modifier.size(10.dp), shape = CircleShape, color = color) {}
+                            Text(
+                                text = "$label: $count",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+            // ── Gráfica 2: Simulaciones por prueba ───────────────────────
+            Text(
+                text = "Simulaciones completadas",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.Medium
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(24.dp)
+            ) {
+                DonutChart(
+                    segments = testSegments,
+                    totalCount = totalTestCount,
+                    modifier = Modifier.size(140.dp)
+                )
+                if (testSegments.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        testSegments.forEach { (color, count, label) ->
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(modifier = Modifier.size(10.dp), shape = CircleShape, color = color) {}
+                                Text(
+                                    text = "${if (label.length > 14) label.take(14) + "…" else label}: $count",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Text(
+                        text = "Sin simulaciones completadas",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            } // end else isStatsLoading
+        }
+    }
+}
+
+/**
+ * Donut / pie chart drawn with Canvas.
+ * Segments are rendered from -90° (top) clockwise.
+ * When totalCount == 0, draws an empty circle using surfaceVariant color.
+ */
+@Composable
+private fun DonutChart(
+    segments: List<Triple<Color, Int, String>>,
+    totalCount: Int,
+    modifier: Modifier = Modifier
+) {
+    val animatedProgress by animateFloatAsState(
+        targetValue = 1f,
+        animationSpec = tween(durationMillis = 900),
+        label = "donut_fill"
+    )
+    val emptyColor = MaterialTheme.colorScheme.surfaceVariant
+    val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
+
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val strokePx = 38.dp.toPx()
+            val diameter = minOf(size.width, size.height)
+            val arcSz = Size(diameter - strokePx, diameter - strokePx)
+            val topLeft = Offset(
+                x = (size.width - arcSz.width) / 2f,
+                y = (size.height - arcSz.height) / 2f
+            )
+
+            if (totalCount == 0 || segments.isEmpty()) {
+                drawArc(
+                    color = emptyColor,
+                    startAngle = -90f,
+                    sweepAngle = 360f,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSz,
+                    style = Stroke(width = strokePx, cap = StrokeCap.Butt)
+                )
+            } else {
+                var startAngle = -90f
+                segments.forEach { (color, value, _) ->
+                    val fraction = value.toFloat() / totalCount
+                    val sweep = fraction * 360f * animatedProgress
+                    if (sweep > 0f) {
+                        drawArc(
+                            color = color,
+                            startAngle = startAngle,
+                            sweepAngle = sweep,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSz,
+                            style = Stroke(width = strokePx, cap = StrokeCap.Butt)
+                        )
+                    }
+                    startAngle += fraction * 360f * animatedProgress
+                }
+            }
+        }
+
+        // Center label
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = "$totalCount",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "total",
+                style = MaterialTheme.typography.labelSmall,
+                color = onSurfaceVariant
             )
         }
     }
@@ -301,7 +578,7 @@ private fun HomeScreenTrainer() {
             text = "Home Entrenador\n\n(Próximamente: CRM + Lista Clientes)",
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            textAlign = TextAlign.Center
         )
     }
 }

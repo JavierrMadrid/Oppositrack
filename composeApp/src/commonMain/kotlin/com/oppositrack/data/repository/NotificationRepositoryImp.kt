@@ -1,0 +1,176 @@
+package com.oppositrack.data.repository
+
+import com.oppositrack.core.data.SupabaseClientProvider
+import com.oppositrack.core.util.Result
+import com.oppositrack.domain.model.Notification
+import com.oppositrack.domain.model.NotificationType
+import com.oppositrack.domain.repository.NotificationRepository
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.postgrest.rpc
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Instant
+
+/**
+ * Supabase implementation of NotificationRepository
+ *
+ * Uses in-app notifications stored in the `notifications` table.
+ * Retention: only notifications from the last 30 days are shown.
+ */
+class NotificationRepositoryImp : NotificationRepository {
+
+    private val supabase = SupabaseClientProvider.client
+    private val postgrest = supabase.postgrest
+
+    override suspend fun getMyNotifications(userId: String, limit: Int): Result<List<Notification>> {
+        return try {
+            val cutoffDate = Clock.System.now().minus(30.days).toString()
+
+            val data = postgrest
+                .from("notifications")
+                .select {
+                    filter {
+                        eq("user_id", userId)
+                        gte("created_at", cutoffDate)
+                    }
+                    order("created_at", Order.DESCENDING)
+                    limit(limit.toLong())
+                }
+                .decodeList<NotificationDto>()
+
+            Result.success(data.map { it.toDomain() })
+        } catch (e: Exception) {
+            Result.error(e, "Error al cargar notificaciones")
+        }
+    }
+
+    override suspend fun getUnreadCount(userId: String): Result<Int> {
+        return try {
+            val cutoffDate = Clock.System.now().minus(30.days).toString()
+
+            val data = postgrest
+                .from("notifications")
+                .select {
+                    filter {
+                        eq("user_id", userId)
+                        eq("read", false)
+                        gte("created_at", cutoffDate)
+                    }
+                }
+                .decodeList<NotificationDto>()
+
+            Result.success(data.size)
+        } catch (e: Exception) {
+            Result.error(e, "Error al obtener conteo de notificaciones")
+        }
+    }
+
+    override suspend fun markAsRead(notificationId: String): Result<Unit> {
+        return try {
+            postgrest
+                .from("notifications")
+                .update(
+                    mapOf(
+                        "read" to true,
+                        "read_at" to Clock.System.now().toString()
+                    )
+                ) {
+                    filter {
+                        eq("id", notificationId)
+                    }
+                }
+
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.error(e, "Error al marcar notificación como leída")
+        }
+    }
+
+    override suspend fun markAllAsRead(userId: String): Result<Unit> {
+        return try {
+            @Serializable
+            data class MarkAllReadParams(@SerialName("p_user_id") val userId: String)
+
+            postgrest.rpc("mark_all_notifications_read", MarkAllReadParams(userId))
+
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.error(e, "Error al marcar todas las notificaciones como leídas")
+        }
+    }
+
+    override suspend fun createNotificationsForClients(
+        clientIds: List<String>,
+        type: NotificationType,
+        title: String,
+        message: String,
+        relatedEntityId: String?
+    ): Result<Unit> {
+        if (clientIds.isEmpty()) return Result.success(Unit)
+
+        return try {
+            val notifications = clientIds.map { clientId ->
+                NotificationInsertDto(
+                    userId = clientId,
+                    type = type.name,
+                    title = title,
+                    message = message,
+                    relatedEntityId = relatedEntityId
+                )
+            }
+
+            postgrest
+                .from("notifications")
+                .insert(notifications)
+
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.error(e, "Error al crear notificaciones")
+        }
+    }
+
+    // =========================================================================
+    // DTOs
+    // =========================================================================
+
+    @Serializable
+    private data class NotificationDto(
+        @SerialName("id") val id: String,
+        @SerialName("user_id") val userId: String,
+        @SerialName("type") val type: String,
+        @SerialName("title") val title: String,
+        @SerialName("message") val message: String,
+        @SerialName("read") val isRead: Boolean = false,
+        @SerialName("related_entity_id") val relatedEntityId: String? = null,
+        @SerialName("read_at") val readAt: String? = null,
+        @SerialName("created_at") val createdAt: String
+    ) {
+        fun toDomain(): Notification = Notification(
+            id = id,
+            userId = userId,
+            type = try {
+                NotificationType.valueOf(type)
+            } catch (_: IllegalArgumentException) {
+                NotificationType.GENERAL
+            },
+            title = title,
+            message = message,
+            isRead = isRead,
+            relatedEntityId = relatedEntityId,
+            readAt = readAt?.let { Instant.parse(it) },
+            createdAt = Instant.parse(createdAt)
+        )
+    }
+
+    @Serializable
+    private data class NotificationInsertDto(
+        @SerialName("user_id") val userId: String,
+        @SerialName("type") val type: String,
+        @SerialName("title") val title: String,
+        @SerialName("message") val message: String,
+        @SerialName("related_entity_id") val relatedEntityId: String? = null
+    )
+}

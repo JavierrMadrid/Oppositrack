@@ -62,9 +62,8 @@ data class Notification(
     val type: NotificationType,
     val title: String,
     val message: String,
-    val read: Boolean = false,
-    val trainingId: String? = null,  // Referencias opcionales
-    val groupId: String? = null,
+    val isRead: Boolean = false,
+    val relatedEntityId: String? = null,  // trainingId o groupId según el tipo
     val readAt: Instant? = null,
     val createdAt: Instant
 )
@@ -72,10 +71,13 @@ data class Notification(
 @Serializable
 enum class NotificationType {
     TRAINING_ASSIGNED,
+    TRAINING_UPDATED,
+    TRAINING_COMPLETED,
     TRAINING_REMINDER,
     COMMENT_ADDED,
     GROUP_INVITATION,
     PROGRESS_MILESTONE,
     SUBSCRIPTION_EXPIRING,
+    TEST_RESULT_ADDED,
     GENERAL
 }

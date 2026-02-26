@@ -106,7 +106,7 @@ class GroupRepositoryImp : GroupRepository {
                         }
                     }
                     .decodeSingle<GroupMembershipData>()
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 null
             }
 
@@ -190,7 +190,7 @@ class GroupRepositoryImp : GroupRepository {
                         }
                         .decodeList<TrainerGroupData>()
                         .map { it.toDomain() }
-                } catch (e: Exception) {
+                } catch (_: Exception) {
                     emptyList()
                 }
             }
@@ -269,7 +269,7 @@ class GroupRepositoryImp : GroupRepository {
                     membershipsData.mapNotNull { membership ->
                         profilesById[membership.clientId]?.toDomain()
                     }
-                } catch (e: Exception) {
+                } catch (_: Exception) {
                     emptyList()
                 }
             }
@@ -289,21 +289,37 @@ class GroupRepositoryImp : GroupRepository {
         name: String?,
         description: String?,
         maxMembers: Int?,
-        isActive: Boolean?
+        isActive: Boolean?,
+        oppositionTypeId: String?,
+        clearOpposition: Boolean
     ): Result<TrainerGroup> {
         return try {
-            val updates = mutableMapOf<String, Any?>()
-            name?.let { updates["name"] = it }
-            description?.let { updates["description"] = it }
-            maxMembers?.let { updates["max_members"] = it }
-            isActive?.let { updates["is_active"] = it }
+            val current = when (val currentResult = getGroupById(groupId)) {
+                is Result.Success -> currentResult.data
+                is Result.Error -> return Result.error(
+                    Exception(currentResult.message),
+                    "Error al obtener grupo actual"
+                )
+            }
 
-            // Always update updated_at
-            updates["updated_at"] = Clock.System.now().toString()
+            val resolvedOppositionId = when {
+                clearOpposition -> null
+                oppositionTypeId != null -> oppositionTypeId
+                else -> current.oppositionTypeId
+            }
+
+            val updateDto = TrainerGroupUpdate(
+                name = name ?: current.name,
+                description = description ?: current.description,
+                maxMembers = maxMembers ?: current.maxMembers,
+                isActive = isActive ?: current.isActive,
+                oppositionTypeId = resolvedOppositionId,
+                updatedAt = Clock.System.now().toString()
+            )
 
             val updatedGroup = postgrest
                 .from("trainer_groups")
-                .update(updates) {
+                .update(updateDto) {
                     filter {
                         eq("id", groupId)
                     }
@@ -519,6 +535,16 @@ class GroupRepositoryImp : GroupRepository {
         @SerialName("max_members") val maxMembers: Int?,
         @SerialName("opposition_type_id") val oppositionTypeId: String?,
         @SerialName("is_active") val isActive: Boolean
+    )
+
+    @Serializable
+    private data class TrainerGroupUpdate(
+        @SerialName("name") val name: String,
+        @SerialName("description") val description: String?,
+        @SerialName("max_members") val maxMembers: Int?,
+        @SerialName("is_active") val isActive: Boolean,
+        @SerialName("opposition_type_id") val oppositionTypeId: String?,
+        @SerialName("updated_at") val updatedAt: String
     )
 
     @Serializable

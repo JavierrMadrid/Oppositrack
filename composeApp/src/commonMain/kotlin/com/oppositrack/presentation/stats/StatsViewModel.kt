@@ -51,6 +51,7 @@ class StatsViewModel(
             is StatsEvent.Refresh -> loadProgress()
             is StatsEvent.SelectTest -> selectTest(event.testId)
             is StatsEvent.ClearFilter -> clearFilter()
+            is StatsEvent.ChangeChartFilter -> updateState { copy(chartFilter = event.filter) }
             is StatsEvent.ViewTestDetail -> {
                 // Navigation handled by screen
             }
@@ -233,6 +234,8 @@ class StatsViewModel(
 /**
  * State for Stats screen
  */
+enum class StatsChartFilter { WEEK, MONTH, YEAR }
+
 data class StatsState(
     val clientId: String? = null,
     val allProgress: List<TestProgress> = emptyList(),
@@ -241,16 +244,20 @@ data class StatsState(
     val historicalResults: List<TestResult> = emptyList(),
     val resultsByTestId: Map<String, List<TestResult>> = emptyMap(),
     val isLoading: Boolean = true,
-    val error: String? = null
+    val error: String? = null,
+    val chartFilter: StatsChartFilter = StatsChartFilter.MONTH
 ) : UiState {
     /**
-     * Filter historical results by selected test
+     * Filter historical results by selected test.
+     * When no test selected, returns all results from all tests sorted by date.
      */
     val filteredResults: List<TestResult>
         get() = if (selectedTestId != null) {
-            historicalResults.filter { it.physicalTestId == selectedTestId }
-        } else {
             historicalResults
+                .filter { it.physicalTestId == selectedTestId }
+                .sortedByDescending { it.recordedDate }
+        } else {
+            resultsByTestId.values.flatten().sortedByDescending { it.recordedDate }
         }
 
     /**
@@ -295,5 +302,6 @@ sealed class StatsEvent : UiEvent {
     data object Refresh : StatsEvent()
     data class SelectTest(val testId: String) : StatsEvent()
     data object ClearFilter : StatsEvent()
+    data class ChangeChartFilter(val filter: StatsChartFilter) : StatsEvent()
     data class ViewTestDetail(val testId: String) : StatsEvent()
 }

@@ -2,17 +2,28 @@ package com.oppositrack.data.repository
 
 import com.oppositrack.core.data.SupabaseClientProvider
 import com.oppositrack.core.util.Result
-import com.oppositrack.domain.model.*
-import com.oppositrack.domain.repository.TrainingTemplateRepository
-import com.oppositrack.domain.repository.TrainingRepository
+import com.oppositrack.domain.model.NotificationType
+import com.oppositrack.domain.model.TemplateCategory
+import com.oppositrack.domain.model.TemplateDifficulty
+import com.oppositrack.domain.model.TemplateExercise
+import com.oppositrack.domain.model.Training
+import com.oppositrack.domain.model.TrainingExercise
+import com.oppositrack.domain.model.TrainingTemplate
+import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.domain.repository.GroupRepository
+import com.oppositrack.domain.repository.NotificationRepository
+import com.oppositrack.domain.repository.TrainingRepository
+import com.oppositrack.domain.repository.TrainingTemplateRepository
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
-import kotlin.time.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.number
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlin.time.Instant
 
 /**
  * Supabase implementation of TrainingTemplateRepository
@@ -24,7 +35,8 @@ import kotlinx.serialization.Serializable
  */
 class TrainingTemplateRepositoryImp(
     private val trainingRepository: TrainingRepository,
-    private val groupRepository: GroupRepository
+    private val groupRepository: GroupRepository,
+    private val notificationRepository: NotificationRepository
 ) : TrainingTemplateRepository {
 
     private val supabase = SupabaseClientProvider.client
@@ -63,7 +75,7 @@ class TrainingTemplateRepositoryImp(
                         }
                         .decodeList<TemplateExerciseData>()
                         .groupBy { it.templateId }
-                } catch (e: Exception) {
+                } catch (_: Exception) {
                     emptyMap()
                 }
             }
@@ -334,6 +346,21 @@ class TrainingTemplateRepositoryImp(
                 }
             }
 
+            // Send in-app notifications to all affected clients
+            if (trainings.isNotEmpty()) {
+                val notifiedClientIds = trainings.map { it.clientId }
+                val localDate = scheduledDate
+                    .toLocalDateTime(TimeZone.currentSystemDefault())
+                    .date
+                notificationRepository.createNotificationsForClients(
+                    clientIds = notifiedClientIds,
+                    type = NotificationType.TRAINING_ASSIGNED,
+                    title = "Nuevo entrenamiento asignado",
+                    message = "Tu entrenador te ha asignado un entrenamiento para el ${localDate.day}/${localDate.month.number}/${localDate.year}",
+                    relatedEntityId = trainings.firstOrNull()?.id
+                )
+            }
+
             if (trainings.isEmpty()) {
                 Result.error(
                     IllegalStateException("No trainings created"),
@@ -425,11 +452,11 @@ private data class TrainingTemplateData(
     val id: String,
     @SerialName("trainer_id") val trainerId: String,
     val name: String,
-    val description: String,
+    val description: String? = null,  // nullable in DB (TEXT column)
     val category: String,
     val difficulty: String,
     @SerialName("estimated_duration") val estimatedDuration: Int,
-    val tags: List<String>? = null,  // Allow null from DB
+    val tags: List<String>? = null,
     @SerialName("created_at") val createdAt: String,
     @SerialName("updated_at") val updatedAt: String
 ) {
@@ -437,7 +464,7 @@ private data class TrainingTemplateData(
         id = id,
         trainerId = trainerId,
         name = name,
-        description = description,
+        description = description ?: "",
         category = TemplateCategory.valueOf(category),
         difficulty = TemplateDifficulty.valueOf(difficulty),
         estimatedDuration = estimatedDuration,

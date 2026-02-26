@@ -90,7 +90,7 @@ fun ResultHistoryScreen(
                             FilterChip(
                                 selected = state.selectedTestId == testId,
                                 onClick = { viewModel.onEvent(ResultHistoryEvent.FilterByTest(testId)) },
-                                label = { Text("Prueba ${index + 1}") }
+                                label = { Text(state.testNames[testId] ?: "Prueba ${index + 1}") }
                             )
                         }
                     }
@@ -144,7 +144,10 @@ fun ResultHistoryScreen(
                 }
                 else -> {
                     items(state.displayedResults, key = { it.id }) { result ->
-                        ResultCard(result = result)
+                        ResultCard(
+                            result = result,
+                            testName = state.testNames[result.physicalTestId]
+                        )
                     }
                 }
             }
@@ -165,44 +168,55 @@ fun ResultHistoryScreen(
 }
 
 @Composable
-private fun ResultCard(result: TestResult) {
+private fun ResultCard(result: TestResult, testName: String? = null) {
     ModernCard(elevation = 1.dp) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Test name header
+            if (!testName.isNullOrBlank()) {
                 Text(
-                    text = formatResultDate(result.recordedDate),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium
-                )
-                if (!result.notes.isNullOrBlank()) {
-                    Text(
-                        text = result.notes,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = formatResultValue(result.value),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    text = testName,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary
                 )
-                Text(
-                    text = if (result.passed) "Aprobado" else "No aprobado",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (result.passed) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.error
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = formatResultDate(result.recordedDate),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium
+                    )
+                    if (!result.notes.isNullOrBlank()) {
+                        Text(
+                            text = result.notes,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = formatResultValue(result.value),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = if (result.passed) "Aprobado" else "No aprobado",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (result.passed) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        }
+                    )
+                }
             }
         }
     }
@@ -215,6 +229,10 @@ private fun formatResultDate(instant: kotlin.time.Instant): String {
             "${local.year}"
 }
 
-private fun formatResultValue(value: Double): String =
-    if (value == kotlin.math.floor(value)) value.toInt().toString()
-    else String.format("%.2f", value)
+private fun formatResultValue(value: Double): String {
+    if (value == kotlin.math.floor(value)) return value.toInt().toString()
+    val rounded = kotlin.math.round(value * 100) / 100.0
+    val intPart = rounded.toInt()
+    val decPart = kotlin.math.round((rounded - intPart) * 100).toInt()
+    return "$intPart.${decPart.toString().padStart(2, '0')}"
+}

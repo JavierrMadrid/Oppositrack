@@ -3,6 +3,7 @@ package com.oppositrack.data.repository
 import com.oppositrack.core.data.SupabaseClientProvider
 import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.*
+import com.oppositrack.domain.repository.NotificationRepository
 import com.oppositrack.domain.repository.TrainingRepository
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
@@ -10,6 +11,8 @@ import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -39,7 +42,9 @@ import kotlin.time.Instant
  * - Invalidated on create/update/delete operations
  * - Includes cache metrics for monitoring
  */
-class TrainingRepositoryImp : TrainingRepository {
+class TrainingRepositoryImp(
+    private val notificationRepository: NotificationRepository
+) : TrainingRepository {
 
     private val supabase = SupabaseClientProvider.client
     private val postgrest = supabase.postgrest
@@ -143,7 +148,7 @@ class TrainingRepositoryImp : TrainingRepository {
                     .decodeList<TrainingData>()
             }
 
-            val trainings = trainingsData.map { loadTrainingWithDetails(it) }
+            val trainings = loadTrainingsWithDetailsBatch(trainingsData)
 
             // Update cache
             trainingCache[cacheKey] = trainings
@@ -167,10 +172,27 @@ class TrainingRepositoryImp : TrainingRepository {
                 }
                 .decodeList<TrainingData>()
 
-            val trainings = trainingsData.map { loadTrainingWithDetails(it) }
+            val trainings = loadTrainingsWithDetailsBatch(trainingsData)
             Result.success(trainings)
         } catch (e: Exception) {
             Result.error(e, "Error al cargar entrenamientos del entrenador")
+        }
+    }
+
+    override suspend fun getTrainingsForClients(clientIds: List<String>): Result<List<Training>> {
+        if (clientIds.isEmpty()) return Result.success(emptyList())
+        return try {
+            val trainingsData = postgrest
+                .from("trainings")
+                .select {
+                    filter { isIn("client_id", clientIds) }
+                    order(column = "scheduled_date", order = Order.DESCENDING)
+                }
+                .decodeList<TrainingData>()
+            val trainings = loadTrainingsWithDetailsBatch(trainingsData)
+            Result.success(trainings)
+        } catch (e: Exception) {
+            Result.error(e, "Error al cargar entrenamientos de clientes")
         }
     }
 
@@ -260,10 +282,20 @@ class TrainingRepositoryImp : TrainingRepository {
 
             val training = loadTrainingWithDetails(createdTraining)
 
-            // Fire-and-forget: emit reactive updates without blocking the create result.
-            backgroundScope.launch {
-                emitTrainingUpdate(clientId)
-                if (trainerId != null) emitTrainerTrainingUpdate(trainerId)
+            // Emit client update synchronously so Home/Calendar are fresh before navigation.
+            emitTrainingUpdate(clientId)
+            if (trainerId != null) {
+                backgroundScope.launch {
+                    emitTrainerTrainingUpdate(trainerId)
+                    // Notify the client that the trainer assigned a new training
+                    notificationRepository.createNotificationsForClients(
+                        clientIds = listOf(clientId),
+                        type = NotificationType.TRAINING_ASSIGNED,
+                        title = "Nuevo entrenamiento asignado",
+                        message = "Tu entrenador te ha asignado: $title",
+                        relatedEntityId = training.id
+                    )
+                }
             }
 
             Result.success(training)
@@ -565,12 +597,75 @@ class TrainingRepositoryImp : TrainingRepository {
     /**
      * Loads a training with all its details (exercises, comments, attachments)
      */
+    /**
+     * Loads exercises, comments and attachments for a single training (3 sequential DB calls).
+     * Use [loadTrainingsWithDetailsBatch] when loading multiple trainings.
+     */
     private suspend fun loadTrainingWithDetails(trainingData: TrainingData): Training {
         val exercises = loadExercises(trainingData.id)
         val comments = loadComments(trainingData.id)
         val attachments = loadAttachments(trainingData.id)
-
         return trainingData.toDomain(exercises, comments, attachments)
+    }
+
+    /**
+     * Batch-loads exercises, comments, and attachments for a list of trainings using
+     * 3 parallel IN-clause queries instead of N×3 individual queries (N+1 fix).
+     *
+     * Before: 50 trainings × 3 queries = 150 DB calls
+     * After : 3 parallel DB calls regardless of list size
+     */
+    private suspend fun loadTrainingsWithDetailsBatch(trainingDataList: List<TrainingData>): List<Training> {
+        if (trainingDataList.isEmpty()) return emptyList()
+        if (trainingDataList.size == 1) return listOf(loadTrainingWithDetails(trainingDataList.first()))
+
+        val ids = trainingDataList.map { it.id }
+
+        return coroutineScope {
+            // Run 3 queries in parallel
+            val exercisesDeferred = async {
+                try {
+                    postgrest.from("training_exercises").select {
+                        filter { isIn("training_id", ids) }
+                        order(column = "order_index", order = Order.ASCENDING)
+                    }.decodeList<TrainingExerciseData>()
+                } catch (_: Exception) { emptyList() }
+            }
+            val commentsDeferred = async {
+                try {
+                    postgrest.from("comments").select {
+                        filter { isIn("training_id", ids) }
+                        order(column = "created_at", order = Order.ASCENDING)
+                    }.decodeList<CommentData>()
+                } catch (_: Exception) { emptyList() }
+            }
+            val attachmentsDeferred = async {
+                try {
+                    postgrest.from("training_attachments").select {
+                        filter { isIn("training_id", ids) }
+                    }.decodeList<AttachmentData>()
+                } catch (_: Exception) { emptyList() }
+            }
+
+            val allExercises = exercisesDeferred.await().groupBy { it.trainingId }
+            val allComments = commentsDeferred.await().groupBy { it.trainingId }
+            val allAttachments = attachmentsDeferred.await().groupBy { it.trainingId }
+
+            // Batch-fetch all comment author names in one query
+            val allAuthorIds = allComments.values.flatten().map { it.authorId }.distinct()
+            val authorNames = batchFetchAuthorNames(allAuthorIds)
+            val commentsByTraining = allComments.mapValues { (_, comments) ->
+                comments.map { it.toDomain(authorNames[it.authorId] ?: "Usuario") }
+            }
+
+            trainingDataList.map { td ->
+                td.toDomain(
+                    exercises = allExercises[td.id]?.map { it.toDomain() } ?: emptyList(),
+                    comments = commentsByTraining[td.id] ?: emptyList(),
+                    attachments = allAttachments[td.id]?.map { it.toDomain() } ?: emptyList()
+                )
+            }
+        }
     }
 
     /**

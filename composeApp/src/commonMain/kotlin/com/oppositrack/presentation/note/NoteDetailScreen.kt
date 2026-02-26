@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -39,7 +40,6 @@ private val NOTE_COLORS = listOf(
  * Shows the existing note text and color, allows editing both,
  * and saves via UpdateTrainingUseCase. No Complete button.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NoteDetailScreen(
     trainingId: String,
@@ -48,21 +48,49 @@ fun NoteDetailScreen(
     val viewModel = koinViewModel<NoteDetailViewModel> { parametersOf(trainingId) }
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    // Navigate back once note is saved
-    LaunchedEffect(state.isSaved) {
-        if (state.isSaved) onNavigateBack()
-    }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+
+    // Navigate back once note is saved or deleted
+    LaunchedEffect(state.isSaved) { if (state.isSaved) onNavigateBack() }
+    LaunchedEffect(state.isDeleted) { if (state.isDeleted) onNavigateBack() }
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Editar Nota") },
-                navigationIcon = {
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 3.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .height(64.dp)
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
+                    }
+                    Text(
+                        text = "Editar Nota",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 8.dp)
+                    )
+                    IconButton(
+                        onClick = { showDeleteDialog = true },
+                        enabled = !state.isLoading
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Eliminar nota",
+                            tint = MaterialTheme.colorScheme.error
+                        )
                     }
                 }
-            )
+            }
         }
     ) { paddingValues ->
         when {
@@ -145,6 +173,33 @@ fun NoteDetailScreen(
                 }
             }
         }
+    }
+
+    // Delete confirmation dialog
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text("Eliminar nota") },
+            text = { Text("¿Estás seguro de que quieres eliminar esta nota? Esta acción no se puede deshacer.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteDialog = false
+                        viewModel.onEvent(NoteDetailEvent.Delete)
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Eliminar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }) {
+                    Text("Cancelar")
+                }
+            }
+        )
     }
 }
 

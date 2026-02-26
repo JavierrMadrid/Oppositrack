@@ -205,20 +205,29 @@ class UserRepositoryImp : UserRepository {
         userId: String,
         name: String?,
         phoneNumber: String?,
-        profileImageUrl: String?
+        profileImageUrl: String?,
+        weight: Float?,
+        height: Float?,
+        location: String?,
+        description: String?,
+        socialLinks: List<String>?
     ): Result<User> {
         return try {
-            val updates = buildMap<String, String> {
-                name?.let { put("name", it) }
-                phoneNumber?.let { put("phone_number", it) }
-                profileImageUrl?.let { put("profile_image_url", it) }
-                // Always update updated_at
-                put("updated_at", Clock.System.now().toString())
-            }
+            val update = ProfileUpdate(
+                name = name,
+                phoneNumber = phoneNumber,
+                profileImageUrl = profileImageUrl,
+                weight = weight,
+                height = height,
+                location = location,
+                description = description,
+                socialLinks = socialLinks,
+                updatedAt = Clock.System.now().toString()
+            )
 
             val updatedProfile = postgrest
                 .from("profiles")
-                .update(updates) {
+                .update(update) {
                     filter {
                         eq("id", userId)
                     }
@@ -445,6 +454,20 @@ class UserRepositoryImp : UserRepository {
         @SerialName("name") val name: String
     )
 
+    // Update DTO — only non-null fields are serialized, so null = "don't touch this column"
+    @Serializable
+    private data class ProfileUpdate(
+        val name: String? = null,
+        @SerialName("phone_number") val phoneNumber: String? = null,
+        @SerialName("profile_image_url") val profileImageUrl: String? = null,
+        val weight: Float? = null,
+        val height: Float? = null,
+        val location: String? = null,
+        val description: String? = null,
+        @SerialName("social_links") val socialLinks: List<String>? = null,
+        @SerialName("updated_at") val updatedAt: String? = null
+    )
+
     @Serializable
     private data class ProfileData(
         @SerialName("id") val id: String,
@@ -457,6 +480,11 @@ class UserRepositoryImp : UserRepository {
         @SerialName("trainer_id") val trainerId: String? = null,
         @SerialName("profile_image_url") val profileImageUrl: String? = null,
         @SerialName("phone_number") val phoneNumber: String? = null,
+        @SerialName("weight") val weight: Float? = null,
+        @SerialName("height") val height: Float? = null,
+        @SerialName("location") val location: String? = null,
+        @SerialName("description") val description: String? = null,
+        @SerialName("social_links") val socialLinks: List<String>? = null,
         @SerialName("created_at") val createdAt: String,
         @SerialName("updated_at") val updatedAt: String,
         @SerialName("subscription_expires_at") val subscriptionExpiresAt: String? = null
@@ -474,6 +502,11 @@ class UserRepositoryImp : UserRepository {
                 trainerId = trainerId,
                 profileImageUrl = profileImageUrl,
                 phoneNumber = phoneNumber,
+                weight = weight,
+                height = height,
+                location = location,
+                description = description,
+                socialLinks = socialLinks ?: emptyList(),
                 createdAt = Instant.parse(createdAt),
                 updatedAt = Instant.parse(updatedAt),
                 subscriptionExpiresAt = subscriptionExpiresAt?.let { Instant.parse(it) }

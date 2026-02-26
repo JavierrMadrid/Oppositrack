@@ -119,9 +119,22 @@ sealed interface Screen {
     @Serializable
     data object CreateTraining : Screen
 
+    // Create training assignment form for trainer (replaces AlertDialog in calendar)
+    @Serializable
+    data class CreateTrainerTraining(
+        val selectedDate: String   // ISO LocalDate string (yyyy-MM-dd)
+    ) : Screen
+
     // Monthly calendar (full-screen grid, CLIENT role)
     @Serializable
     data class MonthlyCalendar(
+        val year: Int,
+        val month: Int
+    ) : Screen
+
+    // Monthly calendar (full-screen grid, TRAINER role)
+    @Serializable
+    data class TrainerMonthlyCalendar(
         val year: Int,
         val month: Int
     ) : Screen
@@ -149,6 +162,12 @@ sealed interface Screen {
     data class ResultHistory(
         val clientId: String? = null
     ) : Screen
+
+    @Serializable
+    data object Notifications : Screen
+
+    @Serializable
+    data object EditProfile : Screen
 
     // Main navigation tabs (with BottomBar)
     @Serializable

@@ -1,5 +1,10 @@
 package com.oppositrack.presentation.main
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -62,12 +67,15 @@ fun MainScreen(
     onNavigateToClientDetail: ((String) -> Unit)? = null,
     onNavigateToGroupDetail: ((String) -> Unit)? = null,
     onNavigateToTemplateDetail: ((String?) -> Unit)? = null,
-    onNavigateToSelectTemplate: ((String?, String?, LocalDateTime) -> Unit)? = null,  // clientId, groupId, dateTime
-    onNavigateToCreateTestSimulation: ((String, LocalDateTime) -> Unit)? = null,  // clientId, dateTime (TRAINER only)
-    onNavigateToCreateGroupTestSimulation: ((String, LocalDateTime) -> Unit)? = null,  // groupId, dateTime (TRAINER only)
+    onNavigateToSelectTemplate: ((String?, String?, LocalDateTime) -> Unit)? = null,
     onNavigateToMonthlyCalendar: ((Int, Int) -> Unit)? = null,
     onNavigateToResultHistory: ((String?) -> Unit)? = null,
     onNavigateToNoteDetail: ((String) -> Unit)? = null,
+    onNavigateToNotifications: (() -> Unit)? = null,
+    onNavigateToEditProfile: (() -> Unit)? = null,
+    onNavigateToCreateTrainerTraining: ((LocalDate) -> Unit)? = null,
+    onNavigateToCreateTrainerNote: ((LocalDate) -> Unit)? = null,
+    onNavigateToRecordResult: ((physicalTestId: String, testName: String, testUnit: String, trainingId: String) -> Unit)? = null,
     onLogout: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -96,7 +104,23 @@ fun MainScreen(
             ) {
                 availableTabs.forEach { tab ->
                     NavigationBarItem(
-                        icon = { Icon(tab.icon, contentDescription = tab.title) },
+                        icon = {
+                            if (tab == BottomNavTab.PROFILE && state.unreadNotificationCount > 0) {
+                                BadgedBox(
+                                    badge = {
+                                        Badge {
+                                            Text(
+                                                text = if (state.unreadNotificationCount > 9) "9+" else state.unreadNotificationCount.toString()
+                                            )
+                                        }
+                                    }
+                                ) {
+                                    Icon(tab.icon, contentDescription = tab.title)
+                                }
+                            } else {
+                                Icon(tab.icon, contentDescription = tab.title)
+                            }
+                        },
                         label = { Text(tab.title) },
                         selected = state.selectedTab == tab,
                         onClick = {
@@ -140,7 +164,8 @@ fun MainScreen(
                                         viewModel.onEvent(MainEvent.SelectTab(BottomNavTab.STATS))
                                     },
                                     onNavigateToCreateTraining = onNavigateToCreateTraining,
-                                    onNavigateToTrainingDetail = onNavigateToTrainingDetail
+                                    onNavigateToTrainingDetail = onNavigateToTrainingDetail,
+                                    onNavigateToRecordResult = onNavigateToRecordResult
                                 )
                                 UserRole.TRAINER -> HomeScreen(isClient = false)
                                 else -> PlaceholderContent("Cargando...")
@@ -164,12 +189,9 @@ fun MainScreen(
                                     onNavigateToSelectTemplate = { clientId, groupId, selectedDateTime ->
                                         onNavigateToSelectTemplate?.invoke(clientId, groupId, selectedDateTime)
                                     },
-                                    onNavigateToCreateTestSimulation = { clientId, selectedDateTime ->
-                                        onNavigateToCreateTestSimulation?.invoke(clientId, selectedDateTime)
-                                    },
-                                    onNavigateToCreateGroupTestSimulation = { groupId, selectedDateTime ->
-                                        onNavigateToCreateGroupTestSimulation?.invoke(groupId, selectedDateTime)
-                                    }
+                                    onNavigateToMonthlyCalendar = onNavigateToMonthlyCalendar,
+                                    onNavigateToCreateTrainerTraining = onNavigateToCreateTrainerTraining,
+                                    onNavigateToCreateTrainerNote = onNavigateToCreateTrainerNote
                                 )
                                 else -> PlaceholderContent("Cargando...")
                             }
@@ -214,9 +236,49 @@ fun MainScreen(
                                 onLogout = onLogout,
                                 onViewTrainer = onNavigateToTrainerInfo,
                                 onManageGroups = onNavigateToManageGroups,
-                                onInviteClient = onNavigateToInviteClient
+                                onInviteClient = onNavigateToInviteClient,
+                                onEditProfile = onNavigateToEditProfile,
+                                onNotifications = {
+                                    viewModel.refreshUnreadCount()
+                                    onNavigateToNotifications?.invoke()
+                                }
                             )
                         }
+                    }
+                }
+            }
+
+            // Floating notification button — visible only when there are unread notifications
+            AnimatedVisibility(
+                visible = state.unreadNotificationCount > 0,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 16.dp, end = 16.dp),
+                enter = scaleIn() + fadeIn(),
+                exit = scaleOut() + fadeOut()
+            ) {
+                BadgedBox(
+                    badge = {
+                        Badge {
+                            Text(
+                                text = if (state.unreadNotificationCount > 9) "9+"
+                                       else state.unreadNotificationCount.toString()
+                            )
+                        }
+                    }
+                ) {
+                    FloatingActionButton(
+                        onClick = {
+                            viewModel.refreshUnreadCount()
+                            onNavigateToNotifications?.invoke()
+                        },
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Notifications,
+                            contentDescription = "Ver notificaciones"
+                        )
                     }
                 }
             }

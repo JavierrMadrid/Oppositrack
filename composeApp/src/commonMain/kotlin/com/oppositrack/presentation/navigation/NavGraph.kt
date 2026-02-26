@@ -12,6 +12,8 @@ import com.oppositrack.presentation.auth.login.LoginScreen
 import com.oppositrack.presentation.auth.login.LoginViewModel
 import com.oppositrack.presentation.auth.register.RegisterScreen
 import com.oppositrack.presentation.auth.register.RegisterViewModel
+import com.oppositrack.presentation.notifications.NotificationsScreen
+import com.oppositrack.presentation.profile.edit.EditProfileScreen
 import com.oppositrack.presentation.dashboard.ClientDashboardScreen
 import com.oppositrack.presentation.dashboard.ClientDashboardViewModel
 import com.oppositrack.presentation.main.MainScreen
@@ -45,9 +47,11 @@ import com.oppositrack.presentation.note.CreateNoteScreen
 import com.oppositrack.presentation.note.NoteDetailScreen
 import com.oppositrack.presentation.history.TrainingHistoryScreen
 import com.oppositrack.presentation.history.ResultHistoryScreen
+import com.oppositrack.presentation.trainer.training.CreateTrainerTrainingScreen
 import com.oppositrack.domain.model.TestUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atTime
 import kotlinx.datetime.toInstant
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Instant
@@ -123,11 +127,16 @@ fun NavGraph(
 
             // Observe date selected from MonthlyCalendarScreen and forward it to CalendarViewModel
             val calendarViewModel = koinViewModel<CalendarViewModel>()
+            val trainerCalendarViewModel = koinViewModel<com.oppositrack.presentation.trainer.calendar.TrainerCalendarViewModel>()
             val savedStateHandle = it.savedStateHandle
             LaunchedEffect(Unit) {
                 savedStateHandle.getStateFlow("calendar_selected_date", null as String?).collect { dateStr ->
                     if (dateStr != null) {
-                        calendarViewModel.onEvent(CalendarEvent.SelectDate(LocalDate.parse(dateStr)))
+                        val date = LocalDate.parse(dateStr)
+                        calendarViewModel.onEvent(CalendarEvent.SelectDate(date))
+                        trainerCalendarViewModel.onEvent(
+                            com.oppositrack.presentation.trainer.calendar.TrainerCalendarEvent.SelectDate(date)
+                        )
                         savedStateHandle.remove<String>("calendar_selected_date")
                     }
                 }
@@ -181,28 +190,40 @@ fun NavGraph(
 
                     navController.navigate(Screen.TemplateList(clientId, groupId, dateString))
                 },
-                onNavigateToCreateTestSimulation = { clientId, selectedDateTime ->
-                    // Convert LocalDateTime to ISO string with selected time
-                    val instant = selectedDateTime.toInstant(TimeZone.currentSystemDefault())
-                    val dateString = instant.toString()
-
-                    navController.navigate(Screen.CreateTestSimulation(clientId, dateString))
-                },
-                onNavigateToCreateGroupTestSimulation = { groupId, selectedDateTime ->
-                    // Convert LocalDateTime to ISO string with selected time
-                    val instant = selectedDateTime.toInstant(TimeZone.currentSystemDefault())
-                    val dateString = instant.toString()
-
-                    navController.navigate(Screen.CreateGroupTestSimulation(groupId, dateString))
-                },
                 onNavigateToMonthlyCalendar = { year, month ->
-                    navController.navigate(Screen.MonthlyCalendar(year, month))
+                    if (mainState.userRole == com.oppositrack.domain.model.UserRole.TRAINER) {
+                        navController.navigate(Screen.TrainerMonthlyCalendar(year, month))
+                    } else {
+                        navController.navigate(Screen.MonthlyCalendar(year, month))
+                    }
                 },
                 onNavigateToResultHistory = { clientId ->
                     navController.navigate(Screen.ResultHistory(clientId))
                 },
                 onNavigateToNoteDetail = { trainingId ->
                     navController.navigate(Screen.NoteDetail(trainingId))
+                },
+                onNavigateToNotifications = {
+                    navController.navigate(Screen.Notifications)
+                },
+                onNavigateToEditProfile = {
+                    navController.navigate(Screen.EditProfile)
+                },
+                onNavigateToCreateTrainerTraining = { localDate: LocalDate ->
+                    navController.navigate(Screen.CreateTrainerTraining(localDate.toString()))
+                },
+                onNavigateToCreateTrainerNote = { localDate: LocalDate ->
+                    navController.navigate(Screen.CreateNote(localDate.toString()))
+                },
+                onNavigateToRecordResult = { physicalTestId, testName, testUnit, trainingId ->
+                    navController.navigate(
+                        Screen.RecordResult(
+                            physicalTestId = physicalTestId,
+                            testName = testName,
+                            testUnit = testUnit,
+                            trainingId = trainingId
+                        )
+                    )
                 },
                 onLogout = {
                     navController.navigate(Screen.Login) {
@@ -483,6 +504,9 @@ fun NavGraph(
                 },
                 onNavigateToTrainingHistory = { clientId ->
                     navController.navigate(Screen.TrainingHistory(clientId))
+                },
+                onNavigateToResultHistory = { clientId ->
+                    navController.navigate(Screen.ResultHistory(clientId))
                 }
             )
         }
@@ -494,6 +518,9 @@ fun NavGraph(
                 groupId = args.groupId,
                 onNavigateBack = {
                     navController.popBackStack()
+                },
+                onNavigateToGroupSimulation = { groupId ->
+                    navController.navigate(Screen.CreateGroupTestSimulation(groupId = groupId))
                 }
             )
         }
@@ -626,6 +653,26 @@ fun NavGraph(
             )
         }
 
+        // Trainer Monthly Calendar Screen
+        composable<Screen.TrainerMonthlyCalendar> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.TrainerMonthlyCalendar>()
+            val trainerMonthlyVM = koinViewModel<com.oppositrack.presentation.trainer.calendar.TrainerMonthlyCalendarViewModel>(
+                parameters = { org.koin.core.parameter.parametersOf(args.year, args.month) }
+            )
+            MonthlyCalendarScreen(
+                year = args.year,
+                month = args.month,
+                onNavigateBack = { navController.popBackStack() },
+                onDaySelected = { localDate ->
+                    navController.previousBackStackEntry
+                        ?.savedStateHandle
+                        ?.set("calendar_selected_date", localDate.toString())
+                    navController.popBackStack()
+                },
+                viewModel = trainerMonthlyVM
+            )
+        }
+
         // Create Note Screen
         composable<Screen.CreateNote> { backStackEntry ->
             val args = backStackEntry.toRoute<Screen.CreateNote>()
@@ -672,6 +719,67 @@ fun NavGraph(
                 clientId = args.clientId,
                 onNavigateBack = {
                     navController.popBackStack()
+                }
+            )
+        }
+
+        // Notifications Screen
+        composable<Screen.Notifications> {
+            NotificationsScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        // Edit Profile Screen
+        composable<Screen.EditProfile> {
+            EditProfileScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        // Create Trainer Training Screen (TRAINER role — replaces AlertDialog in calendar)
+        composable<Screen.CreateTrainerTraining> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.CreateTrainerTraining>()
+            val selectedDate = LocalDate.parse(args.selectedDate)
+
+            // Obtain trainer state from TrainerCalendarViewModel (already in scope)
+            val trainerCalendarViewModel = koinViewModel<com.oppositrack.presentation.trainer.calendar.TrainerCalendarViewModel>()
+            val trainerCalendarState by trainerCalendarViewModel.state.collectAsStateWithLifecycle()
+
+            CreateTrainerTrainingScreen(
+                selectedDate = selectedDate,
+                clients = trainerCalendarState.availableClients,
+                groups = trainerCalendarState.availableGroups,
+                onNavigateBack = { navController.popBackStack() },
+                onTemplateSelected = { clientId ->
+                    val dateString = selectedDate.atTime(12, 0)
+                        .toInstant(TimeZone.currentSystemDefault()).toString()
+                    navController.navigate(Screen.TemplateList(clientId = clientId, groupId = null, selectedDate = dateString))
+                },
+                onGroupTemplateSelected = { groupId ->
+                    val dateString = selectedDate.atTime(12, 0)
+                        .toInstant(TimeZone.currentSystemDefault()).toString()
+                    navController.navigate(Screen.TemplateList(clientId = null, groupId = groupId, selectedDate = dateString))
+                },
+                onBlankSelected = { clientId ->
+                    val dateString = selectedDate.atTime(12, 0)
+                        .toInstant(TimeZone.currentSystemDefault()).toString()
+                    navController.navigate(Screen.CreateTrainingForClient(clientId = clientId, groupId = null, selectedDate = dateString, templateId = null))
+                },
+                onGroupBlankSelected = { groupId ->
+                    val dateString = selectedDate.atTime(12, 0)
+                        .toInstant(TimeZone.currentSystemDefault()).toString()
+                    navController.navigate(Screen.CreateTrainingForClient(clientId = null, groupId = groupId, selectedDate = dateString, templateId = null))
+                },
+                onTestSimulationSelected = { clientId ->
+                    val dateString = selectedDate.atTime(12, 0)
+                        .toInstant(TimeZone.currentSystemDefault()).toString()
+                    navController.navigate(Screen.CreateTestSimulation(clientId = clientId, selectedDate = dateString))
+                },
+                onGroupTestSimulationSelected = { groupId ->
+                    val dateString = selectedDate.atTime(12, 0)
+                        .toInstant(TimeZone.currentSystemDefault()).toString()
+                    navController.navigate(Screen.CreateGroupTestSimulation(groupId = groupId, selectedDate = dateString))
                 }
             )
         }

@@ -58,3 +58,44 @@ val ChartColor2 = Color(0xFF10B981)  // Mint Green
 val ChartColor3 = Color(0xFFF59E0B)  // Amber
 val ChartColor4 = Color(0xFFEF4444)  // Red
 val ChartColor5 = Color(0xFF8B5CF6)  // Purple
+
+// =========================================================================
+// LIGHT MODE — tonal containers (replace the old "dark navy as container")
+// =========================================================================
+val LightPrimaryContainer    = Color(0xFFDBEAFE)  // blue-100  — airy tint
+val LightOnPrimaryContainer  = Color(0xFF1E3A8A)  // blue-900  — high contrast
+val LightSecondaryContainer  = Color(0xFFD1FAE5)  // emerald-100
+val LightOnSecondaryContainer = Color(0xFF065F46) // emerald-900
+
+// =========================================================================
+// DARK MODE PALETTE — Slate system (blue-gray, cohesive with Electric Blue)
+// =========================================================================
+
+// Surfaces (bigger delta between surface and background → cards are visible)
+val DarkBackground      = Color(0xFF0F172A)  // slate-900
+val DarkSurface         = Color(0xFF1E293B)  // slate-800  — clearly distinct
+val DarkSurfaceVariant  = Color(0xFF334155)  // slate-700  — raised elements
+val DarkOnBackground    = Color(0xFFE2E8F0)  // slate-200
+val DarkOnSurface       = Color(0xFFE2E8F0)  // slate-200
+val DarkOnSurfaceVariant = Color(0xFF94A3B8) // slate-400
+
+// Primary
+val DarkPrimary             = Color(0xFF93C5FD)  // blue-300  — visible on dark
+val DarkOnPrimary           = Color(0xFF1E3A8A)  // blue-900
+val DarkPrimaryContainer    = Color(0xFF1E40AF)  // blue-800  — rich, stands out
+val DarkOnPrimaryContainer  = Color(0xFFBFDBFE)  // blue-200  — high contrast
+
+// Secondary
+val DarkSecondary              = Color(0xFF6EE7B7)  // emerald-300
+val DarkOnSecondary            = Color(0xFF064E3B)  // emerald-900
+val DarkSecondaryContainer     = Color(0xFF065F46)  // emerald-900
+val DarkOnSecondaryContainer   = Color(0xFFA7F3D0)  // emerald-200
+
+// Error
+val DarkError              = Color(0xFFFF3B3B)  // vivid red — clearly visible on dark surfaces
+val DarkErrorContainer     = Color(0xFF7F1D1D)  // red-900
+val DarkOnErrorContainer   = Color(0xFFFCA5A5)  // red-300
+
+// Outlines
+val DarkOutline        = Color(0xFF475569)  // slate-600
+val DarkOutlineVariant = Color(0xFF334155)  // slate-700

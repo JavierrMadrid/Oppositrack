@@ -1,5 +1,6 @@
 package com.oppositrack.presentation.training.create_test
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -17,6 +18,7 @@ import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
 import kotlinx.datetime.*
 import kotlinx.datetime.LocalDate
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 /**
@@ -87,6 +89,17 @@ fun CreateTestSimulationScreen(
                     )
                 }
             }
+            // Full-screen loading overlay during save
+            if (state.isSaving) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
+            }
         }
     }
 }
@@ -98,7 +111,8 @@ fun CreateTestSimulationScreen(
 internal fun CreateTestSimulationContent(
     state: CreateTestSimulationState,
     onEvent: (CreateTestSimulationEvent) -> Unit,
-    saveButtonLabel: String = "Crear Simulación"
+    saveButtonLabel: String = "Crear Simulación",
+    oppositionWarning: String? = null
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
@@ -110,6 +124,33 @@ internal fun CreateTestSimulationContent(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // Opposition warning banner (shown when group has no opposition)
+        if (oppositionWarning != null) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer
+                )
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                    Text(
+                        text = oppositionWarning,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                }
+            }
+        }
+
         // Instructions
         Text(
             text = "Selecciona una prueba física de tu oposición para simular",
@@ -474,10 +515,18 @@ private fun DatePickerModal(
     onDateSelected: (LocalDate) -> Unit,
     onDismiss: () -> Unit
 ) {
+    // Restrict to today and future dates
+    val todayUtcMillis = remember {
+        Clock.System.now().toLocalDateTime(TimeZone.UTC).date
+            .atTime(0, 0).toInstant(TimeZone.UTC).toEpochMilliseconds()
+    }
     val datePickerState = rememberDatePickerState(
         initialSelectedDateMillis = selectedDate.atTime(12, 0)
             .toInstant(TimeZone.currentSystemDefault())
-            .toEpochMilliseconds()
+            .toEpochMilliseconds(),
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis >= todayUtcMillis
+        }
     )
 
     DatePickerDialog(
@@ -688,7 +737,10 @@ fun CreateGroupTestSimulationScreen(
                 else -> {
                     CreateTestSimulationContent(
                         state = state,
-                        onEvent = viewModel::onEvent
+                        onEvent = viewModel::onEvent,
+                        oppositionWarning = if (state.oppositionMissing)
+                            "Este grupo no tiene oposición configurada. Asigna una oposición al grupo para poder crear simulaciones de prueba."
+                        else null
                     )
                 }
             }

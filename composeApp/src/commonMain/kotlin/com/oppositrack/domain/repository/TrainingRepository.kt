@@ -33,6 +33,13 @@ interface TrainingRepository {
     suspend fun getTrainingsForTrainer(trainerId: String): Result<List<Training>>
 
     /**
+     * Lightweight: get all trainings for a list of clients in a single batch query.
+     * Includes self-created trainings (trainer_id IS NULL).
+     * Used by trainer calendar to show client self-assigned trainings.
+     */
+    suspend fun getTrainingsForClients(clientIds: List<String>): Result<List<Training>>
+
+    /**
      * Get training by ID
      */
     suspend fun getTrainingById(trainingId: String): Result<Training>

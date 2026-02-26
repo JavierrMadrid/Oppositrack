@@ -5,6 +5,7 @@ import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
 import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.TestResult
+import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.repository.TestResultRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 
@@ -17,7 +18,8 @@ import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 class ResultHistoryViewModel(
     private val clientId: String?,
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
-    private val testResultRepository: TestResultRepository
+    private val testResultRepository: TestResultRepository,
+    private val oppositionRepository: OppositionRepository
 ) : BaseViewModel<ResultHistoryState, ResultHistoryEvent>() {
 
     companion object {
@@ -59,9 +61,18 @@ class ResultHistoryViewModel(
             result.handleResult(
                 onSuccess = { results ->
                     val sorted = results.sortedByDescending { it.recordedDate }
+
+                    // Batch-fetch test names to display in filter chips
+                    val testIds = sorted.map { it.physicalTestId }.distinct()
+                    val testNamesResult = oppositionRepository.getPhysicalTestsByIds(testIds)
+                    val testNames = if (testNamesResult is Result.Success) {
+                        testNamesResult.data.mapValues { (_, test) -> test.name }
+                    } else emptyMap()
+
                     updateState {
                         copy(
                             allResults = sorted,
+                            testNames = testNames,
                             isLoading = false
                         ).paginate()
                     }
@@ -97,6 +108,7 @@ data class ResultHistoryState(
     val filteredResults: List<TestResult> = emptyList(),
     val displayedResults: List<TestResult> = emptyList(),
     val selectedTestId: String? = null,
+    val testNames: Map<String, String> = emptyMap(),   // physicalTestId → display name
     val currentPage: Int = 1,
     val hasMorePages: Boolean = false,
     val isLoading: Boolean = true,

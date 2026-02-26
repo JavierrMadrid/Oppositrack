@@ -28,6 +28,7 @@ import kotlin.math.min
  * @param showGrid Whether to show grid lines
  * @param targetValue Optional target/passing value to show as horizontal line (deprecated, use passingThreshold)
  * @param passingThreshold Minimum value required to pass the test (shown as blue dashed line)
+ * @param passingThresholdLabel Pre-formatted label for the threshold line (e.g. "1:30" for time tests). If null, falls back to raw number.
  * @param minLabel Label for minimum value
  * @param maxLabel Label for maximum value
  */
@@ -39,6 +40,7 @@ fun LineChart(
     showGrid: Boolean = true,
     targetValue: Double? = null,
     passingThreshold: Double? = null,
+    passingThresholdLabel: String? = null,
     minLabel: String? = null,
     maxLabel: String? = null
 ) {
@@ -139,11 +141,10 @@ fun LineChart(
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f))
             )
 
-            // Draw label on the left side (Y axis)
-            val thresholdLabel = if (passingThreshold % 1.0 == 0.0) {
+            // Draw label on the left side (Y axis) — use pre-formatted label if provided
+            val thresholdLabel = passingThresholdLabel ?: if (passingThreshold % 1.0 == 0.0) {
                 passingThreshold.toInt().toString()
             } else {
-                // Format to 1 decimal place manually (compatible with KMP)
                 val rounded = ((passingThreshold * 10).toInt() / 10.0)
                 val intPart = rounded.toInt()
                 val decimalPart = ((rounded - intPart) * 10).toInt()

@@ -49,6 +49,7 @@ fun ProfileScreen(
     viewModel: ProfileViewModel = koinInject(),
     onLogout: (() -> Unit)? = null,
     onEditProfile: (() -> Unit)? = null,
+    onNotifications: (() -> Unit)? = null,
     onManageGroups: (() -> Unit)? = null,
     onInviteClient: (() -> Unit)? = null,
     onSelectOpposition: (() -> Unit)? = null,
@@ -83,6 +84,7 @@ fun ProfileScreen(
                     ProfileContent(
                         state = state,
                         onEditProfile = onEditProfile,
+                        onNotifications = onNotifications,
                         onManageGroups = onManageGroups,
                         onInviteClient = onInviteClient,
                         onSelectOpposition = onSelectOpposition,
@@ -102,6 +104,7 @@ fun ProfileScreen(
 private fun ProfileContent(
     state: ProfileState,
     onEditProfile: (() -> Unit)?,
+    onNotifications: (() -> Unit)?,
     onManageGroups: (() -> Unit)?,
     onInviteClient: (() -> Unit)?,
     onSelectOpposition: (() -> Unit)?,
@@ -213,8 +216,8 @@ private fun ProfileContent(
             SettingItem(
                 icon = Icons.Default.Notifications,
                 title = "Notificaciones",
-                subtitle = "Configura tus preferencias",
-                onClick = null // TODO: Implement in future
+                subtitle = "Ver tus notificaciones",
+                onClick = onNotifications
             )
         }
 
@@ -227,7 +230,7 @@ private fun ProfileContent(
             shape = ButtonShape,
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.error,
-                contentColor = MaterialTheme.colorScheme.onError
+                contentColor = androidx.compose.ui.graphics.Color.White
             )
         ) {
             Icon(

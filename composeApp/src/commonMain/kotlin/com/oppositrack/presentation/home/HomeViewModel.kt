@@ -10,6 +10,7 @@ import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.training.CompleteTrainingUseCase
 import com.oppositrack.domain.usecase.training.GetMyTrainingsUseCase
 import com.oppositrack.domain.usecase.opposition.GetOppositionByIdUseCase
+import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.repository.UserRepository
 import com.oppositrack.domain.repository.TrainingRepository
 import kotlinx.coroutines.async
@@ -33,7 +34,8 @@ class HomeViewModel(
     private val getOppositionByIdUseCase: GetOppositionByIdUseCase,
     private val completeTrainingUseCase: CompleteTrainingUseCase,
     private val userRepository: UserRepository,
-    private val trainingRepository: TrainingRepository
+    private val trainingRepository: TrainingRepository,
+    private val oppositionRepository: OppositionRepository
 ) : BaseViewModel<HomeState, HomeEvent>() {
 
     override fun initialState() = HomeState()
@@ -73,33 +75,33 @@ class HomeViewModel(
     override fun onEvent(event: HomeEvent) {
         when (event) {
             HomeEvent.Refresh -> {
-                // Para refresh, obtener el usuario de nuevo
                 launch {
                     val userResult = getCurrentUserUseCase()
                     userResult.handleResult(
                         onSuccess = { user ->
-                            if (user != null) {
-                                loadHomeData(user)
-                            }
+                            if (user != null) loadHomeData(user)
                         },
                         onError = { _, _ -> }
                     )
                 }
             }
-            is HomeEvent.StartTraining -> {
-                // Navigation handled by screen
-            }
-            is HomeEvent.CompleteTraining -> {
-                completeTraining(event.trainingId)
-            }
-            HomeEvent.NavigateToCalendar -> {
-                // Navigation handled by screen
-            }
-            HomeEvent.NavigateToStats -> {
-                // Navigation handled by screen
-            }
-            HomeEvent.NavigateToRecordResult -> {
-                // Navigation handled by screen
+            is HomeEvent.StartTraining -> { /* navigation handled by screen */ }
+            is HomeEvent.CompleteTraining -> completeTraining(event.trainingId)
+            HomeEvent.NavigateToCalendar -> { /* navigation handled by screen */ }
+            HomeEvent.NavigateToStats -> { /* navigation handled by screen */ }
+            HomeEvent.NavigateToRecordResult -> { /* navigation handled by screen */ }
+            is HomeEvent.ChangeStatsFilter -> {
+                updateState { copy(trainingStatsFilter = event.filter, isStatsLoading = true) }
+                launch {
+                    val userResult = getCurrentUserUseCase()
+                    userResult.handleResult(
+                        onSuccess = { user ->
+                            if (user != null) recalculateStats(user.id, event.filter)
+                            else updateState { copy(isStatsLoading = false) }
+                        },
+                        onError = { _, _ -> updateState { copy(isStatsLoading = false) } }
+                    )
+                }
             }
         }
     }
@@ -169,12 +171,29 @@ class HomeViewModel(
                         // Calculate 7-day streak
                         val streak = calculateStreak(trainings, todayDate)
 
+                        // Calculate training type counts based on filter
+                        val filter = state.value.trainingStatsFilter
+                        val typeStats = calculateTrainingTypeStats(trainings, todayDate, filter)
+                        val testStats = calculateTestTypeStats(trainings, todayDate, filter)
+
                         updateState {
                             copy(
                                 entrenamientoHoy = todayTraining,
                                 racha = streak,
-                                hasCompletedTrainingsToday = hasCompletedToday
+                                hasCompletedTrainingsToday = hasCompletedToday,
+                                trainingTypeCounts = typeStats,
+                                testTypeCounts = testStats
                             )
+                        }
+
+                        // Load physical test details for TEST_SIMULATION
+                        val testId = todayTraining
+                            ?.takeIf { it.trainingType == TrainingType.TEST_SIMULATION }
+                            ?.physicalTestId
+                        if (testId != null) {
+                            loadPhysicalTestDetails(testId)
+                        } else {
+                            updateState { copy(entrenamientoHoyTestName = null, entrenamientoHoyTestUnit = null) }
                         }
                     },
                     onError = { _, _ ->
@@ -183,6 +202,21 @@ class HomeViewModel(
                 )
             }
         }
+    }
+
+    private suspend fun loadPhysicalTestDetails(physicalTestId: String) {
+        val result = oppositionRepository.getPhysicalTestById(physicalTestId)
+        result.handleResult(
+            onSuccess = { test ->
+                updateState {
+                    copy(
+                        entrenamientoHoyTestName = test.name,
+                        entrenamientoHoyTestUnit = test.measurementUnit.name
+                    )
+                }
+            },
+            onError = { _, _ -> }
+        )
     }
 
     private fun loadHomeData(user: com.oppositrack.domain.model.User) {
@@ -248,12 +282,17 @@ class HomeViewModel(
 
                 // Calculate 7-day streak
                 val streak = calculateStreak(trainings, todayDate)
+                val filter = state.value.trainingStatsFilter
+                val typeStats = calculateTrainingTypeStats(trainings, todayDate, filter)
+                val testStats = calculateTestTypeStats(trainings, todayDate, filter)
 
                 updateState {
                     copy(
                         entrenamientoHoy = todayTraining,
                         racha = streak,
                         hasCompletedTrainingsToday = hasCompletedToday,
+                        trainingTypeCounts = typeStats,
+                        testTypeCounts = testStats,
                         isLoading = false
                     )
                 }
@@ -294,6 +333,65 @@ class HomeViewModel(
         }
 
         return streak
+    }
+
+    /**
+     * Recalculate stats with a new filter (without reloading everything)
+     */
+    private suspend fun recalculateStats(userId: String, filter: TrainingStatsFilter) {
+        val params = GetMyTrainingsUseCase.Params(clientId = userId, status = null)
+        val result = getMyTrainingsUseCase(params)
+        result.handleResult(
+            onSuccess = { trainings ->
+                val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+                val typeStats = calculateTrainingTypeStats(trainings, today, filter)
+                val testStats = calculateTestTypeStats(trainings, today, filter)
+                updateState { copy(trainingTypeCounts = typeStats, testTypeCounts = testStats, isStatsLoading = false) }
+            },
+            onError = { _, _ -> updateState { copy(isStatsLoading = false) } }
+        )
+    }
+
+    /**
+     * Filter trainings by selected time range
+     */
+    private fun filterByRange(trainings: List<Training>, today: LocalDate, filter: TrainingStatsFilter): List<Training> {
+        val from = when (filter) {
+            TrainingStatsFilter.WEEKLY -> {
+                // Monday of current week
+                today.minus(today.dayOfWeek.isoDayNumber - 1, DateTimeUnit.DAY)
+            }
+            TrainingStatsFilter.MONTHLY -> LocalDate(today.year, today.month, 1)
+            TrainingStatsFilter.YEARLY -> LocalDate(today.year, 1, 1)
+        }
+        return trainings.filter { training ->
+            val date = training.scheduledDate.toLocalDateTime(TimeZone.currentSystemDefault()).date
+            date >= from && date <= today && training.status == TrainingStatus.COMPLETED
+        }
+    }
+
+    private fun calculateTrainingTypeStats(
+        trainings: List<Training>,
+        today: LocalDate,
+        filter: TrainingStatsFilter
+    ): Map<TrainingType, Int> {
+        val filtered = filterByRange(trainings, today, filter)
+        return filtered
+            .filter { it.trainingType != TrainingType.NOTE }
+            .groupBy { it.trainingType }
+            .mapValues { (_, list) -> list.size }
+    }
+
+    private fun calculateTestTypeStats(
+        trainings: List<Training>,
+        today: LocalDate,
+        filter: TrainingStatsFilter
+    ): Map<String, Int> {
+        val filtered = filterByRange(trainings, today, filter)
+        return filtered
+            .filter { it.trainingType == TrainingType.TEST_SIMULATION }
+            .groupBy { it.title }
+            .mapValues { (_, list) -> list.size }
     }
 
     /**
@@ -341,14 +439,28 @@ data class HomeState(
     val oppositionId: String? = null,
     val oppositionName: String? = null,
     val entrenamientoHoy: Training? = null,
+    val entrenamientoHoyTestName: String? = null,   // Only for TEST_SIMULATION
+    val entrenamientoHoyTestUnit: String? = null,   // TestUnit.name, only for TEST_SIMULATION
     val racha: List<DayStreak> = emptyList(),
     val hasCompletedTrainingsToday: Boolean = false,
     val isLoading: Boolean = true,
-    val error: String? = null
+    val error: String? = null,
+    // Training type stats
+    val trainingStatsFilter: TrainingStatsFilter = TrainingStatsFilter.WEEKLY,
+    val isStatsLoading: Boolean = false,
+    val trainingTypeCounts: Map<TrainingType, Int> = emptyMap(),
+    // Test type stats (from completed TEST_SIMULATION trainings)
+    val testTypeCounts: Map<String, Int> = emptyMap()  // physicalTest name -> count
 ) : UiState {
     val hasOppositionConfigured: Boolean
         get() = oppositionId != null
+    val totalTrainingCount: Int
+        get() = trainingTypeCounts.values.sum()
+    val totalTestCount: Int
+        get() = testTypeCounts.values.sum()
 }
+
+enum class TrainingStatsFilter { WEEKLY, MONTHLY, YEARLY }
 
 /**
  * Events for Home screen
@@ -360,6 +472,7 @@ sealed class HomeEvent : UiEvent {
     data object NavigateToCalendar : HomeEvent()
     data object NavigateToStats : HomeEvent()
     data object NavigateToRecordResult : HomeEvent()
+    data class ChangeStatsFilter(val filter: TrainingStatsFilter) : HomeEvent()
 }
 
 /**

@@ -75,7 +75,7 @@ class TrainingHistoryViewModel(
         val cacheValid = cachedTrainings != null &&
                 (now.toEpochMilliseconds() - cachedTrainings.first.toEpochMilliseconds()) < CACHE_TTL_MS
 
-        if (cacheValid && cachedTrainings != null) {
+        if (cacheValid) {
             val trainings = cachedTrainings.second
             val groups = cachedGroups?.second ?: emptyList()
             updateState {
@@ -126,12 +126,14 @@ class TrainingHistoryViewModel(
 }
 
 private fun TrainingHistoryState.withFiltered(all: List<Training>): TrainingHistoryState {
+    // Always exclude NOTEs from history — they are not trainings
     val filtered = all.filter { training ->
+        val isNotNote = training.trainingType != TrainingType.NOTE
         val matchesGroup = selectedGroupId == null || training.groupId == selectedGroupId
         val matchesType = selectedType == null || training.trainingType == selectedType
         val matchesSearch = searchQuery.isBlank() ||
             training.title.contains(searchQuery, ignoreCase = true)
-        matchesGroup && matchesType && matchesSearch
+        isNotNote && matchesGroup && matchesType && matchesSearch
     }
     val displayed = filtered.take(currentPage * PAGE_SIZE)
     return copy(
