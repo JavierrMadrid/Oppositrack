@@ -225,7 +225,7 @@ private fun InfoTab(
                     // Groups
                     InfoRow(
                         icon = Icons.Default.Groups,
-                        label = "Grupos",
+                        label = "Grupo",
                         value = if (state.groups.isEmpty()) {
                             "Sin grupos"
                         } else {
@@ -243,21 +243,20 @@ private fun InfoTab(
                         )
                     }
 
-                    // Weight & Height
-                    state.client?.weight?.let { w ->
+                    // Weight & Height — same row
+                    val weight = state.client?.weight
+                    val height = state.client?.height
+                    if (weight != null || height != null) {
                         HorizontalDivider()
                         InfoRow(
                             icon = Icons.Default.Monitor,
-                            label = "Peso",
-                            value = "${"%.1f".format(w)} kg"
-                        )
-                    }
-                    state.client?.height?.let { h ->
-                        HorizontalDivider()
-                        InfoRow(
-                            icon = Icons.Default.Height,
-                            label = "Altura",
-                            value = "${"%.0f".format(h)} cm"
+                            label = "Físico",
+                            value = when {
+                                weight != null && height != null ->
+                                    "${"%.1f".format(weight)} kg · ${"%.0f".format(height)} cm"
+                                weight != null -> "${"%.1f".format(weight)} kg"
+                                else -> "${"%.0f".format(height!!)} cm"
+                            }
                         )
                     }
                 }

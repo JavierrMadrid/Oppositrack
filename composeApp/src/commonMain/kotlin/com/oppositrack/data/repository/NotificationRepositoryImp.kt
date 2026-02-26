@@ -118,7 +118,7 @@ class NotificationRepositoryImp : NotificationRepository {
                     type = type.name,
                     title = title,
                     message = message,
-                    relatedEntityId = relatedEntityId
+                    trainingId = relatedEntityId
                 )
             }
 
@@ -144,7 +144,8 @@ class NotificationRepositoryImp : NotificationRepository {
         @SerialName("title") val title: String,
         @SerialName("message") val message: String,
         @SerialName("read") val isRead: Boolean = false,
-        @SerialName("related_entity_id") val relatedEntityId: String? = null,
+        @SerialName("training_id") val trainingId: String? = null,
+        @SerialName("group_id") val groupId: String? = null,
         @SerialName("read_at") val readAt: String? = null,
         @SerialName("created_at") val createdAt: String
     ) {
@@ -159,7 +160,7 @@ class NotificationRepositoryImp : NotificationRepository {
             title = title,
             message = message,
             isRead = isRead,
-            relatedEntityId = relatedEntityId,
+            relatedEntityId = trainingId ?: groupId,
             readAt = readAt?.let { Instant.parse(it) },
             createdAt = Instant.parse(createdAt)
         )
@@ -171,6 +172,6 @@ class NotificationRepositoryImp : NotificationRepository {
         @SerialName("type") val type: String,
         @SerialName("title") val title: String,
         @SerialName("message") val message: String,
-        @SerialName("related_entity_id") val relatedEntityId: String? = null
+        @SerialName("training_id") val trainingId: String? = null
     )
 }

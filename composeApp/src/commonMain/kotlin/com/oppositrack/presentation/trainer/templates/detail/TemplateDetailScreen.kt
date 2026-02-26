@@ -421,7 +421,7 @@ private fun BasicInformationSection(
                     expanded = categoryExpanded,
                     onDismissRequest = { categoryExpanded = false }
                 ) {
-                    TemplateCategory.entries.forEach { category ->
+                    TemplateCategory.entries.filter { it != TemplateCategory.TEST_SIMULATION }.forEach { category ->
                         DropdownMenuItem(
                             text = { Text(category.displayName()) },
                             onClick = {

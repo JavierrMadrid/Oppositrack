@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.presentation.components.ModernCard
+import com.oppositrack.presentation.components.ResultInputDialog
 import com.oppositrack.presentation.components.StreakWidget
 import com.oppositrack.presentation.components.TrainingHeroCard
 import org.koin.compose.viewmodel.koinViewModel
@@ -213,13 +214,8 @@ private fun HomeScreenClient(
                 onEditClick = null, // No mostrar botón de editar en Home
                 onCompleteClick = { trainingId ->
                     val training = state.entrenamientoHoy
-                    val testId = training?.physicalTestId
-                    val testName = state.entrenamientoHoyTestName
-                    val testUnit = state.entrenamientoHoyTestUnit
-                    if (training?.trainingType == TrainingType.TEST_SIMULATION &&
-                        testId != null && testName != null && testUnit != null
-                    ) {
-                        onNavigateToRecordResult?.invoke(testId, testName, testUnit, trainingId)
+                    if (training?.trainingType == TrainingType.TEST_SIMULATION && state.physicalTest != null) {
+                        viewModel.onEvent(HomeEvent.ShowResultDialog)
                     } else {
                         viewModel.onEvent(HomeEvent.CompleteTraining(trainingId))
                     }
@@ -281,6 +277,22 @@ private fun HomeScreenClient(
 
             // Spacer at bottom for scroll
             Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+
+    // TEST_SIMULATION result dialog
+    state.physicalTest?.let { physicalTest ->
+        if (state.showResultDialog) {
+            ResultInputDialog(
+                testName = physicalTest.name,
+                testUnit = physicalTest.measurementUnit,
+                physicalTest = physicalTest,
+                userGender = state.userGender,
+                onDismiss = { viewModel.onEvent(HomeEvent.DismissResultDialog) },
+                onConfirm = { result, notes ->
+                    viewModel.onEvent(HomeEvent.CompleteWithResult(result, notes))
+                }
+            )
         }
     }
 }
