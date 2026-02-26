@@ -6,7 +6,6 @@ import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.UserRole
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.notification.GetUnreadNotificationCountUseCase
-import com.oppositrack.presentation.util.PushNotificationService
 
 /**
  * ViewModel for Main screen with bottom navigation
@@ -18,8 +17,7 @@ import com.oppositrack.presentation.util.PushNotificationService
  */
 class MainViewModel(
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
-    private val getUnreadNotificationCountUseCase: GetUnreadNotificationCountUseCase,
-    private val pushNotificationService: PushNotificationService
+    private val getUnreadNotificationCountUseCase: GetUnreadNotificationCountUseCase
 ) : BaseViewModel<MainState, MainEvent>() {
 
     override fun initialState() = MainState()
@@ -79,9 +77,6 @@ class MainViewModel(
 
                         // Load unread notification count in background
                         loadUnreadCount(user.id)
-
-                        // Register device token for push notifications (fire and forget)
-                        pushNotificationService.registerAndSaveToken(user.id)
                     } else {
                         updateState { copy(isLoading = false, navigateToLogin = true) }
                     }

@@ -427,19 +427,6 @@ class UserRepositoryImp : UserRepository {
         }
     }
 
-    override suspend fun saveFcmToken(userId: String, token: String): Result<Unit> {
-        return try {
-            postgrest
-                .from("profiles")
-                .update(mapOf("fcm_token" to token)) {
-                    filter { eq("id", userId) }
-                }
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.error(e, "Error al guardar token FCM")
-        }
-    }
-
     // =========================================================================
     // REALTIME OPERATIONS
     // =========================================================================

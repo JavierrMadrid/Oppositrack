@@ -1,5 +1,10 @@
 package com.oppositrack.presentation.main
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -240,6 +245,41 @@ fun MainScreen(
                                 }
                             )
                         }
+                    }
+                }
+            }
+
+            // Floating notification button — visible only when there are unread notifications
+            AnimatedVisibility(
+                visible = state.unreadNotificationCount > 0,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 16.dp, end = 16.dp),
+                enter = scaleIn() + fadeIn(),
+                exit = scaleOut() + fadeOut()
+            ) {
+                BadgedBox(
+                    badge = {
+                        Badge {
+                            Text(
+                                text = if (state.unreadNotificationCount > 9) "9+"
+                                       else state.unreadNotificationCount.toString()
+                            )
+                        }
+                    }
+                ) {
+                    FloatingActionButton(
+                        onClick = {
+                            viewModel.refreshUnreadCount()
+                            onNavigateToNotifications?.invoke()
+                        },
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Notifications,
+                            contentDescription = "Ver notificaciones"
+                        )
                     }
                 }
             }

@@ -81,9 +81,4 @@ interface UserRepository {
      * @return Result with list of client users or error
      */
     suspend fun getClientsByTrainerId(trainerId: String): Result<List<User>>
-
-    /**
-     * Save the device FCM token to the user's profile for push notifications.
-     */
-    suspend fun saveFcmToken(userId: String, token: String): Result<Unit>
 }

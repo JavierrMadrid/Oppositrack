@@ -66,10 +66,6 @@ kotlin {
             // Ktor Android
             implementation(libs.ktor.client.android)
 
-            // Firebase (push notifications)
-            implementation(platform(libs.firebase.bom))
-            implementation(libs.firebase.messaging)
-            implementation(libs.kotlinx.coroutines.play.services)
         }
 
         iosMain {

@@ -100,7 +100,6 @@ import com.oppositrack.presentation.template.assign.AssignTemplateViewModel
 import com.oppositrack.presentation.result.RecordResultViewModel
 import com.oppositrack.presentation.trainings.TrainingsListViewModel
 import com.oppositrack.domain.model.TestUnit
-import com.oppositrack.presentation.util.PushNotificationService
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.bind
@@ -125,7 +124,6 @@ val dataModule = module {
     singleOf(::TrainerInvitationRepositoryImp) bind TrainerInvitationRepository::class
     singleOf(::NotificationRepositoryImp) bind NotificationRepository::class
     singleOf(::TrainingTemplateRepositoryImp) bind TrainingTemplateRepository::class
-    singleOf(::PushNotificationService)
 }
 
 val domainModule = module {
