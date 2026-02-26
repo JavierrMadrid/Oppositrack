@@ -452,11 +452,11 @@ private data class TrainingTemplateData(
     val id: String,
     @SerialName("trainer_id") val trainerId: String,
     val name: String,
-    val description: String,
+    val description: String? = null,  // nullable in DB (TEXT column)
     val category: String,
     val difficulty: String,
     @SerialName("estimated_duration") val estimatedDuration: Int,
-    val tags: List<String>? = null,  // Allow null from DB
+    val tags: List<String>? = null,
     @SerialName("created_at") val createdAt: String,
     @SerialName("updated_at") val updatedAt: String
 ) {
@@ -464,7 +464,7 @@ private data class TrainingTemplateData(
         id = id,
         trainerId = trainerId,
         name = name,
-        description = description,
+        description = description ?: "",
         category = TemplateCategory.valueOf(category),
         difficulty = TemplateDifficulty.valueOf(difficulty),
         estimatedDuration = estimatedDuration,

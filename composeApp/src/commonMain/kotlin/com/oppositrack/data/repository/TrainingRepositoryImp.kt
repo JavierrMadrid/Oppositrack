@@ -3,6 +3,7 @@ package com.oppositrack.data.repository
 import com.oppositrack.core.data.SupabaseClientProvider
 import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.*
+import com.oppositrack.domain.repository.NotificationRepository
 import com.oppositrack.domain.repository.TrainingRepository
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
@@ -41,7 +42,9 @@ import kotlin.time.Instant
  * - Invalidated on create/update/delete operations
  * - Includes cache metrics for monitoring
  */
-class TrainingRepositoryImp : TrainingRepository {
+class TrainingRepositoryImp(
+    private val notificationRepository: NotificationRepository
+) : TrainingRepository {
 
     private val supabase = SupabaseClientProvider.client
     private val postgrest = supabase.postgrest
@@ -279,10 +282,21 @@ class TrainingRepositoryImp : TrainingRepository {
 
             val training = loadTrainingWithDetails(createdTraining)
 
-            // Emit reactive updates synchronously so that observers (Home, Calendar)
-            // already have fresh data by the time the create screen navigates away.
+            // Emit client update synchronously so Home/Calendar are fresh before navigation.
             emitTrainingUpdate(clientId)
-            if (trainerId != null) backgroundScope.launch { emitTrainerTrainingUpdate(trainerId) }
+            if (trainerId != null) {
+                backgroundScope.launch {
+                    emitTrainerTrainingUpdate(trainerId)
+                    // Notify the client that the trainer assigned a new training
+                    notificationRepository.createNotificationsForClients(
+                        clientIds = listOf(clientId),
+                        type = NotificationType.TRAINING_ASSIGNED,
+                        title = "Nuevo entrenamiento asignado",
+                        message = "Tu entrenador te ha asignado: $title",
+                        relatedEntityId = training.id
+                    )
+                }
+            }
 
             Result.success(training)
         } catch (e: Exception) {

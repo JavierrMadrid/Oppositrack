@@ -232,6 +232,34 @@ private fun InfoTab(
                             state.groups.joinToString(", ") { it.name }
                         }
                     )
+
+                    // Location
+                    state.client?.location?.let { location ->
+                        HorizontalDivider()
+                        InfoRow(
+                            icon = Icons.Default.LocationOn,
+                            label = "Localidad",
+                            value = location
+                        )
+                    }
+
+                    // Weight & Height
+                    state.client?.weight?.let { w ->
+                        HorizontalDivider()
+                        InfoRow(
+                            icon = Icons.Default.Monitor,
+                            label = "Peso",
+                            value = "${"%.1f".format(w)} kg"
+                        )
+                    }
+                    state.client?.height?.let { h ->
+                        HorizontalDivider()
+                        InfoRow(
+                            icon = Icons.Default.Height,
+                            label = "Altura",
+                            value = "${"%.0f".format(h)} cm"
+                        )
+                    }
                 }
             }
         }

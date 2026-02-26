@@ -213,21 +213,21 @@ class UserRepositoryImp : UserRepository {
         socialLinks: List<String>?
     ): Result<User> {
         return try {
-            val updates = buildMap<String, Any?> {
-                name?.let { put("name", it) }
-                phoneNumber?.let { put("phone_number", it) }
-                profileImageUrl?.let { put("profile_image_url", it) }
-                weight?.let { put("weight", it) }
-                height?.let { put("height", it) }
-                location?.let { put("location", it) }
-                description?.let { put("description", it) }
-                socialLinks?.let { put("social_links", it) }
-                put("updated_at", Clock.System.now().toString())
-            }
+            val update = ProfileUpdate(
+                name = name,
+                phoneNumber = phoneNumber,
+                profileImageUrl = profileImageUrl,
+                weight = weight,
+                height = height,
+                location = location,
+                description = description,
+                socialLinks = socialLinks,
+                updatedAt = Clock.System.now().toString()
+            )
 
             val updatedProfile = postgrest
                 .from("profiles")
-                .update(updates) {
+                .update(update) {
                     filter {
                         eq("id", userId)
                     }
@@ -452,6 +452,20 @@ class UserRepositoryImp : UserRepository {
     private data class OppositionNameData(
         @SerialName("id") val id: String,
         @SerialName("name") val name: String
+    )
+
+    // Update DTO — only non-null fields are serialized, so null = "don't touch this column"
+    @Serializable
+    private data class ProfileUpdate(
+        val name: String? = null,
+        @SerialName("phone_number") val phoneNumber: String? = null,
+        @SerialName("profile_image_url") val profileImageUrl: String? = null,
+        val weight: Float? = null,
+        val height: Float? = null,
+        val location: String? = null,
+        val description: String? = null,
+        @SerialName("social_links") val socialLinks: List<String>? = null,
+        @SerialName("updated_at") val updatedAt: String? = null
     )
 
     @Serializable
