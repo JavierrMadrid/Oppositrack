@@ -287,14 +287,16 @@ class TrainingRepositoryImp(
             if (trainerId != null) {
                 backgroundScope.launch {
                     emitTrainerTrainingUpdate(trainerId)
-                    // Notify the client that the trainer assigned a new training
-                    notificationRepository.createNotificationsForClients(
-                        clientIds = listOf(clientId),
-                        type = NotificationType.TRAINING_ASSIGNED,
-                        title = "Nuevo entrenamiento asignado",
-                        message = "Tu entrenador te ha asignado: $title",
-                        relatedEntityId = training.id
-                    )
+                    // Only notify when NOT from a template — assignTemplate() sends the notification itself
+                    if (templateId == null) {
+                        notificationRepository.createNotificationsForClients(
+                            clientIds = listOf(clientId),
+                            type = NotificationType.TRAINING_ASSIGNED,
+                            title = "Nuevo entrenamiento asignado",
+                            message = "Tu entrenador te ha asignado: $title",
+                            relatedEntityId = training.id
+                        )
+                    }
                 }
             }
 

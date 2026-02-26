@@ -3,6 +3,10 @@ package com.oppositrack.presentation.home
 import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
+import com.oppositrack.domain.model.Gender
+import com.oppositrack.domain.model.PassingCriteria
+import com.oppositrack.domain.model.PhysicalTest
+import com.oppositrack.domain.model.TestResultInput
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainingStatus
 import com.oppositrack.domain.model.TrainingType
@@ -90,6 +94,9 @@ class HomeViewModel(
             HomeEvent.NavigateToCalendar -> { /* navigation handled by screen */ }
             HomeEvent.NavigateToStats -> { /* navigation handled by screen */ }
             HomeEvent.NavigateToRecordResult -> { /* navigation handled by screen */ }
+            HomeEvent.ShowResultDialog -> updateState { copy(showResultDialog = true) }
+            HomeEvent.DismissResultDialog -> updateState { copy(showResultDialog = false) }
+            is HomeEvent.CompleteWithResult -> completeTrainingWithResult(event.result, event.notes)
             is HomeEvent.ChangeStatsFilter -> {
                 updateState { copy(trainingStatsFilter = event.filter, isStatsLoading = true) }
                 launch {
@@ -120,7 +127,8 @@ class HomeViewModel(
                             copy(
                                 userId = updatedUser.id,
                                 userName = updatedUser.name,
-                                oppositionId = updatedUser.oppositionId
+                                oppositionId = updatedUser.oppositionId,
+                                userGender = updatedUser.gender
                             )
                         }
 
@@ -211,7 +219,8 @@ class HomeViewModel(
                 updateState {
                     copy(
                         entrenamientoHoyTestName = test.name,
-                        entrenamientoHoyTestUnit = test.measurementUnit.name
+                        entrenamientoHoyTestUnit = test.measurementUnit.name,
+                        physicalTest = test
                     )
                 }
             },
@@ -226,7 +235,8 @@ class HomeViewModel(
                 copy(
                     userId = user.id,
                     userName = user.name,
-                    oppositionId = user.oppositionId
+                    oppositionId = user.oppositionId,
+                    userGender = user.gender
                 )
             }
 
@@ -395,6 +405,48 @@ class HomeViewModel(
     }
 
     /**
+     * Complete a TEST_SIMULATION training with the user's result
+     */
+    private fun completeTrainingWithResult(result: TestResultInput, notes: String?) {
+        val trainingId = state.value.entrenamientoHoy?.id ?: return
+        launch {
+            updateState { copy(isLoading = true, showResultDialog = false) }
+
+            val physicalTest = state.value.physicalTest
+            val passingCriteria: PassingCriteria? = physicalTest?.let { test ->
+                when (state.value.userGender) {
+                    Gender.MALE -> test.passingCriteriaMale
+                    Gender.FEMALE -> test.passingCriteriaFemale
+                    null -> test.passingCriteriaMale
+                }
+            }
+
+            val params = CompleteTrainingUseCase.Params(
+                trainingId = trainingId,
+                testResult = result,
+                passingCriteria = passingCriteria,
+                notes = notes
+            )
+            val useCaseResult = completeTrainingUseCase(params)
+
+            useCaseResult.handleResult(
+                onSuccess = {
+                    val userResult = getCurrentUserUseCase()
+                    userResult.handleResult(
+                        onSuccess = { user -> if (user != null) loadHomeData(user) },
+                        onError = { _, _ -> updateState { copy(isLoading = false) } }
+                    )
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(isLoading = false, error = message ?: "Error al completar entrenamiento")
+                    }
+                }
+            )
+        }
+    }
+
+    /**
      * Complete a training
      */
     private fun completeTraining(trainingId: String) {
@@ -441,6 +493,9 @@ data class HomeState(
     val entrenamientoHoy: Training? = null,
     val entrenamientoHoyTestName: String? = null,   // Only for TEST_SIMULATION
     val entrenamientoHoyTestUnit: String? = null,   // TestUnit.name, only for TEST_SIMULATION
+    val physicalTest: PhysicalTest? = null,         // Full PhysicalTest for dialog
+    val userGender: Gender? = null,
+    val showResultDialog: Boolean = false,
     val racha: List<DayStreak> = emptyList(),
     val hasCompletedTrainingsToday: Boolean = false,
     val isLoading: Boolean = true,
@@ -472,6 +527,9 @@ sealed class HomeEvent : UiEvent {
     data object NavigateToCalendar : HomeEvent()
     data object NavigateToStats : HomeEvent()
     data object NavigateToRecordResult : HomeEvent()
+    data object ShowResultDialog : HomeEvent()
+    data object DismissResultDialog : HomeEvent()
+    data class CompleteWithResult(val result: TestResultInput, val notes: String?) : HomeEvent()
     data class ChangeStatsFilter(val filter: TrainingStatsFilter) : HomeEvent()
 }
 
