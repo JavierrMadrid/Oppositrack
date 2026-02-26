@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.components.TrainingCard
+import com.oppositrack.presentation.components.TrainingStatsSection
 import com.oppositrack.presentation.theme.ButtonShape
 import com.oppositrack.presentation.stats.StatsViewModel
 import com.oppositrack.presentation.stats.StatsContent
@@ -38,7 +39,8 @@ fun ClientDetailScreen(
     clientId: String,
     onNavigateBack: (() -> Unit)? = null,
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
-    onNavigateToTrainingHistory: ((clientId: String) -> Unit)? = null
+    onNavigateToTrainingHistory: ((clientId: String) -> Unit)? = null,
+    onNavigateToResultHistory: ((clientId: String?) -> Unit)? = null
 ) {
     val viewModel = koinViewModel<ClientDetailViewModel> {
         parametersOf(clientId)
@@ -107,7 +109,8 @@ fun ClientDetailScreen(
                             viewModel.onEvent(ClientDetailEvent.SelectTab(index))
                         },
                         onNavigateToTrainingDetail = onNavigateToTrainingDetail,
-                        onNavigateToTrainingHistory = onNavigateToTrainingHistory
+                        onNavigateToTrainingHistory = onNavigateToTrainingHistory,
+                        onNavigateToResultHistory = onNavigateToResultHistory
                     )
                 }
             }
@@ -123,7 +126,8 @@ private fun ClientDetailContent(
     state: ClientDetailState,
     onTabSelected: (Int) -> Unit,
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?,
-    onNavigateToTrainingHistory: ((clientId: String) -> Unit)? = null
+    onNavigateToTrainingHistory: ((clientId: String) -> Unit)? = null,
+    onNavigateToResultHistory: ((clientId: String?) -> Unit)? = null
 ) {
     Column(
         modifier = Modifier.fillMaxSize()
@@ -161,7 +165,10 @@ private fun ClientDetailContent(
                 onNavigateToTrainingHistory = onNavigateToTrainingHistory
             )
             1 -> PaymentsTab()
-            2 -> StatsTab(clientId = state.clientId)
+            2 -> StatsTab(
+                clientId = state.clientId,
+                onNavigateToResultHistory = onNavigateToResultHistory
+            )
         }
     }
 }
@@ -175,6 +182,11 @@ private fun InfoTab(
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?,
     onNavigateToTrainingHistory: ((clientId: String) -> Unit)? = null
 ) {
+    val statsViewModel = koinViewModel<ClientStatsViewModel> {
+        parametersOf(state.clientId)
+    }
+    val statsState by statsViewModel.state.collectAsStateWithLifecycle()
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -276,6 +288,19 @@ private fun InfoTab(
             }
         }
 
+        // Training stats charts
+        item {
+            TrainingStatsSection(
+                typeCounts = statsState.trainingTypeCounts,
+                totalTrainingCount = statsState.totalTrainingCount,
+                testCounts = statsState.testTypeCounts,
+                totalTestCount = statsState.totalTestCount,
+                selectedFilter = statsState.selectedFilter,
+                isStatsLoading = statsState.isLoading,
+                onFilterChange = { filter -> statsViewModel.onEvent(ClientStatsEvent.ChangeFilter(filter)) }
+            )
+        }
+
         // All upcoming trainings (no limit, shows full history)
         if (state.upcomingTrainings.isNotEmpty()) {
             item {
@@ -342,7 +367,7 @@ private fun InfoTab(
                     OutlinedButton(
                         onClick = { onNavigateToTrainingHistory?.invoke(state.clientId) },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = com.oppositrack.presentation.theme.ButtonShape
+                        shape = ButtonShape
                     ) {
                         Icon(
                             imageVector = Icons.Default.History,
@@ -356,8 +381,8 @@ private fun InfoTab(
             }
         }
 
-        // Empty state if no trainings or results
-        if (state.upcomingTrainings.isEmpty()) {
+        // Empty state only if neither upcoming nor recent assigned trainings exist
+        if (state.upcomingTrainings.isEmpty() && state.recentAssignedTrainings.isEmpty()) {
             item {
                 Box(
                     modifier = Modifier
@@ -419,7 +444,10 @@ private fun PaymentsTab() {
  * Tab 3: Statistics (Reuses Stats logic for specific client)
  */
 @Composable
-private fun StatsTab(clientId: String) {
+private fun StatsTab(
+    clientId: String,
+    onNavigateToResultHistory: ((clientId: String?) -> Unit)? = null
+) {
     // Get StatsViewModel for this specific client
     val statsViewModel = koinViewModel<StatsViewModel> {
         parametersOf(clientId)
@@ -448,7 +476,8 @@ private fun StatsTab(clientId: String) {
             else -> {
                 StatsContent(
                     state = statsState,
-                    onEvent = statsViewModel::onEvent
+                    onEvent = statsViewModel::onEvent,
+                    onNavigateToResultHistory = onNavigateToResultHistory
                 )
             }
         }

@@ -44,7 +44,7 @@ fun ModernCard(
     shape: Shape = CardShape,
     containerColor: Color = MaterialTheme.colorScheme.surface,
     elevation: Dp = 2.dp,
-    contentPadding: Dp = 16.dp,
+    contentPadding: Dp = 12.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {

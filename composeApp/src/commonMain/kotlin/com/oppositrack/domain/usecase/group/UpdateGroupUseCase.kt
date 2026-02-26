@@ -21,7 +21,9 @@ class UpdateGroupUseCase(
         val name: String? = null,
         val description: String? = null,
         val maxMembers: Int? = null,
-        val isActive: Boolean? = null
+        val isActive: Boolean? = null,
+        val oppositionTypeId: String? = null,
+        val clearOpposition: Boolean = false
     )
 
     override suspend fun execute(params: Params): Result<TrainerGroup> {
@@ -45,7 +47,9 @@ class UpdateGroupUseCase(
             name = params.name?.trim(),
             description = params.description?.trim(),
             maxMembers = params.maxMembers,
-            isActive = params.isActive
+            isActive = params.isActive,
+            oppositionTypeId = params.oppositionTypeId,
+            clearOpposition = params.clearOpposition
         )
     }
 }

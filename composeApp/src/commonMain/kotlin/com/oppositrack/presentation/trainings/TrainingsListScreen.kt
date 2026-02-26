@@ -457,5 +457,5 @@ private fun formatTrainingDate(training: Training): String {
     val hourFormatted = String.format("%02d", time.hour)
     val minuteFormatted = String.format("%02d", time.minute)
 
-    return "$dayOfWeek, ${date.day} $month • $hourFormatted:$minuteFormatted"
+    return "$dayOfWeek, ${date.day} $month ${date.year} • $hourFormatted:$minuteFormatted"
 }

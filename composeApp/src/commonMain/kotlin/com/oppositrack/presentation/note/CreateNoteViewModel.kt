@@ -5,6 +5,7 @@ import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
 import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.TrainingType
+import com.oppositrack.domain.model.UserRole
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.training.CreateTrainingUseCase
 import kotlin.time.Clock
@@ -50,19 +51,24 @@ class CreateNoteViewModel(
         updateState { copy(isLoading = true, error = null) }
         launch {
             val userResult = getCurrentUserUseCase()
-            val userId = when (userResult) {
-                is Result.Success -> userResult.data?.id
+            val user = when (userResult) {
+                is Result.Success -> userResult.data
                 else -> null
             }
+            val userId = user?.id
             if (userId == null) {
                 updateState { copy(isLoading = false, error = "Usuario no autenticado") }
                 return@launch
             }
 
+            // When a trainer creates a note, set trainer_id = userId so the note
+            // appears in getTrainingsForTrainer() (which queries trainer_id = userId)
+            val trainerId = if (user.role == UserRole.TRAINER) userId else null
+
             val result = createTrainingUseCase(
                 CreateTrainingUseCase.Params(
                     clientId = userId,
-                    trainerId = null,
+                    trainerId = trainerId,
                     groupId = null,
                     trainingType = TrainingType.NOTE,
                     title = current.text.trim(),

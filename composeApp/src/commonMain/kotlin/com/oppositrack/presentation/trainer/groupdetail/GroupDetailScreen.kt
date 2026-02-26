@@ -3,8 +3,11 @@ package com.oppositrack.presentation.trainer.groupdetail
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -16,10 +19,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.oppositrack.domain.model.Opposition
 import com.oppositrack.domain.model.User
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
-import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -34,7 +37,8 @@ import org.koin.core.parameter.parametersOf
 @Composable
 fun GroupDetailScreen(
     groupId: String,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    onNavigateToGroupSimulation: ((String) -> Unit)? = null
 ) {
     val viewModel = koinViewModel<GroupDetailViewModel> {
         parametersOf(groupId)
@@ -135,7 +139,8 @@ fun GroupDetailScreen(
                         state = state,
                         onRemoveMember = { userId ->
                             viewModel.onEvent(GroupDetailEvent.RemoveMember(userId))
-                        }
+                        },
+                        onNavigateToGroupSimulation = onNavigateToGroupSimulation
                     )
                 }
             }
@@ -158,13 +163,18 @@ fun GroupDetailScreen(
     if (state.showEditDialog && state.group != null) {
         EditGroupDialog(
             group = state.group!!,
+            availableOppositions = state.availableOppositions,
+            initialOppositionId = state.editOppositionId,
+            canChangeOpposition = state.canChangeOpposition,
             onDismiss = { viewModel.onEvent(GroupDetailEvent.CloseEditDialog) },
-            onConfirm = { name, description, maxMembers ->
+            onConfirm = { name, description, maxMembers, oppositionId, clearOpp ->
                 viewModel.onEvent(
                     GroupDetailEvent.UpdateGroup(
                         name = name,
                         description = description,
-                        maxMembers = maxMembers
+                        maxMembers = maxMembers,
+                        oppositionTypeId = oppositionId,
+                        clearOpposition = clearOpp
                     )
                 )
             }
@@ -207,6 +217,7 @@ fun GroupDetailScreen(
         AddMemberDialog(
             availableClients = state.availableClients,
             isLoading = state.isLoadingClients,
+            groupOppositionName = state.oppositionName,
             onDismiss = { viewModel.onEvent(GroupDetailEvent.CloseAddMemberDialog) },
             onAddMember = { userId ->
                 viewModel.onEvent(GroupDetailEvent.AddMember(userId))
@@ -221,8 +232,12 @@ fun GroupDetailScreen(
 @Composable
 private fun GroupDetailContent(
     state: GroupDetailState,
-    onRemoveMember: (String) -> Unit
+    onRemoveMember: (String) -> Unit,
+    onNavigateToGroupSimulation: ((String) -> Unit)?
 ) {
+    val group = state.group!!
+    val hasOpposition = group.oppositionTypeId != null
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -230,7 +245,56 @@ private fun GroupDetailContent(
     ) {
         // Group info card
         item {
-            GroupInfoCard(group = state.group!!)
+            GroupInfoCard(group = group, oppositionName = state.oppositionName)
+        }
+
+        // Simulation section
+        item {
+            ModernCard {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Simulación de Pruebas",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    if (!hasOpposition) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "Para crear simulaciones de prueba para el grupo, primero debes asociar una oposición al grupo (edita el grupo).",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Button(
+                        onClick = { onNavigateToGroupSimulation?.invoke(group.id) },
+                        enabled = hasOpposition && onNavigateToGroupSimulation != null,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = ButtonShape
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Assignment,
+                            contentDescription = null
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Crear Simulación de Prueba")
+                    }
+                }
+            }
         }
 
         // Members section header
@@ -246,7 +310,7 @@ private fun GroupDetailContent(
                     fontWeight = FontWeight.SemiBold
                 )
 
-                state.group?.maxMembers?.let { max ->
+                state.group.maxMembers?.let { max ->
                     Text(
                         text = "${state.members.size}/$max",
                         style = MaterialTheme.typography.bodyMedium,
@@ -276,7 +340,10 @@ private fun GroupDetailContent(
  * Card showing group information
  */
 @Composable
-private fun GroupInfoCard(group: com.oppositrack.domain.model.TrainerGroup) {
+private fun GroupInfoCard(
+    group: com.oppositrack.domain.model.TrainerGroup,
+    oppositionName: String?
+) {
     val clipboardManager = LocalClipboardManager.current
     var showCopiedSnackbar by remember { mutableStateOf(false) }
 
@@ -302,6 +369,45 @@ private fun GroupInfoCard(group: com.oppositrack.domain.model.TrainerGroup) {
                     Text(
                         text = description,
                         style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+
+            // Opposition
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "Oposición",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (group.oppositionTypeId != null) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = MaterialTheme.shapes.small
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.School,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                            Text(
+                                text = oppositionName ?: "Oposición asignada",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                    }
+                } else {
+                    Text(
+                        text = "Sin oposición asignada",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -372,11 +478,9 @@ private fun MemberCard(
 ) {
     var showRemoveDialog by remember { mutableStateOf(false) }
 
-    Card(
+    ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
     ) {
         Row(
             modifier = Modifier
@@ -530,17 +634,30 @@ private fun ErrorContent(
 }
 
 /**
- * Dialog to edit group
+ * Dialog to edit group with opposition selector and search
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EditGroupDialog(
     group: com.oppositrack.domain.model.TrainerGroup,
+    availableOppositions: List<Opposition>,
+    initialOppositionId: String?,
+    canChangeOpposition: Boolean,
     onDismiss: () -> Unit,
-    onConfirm: (String, String?, Int?) -> Unit
+    onConfirm: (String, String?, Int?, String?, Boolean) -> Unit
 ) {
     var name by remember { mutableStateOf(group.name) }
     var description by remember { mutableStateOf(group.description ?: "") }
     var maxMembers by remember { mutableStateOf(group.maxMembers?.toString() ?: "") }
+    var selectedOppositionId by remember { mutableStateOf(initialOppositionId) }
+    var expandedOpposition by remember { mutableStateOf(false) }
+    var oppositionSearch by remember { mutableStateOf("") }
+
+    val selectedOpposition = availableOppositions.find { it.id == selectedOppositionId }
+    val filteredOppositions = remember(oppositionSearch, availableOppositions) {
+        if (oppositionSearch.isBlank()) availableOppositions
+        else availableOppositions.filter { it.name.contains(oppositionSearch, ignoreCase = true) }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -553,7 +670,9 @@ private fun EditGroupDialog(
         },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 OutlinedTextField(
@@ -580,16 +699,139 @@ private fun EditGroupDialog(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
+
+                HorizontalDivider()
+
+                Text(
+                    text = "Oposición del grupo",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                if (!canChangeOpposition) {
+                    // Show warning when group has members
+                    Surface(
+                        color = MaterialTheme.colorScheme.tertiaryContainer,
+                        shape = MaterialTheme.shapes.small
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.onTertiaryContainer
+                            )
+                            Text(
+                                text = "No se puede cambiar la oposición mientras el grupo tenga miembros.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer
+                            )
+                        }
+                    }
+                } else {
+                    Text(
+                        text = "Si se asigna, solo podrás añadir clientes con esa misma oposición.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                // Opposition selector with search (disabled if cannot change)
+                ExposedDropdownMenuBox(
+                    expanded = expandedOpposition && canChangeOpposition,
+                    onExpandedChange = { if (canChangeOpposition) expandedOpposition = it }
+                ) {
+                    OutlinedTextField(
+                        value = selectedOpposition?.name ?: "Sin oposición asignada",
+                        onValueChange = {},
+                        readOnly = true,
+                        enabled = canChangeOpposition,
+                        label = { Text("Oposición (opcional)") },
+                        trailingIcon = {
+                            if (canChangeOpposition) {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedOpposition)
+                            } else {
+                                Icon(Icons.Default.Lock, contentDescription = null)
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, canChangeOpposition)
+                    )
+                    if (canChangeOpposition) {
+                        ExposedDropdownMenu(
+                            expanded = expandedOpposition,
+                            onDismissRequest = {
+                                expandedOpposition = false
+                                oppositionSearch = ""
+                            }
+                        ) {
+                            // Search field inside dropdown
+                            OutlinedTextField(
+                                value = oppositionSearch,
+                                onValueChange = { oppositionSearch = it },
+                                placeholder = { Text("Buscar oposición...") },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                singleLine = true
+                            )
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text("Sin oposición asignada") },
+                                onClick = {
+                                    selectedOppositionId = null
+                                    expandedOpposition = false
+                                    oppositionSearch = ""
+                                }
+                            )
+                            filteredOppositions.forEach { opposition ->
+                                DropdownMenuItem(
+                                    text = { Text(opposition.name) },
+                                    onClick = {
+                                        selectedOppositionId = opposition.id
+                                        expandedOpposition = false
+                                        oppositionSearch = ""
+                                    }
+                                )
+                            }
+                            if (filteredOppositions.isEmpty()) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            "Sin resultados",
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    },
+                                    onClick = {},
+                                    enabled = false
+                                )
+                            }
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
             TextButton(
                 onClick = {
                     if (name.isNotBlank()) {
+                        val clearOpp = canChangeOpposition && initialOppositionId != null && selectedOppositionId == null
                         onConfirm(
                             name,
                             description.ifBlank { null },
-                            maxMembers.toIntOrNull()
+                            maxMembers.toIntOrNull(),
+                            if (canChangeOpposition) selectedOppositionId else initialOppositionId,
+                            clearOpp
                         )
                     }
                 },
@@ -613,6 +855,7 @@ private fun EditGroupDialog(
 private fun AddMemberDialog(
     availableClients: List<User>,
     isLoading: Boolean,
+    groupOppositionName: String?,
     onDismiss: () -> Unit,
     onAddMember: (String) -> Unit
 ) {
@@ -626,77 +869,107 @@ private fun AddMemberDialog(
             )
         },
         text = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(300.dp)
-            ) {
-                when {
-                    isLoading -> {
-                        CircularProgressIndicator(
-                            modifier = Modifier.align(Alignment.Center)
-                        )
-                    }
-
-                    availableClients.isEmpty() -> {
-                        Column(
-                            modifier = Modifier.align(Alignment.Center),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // Info about opposition filter
+                if (groupOppositionName != null) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                imageVector = Icons.Default.People,
+                                imageVector = Icons.Default.Info,
                                 contentDescription = null,
-                                modifier = Modifier.size(48.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                modifier = Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer
                             )
                             Text(
-                                text = "Todos tus clientes ya son miembros",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center
+                                text = "Solo se muestran clientes con oposición: $groupOppositionName",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
                         }
                     }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
 
-                    else -> {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            items(availableClients) { client ->
-                                Card(
-                                    onClick = { onAddMember(client.id) },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(16.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(280.dp)
+                ) {
+                    when {
+                        isLoading -> {
+                            CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                        }
+
+                        availableClients.isEmpty() -> {
+                            Column(
+                                modifier = Modifier.align(Alignment.Center),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.People,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(48.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                )
+                                Text(
+                                    text = if (groupOppositionName != null)
+                                        "No hay clientes con la oposición \"$groupOppositionName\" disponibles"
+                                    else
+                                        "Todos tus clientes ya son miembros",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+
+                        else -> {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                items(availableClients) { client ->
+                                    Card(
+                                        onClick = { onAddMember(client.id) },
+                                        modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Column(
-                                            modifier = Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(16.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Text(
-                                                text = client.name,
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.Medium
-                                            )
-                                            Text(
-                                                text = client.email,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Text(
+                                                    text = client.name,
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.Medium
+                                                )
+                                                Text(
+                                                    text = client.email,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                            Icon(
+                                                imageVector = Icons.Default.Add,
+                                                contentDescription = "Añadir",
+                                                tint = MaterialTheme.colorScheme.primary
                                             )
                                         }
-
-                                        Icon(
-                                            imageVector = Icons.Default.Add,
-                                            contentDescription = "Añadir",
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
                                     }
                                 }
                             }

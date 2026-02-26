@@ -1,8 +1,8 @@
 # 🏗️ Arquitectura de Oppositrack
 
-**Actualizado**: 2026-02-10
-**Versión**: 2.1
-**Estado**: Backend 100% completado, UI Cliente 80% completado, UI Entrenador 0% (en desarrollo)
+**Actualizado**: 2026-02-25
+**Versión**: 3.0
+**Estado**: MVP completo, Post-MVP en curso
 
 ---
 
@@ -17,6 +17,7 @@
 7. [Base de Datos (Supabase)](#base-de-datos-supabase)
 8. [Patrones de Diseño](#patrones-de-diseño)
 9. [Navegación](#navegación)
+10. [Optimizaciones de Rendimiento](#optimizaciones-de-rendimiento)
 
 ---
 
@@ -24,27 +25,33 @@
 
 Oppositrack es una aplicación móvil multiplataforma (Android/iOS) para la preparación de oposiciones físicas en España. Permite a entrenadores gestionar grupos de clientes, crear entrenamientos personalizados, registrar resultados de pruebas físicas y hacer seguimiento del progreso.
 
-### Características Principales
+### Estado Actual (Feb 2026)
 
-#### Módulo Cliente (80% completado)
-- ✅ Gestión de entrenamientos personalizados
-- ✅ Seguimiento de progreso y resultados
-- ✅ 10 oposiciones predefinidas (Policía, Bomberos, Guardia Civil, etc.)
-- ✅ Registro de pruebas físicas con 40+ tests predefinidos
-- ✅ Estadísticas y tendencias de progreso con regresión lineal
-- ✅ Sistema de comentarios en entrenamientos
-- ✅ Upload de archivos adjuntos (imágenes, videos, PDFs)
-- ✅ Cache inteligente (2 min User, 1 min Training, 10 min Opposition)
-- ✅ Carga paralela de datos para optimización de rendimiento
+#### ✅ Módulo Cliente — COMPLETO
+- Pantalla de inicio con entrenamiento del día, racha semanal y estadísticas
+- Calendario mensual y semanal de entrenamientos
+- Simulaciones de pruebas físicas con navegación a RecordResult
+- Registro de resultados con criterios M/F por oposición
+- Historial de resultados con filtros por prueba y período
+- Estadísticas con gráficas de progreso y regresión lineal
+- Historial completo de entrenamientos con paginación
+- 10 oposiciones predefinidas (Policía, Bomberos, Guardia Civil, etc.)
+- 40+ pruebas físicas con criterios aprobado/suspenso
+- Perfil de usuario con avatar, datos personales y notificaciones
 
-#### Módulo Entrenador (En desarrollo - Fase 1)
-- 🔄 Sistema de grupos para entrenadores
-- 🔄 Invitación de clientes por email
-- 🔄 Calendario con entrenamientos de todos los clientes
-- 🔄 Listado de clientes con filtros
-- 🔄 Detalle de cliente con estadísticas individuales
-- ⏳ Sistema de plantillas de entrenamientos (Fase 2)
-- ⏳ Asignación de entrenamientos a clientes/grupos (Fase 2)
+#### ✅ Módulo Entrenador — COMPLETO
+- Pantalla de inicio con resumen de actividad
+- Calendario con entrenamientos propios + de clientes
+- Calendario mensual del entrenador
+- Lista de clientes con búsqueda y filtros
+- Detalle de cliente (Info, Pagos, Estadísticas)
+- Historial de entrenamientos por cliente
+- Historial de resultados de pruebas por cliente
+- Gestión de plantillas de entrenamiento
+- Creación de entrenamientos: libre, simulación de prueba, nota
+- Simulaciones de prueba para grupos
+- Asignación de entrenamientos a clientes individuales o grupos
+- Notas en el calendario (visibles para el entrenador)
 
 ---
 
@@ -67,10 +74,6 @@ Oppositrack es una aplicación móvil multiplataforma (Android/iOS) para la prep
 - **Ktor**: 3.0.2 (HTTP client)
 - **kotlinx.serialization**: 1.7.3
 - **kotlinx.datetime**: 0.6.1
-
-### Testing
-- **Kotlin Test**: Included
-- **Fake Repositories**: In-memory implementations (0 DB cost)
 
 ### Plataformas
 - **Android**: Min SDK 24, Target SDK 36
@@ -107,84 +110,48 @@ La aplicación sigue el patrón **Clean Architecture** con 3 capas bien definida
 └─────────────────────────────────────────────────┘
 ```
 
-### Ventajas de esta Arquitectura
-- ✅ **Testabilidad**: Cada capa se puede testear independientemente
-- ✅ **Mantenibilidad**: Cambios en una capa no afectan a las demás
-- ✅ **Escalabilidad**: Fácil agregar nuevas features
-- ✅ **Separación de Responsabilidades**: Cada capa tiene una función clara
-
 ---
 
 ## Capa de Dominio (Domain Layer)
 
 ### 📦 Paquete: `com.oppositrack.domain`
 
-La capa de dominio contiene la lógica de negocio pura, independiente de frameworks.
+### Entidades Principales
 
-### Entidades Principales (5)
-
-#### 1. **User**
+#### **Training**
 ```kotlin
-data class User(
+data class Training(
     val id: String,
-    val email: String,
-    val name: String,
-    val role: UserRole,                    // CLIENT o TRAINER
-    val subscriptionType: SubscriptionType, // FREE, TRAINER_BASIC, TRAINER_PRO
-    val profileImageUrl: String?,
-    val phoneNumber: String?,
-    val createdAt: Instant,
-    val updatedAt: Instant,
-    val subscriptionExpiresAt: Instant?
+    val clientId: String,
+    val trainerId: String?,        // null = auto-asignado por cliente
+    val groupId: String?,          // null = individual
+    val trainingType: TrainingType, // FREE, TRAINER_ASSIGNED, TEST_SIMULATION, NOTE
+    val title: String,
+    val description: String?,
+    val scheduledDate: Instant,
+    val status: TrainingStatus,    // SCHEDULED, COMPLETED, CANCELLED
+    val exercises: List<TrainingExercise>,
+    val comments: List<Comment>,
+    val attachments: List<Attachment>,
+    val physicalTestId: String?,   // Solo para TEST_SIMULATION
+    val color: String?             // Solo para NOTE (hex color)
 )
 ```
 
-#### 2. **Opposition** (Oposiciones y Pruebas Físicas)
+#### **PhysicalTest**
 ```kotlin
-data class OppositionType(
-    val id: String,
-    val name: String,
-    val description: String?,
-    val category: OppositionCategory,  // SECURITY_FORCES, FIREFIGHTERS, etc.
-    val imageUrl: String?,
-    val requirements: String?,
-    val active: Boolean
-)
-
 data class PhysicalTest(
     val id: String,
     val oppositionTypeId: String,
     val name: String,
-    val description: String,
-    val unit: String,                  // "segundos", "metros", "repeticiones"
-    val orderIndex: Int,
-    val isEliminatory: Boolean,
+    val description: String?,
+    val measurementUnit: TestUnit, // TIME, DISTANCE, REPETITIONS, etc.
     val maleCriteria: TestCriteria,
     val femaleCriteria: TestCriteria
 )
 ```
 
-#### 3. **Training** (Entrenamientos y Ejercicios)
-```kotlin
-data class Training(
-    val id: String,
-    val clientId: String,
-    val trainerId: String?,
-    val groupId: String?,
-    val title: String,
-    val description: String?,
-    val scheduledDate: Instant,
-    val status: TrainingStatus,        // SCHEDULED, IN_PROGRESS, COMPLETED, etc.
-    val exercises: List<TrainingExercise>,
-    val comments: List<Comment>,
-    val attachments: List<Attachment>,
-    val createdAt: Instant,
-    val updatedAt: Instant,
-    val completedAt: Instant?
-)
-```
-
-#### 4. **TestResult** (Resultados y Progreso)
+#### **TestResult**
 ```kotlin
 data class TestResult(
     val id: String,
@@ -193,382 +160,298 @@ data class TestResult(
     val trainingId: String?,
     val value: Double,
     val passed: Boolean,
+    val gender: Gender,
     val recordedDate: Instant,
-    val notes: String?,
-    val createdAt: Instant
-)
-
-data class ClientProgress(
-    val clientId: String,
-    val physicalTestId: String?,
-    val oppositionTypeId: String?,
-    val totalResults: Int,
-    val passedResults: Int,
-    val bestValue: Double?,
-    val averageValue: Double,
-    val trend: ProgressTrend,          // IMPROVING, STABLE, DECLINING
-    val lastResult: TestResult?,
-    val statistics: ProgressStatistics
+    val notes: String?
 )
 ```
 
-#### 5. **Group** (Grupos de Entrenamiento)
-```kotlin
-data class TrainerGroup(
-    val id: String,
-    val trainerId: String,
-    val name: String,
-    val description: String?,
-    val invitationCode: String,        // 6 caracteres únicos
-    val maxMembers: Int?,
-    val oppositionTypeId: String?,
-    val isActive: Boolean,
-    val createdAt: Instant,
-    val updatedAt: Instant
-)
+### Repository Interfaces
 
-data class GroupMembership(
-    val id: String,
-    val groupId: String,
-    val clientId: String,
-    val oppositionTypeId: String?,
-    val role: GroupRole,               // MEMBER, ADMIN
-    val status: MembershipStatus,      // ACTIVE, INACTIVE, REMOVED
-    val joinedAt: Instant,
-    val leftAt: Instant?
-)
-```
-
-### Repository Interfaces (6)
-
-#### Estado: ✅ TODOS IMPLEMENTADOS
-
-1. **AuthRepository** - Autenticación y registro
-2. **OppositionRepository** - Oposiciones y pruebas físicas (solo lectura)
-3. **TrainingRepository** - CRUD entrenamientos, ejercicios, comentarios, adjuntos
-4. **TestResultRepository** - Registro de resultados, cálculo de progreso y tendencias
-5. **UserRepository** - Gestión de perfil, suscripciones, upload de imágenes
-6. **GroupRepository** - Gestión de grupos, membresías, códigos de invitación
-
-### Use Cases (21)
-
-#### Estado: ✅ TODOS IMPLEMENTADOS
-
-**Auth (3):**
-- `LoginUseCase`
-- `RegisterUseCase`
-- `GetCurrentUserUseCase`
-
-**Opposition (5):**
-- `GetAllOppositionsUseCase`
-- `GetOppositionByIdUseCase`
-- `SearchOppositionsUseCase`
-- `GetPhysicalTestsForOppositionUseCase`
-- `GetPhysicalTestByIdUseCase`
-
-**Training (6):**
-- `GetMyTrainingsUseCase`
-- `CreateTrainingUseCase`
-- `GetTrainingDetailUseCase`
-- `CompleteTrainingUseCase`
-- `AddCommentUseCase`
-- `UpdateTrainingUseCase`
-
-**Progress (4):**
-- `RecordTestResultUseCase`
-- `GetMyProgressUseCase`
-- `GetProgressForTestUseCase`
-- `GetHistoricalResultsUseCase`
-
-**Group (2):**
-- `JoinGroupByCodeUseCase`
-- `GetMyGroupsUseCase`
-
-#### Patrón de Use Case
-```kotlin
-abstract class ParamsUseCase<in Params, out T>(
-    private val dispatcher: CoroutineDispatcher = Dispatchers.Default
-) {
-    suspend operator fun invoke(params: Params): Result<T> = withContext(dispatcher) {
-        execute(params)
-    }
-
-    protected abstract suspend fun execute(params: Params): Result<T>
-}
-```
+1. **AuthRepository** — Autenticación y registro
+2. **OppositionRepository** — Oposiciones y pruebas físicas
+   - `getPhysicalTestsByIds(ids)` — batch load para evitar N+1
+3. **TrainingRepository** — CRUD entrenamientos
+   - `getTrainingsForClients(clientIds)` — batch load para entrenador
+   - `observeTrainingsForTrainer(trainerId)` — stream reactivo
+4. **TestResultRepository** — Resultados y progreso
+5. **UserRepository** — Perfil, suscripciones, imágenes
+6. **GroupRepository** — Grupos y membresías
 
 ---
 
 ## Capa de Datos (Data Layer)
 
-### 📦 Paquete: `com.oppositrack.data`
+### Carga por lotes (Batch Loading) — Anti N+1
 
-### Repositories Implementados (6)
+`TrainingRepositoryImp` usa `loadTrainingsWithDetailsBatch()` para cargar ejercicios, comentarios y adjuntos de múltiples entrenamientos con **3 queries paralelas** (IN clause) en lugar de N×3:
 
-Todos los repositorios siguen el patrón:
-- DTOs para serialización con Supabase
-- Mappers DTO → Domain
-- Manejo de errores con `Result<T>`
-- Queries optimizadas con Postgrest
-
-#### Ejemplo: TrainingRepositoryImp
 ```kotlin
-class TrainingRepositoryImp : TrainingRepository {
-    private val supabase = SupabaseClientProvider.client
-    private val postgrest = supabase.postgrest
-
-    override suspend fun createTraining(...): Result<Training> {
-        return try {
-            val dto = TrainingInsert(...)
-            val created = postgrest.from("trainings")
-                .insert(dto)
-                .decodeSingle<TrainingData>()
-            Result.success(created.toDomain())
-        } catch (e: Exception) {
-            Result.error(e, "Error al crear entrenamiento")
-        }
+private suspend fun loadTrainingsWithDetailsBatch(
+    trainingDataList: List<TrainingData>
+): List<Training> = coroutineScope {
+    val ids = trainingDataList.map { it.id }
+    val exercisesDeferred = async {
+        postgrest.from("training_exercises").select {
+            filter { isIn("training_id", ids) }
+        }.decodeList<TrainingExerciseData>()
     }
+    val commentsDeferred = async { /* ... */ }
+    val attachmentsDeferred = async { /* ... */ }
+    // ... combinar resultados
 }
 ```
 
-### DTOs y Mappers
+### Cache Strategy
 
-Cada entidad tiene:
-- **Data class DTO** con `@SerialName` para mapeo con BD
-- **Insert DTO** para inserciones (sin ID)
-- **Mapper** `toDomain()` para conversión DTO → Domain
+| Repositorio | TTL | Clave |
+|------------|-----|-------|
+| TrainingRepository | 1 min | `clientId:status` |
+| UserRepository | 2 min | `userId` |
+| OppositionRepository | 10 min | `oppositionId` |
+| TrainerMonthlyCalendarViewModel | 5 min | — |
+| MonthlyCalendarViewModel | 5 min | — |
 
-### SupabaseClient Provider
+### Flujo Reactivo
 
-```kotlin
-object SupabaseClientProvider {
-    val client: SupabaseClient by lazy {
-        createSupabaseClient(
-            supabaseUrl = BuildKonfig.SUPABASE_URL,
-            supabaseKey = BuildKonfig.SUPABASE_ANON_KEY
-        ) {
-            install(Postgrest)
-            install(Auth)
-            install(Storage)
-        }
-    }
-}
+```
+create/update/delete Training
+        │
+        ▼
+emitTrainingUpdate() → _trainingUpdates.emit(...)
+        │
+        ▼
+observeTrainings() / observeTrainingsForTrainer()
+        │
+        ▼
+ViewModel.collectLatest → updateState {}
+        │
+        ▼
+UI recompone automáticamente
 ```
 
 ---
 
 ## Capa de Presentación (Presentation Layer)
 
-### 📦 Paquete: `com.oppositrack.presentation`
-
 ### Patrón MVI (Model-View-Intent)
 
-Todos los ViewModels siguen el patrón MVI:
-
 ```kotlin
-// State: UI state immutable
-data class LoginState(
-    val email: String = "",
-    val password: String = "",
-    val isLoading: Boolean = false,
-    val loginSuccess: Boolean = false,
-    val errorMessage: String? = null
-) : UiState
+abstract class BaseViewModel<State : UiState, Event : UiEvent> : ViewModel() {
+    protected abstract fun initialState(): State
+    abstract fun onEvent(event: Event)
 
-// Events: User intents
-sealed class LoginEvent : UiEvent {
-    data class EmailChanged(val email: String) : LoginEvent()
-    data class PasswordChanged(val password: String) : LoginEvent()
-    data object LoginClicked : LoginEvent()
-}
-
-// ViewModel
-class LoginViewModel(
-    private val loginUseCase: LoginUseCase
-) : BaseViewModel<LoginState, LoginEvent>() {
-
-    override fun initialState() = LoginState()
-
-    override fun onEvent(event: LoginEvent) {
-        when (event) {
-            is LoginEvent.EmailChanged -> updateState {
-                copy(email = event.email)
-            }
-            is LoginEvent.LoginClicked -> login()
-        }
+    protected fun updateState(update: State.() -> State) {
+        _state.value = _state.value.update()
     }
+
+    protected suspend fun <T> Result<T>.handleResult(
+        onSuccess: suspend (T) -> Unit,
+        onError: suspend (Throwable, String?) -> Unit = { _, _ -> }
+    )
 }
 ```
 
-### Screens Implementadas
+### Pantallas Implementadas — Cliente
 
-#### ✅ Completadas:
-1. **LoginScreen** - Autenticación
-2. **RegisterScreen** - Registro de usuarios
-3. **HomeScreen** - Pantalla principal
-4. **ClientDashboardScreen** - Dashboard del cliente ⭐ **NUEVO**
-   - Próximos entrenamientos (top 5)
-   - Progreso general
-   - Acciones rápidas
-   - Navegación a detalles
+| Pantalla | ViewModel | Descripción |
+|----------|-----------|-------------|
+| HomeScreen | HomeViewModel | Inicio, entrenamiento del día, racha, stats |
+| CalendarScreen | CalendarViewModel | Vista semanal, selección de día |
+| MonthlyCalendarScreen | MonthlyCalendarViewModel | Vista mensual |
+| TrainingDetailScreen | TrainingDetailViewModel | Detalle, completar, comentarios |
+| CreateTrainingScreen | CreateTrainingViewModel | Crear entrenamientos libres |
+| CreateTestSimulationScreen | CreateTestSimulationViewModel | Simulación de prueba |
+| RecordResultScreen | RecordResultViewModel | Registrar resultado numérico |
+| StatsScreen | StatsViewModel | Estadísticas con gráficas |
+| ResultHistoryScreen | ResultHistoryViewModel | Historial paginado con filtros |
+| TrainingHistoryScreen | TrainingHistoryViewModel | Historial paginado con búsqueda |
+| ProfileScreen | ProfileViewModel | Perfil y configuración |
+| SelectOppositionScreen | SelectOppositionViewModel | Selección de oposición |
+| CreateNoteScreen | CreateNoteViewModel | Notas en el calendario |
+| NoteDetailScreen | NoteDetailViewModel | Detalle de nota |
 
-#### ⏳ Pendientes:
-5. **TrainingsListScreen** - Lista completa de entrenamientos
-6. **TrainingDetailScreen** - Detalle y completar entrenamiento
-7. **RecordResultScreen** - Registrar resultados
-8. **ProgressScreen** - Gráficos y evolución
-9. **GroupsScreen** - Gestión de grupos
+### Pantallas Implementadas — Entrenador
+
+| Pantalla | ViewModel | Descripción |
+|----------|-----------|-------------|
+| CalendarScreenTrainer | TrainerCalendarViewModel | Calendario con clientes y propios |
+| TrainerMonthlyCalendarScreen | TrainerMonthlyCalendarViewModel | Vista mensual del entrenador |
+| ClientsScreen | ClientsViewModel | Lista de clientes |
+| ClientDetailScreen | ClientDetailViewModel | Info + Pagos + Estadísticas del cliente |
+| TrainingHistoryScreen | TrainingHistoryViewModel | Historial entrenamientos por cliente |
+| ResultHistoryScreen | ResultHistoryViewModel | Historial resultados por cliente |
+| TemplatesScreen | TemplatesViewModel | Lista de plantillas |
+| TemplateDetailScreen | TemplateDetailViewModel | Detalle y uso de plantilla |
+| CreateTrainerTrainingScreen | CreateTrainerTrainingViewModel | Crear entrenamiento asignado |
+| CreateTestSimulationScreen | CreateTestSimulationViewModel | Simulación para cliente |
+| CreateGroupTestSimulationScreen | CreateGroupTestSimulationViewModel | Simulación para grupo |
 
 ---
 
 ## Base de Datos (Supabase)
 
-### Tablas (11)
+### Tablas
 
 ```sql
-1. profiles              -- Perfiles de usuario
-2. opposition_types      -- 10 oposiciones predefinidas
-3. physical_tests        -- ~40 pruebas físicas
-4. trainer_groups        -- Grupos de entrenadores
-5. group_memberships     -- Relación cliente-grupo
-6. trainings             -- Entrenamientos programados
-7. training_exercises    -- Ejercicios por entrenamiento
-8. test_results          -- Resultados de pruebas
-9. comments              -- Comentarios en entrenamientos
-10. attachments          -- Archivos adjuntos
-11. notifications        -- Notificaciones (futuro)
+1. profiles               -- Perfiles (clientes y entrenadores)
+2. opposition_types       -- 10 oposiciones predefinidas
+3. physical_tests         -- ~40 pruebas físicas con criterios M/F
+4. trainer_groups         -- Grupos de entrenadores
+5. group_memberships      -- Relación cliente-grupo
+6. training_templates     -- Plantillas de entrenamientos
+7. trainings              -- Entrenamientos (tipo: FREE, TRAINER_ASSIGNED, TEST_SIMULATION, NOTE)
+8. training_exercises     -- Ejercicios por entrenamiento
+9. test_results           -- Resultados de pruebas físicas
+10. comments              -- Comentarios en entrenamientos
+11. training_attachments  -- Archivos adjuntos (imágenes, PDFs, vídeos)
+12. trainer_invitations   -- Invitaciones de entrenadores
 ```
+
+### Tipos de Entrenamiento (TrainingType)
+
+| Tipo | Descripción | Creado por |
+|------|-------------|------------|
+| `FREE` | Entrenamiento libre | Cliente |
+| `TRAINER_ASSIGNED` | Asignado por entrenador | Entrenador |
+| `TEST_SIMULATION` | Simulación de prueba física | Cliente o Entrenador |
+| `NOTE` | Nota en el calendario | Cliente o Entrenador |
 
 ### Row Level Security (RLS)
 
-Todas las tablas tienen políticas RLS:
-- Usuarios solo ven sus propios datos
-- Entrenadores ven datos de sus clientes
+- Clientes ven sus propios datos
+- Entrenadores ven datos de todos sus clientes (via `group_memberships`)
+- `trainings`: entrenadores pueden ver entrenamientos donde `trainer_id = auth.uid()` O `client_id` pertenece a sus clientes
 - Oposiciones y pruebas son públicas (read-only)
+
+### Migraciones Aplicadas
+
+| Fecha | Archivo | Descripción |
+|-------|---------|-------------|
+| 2026-02-06 | add-gender | Campo género en perfiles |
+| 2026-02-06 | fix-test-results-rls | RLS para resultados de pruebas |
+| 2026-02-10 | add-trainer-invitations | Sistema de invitaciones |
+| 2026-02-15 | fix-trainer-view-clients-rls | Entrenador ve clientes propios |
+| 2026-02-16 | fix-group-memberships-rls | RLS para membresías de grupos |
+| 2026-02-16 | training-templates | Tablas de plantillas |
+| 2026-02-17 | remove-target-value | Eliminación campo obsoleto |
+| 2026-02-17 | add-trainer-assigned-type | Tipo TRAINER_ASSIGNED |
+| 2026-02-18 | add-training-template-fields | Campos extra en plantillas |
+| 2026-02-20 | decouple-exercises-from-physical-tests | Ejercicios desacoplados |
+| 2026-02-20 | fix-rls-training-completion | RLS para completar entrenamientos |
+| 2026-02-25 | add-note-type-and-color | Tipo NOTE y campo color |
+| 2026-02-25 | fix-trainer-view-client-own-trainings | Entrenador ve entrenamientos propios del cliente |
 
 ---
 
 ## Patrones de Diseño
 
-### 1. **Repository Pattern**
-- Abstracción del acceso a datos
-- Interfaces en Domain, implementaciones en Data
-
-### 2. **Use Case Pattern**
-- Cada acción del usuario = 1 Use Case
-- Lógica de negocio encapsulada
-
-### 3. **MVI Pattern**
-- State unidireccional
-- Events para intents del usuario
-- Reactive UI con StateFlow
-
-### 4. **Dependency Injection (Koin)**
+### 1. Repository + Batch Loading
 ```kotlin
-val dataModule = module {
-    singleOf(::TrainingRepositoryImp) bind TrainingRepository::class
-}
+// Antes (N+1): 1 query + N×3 queries
+trainingsData.map { loadTrainingWithDetails(it) }
 
-val domainModule = module {
-    singleOf(::GetMyTrainingsUseCase)
-}
-
-val presentationModule = module {
-    viewModelOf(::ClientDashboardViewModel)
-}
+// Ahora (batch): 4 queries total, independientemente de N
+loadTrainingsWithDetailsBatch(trainingsData)
 ```
 
-### 5. **Result Wrapper**
+### 2. Flujo reactivo con SharedFlow
 ```kotlin
-sealed class Result<out T> {
-    data class Success<T>(val data: T) : Result<T>()
-    data class Error(val exception: Throwable, val message: String?) : Result<Nothing>()
-}
+private val _trainingUpdates = MutableSharedFlow<Pair<String, List<Training>>>(replay = 0)
+
+override fun observeTrainings(clientId: String): Flow<Result<List<Training>>> =
+    _trainingUpdates
+        .filter { (id, _) -> id == clientId }
+        .map { (_, trainings) -> Result.success(trainings) }
+        .onStart { /* emit initial */ }
 ```
 
-### 6. **Fake Repositories (Testing)**
-- Implementaciones in-memory
-- 0 costo de BD
-- 29 tests funcionando
+### 3. MVI unidireccional
+```
+User Action → Event → ViewModel.onEvent() → updateState() → UI recompose
+```
+
+### 4. Dependency Injection (Koin)
+```kotlin
+// Repositories: singleton
+single<TrainingRepository> { TrainingRepositoryImp() }
+
+// ViewModels: factory (se crean al navegar, se destruyen al salir)
+viewModelOf(::HomeViewModel)
+
+// ViewModels con params: parametrized factory
+factory { (clientId: String) -> ClientDetailViewModel(clientId, get(), get()) }
+```
 
 ---
 
 ## Navegación
 
-### Type-Safe Navigation con kotlinx.serialization
+### Type-Safe Navigation
 
 ```kotlin
 sealed interface Screen {
-    @Serializable data object Login : Screen
-    @Serializable data object ClientDashboard : Screen
-    @Serializable data class TrainingDetail(val id: String) : Screen
+    @Serializable data object Main : Screen
+    @Serializable data class TrainingDetail(val id: String, val canEdit: Boolean) : Screen
+    @Serializable data class RecordResult(
+        val physicalTestId: String,
+        val testName: String,
+        val testUnit: String,
+        val trainingId: String?
+    ) : Screen
+    @Serializable data class MonthlyCalendar(val year: Int, val month: Int) : Screen
+    @Serializable data class TrainerMonthlyCalendar(val year: Int, val month: Int) : Screen
+    // ... 30+ rutas definidas
 }
-
-// Navegación
-navController.navigate(Screen.TrainingDetail(trainingId))
 ```
 
-### Rutas Definidas (10)
-- Login
-- Register
-- Home
-- ClientDashboard ⭐
-- TrainingsList ⭐
-- TrainingDetail
-- RecordResult ⭐
-- Progress
-- Groups
-- Profile
+### Estructura de Navegación
 
----
-
-## Convenciones de Código
-
-### Nomenclatura
-- **Packages**: `com.oppositrack.*`
-- **Classes**: PascalCase
-- **Functions**: camelCase
-- **Use Cases**: `[Verbo][Recurso]UseCase`
-- **ViewModels**: `[Pantalla]ViewModel`
-- **Repositories**: `[Recurso]Repository` + `[Recurso]RepositoryImp`
-
-### Estructura de Archivos
 ```
-composeApp/src/commonMain/kotlin/com/oppositrack/
-├── core/
-│   ├── data/         -- SupabaseClient, base classes
-│   ├── domain/       -- BaseUseCase
-│   ├── presentation/ -- BaseViewModel, UiState, UiEvent
-│   └── util/         -- Result, extensions
-├── data/
-│   └── repository/   -- Repository implementations
-├── domain/
-│   ├── model/        -- Entities
-│   ├── repository/   -- Repository interfaces
-│   └── usecase/      -- Use Cases
-└── presentation/
-    ├── auth/         -- Login, Register
-    ├── dashboard/    -- ClientDashboard
-    ├── home/         -- Home
-    └── navigation/   -- NavGraph, Screen
+NavGraph
+├── Splash
+├── Login
+├── Register
+├── SelectOpposition
+└── Main (BottomNav)
+    ├── Cliente: Home, Calendar, Stats, Profile
+    └── Entrenador: Home, Calendar, Clients, Templates, Stats, Profile
+        └── → ClientDetail
+            ├── → TrainingHistory
+            └── → ResultHistory
+        └── → CreateTrainerTraining
+        └── → CreateTestSimulation (cliente o grupo)
+        └── → TrainerMonthlyCalendar
 ```
 
 ---
 
-## Métricas del Proyecto
+## Optimizaciones de Rendimiento
 
-### Backend Layer: ✅ 100%
-- 6/6 Repositories implementados
-- 21/21 Use Cases implementados
-- 29 tests funcionando (0 costo BD)
+### Batch Loading (Anti N+1)
+- `loadTrainingsWithDetailsBatch`: 3 queries paralelas (exercises, comments, attachments)
+- `getTrainingsForClients(clientIds)`: 1 query con `isIn("client_id", clientIds)`
+- `getPhysicalTestsByIds(ids)`: 1 query con `isIn("id", ids)` para nombres de pruebas
 
-### UI Layer: 🔄 20%
-- 4/9 Screens completadas
+### Cache Multinivel
+- Cache en memoria con TTL por repositorio
+- Invalidación automática en create/update/delete
+- 5 min cache para vistas de calendario mensual
 
-### MVP Total: **~77% completado**
+### Carga Paralela
+```kotlin
+coroutineScope {
+    val trainerDeferred = async { getTrainingsForTrainer(trainerId) }
+    val clientsDeferred = async { getTrainerClientsUseCase(trainerId) }
+    // Ambas queries en paralelo
+}
+```
+
+### Paginación
+- `TrainingHistoryScreen`: 10 items por página, infinite scroll
+- `ResultHistoryScreen`: 20 results por página con filtros
 
 ---
 
-**Próxima actualización**: Cuando se complete TrainingsListScreen
 **Mantenido por**: Claude Code Agent
-**Última revisión**: 2026-02-04
+**Última revisión**: 2026-02-25

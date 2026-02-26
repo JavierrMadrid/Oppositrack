@@ -3,7 +3,9 @@ package com.oppositrack.presentation.trainer.groups
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -16,8 +18,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.oppositrack.domain.model.Opposition
 import com.oppositrack.domain.model.TrainerGroup
-import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
 import org.koin.compose.koinInject
 
@@ -49,11 +51,14 @@ fun ManageGroupsScreen(
             name = state.createGroupName,
             description = state.createGroupDescription,
             maxMembers = state.createGroupMaxMembers,
+            availableOppositions = state.availableOppositions,
+            selectedOppositionId = state.createGroupSelectedOppositionId,
             isCreating = state.isCreating,
             error = state.error,
             onNameChange = { viewModel.onEvent(ManageGroupsEvent.CreateGroupNameChanged(it)) },
             onDescriptionChange = { viewModel.onEvent(ManageGroupsEvent.CreateGroupDescriptionChanged(it)) },
             onMaxMembersChange = { viewModel.onEvent(ManageGroupsEvent.CreateGroupMaxMembersChanged(it)) },
+            onOppositionChange = { viewModel.onEvent(ManageGroupsEvent.CreateGroupOppositionChanged(it)) },
             onConfirm = { viewModel.onEvent(ManageGroupsEvent.CreateGroup) },
             onDismiss = { viewModel.onEvent(ManageGroupsEvent.HideCreateDialog) }
         )
@@ -134,9 +139,11 @@ fun ManageGroupsScreen(
 
                         // Group list
                         items(state.groups) { (group, memberCount) ->
+                            val oppName = state.availableOppositions.find { it.id == group.oppositionTypeId }?.name
                             GroupCard(
                                 group = group,
                                 memberCount = memberCount,
+                                oppositionName = oppName,
                                 onClick = { onGroupClick?.invoke(group.id) }
                             )
                         }
@@ -155,14 +162,13 @@ fun ManageGroupsScreen(
 private fun GroupCard(
     group: TrainerGroup,
     memberCount: Int,
+    oppositionName: String?,
     onClick: () -> Unit
 ) {
-    Card(
+    ElevatedCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
     ) {
         Row(
             modifier = Modifier
@@ -175,14 +181,12 @@ private fun GroupCard(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Group name
                 Text(
                     text = group.name,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
 
-                // Member count
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -207,7 +211,6 @@ private fun GroupCard(
                     }
                 }
 
-                // Invitation code
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -224,6 +227,32 @@ private fun GroupCard(
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+
+                // Opposition badge
+                if (group.oppositionTypeId != null) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = MaterialTheme.shapes.small
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.School,
+                                contentDescription = null,
+                                modifier = Modifier.size(12.dp),
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                            Text(
+                                text = oppositionName ?: "Oposición asignada",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                    }
                 }
             }
 
@@ -345,31 +374,41 @@ private fun ErrorContent(
 }
 
 /**
- * Create group dialog
+ * Create group dialog with opposition selection and search
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CreateGroupDialog(
     name: String,
     description: String,
     maxMembers: String,
+    availableOppositions: List<Opposition>,
+    selectedOppositionId: String?,
     isCreating: Boolean,
     error: String?,
     onNameChange: (String) -> Unit,
     onDescriptionChange: (String) -> Unit,
     onMaxMembersChange: (String) -> Unit,
+    onOppositionChange: (String?) -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    var expandedOpposition by remember { mutableStateOf(false) }
+    var oppositionSearch by remember { mutableStateOf("") }
+    val selectedOpposition = availableOppositions.find { it.id == selectedOppositionId }
+    val filteredOppositions = remember(oppositionSearch, availableOppositions) {
+        if (oppositionSearch.isBlank()) availableOppositions
+        else availableOppositions.filter { it.name.contains(oppositionSearch, ignoreCase = true) }
+    }
+
     AlertDialog(
         onDismissRequest = { if (!isCreating) onDismiss() },
-        title = {
-            Text("Crear Grupo")
-        },
+        title = { Text("Crear Grupo") },
         text = {
             Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Error message
                 if (error != null) {
                     Text(
                         text = error,
@@ -378,7 +417,6 @@ private fun CreateGroupDialog(
                     )
                 }
 
-                // Name input
                 OutlinedTextField(
                     value = name,
                     onValueChange = onNameChange,
@@ -389,7 +427,6 @@ private fun CreateGroupDialog(
                     enabled = !isCreating
                 )
 
-                // Description input
                 OutlinedTextField(
                     value = description,
                     onValueChange = onDescriptionChange,
@@ -400,7 +437,6 @@ private fun CreateGroupDialog(
                     enabled = !isCreating
                 )
 
-                // Max members input
                 OutlinedTextField(
                     value = maxMembers,
                     onValueChange = onMaxMembersChange,
@@ -411,6 +447,94 @@ private fun CreateGroupDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     enabled = !isCreating
                 )
+
+                HorizontalDivider()
+
+                Text(
+                    text = "Oposición del grupo",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "Opcional. Si se asigna, solo podrás añadir clientes con esa oposición.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                ExposedDropdownMenuBox(
+                    expanded = expandedOpposition && !isCreating,
+                    onExpandedChange = { if (!isCreating) expandedOpposition = it }
+                ) {
+                    OutlinedTextField(
+                        value = selectedOpposition?.name ?: "Sin oposición asignada",
+                        onValueChange = {},
+                        readOnly = true,
+                        enabled = !isCreating,
+                        label = { Text("Oposición (opcional)") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedOpposition)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, true)
+                    )
+                    ExposedDropdownMenu(
+                        expanded = expandedOpposition,
+                        onDismissRequest = {
+                            expandedOpposition = false
+                            oppositionSearch = ""
+                        }
+                    ) {
+                        // Search field
+                        OutlinedTextField(
+                            value = oppositionSearch,
+                            onValueChange = { oppositionSearch = it },
+                            placeholder = { Text("Buscar oposición...") },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.Search,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            singleLine = true
+                        )
+                        HorizontalDivider()
+                        DropdownMenuItem(
+                            text = { Text("Sin oposición asignada") },
+                            onClick = {
+                                onOppositionChange(null)
+                                expandedOpposition = false
+                                oppositionSearch = ""
+                            }
+                        )
+                        filteredOppositions.forEach { opposition ->
+                            DropdownMenuItem(
+                                text = { Text(opposition.name) },
+                                onClick = {
+                                    onOppositionChange(opposition.id)
+                                    expandedOpposition = false
+                                    oppositionSearch = ""
+                                }
+                            )
+                        }
+                        if (filteredOppositions.isEmpty()) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        "Sin resultados",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
+                                onClick = {},
+                                enabled = false
+                            )
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
@@ -429,10 +553,7 @@ private fun CreateGroupDialog(
             }
         },
         dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                enabled = !isCreating
-            ) {
+            TextButton(onClick = onDismiss, enabled = !isCreating) {
                 Text("Cancelar")
             }
         }

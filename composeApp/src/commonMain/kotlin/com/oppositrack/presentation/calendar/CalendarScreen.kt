@@ -1,14 +1,15 @@
 ﻿package com.oppositrack.presentation.calendar
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.FabPosition
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.*
@@ -41,7 +42,6 @@ import kotlinx.datetime.*
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.number
 import kotlin.time.Instant
-import kotlin.time.Clock
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -63,10 +63,10 @@ fun CalendarScreen(
     onNavigateToCreateTraining: (() -> Unit)? = null,
     onNavigateToCreateTrainingForClient: ((String, String, LocalDateTime) -> Unit)? = null,
     onNavigateToSelectTemplate: ((String?, String?, LocalDateTime) -> Unit)? = null,
-    onNavigateToCreateTestSimulation: ((String, LocalDateTime) -> Unit)? = null,
-    onNavigateToCreateGroupTestSimulation: ((String, LocalDateTime) -> Unit)? = null,
     onNavigateToMonthlyCalendar: ((year: Int, month: Int) -> Unit)? = null,
-    onNavigateToNoteDetail: ((String) -> Unit)? = null
+    onNavigateToNoteDetail: ((String) -> Unit)? = null,
+    onNavigateToCreateTrainerTraining: ((LocalDate) -> Unit)? = null,
+    onNavigateToCreateTrainerNote: ((LocalDate) -> Unit)? = null,
 ) {
     if (isClient) {
         CalendarScreenClient(
@@ -78,10 +78,9 @@ fun CalendarScreen(
     } else {
         CalendarScreenTrainer(
             onNavigateToTrainingDetail = onNavigateToTrainingDetail,
-            onNavigateToCreateTraining = onNavigateToCreateTrainingForClient,
-            onNavigateToSelectTemplate = onNavigateToSelectTemplate,
-            onNavigateToCreateTestSimulation = onNavigateToCreateTestSimulation,
-            onNavigateToCreateGroupTestSimulation = onNavigateToCreateGroupTestSimulation
+            onNavigateToCreateTrainerTraining = onNavigateToCreateTrainerTraining,
+            onNavigateToCreateTrainerNote = onNavigateToCreateTrainerNote,
+            onNavigateToMonthlyCalendar = onNavigateToMonthlyCalendar
         )
     }
 }
@@ -346,19 +345,20 @@ private fun DatePickerModal(
 private fun CalendarScreenTrainer(
     viewModel: TrainerCalendarViewModel = koinViewModel(),
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
-    onNavigateToCreateTraining: ((String, String, LocalDateTime) -> Unit)? = null,
-    onNavigateToSelectTemplate: ((String?, String?, LocalDateTime) -> Unit)? = null,  // clientId, groupId, dateTime
-    onNavigateToCreateTestSimulation: ((String, LocalDateTime) -> Unit)? = null,  // clientId, dateTime
-    onNavigateToCreateGroupTestSimulation: ((String, LocalDateTime) -> Unit)? = null  // groupId, dateTime
+    onNavigateToCreateTrainerTraining: ((LocalDate) -> Unit)? = null,
+    onNavigateToCreateTrainerNote: ((LocalDate) -> Unit)? = null,
+    onNavigateToMonthlyCalendar: ((year: Int, month: Int) -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var showCreateTrainingDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         floatingActionButton = {
+            // FAB principal (esquina inferior derecha): añadir entrenamiento
             FloatingActionButton(
-                onClick = { showCreateTrainingDialog = true },
+                onClick = {
+                    onNavigateToCreateTrainerTraining?.invoke(state.selectedDate)
+                },
                 containerColor = MaterialTheme.colorScheme.primary,
                 shape = ButtonShape
             ) {
@@ -367,13 +367,15 @@ private fun CalendarScreenTrainer(
                     contentDescription = "Añadir entrenamiento"
                 )
             }
-        }
+        },
+        floatingActionButtonPosition = FabPosition.End
     ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+            ) {
             // Header with title and action buttons
             Row(
                 modifier = Modifier
@@ -419,14 +421,19 @@ private fun CalendarScreenTrainer(
                         }
                     }
 
-                    // Month picker button
+                    // Month picker button — opens full monthly calendar screen
                     FilledTonalButton(
-                        onClick = { viewModel.onEvent(TrainerCalendarEvent.OpenMonthPicker) },
+                        onClick = {
+                            onNavigateToMonthlyCalendar?.invoke(
+                                state.selectedDate.year,
+                                state.selectedDate.month.number
+                            )
+                        },
                         shape = ButtonShape
                     ) {
                         Icon(
                             imageVector = Icons.Default.CalendarMonth,
-                            contentDescription = "Seleccionar mes",
+                            contentDescription = "Ver mes completo",
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
@@ -622,6 +629,18 @@ private fun CalendarScreenTrainer(
                             )
                         }
 
+                        // Trainer's own notes (NOTE type — clientId == trainerId, excluded from trainingsGroupedByClient)
+                        state.trainerOwnNotes.forEach { note ->
+                            item(key = "note_${note.id}") {
+                                NoteCard(
+                                    training = note,
+                                    onClick = {
+                                        onNavigateToTrainingDetail?.invoke(note.id, false)
+                                    }
+                                )
+                            }
+                        }
+
                         // Group trainings by client
                         state.trainingsGroupedByClient.entries.forEach { (client, trainings) ->
                             trainings.forEach { training ->
@@ -644,6 +663,26 @@ private fun CalendarScreenTrainer(
                         }
                     }
                 }
+            }
+        }
+
+            // FAB secundario: nota del entrenador (esquina inferior izquierda)
+            FloatingActionButton(
+                onClick = { onNavigateToCreateTrainerNote?.invoke(state.selectedDate) },
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(
+                        start = 16.dp,
+                        bottom = paddingValues.calculateBottomPadding() + 16.dp
+                    ),
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                shape = ButtonShape
+            ) {
+                Icon(
+                    imageVector = Icons.Default.EditNote,
+                    contentDescription = "Añadir nota"
+                )
             }
         }
     }
@@ -679,50 +718,6 @@ private fun CalendarScreenTrainer(
             },
             onDismiss = {
                 viewModel.onEvent(TrainerCalendarEvent.CloseFilterDialog)
-            }
-        )
-    }
-
-    // Create Training Dialog
-    if (showCreateTrainingDialog) {
-        CreateTrainingDialog(
-            clients = state.availableClients,
-            groups = state.availableGroups,
-            selectedDate = state.selectedDate,
-            onDismiss = { showCreateTrainingDialog = false },
-            onConfirm = { id, creationMode, hour, minute ->
-                showCreateTrainingDialog = false
-                // For "BLANK" mode, use unified training creation screen
-                if (creationMode == "BLANK") {
-                    val dateTime = state.selectedDate.atTime(hour, minute)
-                    onNavigateToCreateTraining?.invoke(id, "", dateTime)
-                }
-                // For "BLANK_GROUP" mode, would need special handling
-                // For now, just treat it as regular blank (TODO: implement group handling)
-            },
-            onTemplateSelected = { clientId, hour, minute ->
-                showCreateTrainingDialog = false
-                // Navigate to template list to select a template for this client
-                // Will then go to edit screen with client context
-                val dateTime = state.selectedDate.atTime(hour, minute)
-                onNavigateToSelectTemplate?.invoke(clientId, null, dateTime)
-            },
-            onGroupTemplateSelected = { groupId, hour, minute ->
-                showCreateTrainingDialog = false
-                // For groups, navigate to template list with group context
-                // Will then go to edit screen and create trainings for all members
-                val dateTime = state.selectedDate.atTime(hour, minute)
-                onNavigateToSelectTemplate?.invoke(null, groupId, dateTime)
-            },
-            onTestSimulationSelected = { clientId, hour, minute ->
-                showCreateTrainingDialog = false
-                val dateTime = state.selectedDate.atTime(hour, minute)
-                onNavigateToCreateTestSimulation?.invoke(clientId, dateTime)
-            },
-            onGroupTestSimulationSelected = { groupId, hour, minute ->
-                showCreateTrainingDialog = false
-                val dateTime = state.selectedDate.atTime(hour, minute)
-                onNavigateToCreateGroupTestSimulation?.invoke(groupId, dateTime)
             }
         )
     }
@@ -770,423 +765,6 @@ private fun formatDateLong(date: LocalDate): String {
     return "${date.day} de $month de ${date.year}"
 }
 
-/**
- * Dialog for creating a training for a client or group
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun CreateTrainingDialog(
-    clients: List<User>,
-    groups: List<TrainerGroup>,
-    selectedDate: LocalDate,
-    onDismiss: () -> Unit,
-    onConfirm: (clientId: String, creationMode: String, hour: Int, minute: Int) -> Unit,
-    onTemplateSelected: (clientId: String, hour: Int, minute: Int) -> Unit,
-    onGroupTemplateSelected: ((groupId: String, hour: Int, minute: Int) -> Unit)? = null,
-    onTestSimulationSelected: ((clientId: String, hour: Int, minute: Int) -> Unit)? = null,
-    onGroupTestSimulationSelected: ((groupId: String, hour: Int, minute: Int) -> Unit)? = null
-) {
-    var assignmentType by remember { mutableStateOf<String?>(null) } // "CLIENT" or "GROUP"
-    var selectedClient by remember { mutableStateOf<User?>(null) }
-    var selectedGroup by remember { mutableStateOf<TrainerGroup?>(null) }
-    var selectedCreationMode by remember { mutableStateOf<String?>(null) } // "TEMPLATE" or "BLANK"
-    var expandedClient by remember { mutableStateOf(false) }
-    var expandedGroup by remember { mutableStateOf(false) }
-
-    // Use default time (12:00) - user can change it later in the next screen
-    val selectedHour = 12
-    val selectedMinute = 0
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = "Añadir Entrenamiento",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Text(
-                    text = "Fecha: ${formatDateLong(selectedDate)}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                // Assignment type selector
-                Text(
-                    text = "Asignar a",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = {
-                            assignmentType = "CLIENT"
-                            selectedGroup = null
-                        },
-                        modifier = Modifier.weight(1f),
-                        shape = ButtonShape,
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = if (assignmentType == "CLIENT") {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surface
-                            },
-                            contentColor = if (assignmentType == "CLIENT") {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            }
-                        ),
-                        border = BorderStroke(
-                            width = 1.dp,
-                            color = if (assignmentType == "CLIENT") {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.outline
-                            }
-                        )
-                    ) {
-                        Text(
-                            text = "Cliente",
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
-
-                    OutlinedButton(
-                        onClick = {
-                            assignmentType = "GROUP"
-                            selectedClient = null
-                        },
-                        modifier = Modifier.weight(1f),
-                        shape = ButtonShape,
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = if (assignmentType == "GROUP") {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surface
-                            },
-                            contentColor = if (assignmentType == "GROUP") {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            }
-                        ),
-                        border = BorderStroke(
-                            width = 1.dp,
-                            color = if (assignmentType == "GROUP") {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.outline
-                            }
-                        )
-                    ) {
-                        Text(
-                            text = "Grupo",
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
-                }
-
-                // Client selector (shown when CLIENT is selected)
-                if (assignmentType == "CLIENT") {
-                    ExposedDropdownMenuBox(
-                        expanded = expandedClient,
-                        onExpandedChange = { expandedClient = it }
-                    ) {
-                        OutlinedTextField(
-                            value = selectedClient?.name ?: "",
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Cliente") },
-                            placeholder = { Text("Selecciona un cliente") },
-                            trailingIcon = {
-                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedClient)
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .menuAnchor(MenuAnchorType.PrimaryNotEditable, true)
-                        )
-
-                        ExposedDropdownMenu(
-                            expanded = expandedClient,
-                            onDismissRequest = { expandedClient = false }
-                        ) {
-                            clients.forEach { client ->
-                                DropdownMenuItem(
-                                    text = { Text(client.name) },
-                                    onClick = {
-                                        selectedClient = client
-                                        expandedClient = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Group selector (shown when GROUP is selected)
-                if (assignmentType == "GROUP") {
-                    ExposedDropdownMenuBox(
-                        expanded = expandedGroup,
-                        onExpandedChange = { expandedGroup = it }
-                    ) {
-                        OutlinedTextField(
-                            value = selectedGroup?.name ?: "",
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Grupo") },
-                            placeholder = { Text("Selecciona un grupo") },
-                            trailingIcon = {
-                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedGroup)
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .menuAnchor(MenuAnchorType.PrimaryNotEditable, true)
-                        )
-
-                        ExposedDropdownMenu(
-                            expanded = expandedGroup,
-                            onDismissRequest = { expandedGroup = false }
-                        ) {
-                            groups.forEach { group ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Column {
-                                            Text(
-                                                text = group.name,
-                                                style = MaterialTheme.typography.bodyLarge,
-                                                fontWeight = FontWeight.Medium
-                                            )
-                                            group.description?.let { desc ->
-                                                if (desc.isNotBlank()) {
-                                                    Text(
-                                                        text = desc,
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    },
-                                    onClick = {
-                                        selectedGroup = group
-                                        expandedGroup = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    // Info message for groups
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Info,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                            Text(
-                                text = "El entrenamiento se asignará a todos los miembros del grupo",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                        }
-                    }
-                }
-
-                // Creation mode selector
-                Text(
-                    text = "Modo de Creación",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
-                )
-
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = { selectedCreationMode = "TEMPLATE" },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = ButtonShape,
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = if (selectedCreationMode == "TEMPLATE") {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surface
-                            },
-                            contentColor = if (selectedCreationMode == "TEMPLATE") {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            }
-                        ),
-                        border = BorderStroke(
-                            width = 1.dp,
-                            color = if (selectedCreationMode == "TEMPLATE") {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.outline
-                            }
-                        )
-                    ) {
-                        Text(
-                            text = "Plantilla",
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
-
-                    OutlinedButton(
-                        onClick = { selectedCreationMode = "BLANK" },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = ButtonShape,
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = if (selectedCreationMode == "BLANK") {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surface
-                            },
-                            contentColor = if (selectedCreationMode == "BLANK") {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            }
-                        ),
-                        border = BorderStroke(
-                            width = 1.dp,
-                            color = if (selectedCreationMode == "BLANK") {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.outline
-                            }
-                        )
-                    ) {
-                        Text(
-                            text = "Desde Cero",
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
-
-                    // Opción de simulación de prueba (disponible para clientes y grupos)
-                    OutlinedButton(
-                        onClick = { selectedCreationMode = "TEST_SIMULATION" },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = ButtonShape,
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = if (selectedCreationMode == "TEST_SIMULATION") {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surface
-                            },
-                            contentColor = if (selectedCreationMode == "TEST_SIMULATION") {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            }
-                        ),
-                        border = BorderStroke(
-                            width = 1.dp,
-                            color = if (selectedCreationMode == "TEST_SIMULATION") {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.outline
-                            }
-                        )
-                    ) {
-                        Text(
-                            text = "Simulación de Prueba",
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
-                }
-
-            }
-        },
-        confirmButton = {
-            val hasValidSelection = when (assignmentType) {
-                "CLIENT" -> selectedClient != null
-                "GROUP" -> selectedGroup != null
-                else -> false
-            }
-            val canConfirm = hasValidSelection && selectedCreationMode != null
-
-            Button(
-                onClick = {
-                    if (selectedCreationMode != null) {
-                        when (assignmentType) {
-                            "CLIENT" -> {
-                                if (selectedClient != null) {
-                                    when (selectedCreationMode) {
-                                        "TEMPLATE" -> {
-                                            // For clients: navigate to template list with client context
-                                            // Will then go to edit screen for individual customization
-                                            onTemplateSelected(selectedClient!!.id, selectedHour, selectedMinute)
-                                        }
-                                        "TEST_SIMULATION" -> {
-                                            // Navigate to CreateTestSimulationScreen
-                                            onTestSimulationSelected?.invoke(selectedClient!!.id, selectedHour, selectedMinute)
-                                        }
-                                        else -> {
-                                            // Create blank training for this client
-                                            onConfirm(selectedClient!!.id, selectedCreationMode!!, selectedHour, selectedMinute)
-                                        }
-                                    }
-                                }
-                            }
-                            "GROUP" -> {
-                                if (selectedGroup != null) {
-                                    when (selectedCreationMode) {
-                                        "TEMPLATE" -> {
-                                            // For groups: navigate to template list without context
-                                            // Will then use AssignTemplateScreen to select the group
-                                            onGroupTemplateSelected?.invoke(selectedGroup!!.id, selectedHour, selectedMinute)
-                                        }
-                                        "TEST_SIMULATION" -> {
-                                            // Navigate to CreateGroupTestSimulationScreen
-                                            onGroupTestSimulationSelected?.invoke(selectedGroup!!.id, selectedHour, selectedMinute)
-                                        }
-                                        else -> {
-                                            // For blank mode with groups: pass groupId with special flag
-                                            // The handler will create trainings for all group members
-                                            onConfirm(selectedGroup!!.id, "BLANK_GROUP", selectedHour, selectedMinute)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                enabled = canConfirm
-            ) {
-                Text("Continuar")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancelar")
-            }
-        }
-    )
-}
 
 /**
  * Filter dialog for trainer calendar
@@ -1204,6 +782,7 @@ private fun TrainerCalendarFilterDialog(
     var expandedGroup by remember { mutableStateOf(false) }
     var expandedClient by remember { mutableStateOf(false) }
     var expandedOpposition by remember { mutableStateOf(false) }
+
 
     AlertDialog(
         onDismissRequest = onDismiss,

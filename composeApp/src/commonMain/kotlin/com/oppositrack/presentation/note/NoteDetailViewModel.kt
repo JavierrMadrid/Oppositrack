@@ -4,6 +4,7 @@ import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
 import com.oppositrack.core.util.Result
+import com.oppositrack.domain.usecase.training.DeleteTrainingUseCase
 import com.oppositrack.domain.usecase.training.GetTrainingDetailUseCase
 import com.oppositrack.domain.usecase.training.UpdateTrainingUseCase
 
@@ -13,7 +14,8 @@ import com.oppositrack.domain.usecase.training.UpdateTrainingUseCase
 class NoteDetailViewModel(
     private val trainingId: String,
     private val getTrainingDetailUseCase: GetTrainingDetailUseCase,
-    private val updateTrainingUseCase: UpdateTrainingUseCase
+    private val updateTrainingUseCase: UpdateTrainingUseCase,
+    private val deleteTrainingUseCase: DeleteTrainingUseCase
 ) : BaseViewModel<NoteDetailState, NoteDetailEvent>() {
 
     override fun initialState() = NoteDetailState(isLoading = true)
@@ -27,6 +29,7 @@ class NoteDetailViewModel(
             is NoteDetailEvent.SetText -> updateState { copy(text = event.text) }
             is NoteDetailEvent.SelectColor -> updateState { copy(selectedColor = event.color) }
             NoteDetailEvent.Save -> saveNote()
+            NoteDetailEvent.Delete -> deleteNote()
         }
     }
 
@@ -77,6 +80,19 @@ class NoteDetailViewModel(
             )
         }
     }
+
+    private fun deleteNote() {
+        updateState { copy(isLoading = true, error = null) }
+        launch {
+            val result = deleteTrainingUseCase(trainingId)
+            result.handleResult(
+                onSuccess = { updateState { copy(isLoading = false, isDeleted = true) } },
+                onError = { _, message ->
+                    updateState { copy(isLoading = false, error = message ?: "Error al eliminar la nota") }
+                }
+            )
+        }
+    }
 }
 
 data class NoteDetailState(
@@ -84,6 +100,7 @@ data class NoteDetailState(
     val selectedColor: String = "#FF9800",
     val isLoading: Boolean = false,
     val isSaved: Boolean = false,
+    val isDeleted: Boolean = false,
     val error: String? = null
 ) : UiState
 
@@ -91,4 +108,5 @@ sealed class NoteDetailEvent : UiEvent {
     data class SetText(val text: String) : NoteDetailEvent()
     data class SelectColor(val color: String) : NoteDetailEvent()
     data object Save : NoteDetailEvent()
+    data object Delete : NoteDetailEvent()
 }

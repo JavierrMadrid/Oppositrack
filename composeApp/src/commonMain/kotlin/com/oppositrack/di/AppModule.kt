@@ -67,6 +67,7 @@ import com.oppositrack.presentation.auth.login.LoginViewModel
 import com.oppositrack.presentation.auth.register.RegisterViewModel
 import com.oppositrack.presentation.calendar.CalendarViewModel
 import com.oppositrack.presentation.calendar.MonthlyCalendarViewModel
+import com.oppositrack.presentation.trainer.calendar.TrainerMonthlyCalendarViewModel
 import com.oppositrack.presentation.note.CreateNoteViewModel
 import com.oppositrack.presentation.note.NoteDetailViewModel
 import com.oppositrack.presentation.history.TrainingHistoryViewModel
@@ -93,6 +94,7 @@ import com.oppositrack.presentation.trainer.groupdetail.GroupDetailViewModel
 import com.oppositrack.presentation.trainer.clients.TrainerClientsViewModel
 import com.oppositrack.presentation.trainer.calendar.TrainerCalendarViewModel
 import com.oppositrack.presentation.trainer.clientdetail.ClientDetailViewModel
+import com.oppositrack.presentation.trainer.clientdetail.ClientStatsViewModel
 import com.oppositrack.presentation.trainer.templates.TrainingTemplatesViewModel
 import com.oppositrack.presentation.trainer.templates.detail.TemplateDetailViewModel
 import com.oppositrack.presentation.template.list.TemplateListViewModel
@@ -314,6 +316,14 @@ val presentationModule = module {
         )
     }
 
+    // ClientStatsViewModel — donut charts in InfoTab of ClientDetailScreen
+    factory<ClientStatsViewModel> { (clientId: String) ->
+        ClientStatsViewModel(
+            clientId = clientId,
+            getMyTrainingsUseCase = get()
+        )
+    }
+
     // GroupDetailViewModel with parameters
     factory { (groupId: String) ->
         GroupDetailViewModel(
@@ -325,7 +335,8 @@ val presentationModule = module {
             updateGroupUseCase = get(),
             deleteGroupUseCase = get(),
             getTrainerClientsUseCase = get(),
-            getCurrentUserUseCase = get()
+            getCurrentUserUseCase = get(),
+            getAllOppositionsUseCase = get()
         )
     }
 
@@ -381,7 +392,8 @@ val presentationModule = module {
         ResultHistoryViewModel(
             clientId = clientId,
             getCurrentUserUseCase = get(),
-            testResultRepository = get()
+            testResultRepository = get(),
+            oppositionRepository = get()
         )
     }
 
@@ -392,6 +404,17 @@ val presentationModule = module {
             initialMonth = month,
             getCurrentUserUseCase = get(),
             getMyTrainingsBasicUseCase = get()
+        )
+    }
+
+    // TrainerMonthlyCalendarViewModel — full-screen monthly grid for TRAINER
+    factory { (year: Int, month: Int) ->
+        TrainerMonthlyCalendarViewModel(
+            initialYear = year,
+            initialMonth = month,
+            getCurrentUserUseCase = get(),
+            getTrainerClientsUseCase = get(),
+            trainingRepository = get()
         )
     }
 
@@ -410,7 +433,8 @@ val presentationModule = module {
         NoteDetailViewModel(
             trainingId = trainingId,
             getTrainingDetailUseCase = get(),
-            updateTrainingUseCase = get()
+            updateTrainingUseCase = get(),
+            deleteTrainingUseCase = get()
         )
     }
 }
