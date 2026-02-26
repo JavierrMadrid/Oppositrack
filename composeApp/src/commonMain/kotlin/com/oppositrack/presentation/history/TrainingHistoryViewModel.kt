@@ -75,7 +75,7 @@ class TrainingHistoryViewModel(
         val cacheValid = cachedTrainings != null &&
                 (now.toEpochMilliseconds() - cachedTrainings.first.toEpochMilliseconds()) < CACHE_TTL_MS
 
-        if (cacheValid && cachedTrainings != null) {
+        if (cacheValid) {
             val trainings = cachedTrainings.second
             val groups = cachedGroups?.second ?: emptyList()
             updateState {

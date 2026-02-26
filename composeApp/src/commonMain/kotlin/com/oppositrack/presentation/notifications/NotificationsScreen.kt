@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Comment
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,6 +23,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.Notification
 import com.oppositrack.domain.model.NotificationType
 import com.oppositrack.presentation.theme.ButtonShape
+import kotlinx.datetime.number
+import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
@@ -299,7 +302,7 @@ private fun notificationIcon(type: NotificationType): ImageVector = when (type) 
     NotificationType.TRAINING_UPDATED -> Icons.Default.Edit
     NotificationType.TRAINING_COMPLETED -> Icons.Default.CheckCircle
     NotificationType.TRAINING_REMINDER -> Icons.Default.Alarm
-    NotificationType.COMMENT_ADDED -> Icons.Default.Comment
+    NotificationType.COMMENT_ADDED -> Icons.AutoMirrored.Filled.Comment
     NotificationType.GROUP_INVITATION -> Icons.Default.Group
     NotificationType.PROGRESS_MILESTONE -> Icons.Default.EmojiEvents
     NotificationType.SUBSCRIPTION_EXPIRING -> Icons.Default.Warning
@@ -332,9 +335,9 @@ private fun formatRelativeTime(instant: Instant): String {
         else -> {
             val dt = instant.toEpochMilliseconds()
             // Fallback: show day/month
-            val d = kotlinx.datetime.Instant.fromEpochMilliseconds(dt)
+            val d = Instant.fromEpochMilliseconds(dt)
                 .toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault())
-            "${d.dayOfMonth}/${d.monthNumber}"
+            "${d.day}/${d.month.number}"
         }
     }
 }

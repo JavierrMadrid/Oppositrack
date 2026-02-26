@@ -8,7 +8,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 /**
- * Light color scheme for OpposiTrack
+ * Light color scheme for OpposiTrack.
+ * Uses light tonal containers so hero cards feel airy, not heavy.
  */
 private val LightColorScheme = lightColorScheme(
     primary = Primary,
@@ -64,10 +65,11 @@ private val DarkColorScheme = darkColorScheme(
     background = Gray900,
     onBackground = Gray100,
 
-    surface = Gray800,
-    onSurface = Gray100,
-    surfaceVariant = Gray700,
-    onSurfaceVariant = Gray300,
+    surface = DarkSurface,
+    onSurface = DarkOnSurface,
+    surfaceVariant = DarkSurfaceVariant,
+    onSurfaceVariant = DarkOnSurfaceVariant,
+    surfaceTint = Color.Transparent,
 
     error = Error,
     onError = Color.White,

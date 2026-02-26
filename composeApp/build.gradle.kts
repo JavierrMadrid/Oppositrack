@@ -65,7 +65,6 @@ kotlin {
 
             // Ktor Android
             implementation(libs.ktor.client.android)
-
         }
 
         iosMain {

@@ -230,7 +230,7 @@ private fun ProfileContent(
             shape = ButtonShape,
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.error,
-                contentColor = MaterialTheme.colorScheme.onError
+                contentColor = androidx.compose.ui.graphics.Color.White
             )
         ) {
             Icon(
