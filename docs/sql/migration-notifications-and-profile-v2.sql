@@ -112,24 +112,12 @@ CREATE POLICY "notifications_delete" ON notifications
 -- =============================================================================
 -- Opción A (recomendada): Usar pg_cron si está habilitado en Supabase
 -- Ejecutar este bloque solo si pg_cron está disponible en tu proyecto:
---
---   SELECT cron.schedule(
---       'delete-old-notifications',
---       '0 3 * * *',  -- cada día a las 3:00 AM UTC
---       $$DELETE FROM public.notifications WHERE created_at < NOW() - INTERVAL '30 days'$$
---   );
---
--- Opción B: Crear una Supabase Edge Function y llamarla con un cron schedule
---           desde el panel de Supabase (Database → Functions → Scheduled):
---
---   CREATE OR REPLACE FUNCTION delete_old_notifications()
---   RETURNS void AS $$
---   BEGIN
---       DELETE FROM notifications WHERE created_at < NOW() - INTERVAL '30 days';
---   END;
---   $$ LANGUAGE plpgsql SECURITY DEFINER;
---
--- Descomenta y ejecuta según el método disponible en tu proyecto.
+
+   SELECT cron.schedule(
+       'delete-old-notifications',
+       '0 3 * * *',  -- cada día a las 3:00 AM UTC
+       $$DELETE FROM public.notifications WHERE created_at < NOW() - INTERVAL '30 days'$$
+   );
 
 -- Para verificar retención manualmente:
 -- SELECT COUNT(*) FROM notifications WHERE created_at < NOW() - INTERVAL '30 days';
