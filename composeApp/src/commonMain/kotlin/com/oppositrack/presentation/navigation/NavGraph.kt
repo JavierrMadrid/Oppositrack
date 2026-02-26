@@ -12,6 +12,8 @@ import com.oppositrack.presentation.auth.login.LoginScreen
 import com.oppositrack.presentation.auth.login.LoginViewModel
 import com.oppositrack.presentation.auth.register.RegisterScreen
 import com.oppositrack.presentation.auth.register.RegisterViewModel
+import com.oppositrack.presentation.notifications.NotificationsScreen
+import com.oppositrack.presentation.profile.edit.EditProfileScreen
 import com.oppositrack.presentation.dashboard.ClientDashboardScreen
 import com.oppositrack.presentation.dashboard.ClientDashboardViewModel
 import com.oppositrack.presentation.main.MainScreen
@@ -203,6 +205,12 @@ fun NavGraph(
                 },
                 onNavigateToNoteDetail = { trainingId ->
                     navController.navigate(Screen.NoteDetail(trainingId))
+                },
+                onNavigateToNotifications = {
+                    navController.navigate(Screen.Notifications)
+                },
+                onNavigateToEditProfile = {
+                    navController.navigate(Screen.EditProfile)
                 },
                 onLogout = {
                     navController.navigate(Screen.Login) {
@@ -673,6 +681,20 @@ fun NavGraph(
                 onNavigateBack = {
                     navController.popBackStack()
                 }
+            )
+        }
+
+        // Notifications Screen
+        composable<Screen.Notifications> {
+            NotificationsScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        // Edit Profile Screen
+        composable<Screen.EditProfile> {
+            EditProfileScreen(
+                onBack = { navController.popBackStack() }
             )
         }
     }

@@ -6,11 +6,15 @@ import com.oppositrack.domain.model.*
 import com.oppositrack.domain.repository.TrainingTemplateRepository
 import com.oppositrack.domain.repository.TrainingRepository
 import com.oppositrack.domain.repository.GroupRepository
+import com.oppositrack.domain.repository.NotificationRepository
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -24,7 +28,8 @@ import kotlinx.serialization.Serializable
  */
 class TrainingTemplateRepositoryImp(
     private val trainingRepository: TrainingRepository,
-    private val groupRepository: GroupRepository
+    private val groupRepository: GroupRepository,
+    private val notificationRepository: NotificationRepository
 ) : TrainingTemplateRepository {
 
     private val supabase = SupabaseClientProvider.client
@@ -332,6 +337,21 @@ class TrainingTemplateRepositoryImp(
                         trainings.add(training)
                     }
                 }
+            }
+
+            // Send in-app notifications to all affected clients
+            if (trainings.isNotEmpty()) {
+                val notifiedClientIds = trainings.map { it.clientId }
+                val localDate = scheduledDate
+                    .toLocalDateTime(TimeZone.currentSystemDefault())
+                    .date
+                notificationRepository.createNotificationsForClients(
+                    clientIds = notifiedClientIds,
+                    type = NotificationType.TRAINING_ASSIGNED,
+                    title = "Nuevo entrenamiento asignado",
+                    message = "Tu entrenador te ha asignado un entrenamiento para el ${localDate.dayOfMonth}/${localDate.monthNumber}/${localDate.year}",
+                    relatedEntityId = trainings.firstOrNull()?.id
+                )
             }
 
             if (trainings.isEmpty()) {

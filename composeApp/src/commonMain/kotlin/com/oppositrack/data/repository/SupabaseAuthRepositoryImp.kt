@@ -259,6 +259,16 @@ class SupabaseAuthRepositoryImp : AuthRepository {
         val profileImageUrl: String? = null,
         @SerialName("phone_number")
         val phoneNumber: String? = null,
+        @SerialName("weight")
+        val weight: Float? = null,
+        @SerialName("height")
+        val height: Float? = null,
+        @SerialName("location")
+        val location: String? = null,
+        @SerialName("description")
+        val description: String? = null,
+        @SerialName("social_links")
+        val socialLinks: List<String>? = null,
         @SerialName("created_at")
         val createdAt: String,
         @SerialName("updated_at")
@@ -275,6 +285,11 @@ class SupabaseAuthRepositoryImp : AuthRepository {
                 subscriptionType = SubscriptionType.valueOf(subscriptionType),
                 profileImageUrl = profileImageUrl,
                 phoneNumber = phoneNumber,
+                weight = weight,
+                height = height,
+                location = location,
+                description = description,
+                socialLinks = socialLinks ?: emptyList(),
                 createdAt = Instant.parse(createdAt),
                 updatedAt = Instant.parse(updatedAt),
                 subscriptionExpiresAt = subscriptionExpiresAt?.let { Instant.parse(it) }

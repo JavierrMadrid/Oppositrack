@@ -21,7 +21,12 @@ interface UserRepository {
         userId: String,
         name: String? = null,
         phoneNumber: String? = null,
-        profileImageUrl: String? = null
+        profileImageUrl: String? = null,
+        weight: Float? = null,
+        height: Float? = null,
+        location: String? = null,
+        description: String? = null,
+        socialLinks: List<String>? = null
     ): Result<User>
 
     /**
@@ -76,4 +81,9 @@ interface UserRepository {
      * @return Result with list of client users or error
      */
     suspend fun getClientsByTrainerId(trainerId: String): Result<List<User>>
+
+    /**
+     * Save the device FCM token to the user's profile for push notifications.
+     */
+    suspend fun saveFcmToken(userId: String, token: String): Result<Unit>
 }

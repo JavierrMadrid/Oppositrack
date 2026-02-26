@@ -5,6 +5,8 @@ import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.UserRole
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
+import com.oppositrack.domain.usecase.notification.GetUnreadNotificationCountUseCase
+import com.oppositrack.presentation.util.PushNotificationService
 
 /**
  * ViewModel for Main screen with bottom navigation
@@ -15,7 +17,9 @@ import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
  * - Provide user role to child screens
  */
 class MainViewModel(
-    private val getCurrentUserUseCase: GetCurrentUserUseCase
+    private val getCurrentUserUseCase: GetCurrentUserUseCase,
+    private val getUnreadNotificationCountUseCase: GetUnreadNotificationCountUseCase,
+    private val pushNotificationService: PushNotificationService
 ) : BaseViewModel<MainState, MainEvent>() {
 
     override fun initialState() = MainState()
@@ -32,6 +36,21 @@ class MainViewModel(
             MainEvent.Refresh -> {
                 loadCurrentUser()
             }
+        }
+    }
+
+    fun refreshUnreadCount() {
+        val userId = state.value.userId
+        if (userId.isNotBlank()) loadUnreadCount(userId)
+    }
+
+    private fun loadUnreadCount(userId: String) {
+        launch {
+            val result = getUnreadNotificationCountUseCase(userId)
+            result.handleResult(
+                onSuccess = { count -> updateState { copy(unreadNotificationCount = count) } },
+                onError = { _, _ -> }
+            )
         }
     }
 
@@ -57,6 +76,12 @@ class MainViewModel(
                                 isLoading = false
                             )
                         }
+
+                        // Load unread notification count in background
+                        loadUnreadCount(user.id)
+
+                        // Register device token for push notifications (fire and forget)
+                        pushNotificationService.registerAndSaveToken(user.id)
                     } else {
                         updateState { copy(isLoading = false, navigateToLogin = true) }
                     }
@@ -81,7 +106,8 @@ data class MainState(
     val userName: String = "",
     val selectedTab: BottomNavTab = BottomNavTab.HOME, // Default, will be updated based on role
     val isLoading: Boolean = true,
-    val navigateToLogin: Boolean = false
+    val navigateToLogin: Boolean = false,
+    val unreadNotificationCount: Int = 0
 ) : UiState
 
 /**

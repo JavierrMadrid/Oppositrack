@@ -205,14 +205,23 @@ class UserRepositoryImp : UserRepository {
         userId: String,
         name: String?,
         phoneNumber: String?,
-        profileImageUrl: String?
+        profileImageUrl: String?,
+        weight: Float?,
+        height: Float?,
+        location: String?,
+        description: String?,
+        socialLinks: List<String>?
     ): Result<User> {
         return try {
-            val updates = buildMap<String, String> {
+            val updates = buildMap<String, Any?> {
                 name?.let { put("name", it) }
                 phoneNumber?.let { put("phone_number", it) }
                 profileImageUrl?.let { put("profile_image_url", it) }
-                // Always update updated_at
+                weight?.let { put("weight", it) }
+                height?.let { put("height", it) }
+                location?.let { put("location", it) }
+                description?.let { put("description", it) }
+                socialLinks?.let { put("social_links", it) }
                 put("updated_at", Clock.System.now().toString())
             }
 
@@ -418,6 +427,19 @@ class UserRepositoryImp : UserRepository {
         }
     }
 
+    override suspend fun saveFcmToken(userId: String, token: String): Result<Unit> {
+        return try {
+            postgrest
+                .from("profiles")
+                .update(mapOf("fcm_token" to token)) {
+                    filter { eq("id", userId) }
+                }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.error(e, "Error al guardar token FCM")
+        }
+    }
+
     // =========================================================================
     // REALTIME OPERATIONS
     // =========================================================================
@@ -457,6 +479,11 @@ class UserRepositoryImp : UserRepository {
         @SerialName("trainer_id") val trainerId: String? = null,
         @SerialName("profile_image_url") val profileImageUrl: String? = null,
         @SerialName("phone_number") val phoneNumber: String? = null,
+        @SerialName("weight") val weight: Float? = null,
+        @SerialName("height") val height: Float? = null,
+        @SerialName("location") val location: String? = null,
+        @SerialName("description") val description: String? = null,
+        @SerialName("social_links") val socialLinks: List<String>? = null,
         @SerialName("created_at") val createdAt: String,
         @SerialName("updated_at") val updatedAt: String,
         @SerialName("subscription_expires_at") val subscriptionExpiresAt: String? = null
@@ -474,6 +501,11 @@ class UserRepositoryImp : UserRepository {
                 trainerId = trainerId,
                 profileImageUrl = profileImageUrl,
                 phoneNumber = phoneNumber,
+                weight = weight,
+                height = height,
+                location = location,
+                description = description,
+                socialLinks = socialLinks ?: emptyList(),
                 createdAt = Instant.parse(createdAt),
                 updatedAt = Instant.parse(updatedAt),
                 subscriptionExpiresAt = subscriptionExpiresAt?.let { Instant.parse(it) }

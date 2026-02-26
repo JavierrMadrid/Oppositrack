@@ -2,6 +2,7 @@ package com.oppositrack.di
 
 import com.oppositrack.core.data.SupabaseClientProvider
 import com.oppositrack.data.repository.GroupRepositoryImp
+import com.oppositrack.data.repository.NotificationRepositoryImp
 import com.oppositrack.data.repository.OppositionRepositoryImp
 import com.oppositrack.data.repository.SupabaseAuthRepositoryImp
 import com.oppositrack.data.repository.TestResultRepositoryImp
@@ -11,6 +12,7 @@ import com.oppositrack.data.repository.TrainingTemplateRepositoryImp
 import com.oppositrack.data.repository.UserRepositoryImp
 import com.oppositrack.domain.repository.AuthRepository
 import com.oppositrack.domain.repository.GroupRepository
+import com.oppositrack.domain.repository.NotificationRepository
 import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.repository.TestResultRepository
 import com.oppositrack.domain.repository.TrainerInvitationRepository
@@ -53,8 +55,13 @@ import com.oppositrack.domain.usecase.trainer.AcceptTrainerInvitationUseCase
 import com.oppositrack.domain.usecase.trainer.CancelInvitationUseCase
 import com.oppositrack.domain.usecase.trainer.GetTrainerClientsUseCase
 import com.oppositrack.domain.usecase.trainer.GetClientDetailUseCase
+import com.oppositrack.domain.usecase.notification.GetMyNotificationsUseCase
+import com.oppositrack.domain.usecase.notification.GetUnreadNotificationCountUseCase
+import com.oppositrack.domain.usecase.notification.MarkAllNotificationsReadUseCase
+import com.oppositrack.domain.usecase.notification.MarkNotificationReadUseCase
 import com.oppositrack.domain.usecase.user.UpdateUserOppositionUseCase
 import com.oppositrack.domain.usecase.user.GetUserByIdUseCase
+import com.oppositrack.domain.usecase.user.UpdateProfileUseCase
 import com.oppositrack.domain.usecase.template.*
 import com.oppositrack.presentation.auth.login.LoginViewModel
 import com.oppositrack.presentation.auth.register.RegisterViewModel
@@ -67,7 +74,9 @@ import com.oppositrack.presentation.history.ResultHistoryViewModel
 import com.oppositrack.presentation.dashboard.ClientDashboardViewModel
 import com.oppositrack.presentation.home.HomeViewModel
 import com.oppositrack.presentation.main.MainViewModel
+import com.oppositrack.presentation.notifications.NotificationsViewModel
 import com.oppositrack.presentation.profile.ProfileViewModel
+import com.oppositrack.presentation.profile.edit.EditProfileViewModel
 import com.oppositrack.presentation.stats.StatsViewModel
 import com.oppositrack.presentation.opposition.SelectOppositionViewModel
 import com.oppositrack.presentation.training.select.SelectTrainingTypeViewModel
@@ -91,6 +100,7 @@ import com.oppositrack.presentation.template.assign.AssignTemplateViewModel
 import com.oppositrack.presentation.result.RecordResultViewModel
 import com.oppositrack.presentation.trainings.TrainingsListViewModel
 import com.oppositrack.domain.model.TestUnit
+import com.oppositrack.presentation.util.PushNotificationService
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.bind
@@ -113,7 +123,9 @@ val dataModule = module {
     singleOf(::UserRepositoryImp) bind UserRepository::class
     singleOf(::GroupRepositoryImp) bind GroupRepository::class
     singleOf(::TrainerInvitationRepositoryImp) bind TrainerInvitationRepository::class
+    singleOf(::NotificationRepositoryImp) bind NotificationRepository::class
     singleOf(::TrainingTemplateRepositoryImp) bind TrainingTemplateRepository::class
+    singleOf(::PushNotificationService)
 }
 
 val domainModule = module {
@@ -168,6 +180,13 @@ val domainModule = module {
     // User Use Cases
     singleOf(::UpdateUserOppositionUseCase)
     singleOf(::GetUserByIdUseCase)
+    singleOf(::UpdateProfileUseCase)
+
+    // Notification Use Cases
+    singleOf(::GetMyNotificationsUseCase)
+    singleOf(::GetUnreadNotificationCountUseCase)
+    singleOf(::MarkNotificationReadUseCase)
+    singleOf(::MarkAllNotificationsReadUseCase)
 
     // Template Use Cases
     singleOf(::GetTrainerTemplatesUseCase)
@@ -188,6 +207,8 @@ val presentationModule = module {
     viewModelOf(::HomeViewModel)
     viewModelOf(::MainViewModel)
     viewModelOf(::ProfileViewModel)
+    viewModelOf(::NotificationsViewModel)
+    viewModelOf(::EditProfileViewModel)
     viewModelOf(::SelectOppositionViewModel)
     viewModelOf(::SelectTrainingTypeViewModel)
 

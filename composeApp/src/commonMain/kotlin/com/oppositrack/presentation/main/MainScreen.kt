@@ -68,6 +68,8 @@ fun MainScreen(
     onNavigateToMonthlyCalendar: ((Int, Int) -> Unit)? = null,
     onNavigateToResultHistory: ((String?) -> Unit)? = null,
     onNavigateToNoteDetail: ((String) -> Unit)? = null,
+    onNavigateToNotifications: (() -> Unit)? = null,
+    onNavigateToEditProfile: (() -> Unit)? = null,
     onLogout: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -96,7 +98,23 @@ fun MainScreen(
             ) {
                 availableTabs.forEach { tab ->
                     NavigationBarItem(
-                        icon = { Icon(tab.icon, contentDescription = tab.title) },
+                        icon = {
+                            if (tab == BottomNavTab.PROFILE && state.unreadNotificationCount > 0) {
+                                BadgedBox(
+                                    badge = {
+                                        Badge {
+                                            Text(
+                                                text = if (state.unreadNotificationCount > 9) "9+" else state.unreadNotificationCount.toString()
+                                            )
+                                        }
+                                    }
+                                ) {
+                                    Icon(tab.icon, contentDescription = tab.title)
+                                }
+                            } else {
+                                Icon(tab.icon, contentDescription = tab.title)
+                            }
+                        },
                         label = { Text(tab.title) },
                         selected = state.selectedTab == tab,
                         onClick = {
@@ -214,7 +232,12 @@ fun MainScreen(
                                 onLogout = onLogout,
                                 onViewTrainer = onNavigateToTrainerInfo,
                                 onManageGroups = onNavigateToManageGroups,
-                                onInviteClient = onNavigateToInviteClient
+                                onInviteClient = onNavigateToInviteClient,
+                                onEditProfile = onNavigateToEditProfile,
+                                onNotifications = {
+                                    viewModel.refreshUnreadCount()
+                                    onNavigateToNotifications?.invoke()
+                                }
                             )
                         }
                     }
