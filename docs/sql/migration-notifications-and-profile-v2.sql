@@ -2,11 +2,11 @@
 -- OPPOSITRACK - MIGRACIÓN: Notificaciones + Perfil extendido
 -- =============================================================================
 -- Descripción: Añade soporte completo para:
---   1. Sistema de notificaciones (in-app + push): ajusta tabla notifications,
---      añade FCM token en profiles y retención automática a 30 días.
+--   1. Sistema de notificaciones in-app: ajusta tabla notifications y añade
+--      retención automática a 30 días.
 --   2. Campos adicionales de perfil: weight, height, location, description,
 --      social_links (por rol).
--- Versión: 2026-02-25
+-- Versión: 2026-02-26
 -- Ejecutar en: Supabase SQL Editor
 -- =============================================================================
 
@@ -40,19 +40,13 @@ ALTER TABLE notifications
     ));
 
 -- 1.3 Índice adicional para consultas de unread count
+--     NOTA: la columna se llama "read" (no is_read)
 CREATE INDEX IF NOT EXISTS idx_notifications_user_unread
-    ON notifications(user_id, is_read)
-    WHERE is_read = false;
+    ON notifications(user_id, read)
+    WHERE read = false;
 
 -- =============================================================================
--- PARTE 2: PERFILES - FCM token para push notifications
--- =============================================================================
-
-ALTER TABLE profiles
-    ADD COLUMN IF NOT EXISTS fcm_token TEXT;
-
--- =============================================================================
--- PARTE 3: PERFILES - Campos extendidos por rol
+-- PARTE 2: PERFILES - Campos extendidos por rol
 -- =============================================================================
 
 -- Comunes a ambos roles
@@ -71,10 +65,9 @@ COMMENT ON COLUMN profiles.height     IS 'Altura del cliente en cm (solo CLIENT)
 COMMENT ON COLUMN profiles.location   IS 'Localidad del usuario (CLIENT y TRAINER)';
 COMMENT ON COLUMN profiles.description IS 'Descripción o bio del entrenador (solo TRAINER)';
 COMMENT ON COLUMN profiles.social_links IS 'Lista de URLs de redes sociales del entrenador (JSONB array)';
-COMMENT ON COLUMN profiles.fcm_token  IS 'Token FCM / APNs para push notifications del dispositivo activo';
 
 -- =============================================================================
--- PARTE 4: RLS - Políticas para notifications
+-- PARTE 3: RLS - Políticas para notifications
 -- =============================================================================
 
 -- Asegurarnos de que RLS está activado
@@ -115,7 +108,7 @@ CREATE POLICY "notifications_delete" ON notifications
     USING (user_id = auth.uid());
 
 -- =============================================================================
--- PARTE 5: RETENCIÓN AUTOMÁTICA - Borrar notificaciones > 30 días
+-- PARTE 4: RETENCIÓN AUTOMÁTICA - Borrar notificaciones > 30 días
 -- =============================================================================
 -- Opción A (recomendada): Usar pg_cron si está habilitado en Supabase
 -- Ejecutar este bloque solo si pg_cron está disponible en tu proyecto:
@@ -142,18 +135,19 @@ CREATE POLICY "notifications_delete" ON notifications
 -- SELECT COUNT(*) FROM notifications WHERE created_at < NOW() - INTERVAL '30 days';
 
 -- =============================================================================
--- PARTE 6: FUNCIÓN RPC para marcar todas las notificaciones como leídas
+-- PARTE 5: FUNCIÓN RPC para marcar todas las notificaciones como leídas
 -- =============================================================================
 -- Más eficiente que múltiples updates individuales.
+-- NOTA: la columna se llama "read" (no is_read)
 
 CREATE OR REPLACE FUNCTION mark_all_notifications_read(p_user_id UUID)
 RETURNS void AS $$
 BEGIN
     UPDATE notifications
-    SET is_read = true,
+    SET read    = true,
         read_at = NOW()
     WHERE user_id = p_user_id
-      AND is_read = false;
+      AND read = false;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 

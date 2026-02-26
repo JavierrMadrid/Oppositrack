@@ -56,7 +56,7 @@ class NotificationRepositoryImp : NotificationRepository {
                 .select {
                     filter {
                         eq("user_id", userId)
-                        eq("is_read", false)
+                        eq("read", false)
                         gte("created_at", cutoffDate)
                     }
                 }
@@ -74,7 +74,7 @@ class NotificationRepositoryImp : NotificationRepository {
                 .from("notifications")
                 .update(
                     mapOf(
-                        "is_read" to true,
+                        "read" to true,
                         "read_at" to Clock.System.now().toString()
                     )
                 ) {
@@ -143,7 +143,7 @@ class NotificationRepositoryImp : NotificationRepository {
         @SerialName("type") val type: String,
         @SerialName("title") val title: String,
         @SerialName("message") val message: String,
-        @SerialName("is_read") val isRead: Boolean = false,
+        @SerialName("read") val isRead: Boolean = false,
         @SerialName("related_entity_id") val relatedEntityId: String? = null,
         @SerialName("read_at") val readAt: String? = null,
         @SerialName("created_at") val createdAt: String
