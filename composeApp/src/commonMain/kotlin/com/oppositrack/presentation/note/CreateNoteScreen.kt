@@ -20,8 +20,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.presentation.theme.ButtonShape
 import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atTime
+import kotlinx.datetime.number
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
@@ -119,8 +121,8 @@ fun CreateNoteScreen(
             // Date selector
             val localDate = state.scheduledDate.toLocalDateTime(TimeZone.currentSystemDefault()).date
             val dayName = DAY_OF_WEEK_NAMES[localDate.dayOfWeek] ?: ""
-            val monthName = MONTH_NAMES[localDate.monthNumber] ?: ""
-            val dateLabel = "$dayName, ${localDate.dayOfMonth} de $monthName de ${localDate.year}"
+            val monthName = MONTH_NAMES[localDate.month.number] ?: ""
+            val dateLabel = "$dayName, ${localDate.day} de $monthName de ${localDate.year}"
 
             OutlinedCard(
                 onClick = { showDatePicker = true },
