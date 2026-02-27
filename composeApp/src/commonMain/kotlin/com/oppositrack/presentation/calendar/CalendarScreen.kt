@@ -635,7 +635,7 @@ private fun CalendarScreenTrainer(
                                 NoteCard(
                                     training = note,
                                     onClick = {
-                                        onNavigateToTrainingDetail?.invoke(note.id, false)
+                                        onNavigateToNoteDetail?.invoke(note.id)
                                     }
                                 )
                             }
