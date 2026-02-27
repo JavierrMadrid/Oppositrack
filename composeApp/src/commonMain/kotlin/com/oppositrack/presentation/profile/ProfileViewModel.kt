@@ -52,6 +52,7 @@ class ProfileViewModel(
             ProfileEvent.SelectOpposition -> { /* Navigation handled by screen */ }
             ProfileEvent.ViewTrainerInfo -> { /* Navigation handled by screen */ }
             ProfileEvent.ClearShareCode -> updateState { copy(pendingShareCode = null) }
+            ProfileEvent.ClearShareError -> updateState { copy(shareError = null) }
             ProfileEvent.ShowInvitationDialog -> updateState { copy(showInvitationDialog = true) }
             ProfileEvent.DismissInvitationDialog -> updateState {
                 copy(showInvitationDialog = false, invitationCodeInput = "", invitationError = null)
@@ -145,7 +146,7 @@ class ProfileViewModel(
     /** TRAINER: generate a new one-time shareable invitation code */
     private fun createInvitation() {
         val userId = state.value.user?.id ?: return
-        updateState { copy(isCreatingInvitation = true) }
+        updateState { copy(isCreatingInvitation = true, shareError = null) }
         launch {
             val result = createTrainerInvitationUseCase(userId)
             result.handleResult(
@@ -155,7 +156,12 @@ class ProfileViewModel(
                     }
                 },
                 onError = { _, message ->
-                    updateState { copy(isCreatingInvitation = false) }
+                    updateState {
+                        copy(
+                            isCreatingInvitation = false,
+                            shareError = message ?: "Error al generar el código de invitación"
+                        )
+                    }
                 }
             )
         }
@@ -227,6 +233,7 @@ data class ProfileState(
     // TRAINER: share code flow
     val isCreatingInvitation: Boolean = false,
     val pendingShareCode: String? = null,  // when set, ProfileScreen opens share sheet
+    val shareError: String? = null,        // shown as Snackbar when invite creation fails
     // CLIENT: accept trainer invitation
     val showInvitationDialog: Boolean = false,
     val invitationCodeInput: String = "",
@@ -250,6 +257,7 @@ sealed class ProfileEvent : UiEvent {
     data object ManageGroups : ProfileEvent()
     data object InviteClient : ProfileEvent()
     data object ClearShareCode : ProfileEvent()
+    data object ClearShareError : ProfileEvent()
     data object SelectOpposition : ProfileEvent()
     data object ViewTrainerInfo : ProfileEvent()
     data object ShowInvitationDialog : ProfileEvent()
