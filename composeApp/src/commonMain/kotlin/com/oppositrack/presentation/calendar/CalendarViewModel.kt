@@ -4,7 +4,6 @@ import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.Training
-import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.training.GetMyTrainingsUseCase
 import com.oppositrack.domain.repository.TrainingRepository
@@ -94,15 +93,10 @@ class CalendarViewModel(
                         trainingRepository.observeTrainings(user.id).collectLatest { result ->
                             result.handleResult(
                                 onSuccess = { allTrainings ->
-                                    // Notes are strictly private to their creator.
-                                    // If a NOTE has a trainerId set, it belongs to the trainer, not the client.
-                                    val clientTrainings = allTrainings.filter { training ->
-                                        training.trainingType != TrainingType.NOTE || training.trainerId == null
-                                    }
                                     // Guardar todos los entrenamientos y filtrar según la fecha actual
                                     updateState {
                                         val currentSelectedDate = selectedDate
-                                        val trainingsForDate = clientTrainings
+                                        val trainingsForDate = allTrainings
                                             .filter { training ->
                                                 val trainingDate = training.scheduledDate
                                                     .toLocalDateTime(TimeZone.currentSystemDefault()).date
@@ -110,7 +104,7 @@ class CalendarViewModel(
                                             }
                                             .sortedForDisplay()
                                         copy(
-                                            allTrainings = clientTrainings,
+                                            allTrainings = allTrainings,
                                             trainings = trainingsForDate,
                                             isLoading = false
                                         )
@@ -155,13 +149,8 @@ class CalendarViewModel(
                     val result = getMyTrainingsUseCase(params)
                     result.handleResult(
                         onSuccess = { allTrainings ->
-                            // Notes are strictly private to their creator.
-                            // If a NOTE has a trainerId set, it belongs to the trainer, not the client.
-                            val clientTrainings = allTrainings.filter { training ->
-                                training.trainingType != TrainingType.NOTE || training.trainerId == null
-                            }
                             // Filter trainings for selected date, notes first then by date desc
-                            val trainingsForDate = clientTrainings
+                            val trainingsForDate = allTrainings
                                 .filter { training ->
                                     val trainingDate = training.scheduledDate
                                         .toLocalDateTime(TimeZone.currentSystemDefault()).date
@@ -171,7 +160,7 @@ class CalendarViewModel(
 
                             updateState {
                                 copy(
-                                    allTrainings = clientTrainings,
+                                    allTrainings = allTrainings,
                                     trainings = trainingsForDate,
                                     isLoading = false
                                 )
