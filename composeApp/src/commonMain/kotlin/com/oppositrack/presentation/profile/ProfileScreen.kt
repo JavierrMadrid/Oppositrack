@@ -61,6 +61,7 @@ fun ProfileScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val share = rememberShareLauncher()
+    val snackbarHostState = androidx.compose.material3.SnackbarHostState()
 
     LaunchedEffect(Unit) {
         viewModel.onEvent(ProfileEvent.Refresh)
@@ -78,6 +79,14 @@ fun ProfileScreen(
                 "en el apartado \"Mi entrenador\" de la app."
             )
             viewModel.onEvent(ProfileEvent.ClearShareCode)
+        }
+    }
+
+    // Show Snackbar when invitation creation fails
+    LaunchedEffect(state.shareError) {
+        state.shareError?.let { error ->
+            snackbarHostState.showSnackbar(error)
+            viewModel.onEvent(ProfileEvent.ClearShareError)
         }
     }
 
@@ -101,7 +110,10 @@ fun ProfileScreen(
         )
     }
 
-    Scaffold(contentWindowInsets = WindowInsets(0)) { paddingValues ->
+    Scaffold(
+        contentWindowInsets = WindowInsets(0),
+        snackbarHost = { androidx.compose.material3.SnackbarHost(snackbarHostState) }
+    ) { paddingValues ->
         Box(
             modifier = Modifier
                 .fillMaxSize()

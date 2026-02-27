@@ -11,7 +11,10 @@ actual fun rememberShareLauncher(): (String) -> Unit {
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, text)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(Intent.createChooser(intent, "Compartir invitación"))
+        context.startActivity(Intent.createChooser(intent, "Compartir invitación").apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        })
     }
 }
