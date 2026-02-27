@@ -44,7 +44,7 @@ class TrainerInvitationRepositoryImp : TrainerInvitationRepository {
 
             val invitationData = TrainerInvitationData(
                 trainerId = trainerId,
-                clientEmail = clientEmail?.lowercase()?.trim(),
+                clientEmail = clientEmail?.lowercase()?.trim() ?: "",
                 invitationCode = invitationCode,
                 status = InvitationStatus.PENDING.name,
                 message = message,
