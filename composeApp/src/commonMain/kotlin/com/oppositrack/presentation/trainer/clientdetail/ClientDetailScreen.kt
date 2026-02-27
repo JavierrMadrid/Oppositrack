@@ -8,7 +8,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -47,7 +49,31 @@ fun ClientDetailScreen(
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
 
+    // Navigate back when unlink succeeds
+    LaunchedEffect(state.unlinkSuccess) {
+        if (state.unlinkSuccess) {
+            onNavigateBack?.invoke()
+        }
+    }
+
+    // Show unlink error as snackbar
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(state.unlinkError) {
+        state.unlinkError?.let {
+            snackbarHostState.showSnackbar(it)
+        }
+    }
+
+    if (state.showUnlinkDialog) {
+        RemoveClientDialog(
+            clientName = state.client?.name ?: "este cliente",
+            onConfirm = { viewModel.onEvent(ClientDetailEvent.ConfirmUnlink) },
+            onDismiss = { viewModel.onEvent(ClientDetailEvent.DismissUnlink) }
+        )
+    }
+
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             Surface(
                 color = MaterialTheme.colorScheme.surface,
@@ -81,6 +107,17 @@ fun ClientDetailScreen(
                             )
                         }
                     }
+                    if (!state.isLoading && !state.isUnlinking && state.client != null) {
+                        IconButton(
+                            onClick = { viewModel.onEvent(ClientDetailEvent.RequestUnlink) }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.LinkOff,
+                                contentDescription = "Desvincular cliente",
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -91,7 +128,7 @@ fun ClientDetailScreen(
                 .padding(paddingValues)
         ) {
             when {
-                state.isLoading -> {
+                state.isLoading || state.isUnlinking -> {
                     CircularProgressIndicator(
                         modifier = Modifier.align(Alignment.Center)
                     )
@@ -546,6 +583,53 @@ private fun InfoRow(
             )
         }
     }
+}
+
+/**
+ * Confirmation dialog for removing a client
+ */
+@Composable
+private fun RemoveClientDialog(
+    clientName: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.Default.LinkOff,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error
+            )
+        },
+        title = { Text("Desvincular cliente") },
+        text = {
+            Text(
+                text = "¿Seguro que quieres desvincular a $clientName?\n\n" +
+                        "Ya no podrás ver nada relacionado con este cliente. " +
+                        "El cliente podrá seguir viendo los entrenamientos que le has asignado.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                shape = com.oppositrack.presentation.theme.ButtonShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error
+                )
+            ) {
+                Text("Desvincular")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar")
+            }
+        }
+    )
 }
 
 /**

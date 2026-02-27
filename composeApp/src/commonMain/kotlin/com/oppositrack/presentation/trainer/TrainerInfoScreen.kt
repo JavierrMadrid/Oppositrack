@@ -34,7 +34,8 @@ import org.koin.compose.koinInject
 fun TrainerInfoScreen(
     viewModel: TrainerInfoViewModel = koinInject(),
     onNavigateBack: (() -> Unit)? = null,
-    onNavigateToGroupPreview: ((invitationCode: String) -> Unit)? = null
+    onNavigateToGroupPreview: ((invitationCode: String) -> Unit)? = null,
+    onUnlinkSuccess: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -42,6 +43,21 @@ fun TrainerInfoScreen(
     var showJoinGroupDialog by remember { mutableStateOf(false) }
     var groupCodeInput by remember { mutableStateOf("") }
     var groupCodeError by remember { mutableStateOf<String?>(null) }
+
+    // Navigate back when unlink succeeds
+    LaunchedEffect(state.unlinkSuccess) {
+        if (state.unlinkSuccess) {
+            onUnlinkSuccess?.invoke() ?: onNavigateBack?.invoke()
+        }
+    }
+
+    // Show unlink error as snackbar
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(state.unlinkError) {
+        state.unlinkError?.let {
+            snackbarHostState.showSnackbar(it)
+        }
+    }
 
     if (showJoinGroupDialog) {
         JoinGroupDialog(
@@ -67,13 +83,35 @@ fun TrainerInfoScreen(
         )
     }
 
+    if (state.showUnlinkDialog) {
+        UnlinkTrainerDialog(
+            trainerName = state.trainer?.name ?: "tu entrenador",
+            onConfirm = { viewModel.onEvent(TrainerInfoEvent.ConfirmUnlink) },
+            onDismiss = { viewModel.onEvent(TrainerInfoEvent.DismissUnlink) }
+        )
+    }
+
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text("Mi Entrenador") },
                 navigationIcon = {
                     IconButton(onClick = { onNavigateBack?.invoke() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
+                    }
+                },
+                actions = {
+                    if (state.trainer != null && !state.isUnlinking) {
+                        IconButton(
+                            onClick = { viewModel.onEvent(TrainerInfoEvent.RequestUnlink) }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.LinkOff,
+                                contentDescription = "Desvincularse del entrenador",
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
                     }
                 }
             )
@@ -85,7 +123,7 @@ fun TrainerInfoScreen(
                 .padding(paddingValues)
         ) {
             when {
-                state.isLoading -> {
+                state.isLoading || state.isUnlinking -> {
                     CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                 }
                 state.error != null -> {
@@ -104,6 +142,50 @@ fun TrainerInfoScreen(
             }
         }
     }
+}
+
+@Composable
+private fun UnlinkTrainerDialog(
+    trainerName: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.Default.LinkOff,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error
+            )
+        },
+        title = { Text("Desvincularse del entrenador") },
+        text = {
+            Text(
+                text = "¿Seguro que quieres desvincularte de $trainerName?\n\n" +
+                        "Podrás seguir viendo los entrenamientos que te ha asignado, " +
+                        "pero ya no aparecerá como tu entrenador.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                shape = ButtonShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error
+                )
+            ) {
+                Text("Desvincularse")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar")
+            }
+        }
+    )
 }
 
 @Composable

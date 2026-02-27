@@ -54,6 +54,8 @@ import com.oppositrack.domain.usecase.trainer.CreateTrainerInvitationUseCase
 import com.oppositrack.domain.usecase.trainer.GetTrainerClientsUseCase
 import com.oppositrack.domain.usecase.trainer.GetClientDetailUseCase
 import com.oppositrack.domain.usecase.trainer.JoinTrainerByCodeUseCase
+import com.oppositrack.domain.usecase.trainer.UnlinkFromTrainerUseCase
+import com.oppositrack.domain.usecase.trainer.RemoveClientUseCase
 import com.oppositrack.domain.usecase.notification.GetMyNotificationsUseCase
 import com.oppositrack.domain.usecase.notification.GetUnreadNotificationCountUseCase
 import com.oppositrack.domain.usecase.notification.MarkAllNotificationsReadUseCase
@@ -174,6 +176,8 @@ val domainModule = module {
     singleOf(::GetTrainerClientsUseCase)
     singleOf(::GetClientDetailUseCase)
     singleOf(::JoinTrainerByCodeUseCase)
+    singleOf(::UnlinkFromTrainerUseCase)
+    singleOf(::RemoveClientUseCase)
 
     // User Use Cases
     singleOf(::UpdateUserOppositionUseCase)
@@ -244,7 +248,14 @@ val presentationModule = module {
         )
     }
 
-    viewModelOf(::TrainerInfoViewModel)
+    factory {
+        TrainerInfoViewModel(
+            getCurrentUserUseCase = get(),
+            getUserByIdUseCase = get(),
+            getMyGroupsUseCase = get(),
+            unlinkFromTrainerUseCase = get()
+        )
+    }
 
     // GroupPreviewViewModel — requires invitationCode parameter
     factory { (invitationCode: String) ->
@@ -319,7 +330,8 @@ val presentationModule = module {
     factory { (clientId: String) ->
         ClientDetailViewModel(
             clientId = clientId,
-            getClientDetailUseCase = get()
+            getClientDetailUseCase = get(),
+            removeClientUseCase = get()
         )
     }
 
