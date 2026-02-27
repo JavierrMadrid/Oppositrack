@@ -56,6 +56,7 @@ import com.oppositrack.domain.usecase.trainer.AcceptTrainerInvitationUseCase
 import com.oppositrack.domain.usecase.trainer.CancelInvitationUseCase
 import com.oppositrack.domain.usecase.trainer.GetTrainerClientsUseCase
 import com.oppositrack.domain.usecase.trainer.GetClientDetailUseCase
+import com.oppositrack.domain.usecase.trainer.JoinTrainerByCodeUseCase
 import com.oppositrack.domain.usecase.notification.GetMyNotificationsUseCase
 import com.oppositrack.domain.usecase.notification.GetUnreadNotificationCountUseCase
 import com.oppositrack.domain.usecase.notification.MarkAllNotificationsReadUseCase
@@ -179,6 +180,7 @@ val domainModule = module {
     singleOf(::CancelInvitationUseCase)
     singleOf(::GetTrainerClientsUseCase)
     singleOf(::GetClientDetailUseCase)
+    singleOf(::JoinTrainerByCodeUseCase)
 
     // User Use Cases
     singleOf(::UpdateUserOppositionUseCase)

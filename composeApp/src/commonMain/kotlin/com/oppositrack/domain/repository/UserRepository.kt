@@ -81,4 +81,15 @@ interface UserRepository {
      * @return Result with list of client users or error
      */
     suspend fun getClientsByTrainerId(trainerId: String): Result<List<User>>
+
+    /**
+     * Find a trainer by their personal invitation code.
+     *
+     * The trainer's code is the first 8 characters of their UUID (case-insensitive).
+     * Used when a client enters a trainer's personal code to become their client.
+     *
+     * @param code 8-character code (prefix of trainer's UUID)
+     * @return Result with the matching trainer User or error if not found
+     */
+    suspend fun getTrainerByCode(code: String): Result<User>
 }

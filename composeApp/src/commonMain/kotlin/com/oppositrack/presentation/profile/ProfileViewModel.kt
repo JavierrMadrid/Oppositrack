@@ -9,7 +9,7 @@ import com.oppositrack.domain.model.UserRole
 import com.oppositrack.domain.repository.UserRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.opposition.GetOppositionByIdUseCase
-import com.oppositrack.domain.usecase.trainer.AcceptTrainerInvitationUseCase
+import com.oppositrack.domain.usecase.trainer.JoinTrainerByCodeUseCase
 import com.oppositrack.domain.usecase.user.GetUserByIdUseCase
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -31,7 +31,7 @@ class ProfileViewModel(
     private val getOppositionByIdUseCase: GetOppositionByIdUseCase,
     private val getUserByIdUseCase: GetUserByIdUseCase,
     private val userRepository: UserRepository,
-    private val acceptTrainerInvitationUseCase: AcceptTrainerInvitationUseCase
+    private val joinTrainerByCodeUseCase: JoinTrainerByCodeUseCase
 ) : BaseViewModel<ProfileState, ProfileEvent>() {
 
     override fun initialState() = ProfileState()
@@ -158,10 +158,10 @@ class ProfileViewModel(
                         }
                         return@handleResult
                     }
-                    val result = acceptTrainerInvitationUseCase(
-                        AcceptTrainerInvitationUseCase.Params(
+                    val result = joinTrainerByCodeUseCase(
+                        JoinTrainerByCodeUseCase.Params(
                             clientId = user.id,
-                            invitationCode = code
+                            trainerCode = code
                         )
                     )
                     result.handleResult(
@@ -216,6 +216,8 @@ data class ProfileState(
     val isTrainer: Boolean get() = userRole == UserRole.TRAINER
     val hasTrainerAssigned: Boolean get() = user?.hasTrainerAssigned == true
     val trainerName: String get() = trainer?.name ?: "Sin asignar"
+    // Trainer's personal invitation code: first 8 chars of their UUID (uppercase)
+    val trainerCode: String get() = user?.id?.take(8)?.uppercase() ?: ""
 }
 
 sealed class ProfileEvent : UiEvent {

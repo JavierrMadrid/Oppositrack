@@ -28,6 +28,7 @@ import com.oppositrack.domain.model.SubscriptionType
 import com.oppositrack.domain.model.UserRole
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
+import com.oppositrack.presentation.util.rememberShareLauncher
 import org.koin.compose.koinInject
 
 /**
@@ -134,6 +135,8 @@ private fun ProfileContent(
     onEnterInvitationCode: (() -> Unit)?,
     onLogout: (() -> Unit)?
 ) {
+    val share = rememberShareLauncher()
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -177,8 +180,21 @@ private fun ProfileContent(
                 SettingItem(
                     icon = Icons.Default.PersonAdd,
                     title = "Invitar Cliente",
-                    subtitle = "Invitar nuevos clientes",
-                    onClick = onInviteClient
+                    subtitle = if (state.trainerCode.isNotEmpty()) "Código: ${state.trainerCode}" else "Comparte tu código de invitación",
+                    onClick = if (state.trainerCode.isNotEmpty()) {
+                        {
+                            val code = state.trainerCode
+                            val trainerName = state.userName
+                            share(
+                                "¡$trainerName te invita a Oppositrack!\n\n" +
+                                "Descarga la app:\n" +
+                                "• Android: https://play.google.com/store/apps/details?id=com.oppositrack\n" +
+                                "• iOS: https://apps.apple.com/app/id-oppositrack\n\n" +
+                                "Usa el siguiente código de invitación: $code\n" +
+                                "en el apartado \"Mi entrenador\" de la app."
+                            )
+                        }
+                    } else null
                 )
             }
         } else {
@@ -580,7 +596,7 @@ private fun TrainerInvitationDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Introduce el código de 8 caracteres que te ha enviado tu entrenador.",
+                    text = "Introduce el código de invitación de 8 caracteres que te ha compartido tu entrenador para vincularte con él.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
