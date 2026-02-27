@@ -21,6 +21,7 @@ import com.oppositrack.domain.model.TrainingStatus
 import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.presentation.theme.*
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
@@ -40,7 +41,8 @@ fun TrainingCard(
     isTrainerView: Boolean = false,
     groupName: String? = null,
     clientName: String? = null,
-    clientOpposition: String? = null
+    clientOpposition: String? = null,
+    showDate: Boolean = false
 ) {
     ModernCard(
         onClick = onClick,
@@ -161,7 +163,7 @@ fun TrainingCard(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = formatTime(training.scheduledDate),
+                            text = if (showDate) formatDateTime(training.scheduledDate) else formatTime(training.scheduledDate),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -260,3 +262,17 @@ private fun formatTime(instant: Instant): String {
     val minute = localDateTime.minute.toString().padStart(2, '0')
     return "$hour:$minute"
 }
+
+/**
+ * Format Instant to "dd/mm/yyyy HH:mm" date and time string
+ */
+private fun formatDateTime(instant: Instant): String {
+    val localDateTime = instant.toLocalDateTime(TimeZone.currentSystemDefault())
+    val day = localDateTime.day.toString().padStart(2, '0')
+    val month = localDateTime.month.number.toString().padStart(2, '0')
+    val year = localDateTime.year
+    val hour = localDateTime.hour.toString().padStart(2, '0')
+    val minute = localDateTime.minute.toString().padStart(2, '0')
+    return "$day/$month/$year $hour:$minute"
+}
+

@@ -31,7 +31,7 @@ class TrainerInvitationRepositoryImp : TrainerInvitationRepository {
 
     override suspend fun createInvitation(
         trainerId: String,
-        clientEmail: String,
+        clientEmail: String?,
         message: String?
     ): Result<TrainerInvitation> {
         return try {
@@ -44,7 +44,7 @@ class TrainerInvitationRepositoryImp : TrainerInvitationRepository {
 
             val invitationData = TrainerInvitationData(
                 trainerId = trainerId,
-                clientEmail = clientEmail.lowercase().trim(),
+                clientEmail = clientEmail?.lowercase()?.trim(),
                 invitationCode = invitationCode,
                 status = InvitationStatus.PENDING.name,
                 message = message,
@@ -349,7 +349,7 @@ class TrainerInvitationRepositoryImp : TrainerInvitationRepository {
         @SerialName("trainer_id")
         val trainerId: String,
         @SerialName("client_email")
-        val clientEmail: String,
+        val clientEmail: String? = null,
         @SerialName("invitation_code")
         val invitationCode: String,
         val status: String,

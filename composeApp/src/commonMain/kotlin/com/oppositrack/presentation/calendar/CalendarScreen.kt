@@ -629,8 +629,8 @@ private fun CalendarScreenTrainer(
                             )
                         }
 
-                        // Trainer's own notes (NOTE type — clientId == trainerId, excluded from trainingsGroupedByClient)
-                        state.trainerOwnNotes.forEach { note ->
+                        // All notes (trainer's own + client notes) — always at top
+                        state.allNotes.forEach { note ->
                             item(key = "note_${note.id}") {
                                 NoteCard(
                                     training = note,
@@ -641,7 +641,7 @@ private fun CalendarScreenTrainer(
                             }
                         }
 
-                        // Group trainings by client
+                        // Non-note trainings grouped by client
                         state.trainingsGroupedByClient.entries.forEach { (client, trainings) ->
                             trainings.forEach { training ->
                                 item(key = "training_${training.id}") {

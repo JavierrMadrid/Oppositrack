@@ -32,6 +32,8 @@ import com.oppositrack.presentation.training.create_test.EditTestSimulationScree
 import com.oppositrack.presentation.training.create_test.EditTestSimulationViewModel
 import com.oppositrack.presentation.training.detail.TrainingDetailScreen
 import com.oppositrack.presentation.training.edit.EditTrainingScreen
+import com.oppositrack.presentation.group.preview.GroupPreviewScreen
+import com.oppositrack.presentation.group.preview.GroupPreviewViewModel
 import com.oppositrack.presentation.trainer.TrainerInfoScreen
 import com.oppositrack.presentation.trainer.clientdetail.ClientDetailScreen
 import com.oppositrack.presentation.trainer.groupdetail.GroupDetailScreen
@@ -487,7 +489,23 @@ fun NavGraph(
             TrainerInfoScreen(
                 onNavigateBack = {
                     navController.popBackStack()
+                },
+                onNavigateToGroupPreview = { invitationCode ->
+                    navController.navigate(Screen.GroupPreview(invitationCode))
                 }
+            )
+        }
+
+        // Group Preview Screen (CLIENT role — preview before joining via invitation code)
+        composable<Screen.GroupPreview> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.GroupPreview>()
+            val viewModel = koinViewModel<GroupPreviewViewModel>(
+                parameters = { org.koin.core.parameter.parametersOf(args.invitationCode) }
+            )
+            GroupPreviewScreen(
+                viewModel = viewModel,
+                onNavigateBack = { navController.popBackStack() },
+                onJoined = { navController.popBackStack() }
             )
         }
 
@@ -750,6 +768,7 @@ fun NavGraph(
                 selectedDate = selectedDate,
                 clients = trainerCalendarState.availableClients,
                 groups = trainerCalendarState.availableGroups,
+                emptyGroupIds = trainerCalendarState.emptyGroupIds,
                 onNavigateBack = { navController.popBackStack() },
                 onTemplateSelected = { clientId ->
                     val dateString = selectedDate.atTime(12, 0)

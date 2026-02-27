@@ -99,3 +99,12 @@ val DarkOnErrorContainer   = Color(0xFFFCA5A5)  // red-300
 // Outlines
 val DarkOutline        = Color(0xFF475569)  // slate-600
 val DarkOutlineVariant = Color(0xFF334155)  // slate-700
+
+// Tonal surface containers (prevent M3 from computing bluish tints in dark mode)
+val DarkSurfaceDim              = Color(0xFF0F172A)  // slate-900  — dimmest surface
+val DarkSurfaceBright           = Color(0xFF334155)  // slate-700  — brightest surface
+val DarkSurfaceContainerLowest  = Color(0xFF0A1122)  // darker than background
+val DarkSurfaceContainerLow     = Color(0xFF1E293B)  // slate-800  — ElevatedCard default
+val DarkSurfaceContainer        = Color(0xFF243040)  // between slate-800 and slate-700
+val DarkSurfaceContainerHigh    = Color(0xFF334155)  // slate-700
+val DarkSurfaceContainerHighest = Color(0xFF475569)  // slate-600

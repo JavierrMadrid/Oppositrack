@@ -49,12 +49,11 @@ import com.oppositrack.domain.usecase.group.GetGroupMembersUseCase
 import com.oppositrack.domain.usecase.group.GetGroupByIdUseCase
 import com.oppositrack.domain.usecase.group.AddClientToGroupUseCase
 import com.oppositrack.domain.usecase.group.RemoveClientFromGroupUseCase
-import com.oppositrack.domain.usecase.trainer.InviteClientByEmailUseCase
-import com.oppositrack.domain.usecase.trainer.GetPendingInvitationsUseCase
-import com.oppositrack.domain.usecase.trainer.AcceptTrainerInvitationUseCase
-import com.oppositrack.domain.usecase.trainer.CancelInvitationUseCase
+import com.oppositrack.domain.usecase.group.GetGroupByInvitationCodeUseCase
+import com.oppositrack.domain.usecase.trainer.CreateTrainerInvitationUseCase
 import com.oppositrack.domain.usecase.trainer.GetTrainerClientsUseCase
 import com.oppositrack.domain.usecase.trainer.GetClientDetailUseCase
+import com.oppositrack.domain.usecase.trainer.JoinTrainerByCodeUseCase
 import com.oppositrack.domain.usecase.notification.GetMyNotificationsUseCase
 import com.oppositrack.domain.usecase.notification.GetUnreadNotificationCountUseCase
 import com.oppositrack.domain.usecase.notification.MarkAllNotificationsReadUseCase
@@ -87,8 +86,8 @@ import com.oppositrack.presentation.training.create_test.CreateGroupTestSimulati
 import com.oppositrack.presentation.training.create_test.EditTestSimulationViewModel
 import com.oppositrack.presentation.training.detail.TrainingDetailViewModel
 import com.oppositrack.presentation.training.edit.EditTrainingViewModel
+import com.oppositrack.presentation.group.preview.GroupPreviewViewModel
 import com.oppositrack.presentation.trainer.TrainerInfoViewModel
-import com.oppositrack.presentation.trainer.invite.InviteClientViewModel
 import com.oppositrack.presentation.trainer.groups.ManageGroupsViewModel
 import com.oppositrack.presentation.trainer.groupdetail.GroupDetailViewModel
 import com.oppositrack.presentation.trainer.clients.TrainerClientsViewModel
@@ -168,14 +167,13 @@ val domainModule = module {
     singleOf(::GetGroupByIdUseCase)
     singleOf(::AddClientToGroupUseCase)
     singleOf(::RemoveClientFromGroupUseCase)
+    singleOf(::GetGroupByInvitationCodeUseCase)
 
     // Trainer Use Cases
-    singleOf(::InviteClientByEmailUseCase)
-    singleOf(::GetPendingInvitationsUseCase)
-    singleOf(::AcceptTrainerInvitationUseCase)
-    singleOf(::CancelInvitationUseCase)
+    singleOf(::CreateTrainerInvitationUseCase)
     singleOf(::GetTrainerClientsUseCase)
     singleOf(::GetClientDetailUseCase)
+    singleOf(::JoinTrainerByCodeUseCase)
 
     // User Use Cases
     singleOf(::UpdateUserOppositionUseCase)
@@ -247,7 +245,16 @@ val presentationModule = module {
     }
 
     viewModelOf(::TrainerInfoViewModel)
-    viewModelOf(::InviteClientViewModel)
+
+    // GroupPreviewViewModel — requires invitationCode parameter
+    factory { (invitationCode: String) ->
+        GroupPreviewViewModel(
+            invitationCode = invitationCode,
+            getCurrentUserUseCase = get(),
+            getGroupByInvitationCodeUseCase = get(),
+            joinGroupByCodeUseCase = get()
+        )
+    }
     viewModelOf(::ManageGroupsViewModel)
     viewModelOf(::TrainerClientsViewModel)
     viewModelOf(::TrainerCalendarViewModel)

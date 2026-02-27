@@ -47,11 +47,13 @@ class CalendarViewModel(
             is CalendarEvent.SelectDate -> {
                 // Refiltrar entrenamientos para la nueva fecha seleccionada
                 updateState {
-                    val trainingsForDate = allTrainings.filter { training ->
-                        val trainingDate = training.scheduledDate
-                            .toLocalDateTime(TimeZone.currentSystemDefault()).date
-                        trainingDate == event.date
-                    }
+                    val trainingsForDate = allTrainings
+                        .filter { training ->
+                            val trainingDate = training.scheduledDate
+                                .toLocalDateTime(TimeZone.currentSystemDefault()).date
+                            trainingDate == event.date
+                        }
+                        .sortedForDisplay()
                     copy(
                         selectedDate = event.date,
                         trainings = trainingsForDate,
@@ -94,11 +96,13 @@ class CalendarViewModel(
                                     // Guardar todos los entrenamientos y filtrar según la fecha actual
                                     updateState {
                                         val currentSelectedDate = selectedDate
-                                        val trainingsForDate = allTrainings.filter { training ->
-                                            val trainingDate = training.scheduledDate
-                                                .toLocalDateTime(TimeZone.currentSystemDefault()).date
-                                            trainingDate == currentSelectedDate
-                                        }
+                                        val trainingsForDate = allTrainings
+                                            .filter { training ->
+                                                val trainingDate = training.scheduledDate
+                                                    .toLocalDateTime(TimeZone.currentSystemDefault()).date
+                                                trainingDate == currentSelectedDate
+                                            }
+                                            .sortedForDisplay()
                                         copy(
                                             allTrainings = allTrainings,
                                             trainings = trainingsForDate,
@@ -145,12 +149,14 @@ class CalendarViewModel(
                     val result = getMyTrainingsUseCase(params)
                     result.handleResult(
                         onSuccess = { allTrainings ->
-                            // Filter trainings for selected date
-                            val trainingsForDate = allTrainings.filter { training ->
-                                val trainingDate = training.scheduledDate
-                                    .toLocalDateTime(TimeZone.currentSystemDefault()).date
-                                trainingDate == state.value.selectedDate
-                            }
+                            // Filter trainings for selected date, notes first then by date desc
+                            val trainingsForDate = allTrainings
+                                .filter { training ->
+                                    val trainingDate = training.scheduledDate
+                                        .toLocalDateTime(TimeZone.currentSystemDefault()).date
+                                    trainingDate == state.value.selectedDate
+                                }
+                                .sortedForDisplay()
 
                             updateState {
                                 copy(
@@ -182,6 +188,10 @@ class CalendarViewModel(
         }
     }
 }
+
+/** Notes first, then trainings sorted by scheduledDate descending */
+private fun List<Training>.sortedForDisplay(): List<Training> =
+    sortedWith(compareByDescending<Training> { it.isNote }.thenByDescending { it.scheduledDate })
 
 /**
  * State for Calendar screen

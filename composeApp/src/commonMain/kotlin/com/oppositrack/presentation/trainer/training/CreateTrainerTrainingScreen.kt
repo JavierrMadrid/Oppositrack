@@ -45,6 +45,7 @@ fun CreateTrainerTrainingScreen(
     selectedDate: LocalDate,
     clients: List<User>,
     groups: List<TrainerGroup>,
+    emptyGroupIds: Set<String> = emptySet(),
     onNavigateBack: () -> Unit,
     onTemplateSelected: (clientId: String) -> Unit,
     onGroupTemplateSelected: (groupId: String) -> Unit,
@@ -60,7 +61,9 @@ fun CreateTrainerTrainingScreen(
     var expandedClient by remember { mutableStateOf(false) }
     var expandedGroup by remember { mutableStateOf(false) }
 
-    val canConfirm = selectedCreationMode != null && when (assignmentType) {
+    val selectedGroupIsEmpty = selectedGroup != null && selectedGroup!!.id in emptyGroupIds
+
+    val canConfirm = selectedCreationMode != null && !selectedGroupIsEmpty && when (assignmentType) {
         "CLIENT" -> selectedClient != null
         "GROUP"  -> selectedGroup != null
         else     -> false
@@ -213,24 +216,41 @@ fun CreateTrainerTrainingScreen(
                         onDismissRequest = { expandedGroup = false }
                     ) {
                         groups.forEach { group ->
+                            val isEmpty = group.id in emptyGroupIds
                             DropdownMenuItem(
                                 text = {
                                     Column {
                                         Text(
                                             text = group.name,
                                             style = MaterialTheme.typography.bodyLarge,
-                                            fontWeight = FontWeight.Medium
+                                            fontWeight = FontWeight.Medium,
+                                            color = if (isEmpty) MaterialTheme.colorScheme.onSurfaceVariant
+                                                    else MaterialTheme.colorScheme.onSurface
                                         )
-                                        group.description?.takeIf { it.isNotBlank() }?.let { desc ->
+                                        if (isEmpty) {
                                             Text(
-                                                text = desc,
+                                                text = "Sin miembros",
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                color = MaterialTheme.colorScheme.error
                                             )
+                                        } else {
+                                            group.description?.takeIf { it.isNotBlank() }?.let { desc ->
+                                                Text(
+                                                    text = desc,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
                                         }
                                     }
                                 },
-                                onClick = { selectedGroup = group; expandedGroup = false }
+                                onClick = {
+                                    if (!isEmpty) {
+                                        selectedGroup = group
+                                        expandedGroup = false
+                                    }
+                                },
+                                enabled = !isEmpty
                             )
                         }
                     }
@@ -258,6 +278,33 @@ fun CreateTrainerTrainingScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
+                    }
+                }
+
+                // Warning if selected group has no members
+                if (selectedGroupIsEmpty) {
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Warning,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                            Text(
+                                text = "Este grupo no tiene miembros. Añade clientes antes de crear entrenamientos.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                        }
                     }
                 }
             }

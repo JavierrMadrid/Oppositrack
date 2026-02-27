@@ -81,4 +81,5 @@ interface UserRepository {
      * @return Result with list of client users or error
      */
     suspend fun getClientsByTrainerId(trainerId: String): Result<List<User>>
+
 }

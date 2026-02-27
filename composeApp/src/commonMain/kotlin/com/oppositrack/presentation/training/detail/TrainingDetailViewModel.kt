@@ -330,20 +330,24 @@ data class TrainingDetailState(
     val trainingDeleted: Boolean = false
 ) : UiState {
     val canEdit: Boolean
-        get() = !isEditMode && training?.canBeEdited == true
+        get() = !isEditMode && training?.canBeEdited == true &&
+                (currentUserId == training.clientId || currentUserId == training.trainerId)
 
-    // Solo el cliente del entrenamiento puede completarlo, no el entrenador
     val canComplete: Boolean
         get() = training?.canBeEdited == true && currentUserId == training.clientId
 
-    // Solo el cliente del entrenamiento puede registrar resultados, no el entrenador
     val canRegisterResult: Boolean
         get() = training?.canBeEdited == true && currentUserId == training.clientId
 
-    // Permisos de eliminación: cliente o entrenador que creó el entrenamiento
     val canDelete: Boolean
-        get() = currentUserId != null && training != null &&
-                (currentUserId == training.clientId || currentUserId == training.trainerId)
+        get() {
+            if (currentUserId == null || training == null) return false
+            return when {
+                currentUserId == training.clientId -> true
+                currentUserId == training.trainerId -> !training.isCompleted
+                else -> false
+            }
+        }
 }
 
 /**

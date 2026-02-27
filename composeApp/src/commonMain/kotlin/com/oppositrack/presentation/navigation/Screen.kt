@@ -169,6 +169,12 @@ sealed interface Screen {
     @Serializable
     data object EditProfile : Screen
 
+    // Group preview before joining (CLIENT role) — entered via invitation code
+    @Serializable
+    data class GroupPreview(
+        val invitationCode: String
+    ) : Screen
+
     // Main navigation tabs (with BottomBar)
     @Serializable
     data object Main : Screen  // Main container with BottomBar
