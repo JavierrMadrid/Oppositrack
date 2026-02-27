@@ -9,6 +9,7 @@ import com.oppositrack.domain.repository.UserRepository
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.storage.storage
+import io.ktor.http.ContentType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.filter
@@ -389,6 +390,7 @@ class UserRepositoryImp : UserRepository {
                 .from(bucket)
                 .upload(fileName, imageData) {
                     upsert = true
+                    contentType = ContentType.Image.JPEG
                 }
 
             // Get public URL
