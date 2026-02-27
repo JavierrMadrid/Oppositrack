@@ -10,9 +10,13 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,9 +61,28 @@ fun ProfileScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    // Recargar datos cuando se muestra la pantalla
     LaunchedEffect(Unit) {
         viewModel.onEvent(ProfileEvent.Refresh)
+    }
+
+    // Auto-dismiss success state after a short delay
+    LaunchedEffect(state.invitationSuccess) {
+        if (state.invitationSuccess) {
+            kotlinx.coroutines.delay(100)
+            viewModel.onEvent(ProfileEvent.ClearInvitationSuccess)
+        }
+    }
+
+    // Trainer invitation code dialog
+    if (state.showInvitationDialog) {
+        TrainerInvitationDialog(
+            code = state.invitationCodeInput,
+            error = state.invitationError,
+            isLoading = state.isAcceptingInvitation,
+            onCodeChange = { viewModel.onEvent(ProfileEvent.InvitationCodeChanged(it)) },
+            onConfirm = { viewModel.onEvent(ProfileEvent.AcceptInvitation) },
+            onDismiss = { viewModel.onEvent(ProfileEvent.DismissInvitationDialog) }
+        )
     }
 
     Scaffold(contentWindowInsets = WindowInsets(0)) { paddingValues ->
@@ -70,9 +93,7 @@ fun ProfileScreen(
         ) {
             when {
                 state.isLoading -> {
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.Center)
-                    )
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                 }
                 state.error != null -> {
                     ErrorContent(
@@ -89,6 +110,7 @@ fun ProfileScreen(
                         onInviteClient = onInviteClient,
                         onSelectOpposition = onSelectOpposition,
                         onViewTrainer = onViewTrainer,
+                        onEnterInvitationCode = { viewModel.onEvent(ProfileEvent.ShowInvitationDialog) },
                         onLogout = onLogout
                     )
                 }
@@ -109,6 +131,7 @@ private fun ProfileContent(
     onInviteClient: (() -> Unit)?,
     onSelectOpposition: (() -> Unit)?,
     onViewTrainer: (() -> Unit)?,
+    onEnterInvitationCode: (() -> Unit)?,
     onLogout: (() -> Unit)?
 ) {
     Column(
@@ -183,6 +206,17 @@ private fun ProfileContent(
                     subtitle = if (state.hasTrainerAssigned) state.trainerName else "Sin asignar",
                     onClick = if (state.hasTrainerAssigned) onViewTrainer else null
                 )
+
+                if (!state.hasTrainerAssigned) {
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+                    SettingItem(
+                        icon = Icons.Default.QrCodeScanner,
+                        title = "¿Tienes un código de invitación?",
+                        subtitle = "Introduce el código que te ha enviado tu entrenador",
+                        onClick = onEnterInvitationCode
+                    )
+                }
             }
         }
 
@@ -523,6 +557,77 @@ private fun ErrorContent(
 /**
  * Get user initials from full name
  */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TrainerInvitationDialog(
+    code: String,
+    error: String?,
+    isLoading: Boolean,
+    onCodeChange: (String) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = { if (!isLoading) onDismiss() },
+        icon = {
+            Icon(
+                imageVector = Icons.Default.QrCodeScanner,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+        },
+        title = { Text("Código de invitación") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Introduce el código de 8 caracteres que te ha enviado tu entrenador.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(4.dp))
+                OutlinedTextField(
+                    value = code,
+                    onValueChange = onCodeChange,
+                    label = { Text("Código de invitación") },
+                    placeholder = { Text("Ej: AB12CD34") },
+                    singleLine = true,
+                    isError = error != null,
+                    supportingText = error?.let { { Text(it) } },
+                    enabled = !isLoading,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Characters,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { onConfirm() }),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                shape = ButtonShape,
+                enabled = code.isNotBlank() && !isLoading
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text("Aceptar")
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isLoading) {
+                Text("Cancelar")
+            }
+        }
+    )
+}
+
 private fun getInitials(name: String): String {
     if (name.isBlank()) return "?"
 

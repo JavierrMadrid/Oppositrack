@@ -2,36 +2,70 @@ package com.oppositrack.presentation.trainer
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.oppositrack.domain.model.TrainerGroup
 import com.oppositrack.domain.model.User
 import com.oppositrack.presentation.components.ModernCard
+import com.oppositrack.presentation.theme.ButtonShape
 import org.koin.compose.koinInject
 
 /**
- * Screen to view trainer information
- * Shows trainer details for clients
+ * Screen that shows trainer information to the assigned client.
+ * Also shows the client's group memberships and allows joining new groups.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrainerInfoScreen(
     viewModel: TrainerInfoViewModel = koinInject(),
-    onNavigateBack: (() -> Unit)? = null
+    onNavigateBack: (() -> Unit)? = null,
+    onNavigateToGroupPreview: ((invitationCode: String) -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    // Dialog state for "join group" code input
+    var showJoinGroupDialog by remember { mutableStateOf(false) }
+    var groupCodeInput by remember { mutableStateOf("") }
+    var groupCodeError by remember { mutableStateOf<String?>(null) }
+
+    if (showJoinGroupDialog) {
+        JoinGroupDialog(
+            code = groupCodeInput,
+            error = groupCodeError,
+            onCodeChange = { groupCodeInput = it.uppercase().take(6); groupCodeError = null },
+            onConfirm = {
+                val code = groupCodeInput.trim().uppercase()
+                if (code.length != 6) {
+                    groupCodeError = "El código debe tener 6 caracteres"
+                } else {
+                    showJoinGroupDialog = false
+                    groupCodeInput = ""
+                    groupCodeError = null
+                    onNavigateToGroupPreview?.invoke(code)
+                }
+            },
+            onDismiss = {
+                showJoinGroupDialog = false
+                groupCodeInput = ""
+                groupCodeError = null
+            }
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -52,9 +86,7 @@ fun TrainerInfoScreen(
         ) {
             when {
                 state.isLoading -> {
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.Center)
-                    )
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                 }
                 state.error != null -> {
                     ErrorContent(
@@ -65,8 +97,8 @@ fun TrainerInfoScreen(
                 state.trainer != null -> {
                     TrainerInfoContent(
                         trainer = state.trainer!!,
-                        clientName = state.clientName,
-                        clientEmail = state.clientEmail
+                        groups = state.groups,
+                        onJoinGroup = { showJoinGroupDialog = true }
                     )
                 }
             }
@@ -77,8 +109,8 @@ fun TrainerInfoScreen(
 @Composable
 private fun TrainerInfoContent(
     trainer: User,
-    clientName: String,
-    clientEmail: String
+    groups: List<TrainerGroup>,
+    onJoinGroup: () -> Unit
 ) {
     val uriHandler = LocalUriHandler.current
 
@@ -91,9 +123,7 @@ private fun TrainerInfoContent(
     ) {
         // Trainer Info Card
         ModernCard {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     text = "Información del Entrenador",
                     style = MaterialTheme.typography.titleMedium,
@@ -136,9 +166,7 @@ private fun TrainerInfoContent(
                         }
                         trainer.socialLinks.forEach { url ->
                             TextButton(
-                                onClick = {
-                                    runCatching { uriHandler.openUri(url) }
-                                },
+                                onClick = { runCatching { uriHandler.openUri(url) } },
                                 contentPadding = PaddingValues(0.dp)
                             ) {
                                 Icon(
@@ -158,7 +186,174 @@ private fun TrainerInfoContent(
             }
         }
 
+        // Groups Section
+        GroupsSection(
+            groups = groups,
+            onJoinGroup = onJoinGroup
+        )
     }
+}
+
+@Composable
+private fun GroupsSection(
+    groups: List<TrainerGroup>,
+    onJoinGroup: () -> Unit
+) {
+    ModernCard {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Mis Grupos",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                FilledTonalButton(
+                    onClick = onJoinGroup,
+                    shape = ButtonShape,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.GroupAdd,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "Unirme a grupo",
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            }
+
+            HorizontalDivider()
+
+            if (groups.isEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Groups,
+                        contentDescription = null,
+                        modifier = Modifier.size(32.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    )
+                    Text(
+                        text = "Aún no perteneces a ningún grupo.\nPide a tu entrenador un código de invitación.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                groups.forEach { group ->
+                    GroupItem(group = group)
+                    if (group != groups.last()) {
+                        HorizontalDivider()
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GroupItem(group: TrainerGroup) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.Default.Groups,
+            contentDescription = null,
+            modifier = Modifier.size(28.dp),
+            tint = MaterialTheme.colorScheme.primary
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = group.name,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium
+            )
+            if (!group.description.isNullOrBlank()) {
+                Text(
+                    text = group.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun JoinGroupDialog(
+    code: String,
+    error: String?,
+    onCodeChange: (String) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.Default.GroupAdd,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+        },
+        title = { Text("Unirme a un grupo") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Introduce el código de invitación de 6 caracteres que te ha proporcionado tu entrenador.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(4.dp))
+                OutlinedTextField(
+                    value = code,
+                    onValueChange = onCodeChange,
+                    label = { Text("Código de grupo") },
+                    placeholder = { Text("Ej: ABC123") },
+                    singleLine = true,
+                    isError = error != null,
+                    supportingText = error?.let { { Text(it) } },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Characters,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { onConfirm() }),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                shape = ButtonShape,
+                enabled = code.isNotBlank()
+            ) {
+                Text("Ver grupo")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar")
+            }
+        }
+    )
 }
 
 @Composable
@@ -178,7 +373,6 @@ private fun InfoRow(
             modifier = Modifier.size(24.dp),
             tint = MaterialTheme.colorScheme.primary
         )
-
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = label,
@@ -195,10 +389,7 @@ private fun InfoRow(
 }
 
 @Composable
-private fun ErrorContent(
-    error: String,
-    onRetry: () -> Unit
-) {
+private fun ErrorContent(error: String, onRetry: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -212,28 +403,22 @@ private fun ErrorContent(
             modifier = Modifier.size(64.dp),
             tint = MaterialTheme.colorScheme.error
         )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
+        Spacer(Modifier.height(16.dp))
         Text(
             text = "Error al cargar información",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold
         )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
+        Spacer(Modifier.height(8.dp))
         Text(
             text = error,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Button(onClick = onRetry) {
+        Spacer(Modifier.height(24.dp))
+        Button(onClick = onRetry, shape = ButtonShape) {
             Icon(imageVector = Icons.Default.Refresh, contentDescription = null)
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(Modifier.width(8.dp))
             Text("Reintentar")
         }
     }

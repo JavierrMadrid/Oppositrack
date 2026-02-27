@@ -49,6 +49,7 @@ import com.oppositrack.domain.usecase.group.GetGroupMembersUseCase
 import com.oppositrack.domain.usecase.group.GetGroupByIdUseCase
 import com.oppositrack.domain.usecase.group.AddClientToGroupUseCase
 import com.oppositrack.domain.usecase.group.RemoveClientFromGroupUseCase
+import com.oppositrack.domain.usecase.group.GetGroupByInvitationCodeUseCase
 import com.oppositrack.domain.usecase.trainer.InviteClientByEmailUseCase
 import com.oppositrack.domain.usecase.trainer.GetPendingInvitationsUseCase
 import com.oppositrack.domain.usecase.trainer.AcceptTrainerInvitationUseCase
@@ -87,6 +88,7 @@ import com.oppositrack.presentation.training.create_test.CreateGroupTestSimulati
 import com.oppositrack.presentation.training.create_test.EditTestSimulationViewModel
 import com.oppositrack.presentation.training.detail.TrainingDetailViewModel
 import com.oppositrack.presentation.training.edit.EditTrainingViewModel
+import com.oppositrack.presentation.group.preview.GroupPreviewViewModel
 import com.oppositrack.presentation.trainer.TrainerInfoViewModel
 import com.oppositrack.presentation.trainer.invite.InviteClientViewModel
 import com.oppositrack.presentation.trainer.groups.ManageGroupsViewModel
@@ -168,6 +170,7 @@ val domainModule = module {
     singleOf(::GetGroupByIdUseCase)
     singleOf(::AddClientToGroupUseCase)
     singleOf(::RemoveClientFromGroupUseCase)
+    singleOf(::GetGroupByInvitationCodeUseCase)
 
     // Trainer Use Cases
     singleOf(::InviteClientByEmailUseCase)
@@ -248,6 +251,16 @@ val presentationModule = module {
 
     viewModelOf(::TrainerInfoViewModel)
     viewModelOf(::InviteClientViewModel)
+
+    // GroupPreviewViewModel — requires invitationCode parameter
+    factory { (invitationCode: String) ->
+        GroupPreviewViewModel(
+            invitationCode = invitationCode,
+            getCurrentUserUseCase = get(),
+            getGroupByInvitationCodeUseCase = get(),
+            joinGroupByCodeUseCase = get()
+        )
+    }
     viewModelOf(::ManageGroupsViewModel)
     viewModelOf(::TrainerClientsViewModel)
     viewModelOf(::TrainerCalendarViewModel)

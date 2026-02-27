@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -46,6 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.TrainerInvitation
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
+import com.oppositrack.presentation.util.rememberShareLauncher
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
@@ -271,6 +273,7 @@ private fun InvitationCard(
     invitation: TrainerInvitation,
     onCancel: () -> Unit
 ) {
+    val share = rememberShareLauncher()
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -336,20 +339,44 @@ private fun InvitationCard(
                 )
             }
 
-            // Cancel button
+            // Action buttons
             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
-            TextButton(
-                onClick = onCancel,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Cancel,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Cancelar Invitación")
+            Row(modifier = Modifier.fillMaxWidth()) {
+                // Share button
+                TextButton(
+                    onClick = {
+                        val shareText = "¡Te invito a ser mi cliente en Oppositrack!\n\n" +
+                            "Código de invitación: ${invitation.invitationCode}\n" +
+                            "Este código es válido para el email: ${invitation.clientEmail}\n\n" +
+                            "Introdúcelo en la app: Perfil → ¿Tienes un código de invitación?"
+                        share(shareText)
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Share,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Compartir")
+                }
+
+                // Cancel button
+                TextButton(
+                    onClick = onCancel,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Cancel,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Cancelar", color = MaterialTheme.colorScheme.error)
+                }
             }
         }
     }
