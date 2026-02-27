@@ -253,9 +253,9 @@ private fun InfoTab(
                             label = "Físico",
                             value = when {
                                 weight != null && height != null ->
-                                    "${"%.1f".format(weight)} kg · ${"%.0f".format(height)} cm"
-                                weight != null -> "${"%.1f".format(weight)} kg"
-                                else -> "${"%.0f".format(height!!)} cm"
+                                    "${(weight * 10).toInt() / 10.0} kg · ${height.toInt()} cm"
+                                weight != null -> "${(weight * 10).toInt() / 10.0} kg"
+                                else -> "${height!!.toInt()} cm"
                             }
                         )
                     }
@@ -383,6 +383,7 @@ private fun InfoTab(
             items(state.recentAssignedTrainings.take(5)) { training ->
                 TrainingCard(
                     training = training,
+                    showDate = true,
                     onClick = {
                         onNavigateToTrainingDetail?.invoke(training.id, false)
                     }
