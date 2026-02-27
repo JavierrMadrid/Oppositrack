@@ -27,7 +27,7 @@ interface TrainerInvitationRepository {
      */
     suspend fun createInvitation(
         trainerId: String,
-        clientEmail: String,
+        clientEmail: String? = null,
         message: String? = null
     ): Result<TrainerInvitation>
 

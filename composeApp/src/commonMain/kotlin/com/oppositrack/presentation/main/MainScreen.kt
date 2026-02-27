@@ -47,7 +47,6 @@ import org.koin.compose.koinInject
  * @param onNavigateToTrainingDetail Callback to navigate to training detail
  * @param onNavigateToTrainerInfo Callback to navigate to trainer info
  * @param onNavigateToManageGroups Callback to navigate to manage groups (TRAINER only)
- * @param onNavigateToInviteClient Callback to navigate to invite client (TRAINER only)
  * @param onNavigateToClientDetail Callback to navigate to client detail (TRAINER only)
  * @param onNavigateToGroupDetail Callback to navigate to group detail (TRAINER only)
  * @param onNavigateToTemplateDetail Callback to navigate to template detail (TRAINER only)
@@ -63,7 +62,6 @@ fun MainScreen(
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
     onNavigateToTrainerInfo: (() -> Unit)? = null,
     onNavigateToManageGroups: (() -> Unit)? = null,
-    onNavigateToInviteClient: (() -> Unit)? = null,
     onNavigateToClientDetail: ((String) -> Unit)? = null,
     onNavigateToGroupDetail: ((String) -> Unit)? = null,
     onNavigateToTemplateDetail: ((String?) -> Unit)? = null,
@@ -236,7 +234,6 @@ fun MainScreen(
                                 onLogout = onLogout,
                                 onViewTrainer = onNavigateToTrainerInfo,
                                 onManageGroups = onNavigateToManageGroups,
-                                onInviteClient = onNavigateToInviteClient,
                                 onEditProfile = onNavigateToEditProfile,
                                 onNotifications = {
                                     viewModel.refreshUnreadCount()

@@ -9,6 +9,7 @@ import com.oppositrack.domain.model.UserRole
 import com.oppositrack.domain.repository.UserRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.opposition.GetOppositionByIdUseCase
+import com.oppositrack.domain.usecase.trainer.CreateTrainerInvitationUseCase
 import com.oppositrack.domain.usecase.trainer.JoinTrainerByCodeUseCase
 import com.oppositrack.domain.usecase.user.GetUserByIdUseCase
 import kotlinx.coroutines.async
@@ -19,18 +20,18 @@ import kotlinx.coroutines.flow.collectLatest
  * ViewModel for Profile screen
  *
  * Features:
- * - Shows user profile information
- * - Subscription information
+ * - Shows user profile information and subscription
+ * - TRAINER: generates shareable one-time invitation codes via [CreateTrainerInvitationUseCase]
+ * - CLIENT: accepts trainer invitation by 8-char code via [JoinTrainerByCodeUseCase]
  * - Opposition name for CLIENT users
- * - Accept trainer invitation by code (CLIENT only, when no trainer assigned)
- * - Logout functionality
- * - Observa cambios de usuario de forma reactiva
+ * - Reactive user change observation
  */
 class ProfileViewModel(
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val getOppositionByIdUseCase: GetOppositionByIdUseCase,
     private val getUserByIdUseCase: GetUserByIdUseCase,
     private val userRepository: UserRepository,
+    private val createTrainerInvitationUseCase: CreateTrainerInvitationUseCase,
     private val joinTrainerByCodeUseCase: JoinTrainerByCodeUseCase
 ) : BaseViewModel<ProfileState, ProfileEvent>() {
 
@@ -47,9 +48,10 @@ class ProfileViewModel(
             ProfileEvent.EditProfile -> { /* Navigation handled by screen */ }
             ProfileEvent.Logout -> { /* Navigation handled by screen */ }
             ProfileEvent.ManageGroups -> { /* Navigation handled by screen */ }
-            ProfileEvent.InviteClient -> { /* Navigation handled by screen */ }
+            ProfileEvent.InviteClient -> createInvitation()
             ProfileEvent.SelectOpposition -> { /* Navigation handled by screen */ }
             ProfileEvent.ViewTrainerInfo -> { /* Navigation handled by screen */ }
+            ProfileEvent.ClearShareCode -> updateState { copy(pendingShareCode = null) }
             ProfileEvent.ShowInvitationDialog -> updateState { copy(showInvitationDialog = true) }
             ProfileEvent.DismissInvitationDialog -> updateState {
                 copy(showInvitationDialog = false, invitationCodeInput = "", invitationError = null)
@@ -140,6 +142,26 @@ class ProfileViewModel(
         )
     }
 
+    /** TRAINER: generate a new one-time shareable invitation code */
+    private fun createInvitation() {
+        val userId = state.value.user?.id ?: return
+        updateState { copy(isCreatingInvitation = true) }
+        launch {
+            val result = createTrainerInvitationUseCase(userId)
+            result.handleResult(
+                onSuccess = { invitation ->
+                    updateState {
+                        copy(isCreatingInvitation = false, pendingShareCode = invitation.invitationCode)
+                    }
+                },
+                onError = { _, message ->
+                    updateState { copy(isCreatingInvitation = false) }
+                }
+            )
+        }
+    }
+
+    /** CLIENT: accept a trainer invitation by entering the 8-char code */
     private fun acceptInvitation() {
         val code = state.value.invitationCodeInput.trim().uppercase()
         if (code.length != 8) {
@@ -202,7 +224,10 @@ data class ProfileState(
     val trainer: User? = null,
     val isLoading: Boolean = true,
     val error: String? = null,
-    // Trainer invitation acceptance
+    // TRAINER: share code flow
+    val isCreatingInvitation: Boolean = false,
+    val pendingShareCode: String? = null,  // when set, ProfileScreen opens share sheet
+    // CLIENT: accept trainer invitation
     val showInvitationDialog: Boolean = false,
     val invitationCodeInput: String = "",
     val invitationError: String? = null,
@@ -216,8 +241,6 @@ data class ProfileState(
     val isTrainer: Boolean get() = userRole == UserRole.TRAINER
     val hasTrainerAssigned: Boolean get() = user?.hasTrainerAssigned == true
     val trainerName: String get() = trainer?.name ?: "Sin asignar"
-    // Trainer's personal invitation code: first 8 chars of their UUID (uppercase)
-    val trainerCode: String get() = user?.id?.take(8)?.uppercase() ?: ""
 }
 
 sealed class ProfileEvent : UiEvent {
@@ -226,6 +249,7 @@ sealed class ProfileEvent : UiEvent {
     data object Logout : ProfileEvent()
     data object ManageGroups : ProfileEvent()
     data object InviteClient : ProfileEvent()
+    data object ClearShareCode : ProfileEvent()
     data object SelectOpposition : ProfileEvent()
     data object ViewTrainerInfo : ProfileEvent()
     data object ShowInvitationDialog : ProfileEvent()

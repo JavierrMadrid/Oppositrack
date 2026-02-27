@@ -427,31 +427,6 @@ class UserRepositoryImp : UserRepository {
         }
     }
 
-    override suspend fun getTrainerByCode(code: String): Result<User> {
-        return try {
-            val profilesData = postgrest
-                .from("profiles")
-                .select {
-                    filter {
-                        ilike("id", "${code.lowercase()}%")
-                        eq("role", "TRAINER")
-                    }
-                    limit(1)
-                }
-                .decodeList<ProfileData>()
-
-            val profile = profilesData.firstOrNull()
-                ?: return Result.error(
-                    NoSuchElementException("No trainer with code $code"),
-                    "Código de invitación no encontrado"
-                )
-
-            Result.success(profile.toDomain())
-        } catch (e: Exception) {
-            Result.error(e, "Error al buscar entrenador")
-        }
-    }
-
     // =========================================================================
     // REALTIME OPERATIONS
     // =========================================================================

@@ -4,16 +4,17 @@ import kotlin.time.Instant
 import kotlinx.serialization.Serializable
 
 /**
- * Represents an invitation from a trainer to a client
+ * Represents an invitation from a trainer to a client.
  *
- * When a trainer wants to add a client, they send an invitation by email.
- * The client can accept the invitation using the unique code.
+ * Invitations are generic (shareable): any client can accept a PENDING code
+ * by entering it in the "Mi Entrenador" section. Each code is one-time use
+ * and expires after 7 days.
  */
 @Serializable
 data class TrainerInvitation(
     val id: String,
     val trainerId: String,
-    val clientEmail: String,
+    val clientEmail: String? = null,  // null for generic (shareable) invitations
     val invitationCode: String,      // Unique 8-character code (e.g., "AB12CD34")
     val status: InvitationStatus,
     val message: String? = null,      // Optional personalized message from trainer

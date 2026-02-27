@@ -56,14 +56,29 @@ fun ProfileScreen(
     onEditProfile: (() -> Unit)? = null,
     onNotifications: (() -> Unit)? = null,
     onManageGroups: (() -> Unit)? = null,
-    onInviteClient: (() -> Unit)? = null,
     onSelectOpposition: (() -> Unit)? = null,
     onViewTrainer: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val share = rememberShareLauncher()
 
     LaunchedEffect(Unit) {
         viewModel.onEvent(ProfileEvent.Refresh)
+    }
+
+    // When the ViewModel has a ready-to-share invitation code, open the native share sheet
+    LaunchedEffect(state.pendingShareCode) {
+        state.pendingShareCode?.let { code ->
+            share(
+                "¡${state.userName} te invita a Oppositrack!\n\n" +
+                "Descarga la app:\n" +
+                "• Android: https://play.google.com/store/apps/details?id=com.oppositrack\n" +
+                "• iOS: https://apps.apple.com/app/id-oppositrack\n\n" +
+                "Usa el siguiente código de invitación: $code\n" +
+                "en el apartado \"Mi entrenador\" de la app."
+            )
+            viewModel.onEvent(ProfileEvent.ClearShareCode)
+        }
     }
 
     // Auto-dismiss success state after a short delay
@@ -74,7 +89,7 @@ fun ProfileScreen(
         }
     }
 
-    // Trainer invitation code dialog
+    // Client: enter trainer invitation code dialog
     if (state.showInvitationDialog) {
         TrainerInvitationDialog(
             code = state.invitationCodeInput,
@@ -108,7 +123,9 @@ fun ProfileScreen(
                         onEditProfile = onEditProfile,
                         onNotifications = onNotifications,
                         onManageGroups = onManageGroups,
-                        onInviteClient = onInviteClient,
+                        onInviteClient = if (!state.isCreatingInvitation) {
+                            { viewModel.onEvent(ProfileEvent.InviteClient) }
+                        } else null,
                         onSelectOpposition = onSelectOpposition,
                         onViewTrainer = onViewTrainer,
                         onEnterInvitationCode = { viewModel.onEvent(ProfileEvent.ShowInvitationDialog) },
@@ -135,8 +152,6 @@ private fun ProfileContent(
     onEnterInvitationCode: (() -> Unit)?,
     onLogout: (() -> Unit)?
 ) {
-    val share = rememberShareLauncher()
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -180,21 +195,8 @@ private fun ProfileContent(
                 SettingItem(
                     icon = Icons.Default.PersonAdd,
                     title = "Invitar Cliente",
-                    subtitle = if (state.trainerCode.isNotEmpty()) "Código: ${state.trainerCode}" else "Comparte tu código de invitación",
-                    onClick = if (state.trainerCode.isNotEmpty()) {
-                        {
-                            val code = state.trainerCode
-                            val trainerName = state.userName
-                            share(
-                                "¡$trainerName te invita a Oppositrack!\n\n" +
-                                "Descarga la app:\n" +
-                                "• Android: https://play.google.com/store/apps/details?id=com.oppositrack\n" +
-                                "• iOS: https://apps.apple.com/app/id-oppositrack\n\n" +
-                                "Usa el siguiente código de invitación: $code\n" +
-                                "en el apartado \"Mi entrenador\" de la app."
-                            )
-                        }
-                    } else null
+                    subtitle = if (state.isCreatingInvitation) "Generando código..." else "Comparte tu código de invitación",
+                    onClick = onInviteClient
                 )
             }
         } else {
