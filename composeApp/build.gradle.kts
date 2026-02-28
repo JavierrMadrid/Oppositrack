@@ -68,7 +68,6 @@ kotlin {
             implementation(libs.ktor.client.android)
 
             // Google Sign-In (Android native via Credential Manager)
-            implementation(libs.supabase.compose.auth)
             implementation(libs.credentials)
             implementation(libs.credentials.play.services)
             implementation(libs.google.identity)
