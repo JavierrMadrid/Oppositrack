@@ -119,4 +119,16 @@ interface TrainingRepository {
      * Observe trainings for real-time updates (for trainers)
      */
     fun observeTrainingsForTrainer(trainerId: String): Flow<Result<List<Training>>>
+
+    /**
+     * Clears the trainer_id field for all trainings belonging to a client that were
+     * assigned by a specific trainer. Used when the trainer-client relationship is severed.
+     *
+     * This makes those trainings invisible to the trainer while keeping them
+     * accessible to the client (they are now "self-owned").
+     *
+     * @param clientId The client whose trainings will be updated
+     * @param trainerId The trainer whose reference will be removed
+     */
+    suspend fun clearTrainerFromClientTrainings(clientId: String, trainerId: String): Result<Unit>
 }

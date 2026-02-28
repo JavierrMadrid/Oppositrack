@@ -8,6 +8,7 @@ import com.oppositrack.domain.model.TrainerGroup
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.User
 import com.oppositrack.domain.usecase.trainer.GetClientDetailUseCase
+import com.oppositrack.domain.usecase.trainer.RemoveClientUseCase
 
 /**
  * ViewModel for Client Detail screen (TRAINER view)
@@ -19,10 +20,14 @@ import com.oppositrack.domain.usecase.trainer.GetClientDetailUseCase
  */
 class ClientDetailViewModel(
     private val clientId: String,
-    private val getClientDetailUseCase: GetClientDetailUseCase
+    private val getClientDetailUseCase: GetClientDetailUseCase,
+    private val removeClientUseCase: RemoveClientUseCase
 ) : BaseViewModel<ClientDetailState, ClientDetailEvent>() {
 
     override fun initialState() = ClientDetailState(clientId = clientId)
+
+    // Stored so we can reference it during unlink
+    private var currentTrainerId: String? = null
 
     init {
         loadClientDetail()
@@ -36,6 +41,9 @@ class ClientDetailViewModel(
             ClientDetailEvent.Refresh -> {
                 loadClientDetail()
             }
+            ClientDetailEvent.RequestUnlink -> updateState { copy(showUnlinkDialog = true) }
+            ClientDetailEvent.DismissUnlink -> updateState { copy(showUnlinkDialog = false) }
+            ClientDetailEvent.ConfirmUnlink -> removeClient()
         }
     }
 
@@ -46,6 +54,7 @@ class ClientDetailViewModel(
             val result = getClientDetailUseCase(clientId)
             result.handleResult(
                 onSuccess = { clientDetail ->
+                    currentTrainerId = clientDetail.user.trainerId
                     updateState {
                         copy(
                             client = clientDetail.user,
@@ -70,6 +79,36 @@ class ClientDetailViewModel(
             )
         }
     }
+
+    private fun removeClient() {
+        val trainerId = currentTrainerId ?: return
+
+        updateState { copy(showUnlinkDialog = false, isUnlinking = true) }
+
+        launch {
+            val result = removeClientUseCase(
+                RemoveClientUseCase.Params(trainerId = trainerId, clientId = clientId)
+            )
+            result.handleResult(
+                onSuccess = {
+                    updateState {
+                        copy(
+                            isUnlinking = false,
+                            unlinkSuccess = true
+                        )
+                    }
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isUnlinking = false,
+                            unlinkError = message ?: "Error al desvincular el cliente"
+                        )
+                    }
+                }
+            )
+        }
+    }
 }
 
 /**
@@ -86,7 +125,11 @@ data class ClientDetailState(
     val recentResults: List<TestResult> = emptyList(),
     val selectedTab: Int = 0,
     val isLoading: Boolean = true,
-    val error: String? = null
+    val error: String? = null,
+    val showUnlinkDialog: Boolean = false,
+    val isUnlinking: Boolean = false,
+    val unlinkSuccess: Boolean = false,
+    val unlinkError: String? = null
 ) : UiState {
     val progressPercentage: Int
         get() = if (totalTrainings > 0) {
@@ -102,4 +145,7 @@ data class ClientDetailState(
 sealed class ClientDetailEvent : UiEvent {
     data class SelectTab(val tabIndex: Int) : ClientDetailEvent()
     data object Refresh : ClientDetailEvent()
+    data object RequestUnlink : ClientDetailEvent()
+    data object DismissUnlink : ClientDetailEvent()
+    data object ConfirmUnlink : ClientDetailEvent()
 }

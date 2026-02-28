@@ -22,6 +22,7 @@ import com.oppositrack.domain.repository.UserRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.auth.LoginUseCase
 import com.oppositrack.domain.usecase.auth.RegisterUseCase
+import com.oppositrack.domain.usecase.auth.SignInWithGoogleUseCase
 import com.oppositrack.domain.usecase.opposition.GetAllOppositionsUseCase
 import com.oppositrack.domain.usecase.opposition.GetOppositionByIdUseCase
 import com.oppositrack.domain.usecase.opposition.GetPhysicalTestByIdUseCase
@@ -54,6 +55,8 @@ import com.oppositrack.domain.usecase.trainer.CreateTrainerInvitationUseCase
 import com.oppositrack.domain.usecase.trainer.GetTrainerClientsUseCase
 import com.oppositrack.domain.usecase.trainer.GetClientDetailUseCase
 import com.oppositrack.domain.usecase.trainer.JoinTrainerByCodeUseCase
+import com.oppositrack.domain.usecase.trainer.UnlinkFromTrainerUseCase
+import com.oppositrack.domain.usecase.trainer.RemoveClientUseCase
 import com.oppositrack.domain.usecase.notification.GetMyNotificationsUseCase
 import com.oppositrack.domain.usecase.notification.GetUnreadNotificationCountUseCase
 import com.oppositrack.domain.usecase.notification.MarkAllNotificationsReadUseCase
@@ -132,6 +135,7 @@ val domainModule = module {
     singleOf(::LoginUseCase)
     singleOf(::RegisterUseCase)
     singleOf(::GetCurrentUserUseCase)
+    singleOf(::SignInWithGoogleUseCase)
 
     // Opposition Use Cases
     singleOf(::GetAllOppositionsUseCase)
@@ -174,6 +178,8 @@ val domainModule = module {
     singleOf(::GetTrainerClientsUseCase)
     singleOf(::GetClientDetailUseCase)
     singleOf(::JoinTrainerByCodeUseCase)
+    singleOf(::UnlinkFromTrainerUseCase)
+    singleOf(::RemoveClientUseCase)
 
     // User Use Cases
     singleOf(::UpdateUserOppositionUseCase)
@@ -244,7 +250,14 @@ val presentationModule = module {
         )
     }
 
-    viewModelOf(::TrainerInfoViewModel)
+    factory {
+        TrainerInfoViewModel(
+            getCurrentUserUseCase = get(),
+            getUserByIdUseCase = get(),
+            getMyGroupsUseCase = get(),
+            unlinkFromTrainerUseCase = get()
+        )
+    }
 
     // GroupPreviewViewModel — requires invitationCode parameter
     factory { (invitationCode: String) ->
@@ -319,7 +332,8 @@ val presentationModule = module {
     factory { (clientId: String) ->
         ClientDetailViewModel(
             clientId = clientId,
-            getClientDetailUseCase = get()
+            getClientDetailUseCase = get(),
+            removeClientUseCase = get()
         )
     }
 

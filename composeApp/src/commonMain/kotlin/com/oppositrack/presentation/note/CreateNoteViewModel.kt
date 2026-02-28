@@ -37,6 +37,7 @@ class CreateNoteViewModel(
         when (event) {
             is CreateNoteEvent.SetText -> updateState { copy(text = event.text) }
             is CreateNoteEvent.SelectColor -> updateState { copy(selectedColor = event.color) }
+            is CreateNoteEvent.SetDate -> updateState { copy(scheduledDate = event.date) }
             CreateNoteEvent.Save -> saveNote()
         }
     }
@@ -100,5 +101,6 @@ data class CreateNoteState(
 sealed class CreateNoteEvent : UiEvent {
     data class SetText(val text: String) : CreateNoteEvent()
     data class SelectColor(val color: String) : CreateNoteEvent()
+    data class SetDate(val date: Instant) : CreateNoteEvent()
     data object Save : CreateNoteEvent()
 }

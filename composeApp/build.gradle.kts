@@ -9,7 +9,7 @@ plugins {
     alias(libs.plugins.kotlinSerialization)
 }
 
-// Load Supabase credentials from local.properties (gitignored)
+// Load credentials from local.properties (gitignored)
 val localProperties = Properties()
 val localPropertiesFile = rootProject.file("local.properties")
 if (localPropertiesFile.exists()) {
@@ -17,6 +17,7 @@ if (localPropertiesFile.exists()) {
 }
 val supabaseUrl = (localProperties["supabase.url"] as? String).orEmpty()
 val supabaseKey = (localProperties["supabase.key"] as? String).orEmpty()
+val googleWebClientId = (localProperties["google.web.client.id"] as? String).orEmpty()
 
 // Task to generate SupabaseConfig.ios.kt for the iosMain sourceSet
 val generateIosSupabaseConfig by tasks.registering {
@@ -65,6 +66,11 @@ kotlin {
 
             // Ktor Android
             implementation(libs.ktor.client.android)
+
+            // Google Sign-In (Android native via Credential Manager)
+            implementation(libs.credentials)
+            implementation(libs.credentials.play.services)
+            implementation(libs.google.identity)
         }
 
         iosMain {
@@ -109,7 +115,7 @@ kotlin {
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor)
 
-            // Supabase - usando versiones específicas sin BOM
+            // Supabase
             implementation(libs.supabase.postgrest)
             implementation(libs.supabase.auth)
             implementation(libs.supabase.storage)
@@ -130,6 +136,7 @@ android {
 
         buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
         buildConfigField("String", "SUPABASE_KEY", "\"$supabaseKey\"")
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
     }
 
     buildFeatures {

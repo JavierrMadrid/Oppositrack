@@ -80,7 +80,8 @@ fun CalendarScreen(
             onNavigateToTrainingDetail = onNavigateToTrainingDetail,
             onNavigateToCreateTrainerTraining = onNavigateToCreateTrainerTraining,
             onNavigateToCreateTrainerNote = onNavigateToCreateTrainerNote,
-            onNavigateToMonthlyCalendar = onNavigateToMonthlyCalendar
+            onNavigateToMonthlyCalendar = onNavigateToMonthlyCalendar,
+            onNavigateToNoteDetail = onNavigateToNoteDetail
         )
     }
 }
@@ -347,7 +348,8 @@ private fun CalendarScreenTrainer(
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
     onNavigateToCreateTrainerTraining: ((LocalDate) -> Unit)? = null,
     onNavigateToCreateTrainerNote: ((LocalDate) -> Unit)? = null,
-    onNavigateToMonthlyCalendar: ((year: Int, month: Int) -> Unit)? = null
+    onNavigateToMonthlyCalendar: ((year: Int, month: Int) -> Unit)? = null,
+    onNavigateToNoteDetail: ((String) -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -635,7 +637,7 @@ private fun CalendarScreenTrainer(
                                 NoteCard(
                                     training = note,
                                     onClick = {
-                                        onNavigateToTrainingDetail?.invoke(note.id, false)
+                                        onNavigateToNoteDetail?.invoke(note.id)
                                     }
                                 )
                             }

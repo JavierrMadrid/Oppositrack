@@ -11,6 +11,8 @@ import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -72,46 +74,33 @@ class SupabaseAuthRepositoryImp : AuthRepository {
         password: String,
         name: String,
         role: UserRole
-    ): Result<User> {
+    ): Result<User?> {
         return try {
-            // Sign up with Supabase Auth
+            // Pass name and role as user metadata so the DB trigger can create the profile
             auth.signUpWith(Email) {
                 this.email = email
                 this.password = password
+                this.data = buildJsonObject {
+                    put("name", name)
+                    put("role", role.name)
+                }
             }
 
-            // Get user session - if email confirmation is disabled, session will be available
             val session = auth.currentSessionOrNull()
-            val userId = session?.user?.id
-                ?: return Result.error(
-                    Exception("No se pudo obtener el ID del usuario"),
-                    "Error al registrar usuario. Por favor, verifica tu email para activar tu cuenta."
-                )
-
-            // Create user profile in database
-            val now = Clock.System.now()
-            val profile = UserProfile(
-                id = userId,
-                email = email,
-                name = name,
-                role = role.name,
-                subscriptionType = if (role == UserRole.TRAINER) SubscriptionType.TRAINER_BASIC.name else SubscriptionType.FREE.name,
-                profileImageUrl = null,
-                phoneNumber = null,
-                createdAt = now.toString(),
-                updatedAt = now.toString(),
-                subscriptionExpiresAt = null
-            )
-
-            try {
-                postgrest.from("profiles").insert(profile)
-            } catch (e: Exception) {
-                return Result.error(e, "Error al crear perfil de usuario: ${e.message}")
+            if (session == null) {
+                // Email confirmation required — the DB trigger will create the profile when
+                // the user clicks the verification link and Supabase confirms the account.
+                return Result.success(null, "Revisa tu correo para confirmar el registro")
             }
 
-            val user = profile.toDomainUser()
+            // Dev mode: session available immediately — the trigger already created the profile.
+            val userId = session.user?.id
+                ?: return Result.error(Exception("No user ID"), "Error al obtener usuario")
 
-            Result.success(user, "Usuario registrado correctamente")
+            return when (val profileResult = getUserProfileById(userId)) {
+                is Result.Success -> Result.success(profileResult.data.toDomainUser())
+                is Result.Error -> Result.error(profileResult.exception, profileResult.message)
+            }
         } catch (e: Exception) {
             Result.error(e, "Error al registrar usuario: ${e.message}")
         }
@@ -207,6 +196,31 @@ class SupabaseAuthRepositoryImp : AuthRepository {
             Result.success(profile)
         } catch (e: Exception) {
             Result.error(e, "Error al cargar perfil de usuario")
+        }
+    }
+
+    override suspend fun signInWithGoogle(): Result<User> {
+        return try {
+            // Session already established by compose-auth after verifying the ID token.
+            val session = auth.currentSessionOrNull()
+                ?: return Result.error(Exception("No session"), "Error al iniciar sesión con Google")
+            val userId = session.user?.id
+                ?: return Result.error(Exception("No user ID"), "Error al obtener usuario")
+
+            // The DB trigger 'handle_new_auth_user' creates the profile on first login.
+            // Just read it (works for both returning and new Google users).
+            return when (val profileResult = getUserProfileById(userId)) {
+                is Result.Success -> {
+                    val user = profileResult.data.toDomainUser()
+                    cachedUser = user
+                    cachedUserId = userId
+                    userCacheTime = Clock.System.now()
+                    Result.success(user)
+                }
+                is Result.Error -> Result.error(profileResult.exception, profileResult.message)
+            }
+        } catch (e: Exception) {
+            Result.error(e, "Error al iniciar sesión con Google: ${e.message}")
         }
     }
 

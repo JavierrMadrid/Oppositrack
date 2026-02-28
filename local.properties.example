@@ -3,3 +3,8 @@
 
 supabase.url=https://YOUR_PROJECT_ID.supabase.co
 supabase.key=YOUR_SUPABASE_ANON_KEY
+
+## Google OAuth2 (Android native Sign-In via Credential Manager)
+## Obtén el "Web application" Client ID en Google Cloud Console > APIs & Services > Credentials
+## El mismo proyecto que configures en Supabase Dashboard > Auth > Providers > Google
+google.web.client.id=YOUR_GOOGLE_WEB_CLIENT_ID.apps.googleusercontent.com

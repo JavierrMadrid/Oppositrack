@@ -1,57 +1,36 @@
-# 🏗️ Arquitectura de Oppositrack
+# Arquitectura de Oppositrack
 
-**Actualizado**: 2026-02-25
-**Versión**: 3.0
-**Estado**: MVP completo, Post-MVP en curso
+**Actualizado**: 2026-02-28
+**Versión**: 4.0
+**Estado**: MVP completado | Post-MVP en curso
 
 ---
 
-## 📋 Tabla de Contenidos
+## Tabla de Contenidos
 
 1. [Visión General](#visión-general)
 2. [Stack Tecnológico](#stack-tecnológico)
-3. [Arquitectura Clean Architecture](#arquitectura-clean-architecture)
-4. [Capa de Dominio (Domain Layer)](#capa-de-dominio-domain-layer)
-5. [Capa de Datos (Data Layer)](#capa-de-datos-data-layer)
-6. [Capa de Presentación (Presentation Layer)](#capa-de-presentación-presentation-layer)
-7. [Base de Datos (Supabase)](#base-de-datos-supabase)
-8. [Patrones de Diseño](#patrones-de-diseño)
-9. [Navegación](#navegación)
-10. [Optimizaciones de Rendimiento](#optimizaciones-de-rendimiento)
+3. [Clean Architecture](#clean-architecture)
+4. [Capa de Dominio](#capa-de-dominio)
+5. [Capa de Datos](#capa-de-datos)
+6. [Capa de Presentación](#capa-de-presentación)
+7. [Autenticación](#autenticación)
+8. [Base de Datos](#base-de-datos-supabase)
+9. [Patrones de Diseño](#patrones-de-diseño)
+10. [Navegación](#navegación)
+11. [Optimizaciones de Rendimiento](#optimizaciones-de-rendimiento)
 
 ---
 
 ## Visión General
 
-Oppositrack es una aplicación móvil multiplataforma (Android/iOS) para la preparación de oposiciones físicas en España. Permite a entrenadores gestionar grupos de clientes, crear entrenamientos personalizados, registrar resultados de pruebas físicas y hacer seguimiento del progreso.
+Oppositrack es una aplicación móvil multiplataforma (Android/iOS) para la preparación de oposiciones físicas en España.
 
 ### Estado Actual (Feb 2026)
 
-#### ✅ Módulo Cliente — COMPLETO
-- Pantalla de inicio con entrenamiento del día, racha semanal y estadísticas
-- Calendario mensual y semanal de entrenamientos
-- Simulaciones de pruebas físicas con navegación a RecordResult
-- Registro de resultados con criterios M/F por oposición
-- Historial de resultados con filtros por prueba y período
-- Estadísticas con gráficas de progreso y regresión lineal
-- Historial completo de entrenamientos con paginación
-- 10 oposiciones predefinidas (Policía, Bomberos, Guardia Civil, etc.)
-- 40+ pruebas físicas con criterios aprobado/suspenso
-- Perfil de usuario con avatar, datos personales y notificaciones
+**Módulo Cliente** — COMPLETO: inicio, calendario semanal/mensual, simulaciones de prueba, registro de resultados, estadísticas con gráficas, historial paginado, perfil con foto de perfil.
 
-#### ✅ Módulo Entrenador — COMPLETO
-- Pantalla de inicio con resumen de actividad
-- Calendario con entrenamientos propios + de clientes
-- Calendario mensual del entrenador
-- Lista de clientes con búsqueda y filtros
-- Detalle de cliente (Info, Pagos, Estadísticas)
-- Historial de entrenamientos por cliente
-- Historial de resultados de pruebas por cliente
-- Gestión de plantillas de entrenamiento
-- Creación de entrenamientos: libre, simulación de prueba, nota
-- Simulaciones de prueba para grupos
-- Asignación de entrenamientos a clientes individuales o grupos
-- Notas en el calendario (visibles para el entrenador)
+**Módulo Entrenador** — COMPLETO: calendario propio + clientes, lista/detalle de clientes, plantillas, creación de entrenamientos asignados, simulaciones para grupos, notas.
 
 ---
 
@@ -59,288 +38,230 @@ Oppositrack es una aplicación móvil multiplataforma (Android/iOS) para la prep
 
 ### Core
 - **Kotlin Multiplatform**: 2.3.0
-- **Compose Multiplatform**: 1.10.0
-- **Gradle**: 8.14.3
+- **Compose Multiplatform**: 1.8.0
+- **Gradle**: 8.11.2
 
 ### Backend & Database
 - **Supabase Kotlin SDK**: 3.3.0
-  - Postgrest (database queries)
-  - Auth (authentication)
-  - Storage (file uploads)
+  - `postgrest-kt` — queries a la BD
+  - `auth-kt` — autenticación email/password + Google OAuth2
+  - `storage-kt` — imágenes de perfil
+  - `compose-auth` — Google Sign-In nativo Android (Credential Manager)
 
 ### Arquitectura & UI
 - **Navigation Compose**: 2.9.1 (type-safe navigation)
 - **Koin**: 4.1.0 (Dependency Injection)
-- **Ktor**: 3.0.2 (HTTP client)
-- **kotlinx.serialization**: 1.7.3
-- **kotlinx.datetime**: 0.6.1
+- **Ktor**: 3.0.3 (HTTP client)
+- **kotlinx.serialization**: 1.8.0 / **kotlinx.datetime**: 0.6.1
+- **Coil**: 3.0.4 (carga de imágenes asíncrona)
 
-### Plataformas
-- **Android**: Min SDK 24, Target SDK 36
-- **iOS**: Via Xcode project
+### Android específico (Google Sign-In)
+- `androidx.credentials:credentials:1.3.0`
+- `androidx.credentials:credentials-play-services-auth:1.3.0`
+- `com.google.android.libraries.identity.googleid:googleid:1.1.1`
 
 ---
 
-## Arquitectura Clean Architecture
-
-La aplicación sigue el patrón **Clean Architecture** con 3 capas bien definidas:
+## Clean Architecture
 
 ```
 ┌─────────────────────────────────────────────────┐
 │         PRESENTATION LAYER (UI)                 │
-│  - ViewModels (MVI Pattern)                     │
-│  - Compose Screens                              │
-│  - Navigation                                    │
+│  ViewModels (MVI) + Compose Screens + Nav       │
 └──────────────────┬──────────────────────────────┘
                    │ Uses
                    ▼
 ┌─────────────────────────────────────────────────┐
 │         DOMAIN LAYER (Business Logic)           │
-│  - Entities/Models                              │
-│  - Use Cases                                     │
-│  - Repository Interfaces                        │
+│  Entities + Use Cases (22+) + Repo Interfaces   │
 └──────────────────┬──────────────────────────────┘
                    │ Implements
                    ▼
 ┌─────────────────────────────────────────────────┐
 │         DATA LAYER (Data Access)                │
-│  - Repository Implementations                   │
-│  - DTOs & Mappers                               │
-│  - Supabase Client                              │
+│  Repository Implementations + DTOs + Supabase  │
 └─────────────────────────────────────────────────┘
 ```
 
 ---
 
-## Capa de Dominio (Domain Layer)
+## Capa de Dominio
 
-### 📦 Paquete: `com.oppositrack.domain`
+**Paquete**: `com.oppositrack.domain`
 
 ### Entidades Principales
 
-#### **Training**
 ```kotlin
+data class User(
+    val id: String, val email: String, val name: String,
+    val role: UserRole,          // CLIENT | TRAINER
+    val profileImageUrl: String?,
+    val trainerId: String?,      // CLIENT: entrenador asignado
+    val oppositionId: String?,   // CLIENT: oposición seleccionada
+    val gender: Gender?,
+    // ...
+)
+
 data class Training(
     val id: String,
-    val clientId: String,
-    val trainerId: String?,        // null = auto-asignado por cliente
-    val groupId: String?,          // null = individual
-    val trainingType: TrainingType, // FREE, TRAINER_ASSIGNED, TEST_SIMULATION, NOTE
-    val title: String,
-    val description: String?,
-    val scheduledDate: Instant,
-    val status: TrainingStatus,    // SCHEDULED, COMPLETED, CANCELLED
-    val exercises: List<TrainingExercise>,
-    val comments: List<Comment>,
-    val attachments: List<Attachment>,
-    val physicalTestId: String?,   // Solo para TEST_SIMULATION
-    val color: String?             // Solo para NOTE (hex color)
+    val trainingType: TrainingType, // FREE | TRAINER_ASSIGNED | TEST_SIMULATION | NOTE
+    val status: TrainingStatus,     // SCHEDULED | COMPLETED | CANCELLED
+    val color: String?,             // Solo NOTE
+    // ...
 )
 ```
 
-#### **PhysicalTest**
-```kotlin
-data class PhysicalTest(
-    val id: String,
-    val oppositionTypeId: String,
-    val name: String,
-    val description: String?,
-    val measurementUnit: TestUnit, // TIME, DISTANCE, REPETITIONS, etc.
-    val maleCriteria: TestCriteria,
-    val femaleCriteria: TestCriteria
-)
-```
+### Repository Interfaces (9)
 
-#### **TestResult**
-```kotlin
-data class TestResult(
-    val id: String,
-    val clientId: String,
-    val physicalTestId: String,
-    val trainingId: String?,
-    val value: Double,
-    val passed: Boolean,
-    val gender: Gender,
-    val recordedDate: Instant,
-    val notes: String?
-)
-```
+1. **AuthRepository** — login email/password, Google OAuth2, logout, registro
+2. **UserRepository** — perfil, foto de perfil, observación reactiva
+3. **TrainingRepository** — CRUD + batch loading anti-N+1
+4. **TestResultRepository** — resultados y progreso
+5. **OppositionRepository** — oposiciones y pruebas (caché 10 min)
+6. **GroupRepository** — grupos y membresías
+7. **TrainerInvitationRepository** — invitaciones
+8. **NotificationRepository** — notificaciones
+9. **TrainingTemplateRepository** — plantillas
 
-### Repository Interfaces
+### Use Cases (22+)
 
-1. **AuthRepository** — Autenticación y registro
-2. **OppositionRepository** — Oposiciones y pruebas físicas
-   - `getPhysicalTestsByIds(ids)` — batch load para evitar N+1
-3. **TrainingRepository** — CRUD entrenamientos
-   - `getTrainingsForClients(clientIds)` — batch load para entrenador
-   - `observeTrainingsForTrainer(trainerId)` — stream reactivo
-4. **TestResultRepository** — Resultados y progreso
-5. **UserRepository** — Perfil, suscripciones, imágenes
-6. **GroupRepository** — Grupos y membresías
+| Categoría | Use Cases |
+|-----------|-----------|
+| Auth | LoginUseCase, RegisterUseCase, GetCurrentUserUseCase, **SignInWithGoogleUseCase** |
+| User | UpdateProfileUseCase, GetUserByIdUseCase, UpdateUserOppositionUseCase |
+| Training | GetMyTrainingsUseCase, CreateTrainingUseCase, CompleteTrainingUseCase, DeleteTrainingUseCase, UpdateTrainingUseCase, AddCommentUseCase |
+| Progress | RecordTestResultUseCase, GetHistoricalResultsUseCase, GetAllTestsProgressUseCase, GetProgressForTestUseCase |
+| Trainer | GetTrainerClientsUseCase, CreateTrainerInvitationUseCase, JoinTrainerByCodeUseCase, UnlinkFromTrainerUseCase, RemoveClientUseCase |
+| Group | CreateGroupUseCase, GetGroupMembersUseCase, AddClientToGroupUseCase, RemoveClientFromGroupUseCase, ... |
+| Template | GetTrainerTemplatesUseCase, CreateTemplateUseCase, AssignTemplateUseCase, CreateTrainingFromTemplateUseCase, ... |
 
 ---
 
-## Capa de Datos (Data Layer)
+## Capa de Datos
 
-### Carga por lotes (Batch Loading) — Anti N+1
+### Batch Loading (Anti N+1)
 
-`TrainingRepositoryImp` usa `loadTrainingsWithDetailsBatch()` para cargar ejercicios, comentarios y adjuntos de múltiples entrenamientos con **3 queries paralelas** (IN clause) en lugar de N×3:
+`TrainingRepositoryImp` usa 3 queries paralelas en lugar de N×3:
 
 ```kotlin
 private suspend fun loadTrainingsWithDetailsBatch(
     trainingDataList: List<TrainingData>
 ): List<Training> = coroutineScope {
     val ids = trainingDataList.map { it.id }
-    val exercisesDeferred = async {
-        postgrest.from("training_exercises").select {
-            filter { isIn("training_id", ids) }
-        }.decodeList<TrainingExerciseData>()
-    }
-    val commentsDeferred = async { /* ... */ }
+    val exercisesDeferred = async { postgrest.from("training_exercises").select { filter { isIn("training_id", ids) } }.decodeList() }
+    val commentsDeferred  = async { /* ... */ }
     val attachmentsDeferred = async { /* ... */ }
-    // ... combinar resultados
+    // combinar resultados
 }
 ```
 
 ### Cache Strategy
 
-| Repositorio | TTL | Clave |
-|------------|-----|-------|
-| TrainingRepository | 1 min | `clientId:status` |
-| UserRepository | 2 min | `userId` |
-| OppositionRepository | 10 min | `oppositionId` |
-| TrainerMonthlyCalendarViewModel | 5 min | — |
-| MonthlyCalendarViewModel | 5 min | — |
-
-### Flujo Reactivo
-
-```
-create/update/delete Training
-        │
-        ▼
-emitTrainingUpdate() → _trainingUpdates.emit(...)
-        │
-        ▼
-observeTrainings() / observeTrainingsForTrainer()
-        │
-        ▼
-ViewModel.collectLatest → updateState {}
-        │
-        ▼
-UI recompone automáticamente
-```
+| Repositorio | TTL |
+|------------|-----|
+| TrainingRepository | 1 min |
+| UserRepository (auth) | 2 min |
+| OppositionRepository | 10 min |
+| Calendarios mensuales | 5 min |
 
 ---
 
-## Capa de Presentación (Presentation Layer)
+## Capa de Presentación
 
-### Patrón MVI (Model-View-Intent)
+### Patrón MVI
 
-```kotlin
-abstract class BaseViewModel<State : UiState, Event : UiEvent> : ViewModel() {
-    protected abstract fun initialState(): State
-    abstract fun onEvent(event: Event)
-
-    protected fun updateState(update: State.() -> State) {
-        _state.value = _state.value.update()
-    }
-
-    protected suspend fun <T> Result<T>.handleResult(
-        onSuccess: suspend (T) -> Unit,
-        onError: suspend (Throwable, String?) -> Unit = { _, _ -> }
-    )
-}
+```
+User Action → Event → ViewModel.onEvent() → updateState() → UI recompone
 ```
 
-### Pantallas Implementadas — Cliente
+### Pantallas — Cliente (14)
 
-| Pantalla | ViewModel | Descripción |
-|----------|-----------|-------------|
-| HomeScreen | HomeViewModel | Inicio, entrenamiento del día, racha, stats |
-| CalendarScreen | CalendarViewModel | Vista semanal, selección de día |
-| MonthlyCalendarScreen | MonthlyCalendarViewModel | Vista mensual |
-| TrainingDetailScreen | TrainingDetailViewModel | Detalle, completar, comentarios |
-| CreateTrainingScreen | CreateTrainingViewModel | Crear entrenamientos libres |
-| CreateTestSimulationScreen | CreateTestSimulationViewModel | Simulación de prueba |
-| RecordResultScreen | RecordResultViewModel | Registrar resultado numérico |
-| StatsScreen | StatsViewModel | Estadísticas con gráficas |
-| ResultHistoryScreen | ResultHistoryViewModel | Historial paginado con filtros |
-| TrainingHistoryScreen | TrainingHistoryViewModel | Historial paginado con búsqueda |
-| ProfileScreen | ProfileViewModel | Perfil y configuración |
-| SelectOppositionScreen | SelectOppositionViewModel | Selección de oposición |
-| CreateNoteScreen | CreateNoteViewModel | Notas en el calendario |
-| NoteDetailScreen | NoteDetailViewModel | Detalle de nota |
+LoginScreen, RegisterScreen, HomeScreen, CalendarScreen, MonthlyCalendarScreen,
+TrainingDetailScreen, CreateTrainingScreen, CreateTestSimulationScreen,
+RecordResultScreen, StatsScreen, ResultHistoryScreen, TrainingHistoryScreen,
+ProfileScreen, EditProfileScreen, SelectOppositionScreen, CreateNoteScreen
 
-### Pantallas Implementadas — Entrenador
+### Pantallas — Entrenador (11)
 
-| Pantalla | ViewModel | Descripción |
-|----------|-----------|-------------|
-| CalendarScreenTrainer | TrainerCalendarViewModel | Calendario con clientes y propios |
-| TrainerMonthlyCalendarScreen | TrainerMonthlyCalendarViewModel | Vista mensual del entrenador |
-| ClientsScreen | ClientsViewModel | Lista de clientes |
-| ClientDetailScreen | ClientDetailViewModel | Info + Pagos + Estadísticas del cliente |
-| TrainingHistoryScreen | TrainingHistoryViewModel | Historial entrenamientos por cliente |
-| ResultHistoryScreen | ResultHistoryViewModel | Historial resultados por cliente |
-| TemplatesScreen | TemplatesViewModel | Lista de plantillas |
-| TemplateDetailScreen | TemplateDetailViewModel | Detalle y uso de plantilla |
-| CreateTrainerTrainingScreen | CreateTrainerTrainingViewModel | Crear entrenamiento asignado |
-| CreateTestSimulationScreen | CreateTestSimulationViewModel | Simulación para cliente |
-| CreateGroupTestSimulationScreen | CreateGroupTestSimulationViewModel | Simulación para grupo |
+TrainerCalendarScreen, TrainerMonthlyCalendarScreen, TrainerClientsScreen,
+ClientDetailScreen, TrainingHistoryScreen (por cliente), ResultHistoryScreen (por cliente),
+TemplatesScreen, TemplateDetailScreen, CreateTrainerTrainingScreen,
+CreateGroupTestSimulationScreen, TrainerInfoScreen
+
+---
+
+## Autenticación
+
+### Email / Password
+
+```kotlin
+// SupabaseAuthRepositoryImp.login()
+auth.signInWith(Email) { this.email = email; this.password = password }
+```
+
+### Google OAuth2 (Android — Credential Manager)
+
+```
+Botón "Continuar con Google"
+        │
+        ▼
+rememberGoogleSignInLauncher() [androidMain]
+   compose-auth + Credential Manager → One Tap selector de cuenta
+        │  NativeSignInResult.Success (sesión ya establecida)
+        ▼
+LoginEvent.GoogleSignInSucceeded → LoginViewModel
+        │
+        ▼
+SignInWithGoogleUseCase → SupabaseAuthRepositoryImp.signInWithGoogle()
+   Lee sesión. Si es primer login → crea perfil (rol CLIENT, avatar de Google)
+        │
+        ▼
+loginSuccess = true → NavGraph navega a Main
+```
+
+**Plataforma iOS**: stub que muestra mensaje informativo hasta configurar pod `GoogleSignIn`.
+
+### Configuración Supabase client (expect/actual)
+
+```kotlin
+// commonMain
+expect fun SupabaseClientBuilder.installPlatformAuth()
+
+// androidMain
+actual fun SupabaseClientBuilder.installPlatformAuth() {
+    install(ComposeAuth) { googleNativeAuth(serverClientId = BuildConfig.GOOGLE_WEB_CLIENT_ID) }
+}
+
+// iosMain — no-op
+actual fun SupabaseClientBuilder.installPlatformAuth() { }
+```
 
 ---
 
 ## Base de Datos (Supabase)
 
-### Tablas
+### Tablas (12)
 
-```sql
-1. profiles               -- Perfiles (clientes y entrenadores)
-2. opposition_types       -- 10 oposiciones predefinidas
-3. physical_tests         -- ~40 pruebas físicas con criterios M/F
-4. trainer_groups         -- Grupos de entrenadores
-5. group_memberships      -- Relación cliente-grupo
-6. training_templates     -- Plantillas de entrenamientos
-7. trainings              -- Entrenamientos (tipo: FREE, TRAINER_ASSIGNED, TEST_SIMULATION, NOTE)
-8. training_exercises     -- Ejercicios por entrenamiento
-9. test_results           -- Resultados de pruebas físicas
-10. comments              -- Comentarios en entrenamientos
-11. training_attachments  -- Archivos adjuntos (imágenes, PDFs, vídeos)
-12. trainer_invitations   -- Invitaciones de entrenadores
+```
+profiles, opposition_types, physical_tests, trainer_groups,
+group_memberships, training_templates, trainings, training_exercises,
+test_results, comments, training_attachments, trainer_invitations
 ```
 
-### Tipos de Entrenamiento (TrainingType)
+### Storage
 
-| Tipo | Descripción | Creado por |
-|------|-------------|------------|
-| `FREE` | Entrenamiento libre | Cliente |
-| `TRAINER_ASSIGNED` | Asignado por entrenador | Entrenador |
-| `TEST_SIMULATION` | Simulación de prueba física | Cliente o Entrenador |
-| `NOTE` | Nota en el calendario | Cliente o Entrenador |
+| Bucket | Acceso | Contenido |
+|--------|--------|-----------|
+| `profile-images` | Público (read), auth (write) | Fotos de perfil `<userId>.jpg`, 5 MB máx |
 
-### Row Level Security (RLS)
+### Tipos de Entrenamiento
 
-- Clientes ven sus propios datos
-- Entrenadores ven datos de todos sus clientes (via `group_memberships`)
-- `trainings`: entrenadores pueden ver entrenamientos donde `trainer_id = auth.uid()` O `client_id` pertenece a sus clientes
-- Oposiciones y pruebas son públicas (read-only)
-
-### Migraciones Aplicadas
-
-| Fecha | Archivo | Descripción |
-|-------|---------|-------------|
-| 2026-02-06 | add-gender | Campo género en perfiles |
-| 2026-02-06 | fix-test-results-rls | RLS para resultados de pruebas |
-| 2026-02-10 | add-trainer-invitations | Sistema de invitaciones |
-| 2026-02-15 | fix-trainer-view-clients-rls | Entrenador ve clientes propios |
-| 2026-02-16 | fix-group-memberships-rls | RLS para membresías de grupos |
-| 2026-02-16 | training-templates | Tablas de plantillas |
-| 2026-02-17 | remove-target-value | Eliminación campo obsoleto |
-| 2026-02-17 | add-trainer-assigned-type | Tipo TRAINER_ASSIGNED |
-| 2026-02-18 | add-training-template-fields | Campos extra en plantillas |
-| 2026-02-20 | decouple-exercises-from-physical-tests | Ejercicios desacoplados |
-| 2026-02-20 | fix-rls-training-completion | RLS para completar entrenamientos |
-| 2026-02-25 | add-note-type-and-color | Tipo NOTE y campo color |
-| 2026-02-25 | fix-trainer-view-client-own-trainings | Entrenador ve entrenamientos propios del cliente |
+| Tipo | Creado por |
+|------|-----------|
+| `FREE` | Cliente |
+| `TRAINER_ASSIGNED` | Entrenador |
+| `TEST_SIMULATION` | Cliente o Entrenador |
+| `NOTE` | Cliente o Entrenador |
 
 ---
 
@@ -348,110 +269,67 @@ abstract class BaseViewModel<State : UiState, Event : UiEvent> : ViewModel() {
 
 ### 1. Repository + Batch Loading
 ```kotlin
-// Antes (N+1): 1 query + N×3 queries
-trainingsData.map { loadTrainingWithDetails(it) }
-
-// Ahora (batch): 4 queries total, independientemente de N
-loadTrainingsWithDetailsBatch(trainingsData)
+// Antes (N+1)
+trainingsData.map { loadTrainingWithDetails(it) }  // N×3 queries
+// Ahora (batch)
+loadTrainingsWithDetailsBatch(trainingsData)        // 3 queries
 ```
 
 ### 2. Flujo reactivo con SharedFlow
 ```kotlin
 private val _trainingUpdates = MutableSharedFlow<Pair<String, List<Training>>>(replay = 0)
-
 override fun observeTrainings(clientId: String): Flow<Result<List<Training>>> =
-    _trainingUpdates
-        .filter { (id, _) -> id == clientId }
-        .map { (_, trainings) -> Result.success(trainings) }
-        .onStart { /* emit initial */ }
+    _trainingUpdates.filter { (id, _) -> id == clientId }.map { ... }.onStart { /* emit initial */ }
 ```
 
 ### 3. MVI unidireccional
 ```
-User Action → Event → ViewModel.onEvent() → updateState() → UI recompose
+User Action → Event → ViewModel.onEvent() → updateState() → UI recompone
 ```
 
-### 4. Dependency Injection (Koin)
+### 4. expect/actual para código multiplataforma
 ```kotlin
-// Repositories: singleton
-single<TrainingRepository> { TrainingRepositoryImp() }
+// commonMain
+expect fun rememberImagePickerLauncher(onImagePicked: (ByteArray) -> Unit): () -> Unit
+expect fun rememberGoogleSignInLauncher(onSuccess: () -> Unit, onError: (String) -> Unit): () -> Unit
+expect fun SupabaseClientBuilder.installPlatformAuth()
+// androidMain / iosMain: implementaciones específicas
+```
 
-// ViewModels: factory (se crean al navegar, se destruyen al salir)
-viewModelOf(::HomeViewModel)
-
-// ViewModels con params: parametrized factory
-factory { (clientId: String) -> ClientDetailViewModel(clientId, get(), get()) }
+### 5. Dependency Injection (Koin)
+```kotlin
+singleOf(::SupabaseAuthRepositoryImp) bind AuthRepository::class
+singleOf(::SignInWithGoogleUseCase)
+viewModelOf(::LoginViewModel)
 ```
 
 ---
 
 ## Navegación
 
-### Type-Safe Navigation
-
-```kotlin
-sealed interface Screen {
-    @Serializable data object Main : Screen
-    @Serializable data class TrainingDetail(val id: String, val canEdit: Boolean) : Screen
-    @Serializable data class RecordResult(
-        val physicalTestId: String,
-        val testName: String,
-        val testUnit: String,
-        val trainingId: String?
-    ) : Screen
-    @Serializable data class MonthlyCalendar(val year: Int, val month: Int) : Screen
-    @Serializable data class TrainerMonthlyCalendar(val year: Int, val month: Int) : Screen
-    // ... 30+ rutas definidas
-}
-```
-
-### Estructura de Navegación
+### Estructura
 
 ```
 NavGraph
-├── Splash
-├── Login
+├── Splash (comprueba sesión)
+├── Login (email/password + Google)
 ├── Register
 ├── SelectOpposition
 └── Main (BottomNav)
     ├── Cliente: Home, Calendar, Stats, Profile
-    └── Entrenador: Home, Calendar, Clients, Templates, Stats, Profile
-        └── → ClientDetail
-            ├── → TrainingHistory
-            └── → ResultHistory
-        └── → CreateTrainerTraining
-        └── → CreateTestSimulation (cliente o grupo)
-        └── → TrainerMonthlyCalendar
+    └── Entrenador: Home, Calendar, Clients, Templates, Profile
 ```
 
 ---
 
 ## Optimizaciones de Rendimiento
 
-### Batch Loading (Anti N+1)
-- `loadTrainingsWithDetailsBatch`: 3 queries paralelas (exercises, comments, attachments)
-- `getTrainingsForClients(clientIds)`: 1 query con `isIn("client_id", clientIds)`
-- `getPhysicalTestsByIds(ids)`: 1 query con `isIn("id", ids)` para nombres de pruebas
-
-### Cache Multinivel
-- Cache en memoria con TTL por repositorio
-- Invalidación automática en create/update/delete
-- 5 min cache para vistas de calendario mensual
-
-### Carga Paralela
-```kotlin
-coroutineScope {
-    val trainerDeferred = async { getTrainingsForTrainer(trainerId) }
-    val clientsDeferred = async { getTrainerClientsUseCase(trainerId) }
-    // Ambas queries en paralelo
-}
-```
-
-### Paginación
-- `TrainingHistoryScreen`: 10 items por página, infinite scroll
-- `ResultHistoryScreen`: 20 results por página con filtros
+- **Batch Loading**: 3 queries paralelas (exercises, comments, attachments)
+- **Cache Multinivel**: TTL por repositorio, invalidación automática
+- **Carga Paralela**: `coroutineScope { async { } + async { } }`
+- **Paginación**: 10/20 items por página con infinite scroll
 
 ---
 
 **Mantenido por**: Claude Code Agent
-**Última revisión**: 2026-02-25
+**Última revisión**: 2026-02-28

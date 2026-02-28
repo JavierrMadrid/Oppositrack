@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -18,6 +19,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.presentation.theme.ButtonShape
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atTime
+import kotlinx.datetime.number
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -33,10 +42,27 @@ private val NOTE_COLORS = listOf(
     "#795548"   // Brown
 )
 
+private val DAY_OF_WEEK_NAMES = mapOf(
+    DayOfWeek.MONDAY to "lun",
+    DayOfWeek.TUESDAY to "mar",
+    DayOfWeek.WEDNESDAY to "mié",
+    DayOfWeek.THURSDAY to "jue",
+    DayOfWeek.FRIDAY to "vie",
+    DayOfWeek.SATURDAY to "sáb",
+    DayOfWeek.SUNDAY to "dom"
+)
+
+private val MONTH_NAMES = mapOf(
+    1 to "enero", 2 to "febrero", 3 to "marzo", 4 to "abril",
+    5 to "mayo", 6 to "junio", 7 to "julio", 8 to "agosto",
+    9 to "septiembre", 10 to "octubre", 11 to "noviembre", 12 to "diciembre"
+)
+
 /**
  * Screen to create a NOTE-type training entry.
  *
  * Allows the user to:
+ * - Pick the date for the note (defaults to the date from navigation argument)
  * - Type a short note text
  * - Pick one of 8 preset colors
  * - Save the note (creates a NOTE Training on the given date)
@@ -51,9 +77,22 @@ fun CreateNoteScreen(
     val viewModel = koinViewModel<CreateNoteViewModel> { parametersOf(selectedDate) }
     val state by viewModel.state.collectAsStateWithLifecycle()
 
+    var showDatePicker by remember { mutableStateOf(false) }
+
     // Navigate back once note is saved
     LaunchedEffect(state.noteSaved) {
         if (state.noteSaved) onNoteSaved()
+    }
+
+    if (showDatePicker) {
+        NoteDatePickerDialog(
+            currentInstant = state.scheduledDate,
+            onDateSelected = { newInstant ->
+                viewModel.onEvent(CreateNoteEvent.SetDate(newInstant))
+                showDatePicker = false
+            },
+            onDismiss = { showDatePicker = false }
+        )
     }
 
     Scaffold(
@@ -79,6 +118,44 @@ fun CreateNoteScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
+            // Date selector
+            val localDate = state.scheduledDate.toLocalDateTime(TimeZone.currentSystemDefault()).date
+            val dayName = DAY_OF_WEEK_NAMES[localDate.dayOfWeek] ?: ""
+            val monthName = MONTH_NAMES[localDate.month.number] ?: ""
+            val dateLabel = "$dayName, ${localDate.day} de $monthName de ${localDate.year}"
+
+            OutlinedCard(
+                onClick = { showDatePicker = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CalendarToday,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Fecha de la nota",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = dateLabel,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
+
             // Note text field — rectangular (4dp corners)
             OutlinedTextField(
                 value = state.text,
@@ -154,6 +231,42 @@ fun CreateNoteScreen(
             }
         }
         } // end outer Box
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NoteDatePickerDialog(
+    currentInstant: Instant,
+    onDateSelected: (Instant) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val datePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = currentInstant.toEpochMilliseconds()
+    )
+
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = {
+                datePickerState.selectedDateMillis?.let { millis ->
+                    val pickedInstant = Instant.fromEpochMilliseconds(millis)
+                    val pickedDate = pickedInstant.toLocalDateTime(TimeZone.currentSystemDefault()).date
+                    // Use noon to avoid timezone edge cases
+                    val resultInstant = pickedDate.atTime(12, 0).toInstant(TimeZone.currentSystemDefault())
+                    onDateSelected(resultInstant)
+                }
+            }) {
+                Text("Aceptar")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar")
+            }
+        }
+    ) {
+        DatePicker(state = datePickerState)
     }
 }
 

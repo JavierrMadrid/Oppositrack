@@ -411,6 +411,34 @@ class TrainingRepositoryImp(
     // DELETE OPERATIONS
     // =========================================================================
 
+    override suspend fun clearTrainerFromClientTrainings(
+        clientId: String,
+        trainerId: String
+    ): Result<Unit> {
+        return try {
+            val updateData = buildJsonObject {
+                put("trainer_id", null as String?)
+                put("updated_at", Clock.System.now().toString())
+            }
+
+            postgrest
+                .from("trainings")
+                .update(updateData) {
+                    filter {
+                        eq("client_id", clientId)
+                        eq("trainer_id", trainerId)
+                    }
+                }
+
+            // Invalidate caches so both sides see fresh data
+            invalidateTrainingCache(clientId)
+
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.error(e, "Error al desvincular entrenamientos del entrenador")
+        }
+    }
+
     override suspend fun deleteTraining(trainingId: String): Result<Unit> {
         return try {
             // Obtener clientId y trainerId antes de eliminar para emitir actualización

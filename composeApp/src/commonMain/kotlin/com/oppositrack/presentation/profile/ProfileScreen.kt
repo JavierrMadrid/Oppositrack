@@ -20,10 +20,12 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import com.oppositrack.domain.model.SubscriptionType
 import com.oppositrack.domain.model.UserRole
 import com.oppositrack.presentation.components.ModernCard
@@ -175,7 +177,8 @@ private fun ProfileContent(
         UserHeaderSection(
             userName = state.userName,
             userEmail = state.userEmail,
-            userRole = state.userRole
+            userRole = state.userRole,
+            profileImageUrl = state.user?.profileImageUrl
         )
 
         // Subscription info card
@@ -330,7 +333,8 @@ private fun ProfileContent(
 private fun UserHeaderSection(
     userName: String,
     userEmail: String,
-    userRole: UserRole
+    userRole: UserRole,
+    profileImageUrl: String?
 ) {
     ModernCard(elevation = 4.dp) {
         Column(
@@ -338,7 +342,7 @@ private fun UserHeaderSection(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            // Avatar with initials
+            // Avatar: photo if available, otherwise initials
             Box(
                 modifier = Modifier
                     .size(80.dp)
@@ -346,12 +350,21 @@ private fun UserHeaderSection(
                     .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = getInitials(userName),
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+                if (profileImageUrl != null) {
+                    AsyncImage(
+                        model = profileImageUrl,
+                        contentDescription = "Foto de perfil",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Text(
+                        text = getInitials(userName),
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
             }
 
             // User name

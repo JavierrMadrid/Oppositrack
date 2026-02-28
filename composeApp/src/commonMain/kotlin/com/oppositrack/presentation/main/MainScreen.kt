@@ -188,6 +188,7 @@ fun MainScreen(
                                         onNavigateToSelectTemplate?.invoke(clientId, groupId, selectedDateTime)
                                     },
                                     onNavigateToMonthlyCalendar = onNavigateToMonthlyCalendar,
+                                    onNavigateToNoteDetail = onNavigateToNoteDetail,
                                     onNavigateToCreateTrainerTraining = onNavigateToCreateTrainerTraining,
                                     onNavigateToCreateTrainerNote = onNavigateToCreateTrainerNote
                                 )

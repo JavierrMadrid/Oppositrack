@@ -5,12 +5,14 @@ import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.User
 import com.oppositrack.domain.usecase.auth.LoginUseCase
+import com.oppositrack.domain.usecase.auth.SignInWithGoogleUseCase
 
 /**
  * ViewModel for Login screen following MVI pattern
  */
 class LoginViewModel(
-    private val loginUseCase: LoginUseCase
+    private val loginUseCase: LoginUseCase,
+    private val signInWithGoogleUseCase: SignInWithGoogleUseCase
 ) : BaseViewModel<LoginState, LoginEvent>() {
 
     override fun initialState() = LoginState()
@@ -27,13 +29,16 @@ class LoginViewModel(
             is LoginEvent.ErrorDismissed -> updateState {
                 copy(errorMessage = null)
             }
+            is LoginEvent.GoogleSignInSucceeded -> completeGoogleSignIn()
+            is LoginEvent.GoogleSignInFailed -> updateState {
+                copy(isGoogleLoading = false, errorMessage = event.message)
+            }
         }
     }
 
     private fun login() {
         val currentState = state.value
 
-        // Clear previous errors
         updateState {
             copy(
                 isLoading = true,
@@ -70,6 +75,31 @@ class LoginViewModel(
             )
         }
     }
+
+    /**
+     * Llamado por la UI tras [LoginEvent.GoogleSignInSucceeded]:
+     * compose-auth ya estableció la sesión → cargamos el perfil.
+     */
+    private fun completeGoogleSignIn() {
+        updateState { copy(isGoogleLoading = true, errorMessage = null) }
+        launch {
+            signInWithGoogleUseCase().handleResult(
+                onSuccess = { user ->
+                    updateState {
+                        copy(isGoogleLoading = false, loginSuccess = true, user = user)
+                    }
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isGoogleLoading = false,
+                            errorMessage = message ?: "Error al iniciar sesión con Google"
+                        )
+                    }
+                }
+            )
+        }
+    }
 }
 
 /**
@@ -79,12 +109,15 @@ data class LoginState(
     val email: String = "",
     val password: String = "",
     val isLoading: Boolean = false,
+    val isGoogleLoading: Boolean = false,
     val loginSuccess: Boolean = false,
     val user: User? = null,
     val emailError: String? = null,
     val passwordError: String? = null,
     val errorMessage: String? = null
-) : UiState
+) : UiState {
+    val anyLoading: Boolean get() = isLoading || isGoogleLoading
+}
 
 /**
  * User events/intents for Login screen
@@ -94,4 +127,8 @@ sealed class LoginEvent : UiEvent {
     data class PasswordChanged(val password: String) : LoginEvent()
     data object LoginClicked : LoginEvent()
     data object ErrorDismissed : LoginEvent()
+    /** Enviado por la UI cuando compose-auth completa el flujo de Google con éxito. */
+    data object GoogleSignInSucceeded : LoginEvent()
+    /** Enviado por la UI cuando compose-auth falla o el usuario cancela. */
+    data class GoogleSignInFailed(val message: String) : LoginEvent()
 }

@@ -1,648 +1,205 @@
-# 🚀 Setup Guide - Oppositrack
+# Setup Guide — Oppositrack
 
-**Actualizado**: 2026-02-04
-
-Esta guía cubre la configuración inicial completa del proyecto Oppositrack desde cero.
+**Actualizado**: 2026-02-28
 
 ---
 
-## 📋 Tabla de Contenidos
+## Requisitos
 
-1. [Requisitos Previos](#requisitos-previos)
-2. [Instalación del Proyecto](#instalación-del-proyecto)
-3. [Configuración de Supabase](#configuración-de-supabase)
-4. [Configuración del Proyecto](#configuración-del-proyecto)
-5. [Build y Ejecución](#build-y-ejecución)
-6. [Verificación](#verificación)
-7. [Troubleshooting](#troubleshooting)
-
----
-
-## Requisitos Previos
-
-### Software Requerido
-
-#### Todos los Desarrolladores
-
-- **JDK 11+** (recomendado JDK 17)
-  ```bash
-  # Verificar instalación
-  java -version
-  ```
-
-- **Android Studio** Ladybug Feature Drop | 2024.3.1 o superior
-  - [Descargar Android Studio](https://developer.android.com/studio)
-  - Incluye Android SDK y herramientas necesarias
-
-- **Git**
-  ```bash
-  git --version
-  ```
-
-#### Desarrolladores iOS (macOS únicamente)
-
-- **Xcode 15.0+**
-  - Instalar desde Mac App Store
-  - Incluye iOS SDK y simuladores
-
-- **CocoaPods** (opcional, no usado actualmente)
-  ```bash
-  sudo gem install cocoapods
-  ```
-
-### Cuentas Necesarias
-
-- **Cuenta de Supabase** (gratis)
-  - Registrarse en [supabase.com](https://supabase.com)
-  - Crear un nuevo proyecto
+| Herramienta | Versión mínima | Notas |
+|-------------|----------------|-------|
+| JDK | 17+ | Recomendado: 21 |
+| Android Studio | Ladybug+ | Con plugin KMP |
+| Xcode | 15+ | Solo macOS, para iOS |
+| Gradle | 8.x | Incluido via wrapper |
 
 ---
 
-## Instalación del Proyecto
+## 1. Configuración inicial
 
-### 1. Clonar el Repositorio
+### 1.1 Clonar el repositorio
 
 ```bash
 git clone <repository-url>
 cd Oppositrack
 ```
 
-### 2. Verificar Estructura del Proyecto
+### 1.2 Crear `local.properties`
 
 ```bash
-ls -la
+cp local.properties.example local.properties
 ```
 
-Deberías ver:
-```
-├── composeApp/          # Código multiplatforma
-├── iosApp/              # Proyecto Xcode para iOS
-├── docs/                # Documentación
-├── gradle/              # Gradle wrapper
-├── build.gradle.kts     # Build configuration
-├── settings.gradle.kts  # Project settings
-└── README.md
-```
-
-### 3. Sync Gradle
-
-```bash
-# Descargar dependencias y configurar proyecto
-./gradlew tasks
-```
-
-Este comando:
-- Descarga Gradle 8.14.3
-- Descarga todas las dependencias
-- Configura el proyecto
-
-Tiempo estimado: 2-5 minutos (primera vez)
-
----
-
-## Configuración de Supabase
-
-### 1. Crear Proyecto en Supabase
-
-1. Ve a [supabase.com](https://supabase.com)
-2. Inicia sesión o crea una cuenta
-3. Click en "New Project"
-4. Completa los datos:
-   - **Name**: Oppositrack
-   - **Database Password**: Guárdala en un lugar seguro
-   - **Region**: Selecciona la más cercana (EU West para España)
-   - **Pricing Plan**: Free (suficiente para desarrollo)
-5. Click "Create new project"
-6. ⏳ Espera 2-3 minutos mientras se crea
-
-### 2. Obtener Credenciales del Proyecto
-
-Una vez creado el proyecto:
-
-1. Ve a **Settings** (⚙️) > **API**
-2. Copia estas credenciales:
-   - **Project URL**: `https://xxxxx.supabase.co`
-   - **anon public key**: `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...`
-
-### 3. Ejecutar Esquema de Base de Datos
-
-#### 3.1. Esquema Completo
-
-1. Ve a **SQL Editor** en el panel izquierdo
-2. Click en **+ New query**
-3. Abre el archivo: `docs/sql/supabase-complete-schema.sql`
-4. Copia **TODO** el contenido
-5. Pégalo en el SQL Editor
-6. Click **Run** (o `Ctrl/Cmd + Enter`)
-7. ⏳ Espera 30-60 segundos
-
-✅ **Resultado esperado**: "Success. No rows returned"
-
-#### 3.2. Datos Iniciales
-
-1. Crea una **nueva query** en SQL Editor
-2. Abre el archivo: `docs/sql/supabase-initial-data.sql`
-3. Copia **TODO** el contenido
-4. Pégalo en el SQL Editor
-5. Click **Run**
-
-✅ **Resultado esperado**:
-```
-DATOS INICIALES INSERTADOS CORRECTAMENTE
-Oposiciones insertadas: 10
-Pruebas físicas insertadas: 40
-```
-
-#### 3.3. Verificar Tablas Creadas
-
-Ve a **Table Editor**, deberías ver:
-- ✅ `profiles` (perfiles de usuario)
-- ✅ `opposition_types` (10 oposiciones)
-- ✅ `physical_tests` (~40 pruebas)
-- ✅ `trainer_groups` (grupos de entrenadores)
-- ✅ `group_memberships` (membresías)
-- ✅ `trainings` (entrenamientos)
-- ✅ `training_exercises` (ejercicios)
-- ✅ `test_results` (resultados)
-- ✅ `comments` (comentarios)
-- ✅ `attachments` (adjuntos)
-- ✅ `notifications` (notificaciones)
-
-### 4. Configurar Autenticación
-
-1. Ve a **Authentication** > **Providers**
-2. Verifica que **Email** esté **habilitado**
-3. Configuración recomendada para desarrollo:
-   - ❌ **Enable email confirmations**: DESACTIVADO
-   - ✅ **Secure email change**: ACTIVADO
-   - ❌ **Enable phone confirmations**: DESACTIVADO
-
-### 5. Configurar Storage (Opcional)
-
-Para adjuntos en entrenamientos:
-
-1. Ve a **Storage**
-2. Click **Create bucket**
-3. Configuración:
-   - **Name**: `attachments`
-   - **Public bucket**: ✅ ACTIVADO
-4. Click **Create bucket**
-
-Políticas de Storage (ejecutar en SQL Editor):
-
-```sql
--- Permitir subir archivos a usuarios autenticados
-INSERT INTO storage.policies (name, bucket_id, definition)
-VALUES (
-  'Users can upload attachments',
-  'attachments',
-  '(bucket_id = ''attachments''::text) AND (auth.role() = ''authenticated''::text)'
-);
-
--- Permitir lectura pública
-INSERT INTO storage.policies (name, bucket_id, definition)
-VALUES (
-  'Public can read attachments',
-  'attachments',
-  '(bucket_id = ''attachments''::text)'
-);
-```
-
----
-
-## Configuración del Proyecto
-
-### 1. Actualizar Credenciales de Supabase
-
-Abre el archivo:
-```
-composeApp/src/commonMain/kotlin/com/oppositrack/core/data/SupabaseClientProvider.kt
-```
-
-Reemplaza con tus credenciales:
-
-```kotlin
-private const val SUPABASE_URL = "https://TU_PROJECT_ID.supabase.co"
-private const val SUPABASE_KEY = "TU_ANON_KEY_AQUI"
-```
-
-⚠️ **Importante**:
-- NO commitear credenciales de producción
-- En producción, usar variables de entorno
-- Para desarrollo, este método es aceptable
-
-### 2. Verificar Configuración de Gradle
-
-El archivo `gradle.properties` debe contener:
+Editar `local.properties` con tus credenciales:
 
 ```properties
-kotlin.code.style=official
-android.useAndroidX=true
-android.enableJetifier=false
-kotlin.mpp.applyDefaultHierarchyTemplate=true
-org.gradle.jvmargs=-Xmx2048M -Dfile.encoding=UTF-8 -Dkotlin.daemon.jvm.options\="-Xmx2048M"
-org.gradle.configuration-cache=true
-org.gradle.caching=true
+# Supabase
+supabase.url=https://TU_PROJECT_ID.supabase.co
+supabase.key=TU_SUPABASE_ANON_KEY
+
+# Google OAuth2 (solo necesario para Google Sign-In en Android)
+google.web.client.id=TU_WEB_CLIENT_ID.apps.googleusercontent.com
 ```
 
-### 3. Sync del Proyecto
-
-```bash
-./gradlew clean build
-```
-
-Esto compila el proyecto y verifica que todo esté correctamente configurado.
+> `local.properties` está en `.gitignore` — nunca lo commits.
 
 ---
 
-## Build y Ejecución
+## 2. Configuración de Supabase
+
+### 2.1 Crear proyecto
+
+1. Ir a [supabase.com](https://supabase.com) → New Project
+2. Anotar la **URL** y la **anon key** del proyecto
+3. Copiarlas a `local.properties`
+
+### 2.2 Ejecutar migraciones SQL
+
+En Supabase Dashboard → SQL Editor, ejecutar en orden:
+
+```
+docs/sql/00-setup-completo-unificado.sql
+docs/sql/migration-2026-02-06-add-gender.sql
+docs/sql/migration-2026-02-06-fix-test-results-rls.sql
+docs/sql/migration-2026-02-10-add-trainer-invitations.sql
+docs/sql/migration-2026-02-15-fix-trainer-view-clients-rls.sql
+docs/sql/migration-2026-02-16-fix-group-memberships-rls.sql
+docs/sql/migration-2026-02-16-training-templates.sql
+docs/sql/migration-2026-02-17-add-trainer-assigned-type.sql
+docs/sql/migration-2026-02-17-remove-target-value.sql
+docs/sql/migration-2026-02-18-add-training-template-fields.sql
+docs/sql/migration-2026-02-20-decouple-exercises-from-physical-tests.sql
+docs/sql/migration-2026-02-20-fix-rls-training-completion.sql
+docs/sql/migration-2026-02-25-add-note-type-and-color.sql
+docs/sql/migration-2026-02-25-fix-trainer-view-client-own-trainings.sql
+docs/sql/migration-2026-02-27-make-client-email-optional.sql
+docs/sql/migration-2026-02-27-profile-images-storage.sql
+```
+
+### 2.3 Configurar Auth
+
+En Supabase Dashboard → Authentication → Providers:
+- **Email**: habilitado (confirmar email: desactivado para desarrollo)
+- **Google**: habilitado (ver sección Google OAuth2 más abajo)
+
+---
+
+## 3. Google OAuth2 (Android)
+
+El login con Google usa **Credential Manager** (nativo, sin navegador) en Android.
+
+### 3.1 Crear proyecto en Google Cloud Console
+
+1. Ir a [console.cloud.google.com](https://console.cloud.google.com)
+2. Crear proyecto o seleccionar el existente
+3. Habilitar la API **"Google Identity Services"**
+4. En **Credenciales → Crear credencial → ID de cliente OAuth2**:
+   - Tipo: **Aplicación web** → anotar el Client ID (termina en `.apps.googleusercontent.com`)
+   - Tipo: **Android** → introducir el package name (`com.example.oppositrack`) y el SHA-1 del keystore
+
+### 3.2 Configurar Supabase
+
+En Supabase Dashboard → Authentication → Providers → Google:
+- **Client ID**: el Web Client ID del paso anterior
+- **Client Secret**: el secret del Web Client ID
+- **Authorized redirect URI**: copiarlo y añadirlo en Google Cloud Console → Credenciales → URIs de redireccionamiento autorizadas
+
+### 3.3 Añadir el Web Client ID a `local.properties`
+
+```properties
+google.web.client.id=XXXX-xxxx.apps.googleusercontent.com
+```
+
+### 3.4 iOS — Google Sign-In (pendiente)
+
+Google Sign-In nativo para iOS requiere el pod `GoogleSignIn` via CocoaPods:
+
+1. Añadir a `iosApp/Podfile`:
+   ```ruby
+   pod 'GoogleSignIn', '~> 7.0'
+   ```
+2. Ejecutar `pod install` desde `iosApp/`
+3. Configurar el URL scheme en `iosApp/iosApp/Info.plist`
+4. Añadir `REVERSED_CLIENT_ID` como URL scheme
+5. Actualizar `iOSApp.swift` para delegar URLs a Supabase Auth
+
+Hasta que se configure, el botón de Google en iOS muestra un mensaje informativo.
+
+---
+
+## 4. Compilar y ejecutar
 
 ### Android
 
-#### Opción 1: Android Studio
-
-1. Abre el proyecto en Android Studio
-2. Espera a que termine el sync de Gradle
-3. Selecciona un dispositivo/emulador
-4. Click en ▶️ **Run** (o `Shift + F10`)
-
-#### Opción 2: Línea de Comandos
-
 ```bash
-# Compilar APK debug
-./gradlew :composeApp:assembleDebug
+# Debug APK
+./gradlew :androidApp:assembleDebug
 
-# Instalar en dispositivo conectado
-./gradlew :composeApp:installDebug
+# Instalar en dispositivo/emulador
+./gradlew :androidApp:installDebug
 
-# APK generado en:
-# composeApp/build/outputs/apk/debug/composeApp-debug.apk
+# Compilar solo el módulo common
+./gradlew :composeApp:compileKotlinAndroid
 ```
 
-#### Troubleshooting Android
-
-**Error: "SDK location not found"**
-```bash
-# Crear archivo local.properties
-echo "sdk.dir=/path/to/Android/Sdk" > local.properties
-
-# En macOS/Linux:
-echo "sdk.dir=$HOME/Library/Android/sdk" > local.properties
-
-# En Windows:
-echo "sdk.dir=C:\\Users\\USERNAME\\AppData\\Local\\Android\\Sdk" > local.properties
-```
-
-**Error: "No connected devices"**
-```bash
-# Verificar dispositivos/emuladores
-adb devices
-
-# Iniciar emulador (si no hay uno corriendo)
-# Desde Android Studio: Tools > Device Manager
-```
-
-### iOS (Solo macOS)
-
-#### Prerrequisitos
-
-1. Abrir Xcode
-2. Instalar componentes adicionales si se solicita
-
-#### Opción 1: Xcode
-
-1. Abre `iosApp/iosApp.xcodeproj` en Xcode
-2. Espera a que se resuelvan las dependencias
-3. Selecciona un simulador (ej: iPhone 15 Pro)
-4. Click en ▶️ **Run** (o `Cmd + R`)
-
-#### Opción 2: Línea de Comandos
+### iOS
 
 ```bash
-# Compilar framework compartido
+# Compilar framework KMP (necesario antes de Xcode)
 ./gradlew :composeApp:embedAndSignAppleFrameworkForXcode
 
-# Abrir en Xcode
-open iosApp/iosApp.xcodeproj
-
-# O ejecutar directamente (requiere xcodebuild)
-cd iosApp
-xcodebuild -project iosApp.xcodeproj \
-  -scheme iosApp \
-  -configuration Debug \
-  -sdk iphonesimulator \
-  -destination 'platform=iOS Simulator,name=iPhone 15 Pro'
+# Luego: abrir iosApp/iosApp.xcodeproj en Xcode y ejecutar
 ```
 
-#### Troubleshooting iOS
-
-**Error: "No signing certificate"**
-- Ve a Xcode > Settings > Accounts
-- Añade tu Apple ID
-- Ve al proyecto > Signing & Capabilities
-- Selecciona tu Team
-
-**Error: "Framework not found ComposeApp"**
-```bash
-# Compilar el framework manualmente
-./gradlew :composeApp:embedAndSignAppleFrameworkForXcode
-```
-
----
-
-## Verificación
-
-### Test 1: Compilación Exitosa ✅
-
-```bash
-./gradlew clean build
-
-# Resultado esperado:
-# BUILD SUCCESSFUL in XXs
-```
-
-### Test 2: Tests Unitarios ✅
+### Tests
 
 ```bash
 ./gradlew test
-
-# Resultado esperado:
-# 29 tests completed, 0 failed
-# BUILD SUCCESSFUL in ~2s
-```
-
-### Test 3: Registro de Usuario ✅
-
-1. Ejecuta la app en Android o iOS
-2. Ve a la pantalla de **Registro**
-3. Completa el formulario:
-   - **Nombre**: Test User
-   - **Email**: test@example.com
-   - **Password**: Test1234!
-   - **Role**: Cliente
-4. Click **Registrarse**
-5. ✅ Deberías ver la pantalla Home con el nombre del usuario
-
-Verificación en Supabase:
-- Ve a **Authentication** > **Users**
-- ✅ Debería aparecer test@example.com
-- Ve a **Table Editor** > **profiles**
-- ✅ Debería aparecer el perfil con role=CLIENT
-
-### Test 4: Login ✅
-
-1. Cierra sesión en la app
-2. Ve a la pantalla de **Login**
-3. Ingresa:
-   - **Email**: test@example.com
-   - **Password**: Test1234!
-4. Click **Iniciar Sesión**
-5. ✅ Deberías ver la pantalla Home
-
-### Test 5: Dashboard ✅
-
-1. En la pantalla Home, click **Ir al Dashboard →**
-2. ✅ Deberías ver:
-   - Nombre del usuario en el TopBar
-   - Card de Quick Actions (3 botones)
-   - Card de Upcoming Trainings (vacío inicialmente)
-   - FloatingActionButton (+ Registrar)
-
----
-
-## Troubleshooting
-
-### Problemas Comunes
-
-#### 1. Error de Compilación: "Unresolved reference"
-
-**Causa**: Dependencias no descargadas o cache corrupto
-
-**Solución**:
-```bash
-./gradlew clean
-./gradlew --stop
-./gradlew build --refresh-dependencies
-```
-
-#### 2. Error de Supabase: "Invalid API key"
-
-**Causa**: Credenciales incorrectas o no configuradas
-
-**Solución**:
-1. Verifica que copiaste correctamente las credenciales
-2. Asegúrate de usar el **anon public key** (NO el service_role key)
-3. Verifica que no haya espacios extra o caracteres ocultos
-
-#### 3. Error RLS: "new row violates row-level security policy"
-
-**Causa**: Políticas de seguridad no permiten la operación
-
-**Solución**:
-1. Verifica que ejecutaste el schema completo (`supabase-complete-schema.sql`)
-2. Comprueba que estás autenticado (sesión activa)
-3. En SQL Editor, verifica las políticas:
-   ```sql
-   SELECT * FROM pg_policies WHERE schemaname = 'public';
-   ```
-
-#### 4. Tests Fallan
-
-**Causa**: Tests corren contra BD real en vez de Fake Repositories
-
-**Solución**:
-- Los tests deben usar `FakeXxxRepository` en lugar de implementaciones reales
-- Ver `docs/TESTING_GUIDE.md` para más detalles
-
-#### 5. App Crashea al Iniciar
-
-**Causa**: Koin DI no puede resolver dependencias
-
-**Solución**:
-1. Verifica que todas las dependencias estén registradas en `di/AppModule.kt`
-2. Revisa los logs de Logcat (Android) o Xcode Console (iOS)
-3. Asegúrate de que `startKoin()` se llama en `App.kt`
-
-#### 6. Gradle Sync Falla
-
-**Causa**: Versión de Gradle o plugins incompatibles
-
-**Solución**:
-```bash
-# Usar el wrapper incluido (versión correcta)
-./gradlew --version
-
-# Si falla, limpiar y reintentar
-rm -rf .gradle
-./gradlew clean
-```
-
-#### 7. iOS Build Falla: "Command PhaseScriptExecution failed"
-
-**Causa**: Framework de Kotlin no compilado
-
-**Solución**:
-```bash
-# Compilar el framework manualmente primero
-./gradlew :composeApp:embedAndSignAppleFrameworkForXcode
-
-# Luego abrir en Xcode
-open iosApp/iosApp.xcodeproj
-```
-
-#### 8. Out of Memory Durante Build
-
-**Causa**: JVM sin suficiente memoria
-
-**Solución**:
-Editar `gradle.properties`:
-```properties
-org.gradle.jvmargs=-Xmx4096M -Dfile.encoding=UTF-8
+# 29 tests, ~80ms, 0 coste Supabase
 ```
 
 ---
 
-## Comandos Útiles
+## 5. Credenciales de prueba
 
-### Gradle
-
-```bash
-# Listar todas las tareas disponibles
-./gradlew tasks
-
-# Compilar sin ejecutar tests
-./gradlew build -x test
-
-# Ver dependencias del proyecto
-./gradlew :composeApp:dependencies
-
-# Limpiar y rebuild
-./gradlew clean build
-
-# Ejecutar tests con output detallado
-./gradlew test --info
-
-# Ver versión de Gradle
-./gradlew --version
-
-# Detener daemon de Gradle
-./gradlew --stop
 ```
-
-### Android
-
-```bash
-# Listar dispositivos conectados
-adb devices
-
-# Ver logs en tiempo real
-adb logcat | grep "Oppositrack"
-
-# Desinstalar app
-adb uninstall com.example.oppositrack
-
-# Tomar screenshot
-adb shell screencap -p /sdcard/screen.png
-adb pull /sdcard/screen.png
-
-# Limpiar datos de la app
-adb shell pm clear com.example.oppositrack
-```
-
-### Git
-
-```bash
-# Estado del repositorio
-git status
-
-# Ver cambios no commiteados
-git diff
-
-# Crear nueva rama
-git checkout -b feature/nueva-funcionalidad
-
-# Commitear cambios
-git add .
-git commit -m "feat: Add nueva funcionalidad"
-
-# Push a remoto
-git push origin feature/nueva-funcionalidad
+Cliente:    client@test.com   / 123456
+Entrenador: trainer@test.com  / 123456
 ```
 
 ---
 
-## Próximos Pasos
+## 6. Troubleshooting
 
-Después de completar el setup:
+### Error "No bucket profile-images"
+Ejecutar la migración `migration-2026-02-27-profile-images-storage.sql` en Supabase.
 
-1. **Revisar Arquitectura**
-   - Lee `docs/ARCHITECTURE.md` para entender la estructura del proyecto
+### Error "GOOGLE_WEB_CLIENT_ID vacío"
+Añadir `google.web.client.id=...` en `local.properties` y recompilar.
 
-2. **Ver Plan de Desarrollo**
-   - Lee `docs/DEVELOPMENT_GUIDE.md` para el roadmap y siguientes tareas
+### Google Sign-In falla en Android
+- Verificar que el SHA-1 del keystore está registrado en Google Cloud Console
+- Verificar que el Web Client ID y Secret están correctos en Supabase Auth → Google
+- Verificar que el redirect URI coincide
 
-3. **Familiarizarse con Tests**
-   - Lee `docs/TESTING_GUIDE.md` para escribir tests
-   - Ejecuta `./gradlew test` para ver los tests existentes
+### iOS build falla por ComposeAuth
+El módulo `compose-auth` está incluido solo en `androidMain`. iOS usa su propia implementación stub que no depende de ningún SDK nativo de Google.
 
-4. **Explorar el Código**
-   - Navega por `composeApp/src/commonMain/kotlin/com/oppositrack/`
-   - Revisa las capas: domain, data, presentation
-
-5. **Implementar Nueva Funcionalidad**
-   - Sigue el patrón existente (Use Case → Repository → ViewModel → Screen)
-   - Ver ejemplos en código actual
+### Error de compilación iOS "expect/actual"
+Limpiar el build: `./gradlew clean` y volver a compilar.
 
 ---
 
-## Recursos Adicionales
+## 7. Estructura de módulos
 
-### Documentación del Proyecto
-
-- [ARCHITECTURE.md](./ARCHITECTURE.md) - Arquitectura completa
-- [DEVELOPMENT_GUIDE.md](./DEVELOPMENT_GUIDE.md) - Guía de desarrollo
-- [TESTING_GUIDE.md](./TESTING_GUIDE.md) - Guía de testing
-
-### Documentación Externa
-
-**Kotlin Multiplatform**
-- [Documentación oficial](https://kotlinlang.org/docs/multiplatform.html)
-- [Compose Multiplatform](https://www.jetbrains.com/lp/compose-multiplatform/)
-
-**Supabase**
-- [Supabase Docs](https://supabase.com/docs)
-- [Supabase Kotlin Client](https://github.com/supabase-community/supabase-kt)
-- [Row Level Security](https://supabase.com/docs/guides/auth/row-level-security)
-
-**Jetpack Compose**
-- [Compose Docs](https://developer.android.com/jetpack/compose)
-- [Material3 Design](https://m3.material.io/)
-
-**Koin**
-- [Koin Docs](https://insert-koin.io/)
-- [Koin Multiplatform](https://insert-koin.io/docs/reference/koin-mp/kmp/)
-
----
-
-## Obtener Ayuda
-
-Si encuentras problemas no cubiertos en esta guía:
-
-1. **Revisa los logs**:
-   - Android: Logcat en Android Studio
-   - iOS: Console en Xcode
-   - Supabase: Logs en el panel de Supabase
-
-2. **Revisa la documentación**:
-   - Consulta los archivos en `docs/`
-   - Busca en la documentación oficial de las tecnologías
-
-3. **Revisa el código existente**:
-   - Busca patrones similares en el proyecto
-   - Revisa los tests para ver ejemplos de uso
-
----
-
-**Última actualización**: 2026-02-04
-**Versión**: 1.0
-**Mantenido por**: Equipo de Desarrollo Oppositrack
+```
+Oppositrack/
+├── androidApp/          # App Android (Activity, Manifest)
+├── composeApp/          # Módulo KMP compartido
+│   ├── src/commonMain/  # Código compartido (UI, ViewModels, Domain, Data)
+│   ├── src/androidMain/ # Código específico Android (ComposeAuth, ImagePicker)
+│   └── src/iosMain/     # Código específico iOS (stubs y adaptadores)
+├── iosApp/              # App iOS (SwiftUI wrapper)
+├── docs/                # Documentación y migraciones SQL
+└── gradle/              # Versiones de dependencias (libs.versions.toml)
+```
