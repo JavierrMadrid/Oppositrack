@@ -8,6 +8,7 @@ import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialException
 import com.example.oppositrack.BuildConfig
 import com.google.android.libraries.googleid.GetGoogleIdOption
+import com.google.android.libraries.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.googleid.GoogleIdTokenCredential
 import com.oppositrack.core.data.SupabaseClientProvider
 import io.github.jan.supabase.auth.auth
@@ -28,13 +29,21 @@ actual fun rememberGoogleSignInLauncher(
             try {
                 val credentialManager = CredentialManager.create(context)
 
+                // GetGoogleIdOption: One Tap (fast, for returning users).
+                // GetSignInWithGoogleOption: full "Sign in with Google" sheet —
+                // used as fallback when One Tap has no available credentials.
                 val googleIdOption = GetGoogleIdOption.Builder()
                     .setFilterByAuthorizedAccounts(false)
                     .setServerClientId(BuildConfig.GOOGLE_WEB_CLIENT_ID)
                     .build()
 
+                val signInWithGoogleOption = GetSignInWithGoogleOption
+                    .Builder(BuildConfig.GOOGLE_WEB_CLIENT_ID)
+                    .build()
+
                 val request = GetCredentialRequest.Builder()
                     .addCredentialOption(googleIdOption)
+                    .addCredentialOption(signInWithGoogleOption)
                     .build()
 
                 val result = credentialManager.getCredential(context, request)

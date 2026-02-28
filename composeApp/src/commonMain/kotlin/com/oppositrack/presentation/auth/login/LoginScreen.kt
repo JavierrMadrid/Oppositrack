@@ -1,5 +1,6 @@
 package com.oppositrack.presentation.auth.login
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -13,6 +14,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.oppositrack.presentation.util.rememberGoogleSignInLauncher
+import oppositrack.composeapp.generated.resources.Res
+import oppositrack.composeapp.generated.resources.ic_google
+import org.jetbrains.compose.resources.painterResource
 
 /**
  * Login screen UI
@@ -143,6 +147,12 @@ fun LoginScreen(
                         strokeWidth = 2.dp
                     )
                 } else {
+                    Image(
+                        painter = painterResource(Res.drawable.ic_google),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text("Continuar con Google")
                 }
             }
