@@ -68,17 +68,23 @@ class RegisterViewModel(
 
             result.handleResult(
                 onSuccess = { user ->
-                    val successMessage = if (result is com.oppositrack.core.util.Result.Success) {
-                        result.message
-                    } else null
-
-                    updateState {
-                        copy(
-                            isLoading = false,
-                            registerSuccess = true,
-                            user = user,
-                            successMessage = successMessage
-                        )
+                    if (user == null) {
+                        // Email confirmation required — show "check your email" screen
+                        updateState {
+                            copy(
+                                isLoading = false,
+                                awaitingEmailVerification = true
+                            )
+                        }
+                    } else {
+                        // Dev mode: session available immediately
+                        updateState {
+                            copy(
+                                isLoading = false,
+                                registerSuccess = true,
+                                user = user
+                            )
+                        }
                     }
                 },
                 onError = { _, message ->
@@ -105,13 +111,13 @@ data class RegisterState(
     val selectedRole: UserRole = UserRole.CLIENT,
     val isLoading: Boolean = false,
     val registerSuccess: Boolean = false,
+    val awaitingEmailVerification: Boolean = false,
     val user: User? = null,
     val nameError: String? = null,
     val emailError: String? = null,
     val passwordError: String? = null,
     val confirmPasswordError: String? = null,
-    val errorMessage: String? = null,
-    val successMessage: String? = null
+    val errorMessage: String? = null
 ) : UiState
 
 /**

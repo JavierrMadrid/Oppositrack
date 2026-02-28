@@ -14,14 +14,22 @@ interface AuthRepository {
     suspend fun login(email: String, password: String): Result<User>
 
     /**
-     * Register a new user
+     * Register a new user.
+     * Returns [Result.Success] with:
+     *   - a non-null [User] if Supabase set the session immediately
+     *     (email confirmation disabled — only in dev/testing).
+     *   - **null** if the account was created but awaits email confirmation.
+     *     The caller should show a "check your email" screen.
+     *
+     * The profile in 'profiles' is created automatically by the PostgreSQL
+     * trigger 'handle_new_auth_user' — the app never inserts directly.
      */
     suspend fun register(
         email: String,
         password: String,
         name: String,
         role: com.oppositrack.domain.model.UserRole
-    ): Result<User>
+    ): Result<User?>
 
     /**
      * Logout current user

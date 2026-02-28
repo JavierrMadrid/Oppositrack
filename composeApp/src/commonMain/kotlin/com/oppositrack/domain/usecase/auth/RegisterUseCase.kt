@@ -11,7 +11,7 @@ import com.oppositrack.domain.repository.AuthRepository
  */
 class RegisterUseCase(
     private val authRepository: AuthRepository
-) : ParamsUseCase<RegisterUseCase.Params, User>() {
+) : ParamsUseCase<RegisterUseCase.Params, User?>() {
 
     data class Params(
         val email: String,
@@ -21,7 +21,7 @@ class RegisterUseCase(
         val role: UserRole
     )
 
-    override suspend fun execute(params: Params): Result<User> {
+    override suspend fun execute(params: Params): Result<User?> {
         // Validate email
         if (params.email.isBlank() || !params.email.contains("@")) {
             return Result.error(
