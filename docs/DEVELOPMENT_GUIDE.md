@@ -1,217 +1,247 @@
-# 🚀 Guía de Desarrollo — Oppositrack
+# Guía de Desarrollo — Oppositrack
 
-**Actualizado**: 2026-02-25
-**Estado Actual**: MVP completo ✅ | Post-MVP en curso 🔄
+**Actualizado**: 2026-02-28
+**Estado**: MVP completado | Post-MVP en curso
 
 ---
 
 ## Estado del Proyecto
 
-### ✅ Backend (100% completado)
+### Backend (completado)
 - 12 tablas en Supabase con Row Level Security
-- 6 Repositories implementados con batch loading anti-N+1
-- Use Cases para todas las operaciones de negocio
-- Flujo reactivo con `SharedFlow` para actualizaciones en tiempo real
+- Storage bucket `profile-images` con políticas RLS
+- 9 Repositories con batch loading anti-N+1
+- 22+ Use Cases para todas las operaciones de negocio
+- Flujo reactivo con `SharedFlow`
 - Cache estratégico (1 min Training, 2 min User, 10 min Opposition)
 
-### ✅ Módulo Cliente (100% completado)
+### Auth (completado)
+- Email/Password via Supabase Auth
+- Google OAuth2 — Android nativo (Credential Manager + compose-auth)
+- Google OAuth2 — iOS (stub, requiere pod GoogleSignIn)
+
+### Módulo Cliente (completado)
 - Pantalla de inicio con entrenamiento del día, racha y estadísticas
 - Calendario semanal + mensual
-- Simulaciones de prueba + RecordResult
+- Simulaciones de prueba + RecordResult con 5 tipos de input
 - Estadísticas con gráficas y regresión lineal
 - Historial de entrenamientos y resultados paginados
-- Perfil con avatar
+- Perfil con foto (AsyncImage), edición de datos y foto de perfil
+- Storage de fotos de perfil en Supabase (bucket `profile-images`)
 
-### ✅ Módulo Entrenador (100% completado)
-- Calendario con entrenamientos propios + de clientes (incluye auto-asignados)
-- Calendario mensual del entrenador
+### Módulo Entrenador (completado)
+- Calendario propio + clientes (incluye auto-asignados)
+- Calendario mensual
 - Lista y detalle de clientes con stats
-- Creación de entrenamientos, simulaciones de prueba, notas
-- Simulaciones para grupos (con validación inline de oposición)
+- Creación de entrenamientos, simulaciones, notas
+- Simulaciones para grupos
 - Gestión de plantillas
+- Sistema de invitaciones por código (8 chars)
+- Desvinculación de cliente/entrenador
 
 ---
 
 ## Workflow de Desarrollo
 
 ### Ramas
-- `main` — producción (no modificar directamente)
-- `claude/post-mvp-roadmap-lAj0y` — rama de desarrollo actual
+- `main` — producción
+- `claude/*` — ramas de desarrollo
 
 ### Comandos Útiles
 
 ```bash
-# Compilar Android
-./gradlew :composeApp:compileKotlinAndroid --no-configuration-cache
+# Compilar Android (solo common + Android)
+./gradlew :composeApp:compileKotlinAndroid
 
-# Ensamblar debug APK
-./gradlew :composeApp:assembleDebug
+# APK debug
+./gradlew :androidApp:assembleDebug
+
+# Instalar en dispositivo
+./gradlew :androidApp:installDebug
+
+# Tests
+./gradlew test
 
 # Limpiar build
 ./gradlew clean
 ```
 
-### Estructura del Proyecto
+---
+
+## Estructura del Proyecto
 
 ```
-composeApp/src/commonMain/kotlin/com/oppositrack/
-├── core/
-│   ├── data/               # SupabaseClientProvider
-│   ├── presentation/       # BaseViewModel, UiState, UiEvent
-│   └── util/               # Result<T>, extensions
-├── data/
-│   └── repository/         # TrainingRepositoryImp, UserRepositoryImp, etc.
-├── di/
-│   └── AppModule.kt        # Koin DI: repos, use cases, ViewModels
-├── domain/
-│   ├── model/              # Training, User, PhysicalTest, etc.
-│   ├── repository/         # Interfaces de repositorios
-│   └── usecase/            # Use Cases por feature
-└── presentation/
-    ├── auth/               # Login, Register
-    ├── calendar/           # CalendarScreen, MonthlyCalendarScreen
-    ├── components/         # TrainingCard, ModernCard, TrainingHeroCard, etc.
-    ├── history/            # TrainingHistoryScreen, ResultHistoryScreen
-    ├── home/               # HomeScreen, HomeViewModel
-    ├── main/               # MainScreen, MainViewModel (BottomNav)
-    ├── navigation/         # NavGraph.kt, Screen.kt
-    ├── note/               # CreateNoteScreen, NoteDetailScreen
-    ├── profile/            # ProfileScreen
-    ├── stats/              # StatsScreen, StatsViewModel
-    ├── theme/              # Colors, Typography, Shapes
-    ├── trainer/            # Módulo entrenador
-    │   ├── calendar/       # TrainerCalendarViewModel, TrainerMonthlyCalendarViewModel
-    │   ├── clientdetail/   # ClientDetailScreen
-    │   ├── clients/        # ClientsScreen
-    │   └── templates/      # TemplatesScreen, TemplateDetailScreen
-    └── training/           # create_test/, CreateTrainingScreen, etc.
+Oppositrack/
+├── androidApp/                          # App Android (MainActivity, Manifest)
+├── composeApp/
+│   └── src/
+│       ├── commonMain/kotlin/com/oppositrack/
+│       │   ├── core/
+│       │   │   ├── data/               # SupabaseClientProvider (expect)
+│       │   │   ├── presentation/       # BaseViewModel, UiState, UiEvent
+│       │   │   └── util/               # Result<T>, extensions
+│       │   ├── data/
+│       │   │   └── repository/         # Implementations (Supabase)
+│       │   ├── di/
+│       │   │   └── AppModule.kt        # Koin DI
+│       │   ├── domain/
+│       │   │   ├── model/              # User, Training, PhysicalTest, ...
+│       │   │   ├── repository/         # Interfaces
+│       │   │   └── usecase/            # Use Cases por feature
+│       │   └── presentation/
+│       │       ├── auth/               # Login (email + Google), Register
+│       │       ├── calendar/
+│       │       ├── components/         # Componentes reutilizables
+│       │       ├── history/
+│       │       ├── home/
+│       │       ├── main/               # BottomNav
+│       │       ├── navigation/         # NavGraph.kt, Screen.kt
+│       │       ├── note/
+│       │       ├── profile/            # ProfileScreen, EditProfileScreen
+│       │       ├── stats/
+│       │       ├── trainer/
+│       │       ├── training/
+│       │       └── util/               # ImagePicker, GoogleSignIn (expect)
+│       ├── androidMain/                # Código específico Android
+│       │   └── kotlin/com/oppositrack/
+│       │       ├── core/data/          # SupabaseConfig.android + installPlatformAuth
+│       │       └── presentation/util/  # ImagePicker.android + GoogleSignIn.android
+│       └── iosMain/                    # Código específico iOS
+│           └── kotlin/com/oppositrack/
+│               ├── core/data/          # SupabaseConfig.ios + installPlatformAuth (no-op)
+│               └── presentation/util/  # ImagePicker.ios + GoogleSignIn.ios (stub)
+├── iosApp/                             # App iOS (SwiftUI wrapper)
+├── docs/
+│   ├── sql/                            # 16+ migraciones SQL
+│   ├── ARCHITECTURE.md
+│   ├── DEVELOPMENT_GUIDE.md
+│   ├── SETUP.md
+│   └── TESTING_GUIDE.md
+└── gradle/
+    └── libs.versions.toml              # Versiones centralizadas
 ```
 
 ---
 
-## Guía para Añadir Nuevas Pantallas
+## Cómo Implementar un Nuevo Feature
 
-### 1. Definir la ruta en Screen.kt
+### Patrón estándar: Use Case → Repository → ViewModel → Screen
+
 ```kotlin
-@Serializable
-data class MyNewScreen(val param: String) : Screen
-```
+// 1. Modelo de dominio (si es nuevo)
+data class MiEntidad(val id: String, val nombre: String)
 
-### 2. Crear State, Event y ViewModel
-```kotlin
-data class MyState(val isLoading: Boolean = true) : UiState
-sealed class MyEvent : UiEvent { data object Refresh : MyEvent() }
-
-class MyViewModel(private val repo: MyRepository) : BaseViewModel<MyState, MyEvent>() {
-    override fun initialState() = MyState()
-    override fun onEvent(event: MyEvent) { when (event) { MyEvent.Refresh -> load() } }
+// 2. Método en el Repository interface
+interface MiRepository {
+    suspend fun getMiEntidad(id: String): Result<MiEntidad>
 }
-```
 
-### 3. Registrar en AppModule.kt
-```kotlin
-// Sin parámetros:
-viewModelOf(::MyViewModel)
-
-// Con parámetros:
-factory { (param: String) -> MyViewModel(param, get(), get()) }
-```
-
-### 4. Crear la Composable Screen
-```kotlin
-@Composable
-fun MyNewScreen(param: String, onNavigateBack: () -> Unit) {
-    val viewModel = koinViewModel<MyViewModel> { parametersOf(param) }
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    // ...
-}
-```
-
-### 5. Añadir ruta en NavGraph.kt
-```kotlin
-composable<Screen.MyNewScreen> { backStackEntry ->
-    val args = backStackEntry.toRoute<Screen.MyNewScreen>()
-    MyNewScreen(param = args.param, onNavigateBack = { navController.popBackStack() })
-}
-```
-
----
-
-## Patrones Clave
-
-### Batch Loading (Anti N+1)
-Usar `isIn()` para queries masivas en lugar de loops:
-```kotlin
-postgrest.from("training_exercises").select {
-    filter { isIn("training_id", trainingIds) }
-}
-```
-
-### Flujo reactivo en ViewModel
-```kotlin
-launch {
-    trainingRepository.observeTrainings(userId).collectLatest { result ->
-        result.handleResult(
-            onSuccess = { trainings -> updateState { copy(trainings = trainings) } },
-            onError = { _, _ -> }
-        )
+// 3. Implementación con Supabase
+class MiRepositoryImp : MiRepository {
+    override suspend fun getMiEntidad(id: String): Result<MiEntidad> = try {
+        val data = postgrest.from("mi_tabla")
+            .select { filter { eq("id", id) } }
+            .decodeSingle<MiData>()
+        Result.success(data.toDomainEntity())
+    } catch (e: Exception) {
+        Result.error(e, "Error al cargar entidad")
     }
 }
-```
 
-### Carga paralela
-```kotlin
-coroutineScope {
-    val aDeferred = async { repositoryA.getData() }
-    val bDeferred = async { repositoryB.getData() }
-    val a = aDeferred.await()
-    val b = bDeferred.await()
+// 4. Use Case
+class GetMiEntidadUseCase(private val repo: MiRepository) {
+    suspend operator fun invoke(id: String) = repo.getMiEntidad(id)
 }
-```
 
-### Pantalla de carga durante guardado
-```kotlin
-// En la pantalla, encima del contenido:
-if (state.isSaving) {
-    Box(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)),
-        contentAlignment = Alignment.Center
-    ) { CircularProgressIndicator() }
+// 5. State, Event, ViewModel (MVI)
+data class MiState(val entidad: MiEntidad? = null, val isLoading: Boolean = false) : UiState
+sealed class MiEvent : UiEvent { data class Load(val id: String) : MiEvent() }
+
+class MiViewModel(private val getMiEntidadUseCase: GetMiEntidadUseCase) : BaseViewModel<MiState, MiEvent>() {
+    override fun initialState() = MiState()
+    override fun onEvent(event: MiEvent) = when (event) {
+        is MiEvent.Load -> load(event.id)
+    }
+    private fun load(id: String) {
+        updateState { copy(isLoading = true) }
+        launch {
+            getMiEntidadUseCase(id).handleResult(
+                onSuccess = { updateState { copy(entidad = it, isLoading = false) } },
+                onError = { _, _ -> updateState { copy(isLoading = false) } }
+            )
+        }
+    }
 }
+
+// 6. Screen composable
+// 7. Registrar en AppModule.kt
+// 8. Añadir ruta en Screen.kt + NavGraph.kt
 ```
 
 ---
 
-## Troubleshooting
+## Añadir Código Específico de Plataforma
 
-### Error: "File has not been read yet"
-El tool `Edit` requiere que el archivo haya sido leído con `Read` en la misma sesión antes de editarlo.
+Usa el patrón `expect/actual`:
 
-### Build falla por AGP no encontrado
-El Android Gradle Plugin puede fallar al resolverse en entornos sin acceso completo a internet (proxy). Usar `--offline` si el plugin está en caché local:
-```bash
-./gradlew assembleDebug --offline
+```kotlin
+// commonMain
+expect fun miFuncion(): String
+
+// androidMain
+actual fun miFuncion(): String = "Android"
+
+// iosMain
+actual fun miFuncion(): String = "iOS"
 ```
 
-### Nota del entrenador no aparece en calendario
-Las notas creadas por un entrenador deben tener `trainer_id = userId` además de `client_id = userId`. El `CreateNoteViewModel` ya lo gestiona verificando el rol del usuario.
+Ejemplos existentes en `presentation/util/`:
+- `ImagePicker` — galería de fotos
+- `GoogleSignIn` — Google Sign-In (Android: compose-auth, iOS: stub)
 
-### Simulación de grupo — pantalla de error
-Si aparece la pantalla de error en lugar del aviso inline, verificar que `CreateGroupTestSimulationViewModel.loadData()` establece `oppositionMissing = true` (no `error`) cuando el grupo no tiene oposición.
-
----
-
-## Convenciones
-
-- **Packages**: `com.oppositrack.*`
-- **ViewModels**: `[Pantalla]ViewModel` con `BaseViewModel<State, Event>`
-- **State**: `data class [Pantalla]State(...) : UiState`
-- **Events**: `sealed class [Pantalla]Event : UiEvent`
-- **Repositorios**: Interface en `domain/repository/`, implementación en `data/repository/`
-- **DI**: Repositorios como `single`, ViewModels como `viewModelOf` o `factory`
-- **Textos en español**: Toda la UI en español (es-ES)
+Y en `core/data/`:
+- `SupabaseClientBuilder.installPlatformAuth()` — ComposeAuth plugin
+- `SupabaseConfig` — credenciales en tiempo de compilación
 
 ---
 
-**Mantenido por**: Claude Code Agent
-**Última revisión**: 2026-02-25
+## Google Sign-In — Notas de Implementación
+
+### Flujo Android (implementado)
+
+1. `rememberGoogleSignInLauncher` (androidMain) invoca `rememberSignInWithGoogle` de `compose-auth`
+2. Credential Manager muestra el selector de cuentas Google (sin abrir el navegador)
+3. compose-auth verifica el ID token con Supabase y establece la sesión
+4. `LoginEvent.GoogleSignInSucceeded` → `LoginViewModel` → `SignInWithGoogleUseCase`
+5. `SupabaseAuthRepositoryImp.signInWithGoogle()`: lee la sesión establecida; si es primer login crea el perfil con nombre/avatar de Google y rol CLIENT por defecto
+
+### Flujo iOS (pendiente)
+
+Para activar Google Sign-In nativo en iOS:
+
+1. Añadir a `iosApp/Podfile`: `pod 'GoogleSignIn', '~> 7.0'`
+2. Ejecutar `pod install` en `iosApp/`
+3. Actualizar `GoogleSignIn.ios.kt` para usar el SDK nativo
+4. Configurar `REVERSED_CLIENT_ID` como URL scheme en `Info.plist`
+
+---
+
+## Convenciones de Código
+
+- **Naming**: PascalCase clases, camelCase funciones/propiedades
+- **Packages**: `com.oppositrack.{layer}.{feature}`
+- **Commits**: Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`)
+- **Errores**: usar `Result<T>` siempre — nunca lanzar excepciones en repositorios
+- **Estado**: inmutable, actualizar con `updateState { copy(...) }`
+- **Coroutines**: `launch { }` de BaseViewModel; nunca GlobalScope
+
+---
+
+## Post-MVP — Pendiente
+
+- [ ] Notificaciones push (Supabase Realtime o FCM)
+- [ ] Exportar datos a PDF/CSV
+- [ ] Modo offline con sincronización
+- [ ] Google Sign-In nativo iOS (pod GoogleSignIn)
+- [ ] Migración cache a DataStore (ver CACHE_MIGRATION_PLAN.md)
+- [ ] Tests adicionales para nuevos use cases

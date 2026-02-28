@@ -11,6 +11,7 @@ import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -207,6 +208,57 @@ class SupabaseAuthRepositoryImp : AuthRepository {
             Result.success(profile)
         } catch (e: Exception) {
             Result.error(e, "Error al cargar perfil de usuario")
+        }
+    }
+
+    override suspend fun signInWithGoogle(): Result<User> {
+        return try {
+            // La sesión ya la estableció compose-auth al verificar el ID token con Supabase.
+            val session = auth.currentSessionOrNull()
+                ?: return Result.error(Exception("No session"), "Error al iniciar sesión con Google")
+            val userId = session.user?.id
+                ?: return Result.error(Exception("No user ID"), "Error al obtener usuario")
+
+            // Intentar cargar el perfil existente
+            val profileResult = getUserProfileById(userId)
+            if (profileResult is Result.Success) {
+                val user = profileResult.data.toDomainUser()
+                cachedUser = user
+                cachedUserId = userId
+                userCacheTime = Clock.System.now()
+                return Result.success(user)
+            }
+
+            // Primera vez con Google → crear perfil automáticamente
+            val metadata = session.user?.userMetadata
+            val email = session.user?.email ?: ""
+            val name = metadata?.get("full_name")?.jsonPrimitive?.content
+                ?: metadata?.get("name")?.jsonPrimitive?.content
+                ?: email.substringBefore("@")
+            val avatarUrl = metadata?.get("avatar_url")?.jsonPrimitive?.content
+                ?: metadata?.get("picture")?.jsonPrimitive?.content
+
+            val now = Clock.System.now()
+            val profile = UserProfile(
+                id = userId,
+                email = email,
+                name = name,
+                role = UserRole.CLIENT.name,
+                subscriptionType = SubscriptionType.FREE.name,
+                profileImageUrl = avatarUrl,
+                createdAt = now.toString(),
+                updatedAt = now.toString()
+            )
+
+            postgrest.from("profiles").insert(profile)
+
+            val user = profile.toDomainUser()
+            cachedUser = user
+            cachedUserId = userId
+            userCacheTime = now
+            Result.success(user)
+        } catch (e: Exception) {
+            Result.error(e, "Error al iniciar sesión con Google: ${e.message}")
         }
     }
 

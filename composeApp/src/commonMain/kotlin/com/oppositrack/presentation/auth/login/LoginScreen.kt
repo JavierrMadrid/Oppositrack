@@ -12,6 +12,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.oppositrack.presentation.util.rememberGoogleSignInLauncher
 
 /**
  * Login screen UI
@@ -24,6 +25,11 @@ fun LoginScreen(
     onNavigateToRegister: () -> Unit
 ) {
     var passwordVisible by remember { mutableStateOf(false) }
+
+    val googleSignInLauncher = rememberGoogleSignInLauncher(
+        onSuccess = { onEvent(LoginEvent.GoogleSignInSucceeded) },
+        onError = { message -> onEvent(LoginEvent.GoogleSignInFailed(message)) }
+    )
 
     Scaffold(
         topBar = {
@@ -58,7 +64,8 @@ fun LoginScreen(
                 ),
                 singleLine = true,
                 isError = state.emailError != null,
-                supportingText = state.emailError?.let { { Text(it) } }
+                supportingText = state.emailError?.let { { Text(it) } },
+                enabled = !state.anyLoading
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -84,7 +91,8 @@ fun LoginScreen(
                     IconButton(onClick = { passwordVisible = !passwordVisible }) {
                         Text(if (passwordVisible) "👁" else "👁‍🗨")
                     }
-                }
+                },
+                enabled = !state.anyLoading
             )
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -93,7 +101,7 @@ fun LoginScreen(
             Button(
                 onClick = { onEvent(LoginEvent.LoginClicked) },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !state.isLoading
+                enabled = !state.anyLoading
             ) {
                 if (state.isLoading) {
                     CircularProgressIndicator(
@@ -105,12 +113,47 @@ fun LoginScreen(
                 }
             }
 
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Divider "o"
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                HorizontalDivider(modifier = Modifier.weight(1f))
+                Text(
+                    text = "  o  ",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                HorizontalDivider(modifier = Modifier.weight(1f))
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Google Sign-In button
+            OutlinedButton(
+                onClick = { googleSignInLauncher() },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !state.anyLoading
+            ) {
+                if (state.isGoogleLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text("Continuar con Google")
+                }
+            }
+
             Spacer(modifier = Modifier.height(16.dp))
 
             // Register button
             TextButton(
                 onClick = onNavigateToRegister,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !state.anyLoading
             ) {
                 Text("¿No tienes cuenta? Regístrate")
             }

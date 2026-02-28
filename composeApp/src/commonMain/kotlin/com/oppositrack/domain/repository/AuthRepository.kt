@@ -52,4 +52,11 @@ interface AuthRepository {
      * Update password
      */
     suspend fun updatePassword(oldPassword: String, newPassword: String): Result<Unit>
+
+    /**
+     * Complete Google Sign-In after the native Compose-Auth flow has set the session.
+     * Reads the current Supabase session, returns the existing profile or creates a new one
+     * for first-time Google users (role = CLIENT by default).
+     */
+    suspend fun signInWithGoogle(): Result<User>
 }

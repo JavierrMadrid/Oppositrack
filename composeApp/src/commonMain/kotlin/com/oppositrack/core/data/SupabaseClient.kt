@@ -1,15 +1,23 @@
 package com.oppositrack.core.data
 
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.SupabaseClientBuilder
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.storage.Storage
 
 /**
- * Supabase client configuration
- * Provides a singleton instance of SupabaseClient configured with Auth, Postgrest, and Storage.
- * Credentials are injected at build time from local.properties (not committed to version control).
+ * Instala plugins adicionales específicos de plataforma en el cliente de Supabase.
+ * Android: instala ComposeAuth con Google Sign-In nativo (Credential Manager).
+ * iOS: no-op (Google Sign-In requiere pod GoogleSignIn — ver docs/SETUP.md).
+ */
+expect fun SupabaseClientBuilder.installPlatformAuth()
+
+/**
+ * Supabase client singleton.
+ * Auth, Postgrest, Storage + plugins específicos de plataforma (Google Sign-In en Android).
+ * Las credenciales se inyectan en tiempo de compilación desde local.properties (gitignored).
  */
 object SupabaseClientProvider {
 
@@ -19,13 +27,12 @@ object SupabaseClientProvider {
             supabaseKey = SupabaseConfig.key
         ) {
             install(Auth) {
-                // Deshabilitar la confirmación automática de email en el cliente
-                // para permitir el registro sin verificación inmediata
                 autoLoadFromStorage = true
                 autoSaveToStorage = true
             }
             install(Postgrest)
             install(Storage)
+            installPlatformAuth()
         }
     }
 }

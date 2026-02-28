@@ -22,6 +22,7 @@ import com.oppositrack.domain.repository.UserRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.auth.LoginUseCase
 import com.oppositrack.domain.usecase.auth.RegisterUseCase
+import com.oppositrack.domain.usecase.auth.SignInWithGoogleUseCase
 import com.oppositrack.domain.usecase.opposition.GetAllOppositionsUseCase
 import com.oppositrack.domain.usecase.opposition.GetOppositionByIdUseCase
 import com.oppositrack.domain.usecase.opposition.GetPhysicalTestByIdUseCase
@@ -134,6 +135,7 @@ val domainModule = module {
     singleOf(::LoginUseCase)
     singleOf(::RegisterUseCase)
     singleOf(::GetCurrentUserUseCase)
+    singleOf(::SignInWithGoogleUseCase)
 
     // Opposition Use Cases
     singleOf(::GetAllOppositionsUseCase)
