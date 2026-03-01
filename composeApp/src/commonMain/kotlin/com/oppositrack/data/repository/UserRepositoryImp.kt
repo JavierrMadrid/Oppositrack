@@ -300,12 +300,14 @@ class UserRepositoryImp : UserRepository {
     override suspend fun updateOpposition(
         userId: String,
         oppositionId: String?,
-        gender: com.oppositrack.domain.model.Gender?
+        gender: com.oppositrack.domain.model.Gender?,
+        age: Int?
     ): Result<User> {
         return try {
-            val updates = buildMap<String, String?> {
+            val updates = buildMap<String, Any?> {
                 put("opposition_id", oppositionId)
                 gender?.let { put("gender", it.name) }
+                age?.let { put("age", it) }
                 put("updated_at", Clock.System.now().toString())
             }
 
@@ -479,6 +481,7 @@ class UserRepositoryImp : UserRepository {
         @SerialName("subscription_type") val subscriptionType: String,
         @SerialName("opposition_id") val oppositionId: String? = null,
         @SerialName("gender") val gender: String? = null,
+        @SerialName("age") val age: Int? = null,
         @SerialName("trainer_id") val trainerId: String? = null,
         @SerialName("profile_image_url") val profileImageUrl: String? = null,
         @SerialName("phone_number") val phoneNumber: String? = null,
@@ -501,6 +504,7 @@ class UserRepositoryImp : UserRepository {
                 oppositionId = oppositionId,
                 oppositionName = oppositionName,
                 gender = gender?.let { com.oppositrack.domain.model.Gender.valueOf(it) },
+                age = age,
                 trainerId = trainerId,
                 profileImageUrl = profileImageUrl,
                 phoneNumber = phoneNumber,

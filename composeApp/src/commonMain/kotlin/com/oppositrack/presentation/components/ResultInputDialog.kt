@@ -16,6 +16,7 @@ import com.oppositrack.domain.model.PhysicalTest
 import com.oppositrack.domain.model.TestResultInput
 import com.oppositrack.domain.model.TestUnit
 import com.oppositrack.domain.model.formatResult
+import com.oppositrack.domain.model.getPassingCriteria
 import com.oppositrack.domain.model.passes
 
 /**
@@ -36,18 +37,15 @@ fun ResultInputDialog(
     testUnit: TestUnit,
     physicalTest: PhysicalTest? = null,
     userGender: Gender? = null,
+    userAge: Int? = null,
     passingCriteria: PassingCriteria? = null,
     onDismiss: () -> Unit,
     onConfirm: (TestResultInput, String?) -> Unit
 ) {
-    // Select appropriate passing criteria based on gender
+    // Select the most specific passing criteria using gender + age (age refines if ranges exist)
     val effectiveCriteria = when {
-        physicalTest != null && userGender != null -> {
-            when (userGender) {
-                Gender.MALE -> physicalTest.passingCriteriaMale
-                Gender.FEMALE -> physicalTest.passingCriteriaFemale
-            }
-        }
+        physicalTest != null && userGender != null ->
+            physicalTest.getPassingCriteria(userGender, userAge)
         else -> passingCriteria
     }
     var resultInput by remember {

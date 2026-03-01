@@ -14,6 +14,8 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Duration.Companion.minutes
@@ -337,7 +339,8 @@ class OppositionRepositoryImp : OppositionRepository {
         val isEliminatory: Boolean = false
     ) {
         fun toDomain(): PhysicalTest {
-            val criteriaMap = parsePassingCriteria(passingCriteria)
+            val (defaultMale, ageMale) = parseGenderCriteria(passingCriteria["male"]?.jsonObject)
+            val (defaultFemale, ageFemale) = parseGenderCriteria(passingCriteria["female"]?.jsonObject)
 
             return PhysicalTest(
                 id = id,
@@ -345,55 +348,64 @@ class OppositionRepositoryImp : OppositionRepository {
                 name = name,
                 description = description,
                 measurementUnit = TestUnit.valueOf(measurementUnit),
-                passingCriteriaMale = criteriaMap["male"],
-                passingCriteriaFemale = criteriaMap["female"],
+                passingCriteriaMale = defaultMale,
+                passingCriteriaFemale = defaultFemale,
+                ageCriteriaMale = ageMale,
+                ageCriteriaFemale = ageFemale,
                 orderIndex = orderIndex,
                 isEliminatory = isEliminatory
             )
         }
 
         /**
-         * Parse passing criteria JSON to PassingCriteria objects
-         * Expected JSON structure:
-         * {
-         *   "male": { "min": 10.0, "max": null, "target": 12.0 },
-         *   "female": { "min": 8.0, "max": null, "target": 10.0 }
-         * }
+         * Parses a gender-specific JSON block and returns the default PassingCriteria
+         * plus any age-range entries found in the optional "ageRanges" array.
+         *
+         * Supported JSONB structure (both forms are accepted):
+         *
+         *   Simple (existing):
+         *     { "min": 10.0, "max": null, "target": 12.0 }
+         *
+         *   With age ranges (extended):
+         *     {
+         *       "min": 10.0, "max": null, "target": null,
+         *       "ageRanges": [
+         *         { "from": 18, "to": 27, "min": 10.0, "max": null, "target": null },
+         *         { "from": 28, "to": 30, "min": 9.0,  "max": null, "target": null },
+         *         { "from": 31,            "min": 8.0,  "max": null, "target": null }
+         *       ]
+         *     }
          */
-        private fun parsePassingCriteria(json: JsonObject): Map<String, PassingCriteria?> {
-            val result = mutableMapOf<String, PassingCriteria?>()
-
-            try {
-                // Parse male criteria
-                val maleJson = json["male"]?.jsonObject
-                if (maleJson != null) {
-                    result["male"] = PassingCriteria(
-                        minValue = maleJson["min"]?.jsonPrimitive?.doubleOrNull,
-                        maxValue = maleJson["max"]?.jsonPrimitive?.doubleOrNull,
-                        targetValue = maleJson["target"]?.jsonPrimitive?.doubleOrNull
-                    )
-                } else {
-                    result["male"] = null
-                }
-
-                // Parse female criteria
-                val femaleJson = json["female"]?.jsonObject
-                if (femaleJson != null) {
-                    result["female"] = PassingCriteria(
-                        minValue = femaleJson["min"]?.jsonPrimitive?.doubleOrNull,
-                        maxValue = femaleJson["max"]?.jsonPrimitive?.doubleOrNull,
-                        targetValue = femaleJson["target"]?.jsonPrimitive?.doubleOrNull
-                    )
-                } else {
-                    result["female"] = null
-                }
+        private fun parseGenderCriteria(
+            genderJson: JsonObject?
+        ): Pair<PassingCriteria?, List<AgeSpecificCriteria>> {
+            if (genderJson == null) return null to emptyList()
+            return try {
+                val defaultCriteria = PassingCriteria(
+                    minValue = genderJson["min"]?.jsonPrimitive?.doubleOrNull,
+                    maxValue = genderJson["max"]?.jsonPrimitive?.doubleOrNull,
+                    targetValue = genderJson["target"]?.jsonPrimitive?.doubleOrNull
+                )
+                val ageRanges = genderJson["ageRanges"]?.jsonArray
+                    ?.mapNotNull { element ->
+                        runCatching {
+                            val obj = element.jsonObject
+                            val from = obj["from"]?.jsonPrimitive?.intOrNull ?: return@mapNotNull null
+                            AgeSpecificCriteria(
+                                fromAge = from,
+                                toAge = obj["to"]?.jsonPrimitive?.intOrNull,
+                                criteria = PassingCriteria(
+                                    minValue = obj["min"]?.jsonPrimitive?.doubleOrNull,
+                                    maxValue = obj["max"]?.jsonPrimitive?.doubleOrNull,
+                                    targetValue = obj["target"]?.jsonPrimitive?.doubleOrNull
+                                )
+                            )
+                        }.getOrNull()
+                    } ?: emptyList()
+                defaultCriteria to ageRanges
             } catch (_: Exception) {
-                // If parsing fails, return null criteria
-                result["male"] = null
-                result["female"] = null
+                null to emptyList()
             }
-
-            return result
         }
     }
 }

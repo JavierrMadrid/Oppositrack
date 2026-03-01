@@ -18,6 +18,7 @@ import com.oppositrack.domain.model.Gender
 import com.oppositrack.domain.model.Opposition
 import com.oppositrack.domain.model.OppositionCategory
 import com.oppositrack.domain.model.PhysicalTest
+import com.oppositrack.domain.model.getPassingCriteria
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
 import org.koin.compose.koinInject
@@ -113,7 +114,7 @@ private fun SelectOppositionContent(
     ) {
         // Instructions
         Text(
-            text = "Selecciona el tipo de oposición, la oposición específica y tu género",
+            text = "Selecciona el tipo de oposición, la oposición específica, tu género y tu tramo de edad",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -136,19 +137,33 @@ private fun SelectOppositionContent(
             }
         )
 
-        // Gender selector dropdown
-        GenderDropdown(
-            selectedGender = state.selectedGender,
-            onSelect = { gender ->
-                onEvent(SelectOppositionEvent.SelectGender(gender))
-            }
-        )
+        // Gender and age selectors side by side
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            GenderDropdown(
+                modifier = Modifier.weight(1f),
+                selectedGender = state.selectedGender,
+                onSelect = { gender ->
+                    onEvent(SelectOppositionEvent.SelectGender(gender))
+                }
+            )
+            AgeDropdown(
+                modifier = Modifier.weight(1f),
+                selectedAge = state.selectedAge,
+                onSelect = { age ->
+                    onEvent(SelectOppositionEvent.SelectAge(age))
+                }
+            )
+        }
 
         // Physical tests list (if opposition selected)
         if (state.selectedOpposition != null) {
             PhysicalTestsList(
                 tests = state.physicalTests,
                 selectedGender = state.selectedGender,
+                selectedAge = state.selectedAge,
                 isLoading = state.isLoadingTests
             )
         }
@@ -403,6 +418,7 @@ private fun OppositionDropdown(
 private fun PhysicalTestsList(
     tests: List<PhysicalTest>,
     selectedGender: Gender?,
+    selectedAge: Int?,
     isLoading: Boolean
 ) {
     ModernCard {
@@ -442,7 +458,8 @@ private fun PhysicalTestsList(
                 tests.forEach { test ->
                     PhysicalTestItem(
                         test = test,
-                        selectedGender = selectedGender
+                        selectedGender = selectedGender,
+                        selectedAge = selectedAge
                     )
                 }
             }
@@ -465,7 +482,8 @@ private fun PhysicalTestsList(
 @Composable
 private fun PhysicalTestItem(
     test: PhysicalTest,
-    selectedGender: Gender?
+    selectedGender: Gender?,
+    selectedAge: Int?
 ) {
     Row(
         modifier = Modifier
@@ -498,13 +516,9 @@ private fun PhysicalTestItem(
             }
         }
 
-        // Passing criteria (if gender is selected)
+        // Passing criteria (if gender is selected; age refines the value if ranges are available)
         if (selectedGender != null) {
-            val criteria = when (selectedGender) {
-                Gender.MALE -> test.passingCriteriaMale
-                Gender.FEMALE -> test.passingCriteriaFemale
-            }
-
+            val criteria = test.getPassingCriteria(selectedGender, selectedAge)
             if (criteria != null) {
                 Text(
                     text = formatPassingCriteriaShort(criteria, test.measurementUnit),
@@ -525,12 +539,14 @@ private fun PhysicalTestItem(
 @Composable
 private fun GenderDropdown(
     selectedGender: Gender?,
-    onSelect: (Gender?) -> Unit
+    onSelect: (Gender?) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     var expanded by remember { mutableStateOf(false) }
     val genders = Gender.entries
 
     ModernCard(
+        modifier = modifier,
         onClick = { expanded = true }
     ) {
         Row(
@@ -587,6 +603,100 @@ private fun GenderDropdown(
                     },
                     leadingIcon = {
                         if (gender == selectedGender) {
+                            Icon(
+                                Icons.Default.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Age brackets used in Spanish opposition physical tests.
+ * Each entry: first = label shown in the combo, second = Int stored in profile
+ * (the lower bound of the bracket, used to match ageRanges in passing_criteria).
+ */
+private val AGE_BRACKETS: List<Pair<String, Int>> = listOf(
+    "Hasta 24 años"  to 18,
+    "25 – 29 años"   to 25,
+    "30 – 34 años"   to 30,
+    "35 – 39 años"   to 35,
+    "40 años o más"  to 40
+)
+
+/**
+ * Dropdown selector for age bracket
+ */
+@Composable
+private fun AgeDropdown(
+    selectedAge: Int?,
+    onSelect: (Int?) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val selectedLabel = AGE_BRACKETS.find { it.second == selectedAge }?.first
+
+    ModernCard(
+        modifier = modifier,
+        onClick = { expanded = true }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Edad",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = selectedLabel ?: "Seleccionar...",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = if (selectedAge != null) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+            }
+
+            Icon(
+                imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            AGE_BRACKETS.forEach { (label, age) ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium
+                        )
+                    },
+                    onClick = {
+                        onSelect(age)
+                        expanded = false
+                    },
+                    leadingIcon = {
+                        if (age == selectedAge) {
                             Icon(
                                 Icons.Default.Check,
                                 contentDescription = null,

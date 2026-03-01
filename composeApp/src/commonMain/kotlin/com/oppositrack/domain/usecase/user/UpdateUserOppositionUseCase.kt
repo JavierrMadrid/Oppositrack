@@ -24,13 +24,15 @@ class UpdateUserOppositionUseCase(
         return userRepository.updateOpposition(
             userId = params.userId,
             oppositionId = params.oppositionId,
-            gender = params.gender
+            gender = params.gender,
+            age = params.age
         )
     }
 
     data class Params(
         val userId: String,
-        val oppositionId: String?,  // Null to clear opposition
-        val gender: com.oppositrack.domain.model.Gender? = null  // Gender for physical test criteria
+        val oppositionId: String?,
+        val gender: com.oppositrack.domain.model.Gender? = null,
+        val age: Int? = null
     )
 }
