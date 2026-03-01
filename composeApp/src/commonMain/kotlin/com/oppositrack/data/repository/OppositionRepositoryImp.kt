@@ -2,6 +2,7 @@ package com.oppositrack.data.repository
 
 import com.oppositrack.core.data.SupabaseClientProvider
 import com.oppositrack.core.util.Result
+import com.oppositrack.domain.model.AgeSpecificCriteria
 import com.oppositrack.domain.model.OppositionCategory
 import com.oppositrack.domain.model.Opposition
 import com.oppositrack.domain.model.PassingCriteria

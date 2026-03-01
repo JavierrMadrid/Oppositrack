@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import kotlinx.datetime.LocalDate
 
 /**
  * TrainingsList Screen - Shows all trainings for a client
@@ -220,7 +221,7 @@ private fun DateNavigationHeader(
             )
         }
         Text(
-            text = "$dayName, ${selectedDate.dayOfMonth} de $monthName",
+            text = "$dayName, ${selectedDate.day} de $monthName",
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold
         )
