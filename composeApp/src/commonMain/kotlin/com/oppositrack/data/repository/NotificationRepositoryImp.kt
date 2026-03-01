@@ -103,6 +103,21 @@ class NotificationRepositoryImp : NotificationRepository {
         }
     }
 
+    override suspend fun deleteAllNotifications(userId: String): Result<Unit> {
+        return try {
+            postgrest
+                .from("notifications")
+                .delete {
+                    filter {
+                        eq("user_id", userId)
+                    }
+                }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.error(e, "Error al eliminar notificaciones")
+        }
+    }
+
     override suspend fun createNotificationsForClients(
         clientIds: List<String>,
         type: NotificationType,

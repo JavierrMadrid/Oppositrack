@@ -122,18 +122,6 @@ class TrainingsListViewModel(
         updateState { copy(selectedFilter = status) }
     }
 
-    private fun filterTrainingsByDateAndStatus(
-        trainings: List<Training>,
-        date: LocalDate,
-        status: TrainingStatus
-    ): List<Training> {
-        return trainings.filter { training ->
-            val trainingDate = training.scheduledDate
-                .toLocalDateTime(TimeZone.currentSystemDefault()).date
-            trainingDate == date && training.status == status
-        }.sortedByDescending { it.scheduledDate }
-    }
-
     private fun completeTraining(trainingId: String) {
         updateState { copy(isLoading = true) }
 

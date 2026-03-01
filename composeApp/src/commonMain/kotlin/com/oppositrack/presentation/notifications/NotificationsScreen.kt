@@ -39,9 +39,38 @@ fun NotificationsScreen(
     onBack: () -> Unit
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var showDeleteConfirm by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.onEvent(NotificationsEvent.Refresh)
+    }
+
+    // Confirmation dialog for delete all
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            icon = { Icon(Icons.Default.DeleteForever, contentDescription = null) },
+            title = { Text("Limpiar notificaciones") },
+            text = { Text("Se eliminarán todas las notificaciones de forma permanente. ¿Continuar?") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.onEvent(NotificationsEvent.DeleteAll)
+                        showDeleteConfirm = false
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Eliminar todo")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) {
+                    Text("Cancelar")
+                }
+            }
+        )
     }
 
     Scaffold(
@@ -58,6 +87,14 @@ fun NotificationsScreen(
                     if (state.unreadCount > 0) {
                         TextButton(onClick = { viewModel.onEvent(NotificationsEvent.MarkAllRead) }) {
                             Text("Marcar todo leído")
+                        }
+                    }
+                    if (state.notifications.isNotEmpty()) {
+                        IconButton(onClick = { showDeleteConfirm = true }) {
+                            Icon(
+                                imageVector = Icons.Default.DeleteForever,
+                                contentDescription = "Limpiar notificaciones"
+                            )
                         }
                     }
                 }

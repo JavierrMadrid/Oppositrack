@@ -105,7 +105,7 @@ ON CONFLICT (name) DO NOTHING;
 
 INSERT INTO physical_tests
     (opposition_type_id, name, description, measurement_unit, passing_criteria, order_index, is_eliminatory)
-SELECT id, name, description, measurement_unit, passing_criteria::jsonb, order_index, is_eliminatory
+SELECT opposition_types.id, t.name, t.description, t.measurement_unit, t.passing_criteria::jsonb, t.order_index, t.is_eliminatory
 FROM opposition_types, (VALUES
     (
         'Carrera de velocidad: 50 metros',
@@ -155,7 +155,7 @@ ON CONFLICT (opposition_type_id, name) DO NOTHING;
 
 INSERT INTO physical_tests
     (opposition_type_id, name, description, measurement_unit, passing_criteria, order_index, is_eliminatory)
-SELECT id, name, description, measurement_unit, passing_criteria::jsonb, order_index, is_eliminatory
+SELECT opposition_types.id, t.name, t.description, t.measurement_unit, t.passing_criteria::jsonb, t.order_index, t.is_eliminatory
 FROM opposition_types, (VALUES
     (
         'Carrera de velocidad: 50 metros',
@@ -205,7 +205,7 @@ ON CONFLICT (opposition_type_id, name) DO NOTHING;
 
 INSERT INTO physical_tests
     (opposition_type_id, name, description, measurement_unit, passing_criteria, order_index, is_eliminatory)
-SELECT id, name, description, measurement_unit, passing_criteria::jsonb, order_index, is_eliminatory
+SELECT opposition_types.id, t.name, t.description, t.measurement_unit, t.passing_criteria::jsonb, t.order_index, t.is_eliminatory
 FROM opposition_types, (VALUES
     (
         'Carrera de velocidad: 50 metros',
@@ -254,7 +254,7 @@ ON CONFLICT (opposition_type_id, name) DO NOTHING;
 
 INSERT INTO physical_tests
     (opposition_type_id, name, description, measurement_unit, passing_criteria, order_index, is_eliminatory)
-SELECT id, name, description, measurement_unit, passing_criteria::jsonb, order_index, is_eliminatory
+SELECT opposition_types.id, t.name, t.description, t.measurement_unit, t.passing_criteria::jsonb, t.order_index, t.is_eliminatory
 FROM opposition_types, (VALUES
     (
         'Carrera de velocidad: 50 metros',
@@ -296,7 +296,7 @@ ON CONFLICT (opposition_type_id, name) DO NOTHING;
 
 INSERT INTO physical_tests
     (opposition_type_id, name, description, measurement_unit, passing_criteria, order_index, is_eliminatory)
-SELECT id, name, description, measurement_unit, passing_criteria::jsonb, order_index, is_eliminatory
+SELECT opposition_types.id, t.name, t.description, t.measurement_unit, t.passing_criteria::jsonb, t.order_index, t.is_eliminatory
 FROM opposition_types, (VALUES
     (
         'Flexiones de brazos',
@@ -332,7 +332,7 @@ ON CONFLICT (opposition_type_id, name) DO NOTHING;
 
 INSERT INTO physical_tests
     (opposition_type_id, name, description, measurement_unit, passing_criteria, order_index, is_eliminatory)
-SELECT id, name, description, measurement_unit, passing_criteria::jsonb, order_index, is_eliminatory
+SELECT opposition_types.id, t.name, t.description, t.measurement_unit, t.passing_criteria::jsonb, t.order_index, t.is_eliminatory
 FROM opposition_types, (VALUES
     (
         'Carrera de resistencia: 1.500 metros',
@@ -381,7 +381,7 @@ ON CONFLICT (opposition_type_id, name) DO NOTHING;
 
 INSERT INTO physical_tests
     (opposition_type_id, name, description, measurement_unit, passing_criteria, order_index, is_eliminatory)
-SELECT id, name, description, measurement_unit, passing_criteria::jsonb, order_index, is_eliminatory
+SELECT opposition_types.id, t.name, t.description, t.measurement_unit, t.passing_criteria::jsonb, t.order_index, t.is_eliminatory
 FROM opposition_types, (VALUES
     (
         'Carrera de resistencia: 1.500 metros',
@@ -430,7 +430,7 @@ ON CONFLICT (opposition_type_id, name) DO NOTHING;
 
 INSERT INTO physical_tests
     (opposition_type_id, name, description, measurement_unit, passing_criteria, order_index, is_eliminatory)
-SELECT id, name, description, measurement_unit, passing_criteria::jsonb, order_index, is_eliminatory
+SELECT opposition_types.id, t.name, t.description, t.measurement_unit, t.passing_criteria::jsonb, t.order_index, t.is_eliminatory
 FROM opposition_types, (VALUES
     (
         'Carrera de resistencia: 3.000 metros',
@@ -473,7 +473,7 @@ ON CONFLICT (opposition_type_id, name) DO NOTHING;
 
 INSERT INTO physical_tests
     (opposition_type_id, name, description, measurement_unit, passing_criteria, order_index, is_eliminatory)
-SELECT id, name, description, measurement_unit, passing_criteria::jsonb, order_index, is_eliminatory
+SELECT opposition_types.id, t.name, t.description, t.measurement_unit, t.passing_criteria::jsonb, t.order_index, t.is_eliminatory
 FROM opposition_types, (VALUES
     (
         'Carrera de velocidad: 50 metros',
@@ -515,7 +515,7 @@ ON CONFLICT (opposition_type_id, name) DO NOTHING;
 
 INSERT INTO physical_tests
     (opposition_type_id, name, description, measurement_unit, passing_criteria, order_index, is_eliminatory)
-SELECT id, name, description, measurement_unit, passing_criteria::jsonb, order_index, is_eliminatory
+SELECT opposition_types.id, t.name, t.description, t.measurement_unit, t.passing_criteria::jsonb, t.order_index, t.is_eliminatory
 FROM opposition_types, (VALUES
     (
         'Carrera de velocidad: 50 metros',
@@ -564,7 +564,7 @@ ON CONFLICT (opposition_type_id, name) DO NOTHING;
 
 INSERT INTO physical_tests
     (opposition_type_id, name, description, measurement_unit, passing_criteria, order_index, is_eliminatory)
-SELECT id, name, description, measurement_unit, passing_criteria::jsonb, order_index, is_eliminatory
+SELECT opposition_types.id, t.name, t.description, t.measurement_unit, t.passing_criteria::jsonb, t.order_index, t.is_eliminatory
 FROM opposition_types, (VALUES
     (
         'Carrera de velocitat: 50 metres',
@@ -613,7 +613,7 @@ ON CONFLICT (opposition_type_id, name) DO NOTHING;
 
 INSERT INTO physical_tests
     (opposition_type_id, name, description, measurement_unit, passing_criteria, order_index, is_eliminatory)
-SELECT id, name, description, measurement_unit, passing_criteria::jsonb, order_index, is_eliminatory
+SELECT opposition_types.id, t.name, t.description, t.measurement_unit, t.passing_criteria::jsonb, t.order_index, t.is_eliminatory
 FROM opposition_types, (VALUES
     (
         'Carrera de velocidad: 50 metros',
@@ -656,7 +656,7 @@ ON CONFLICT (opposition_type_id, name) DO NOTHING;
 
 INSERT INTO physical_tests
     (opposition_type_id, name, description, measurement_unit, passing_criteria, order_index, is_eliminatory)
-SELECT id, name, description, measurement_unit, passing_criteria::jsonb, order_index, is_eliminatory
+SELECT opposition_types.id, t.name, t.description, t.measurement_unit, t.passing_criteria::jsonb, t.order_index, t.is_eliminatory
 FROM opposition_types, (VALUES
     (
         'Carrera de velocitat: 50 metres',
@@ -705,7 +705,7 @@ ON CONFLICT (opposition_type_id, name) DO NOTHING;
 
 INSERT INTO physical_tests
     (opposition_type_id, name, description, measurement_unit, passing_criteria, order_index, is_eliminatory)
-SELECT id, name, description, measurement_unit, passing_criteria::jsonb, order_index, is_eliminatory
+SELECT opposition_types.id, t.name, t.description, t.measurement_unit, t.passing_criteria::jsonb, t.order_index, t.is_eliminatory
 FROM opposition_types, (VALUES
     (
         'Carrera de velocidad: 50 metros',
@@ -754,7 +754,7 @@ ON CONFLICT (opposition_type_id, name) DO NOTHING;
 
 INSERT INTO physical_tests
     (opposition_type_id, name, description, measurement_unit, passing_criteria, order_index, is_eliminatory)
-SELECT id, name, description, measurement_unit, passing_criteria::jsonb, order_index, is_eliminatory
+SELECT opposition_types.id, t.name, t.description, t.measurement_unit, t.passing_criteria::jsonb, t.order_index, t.is_eliminatory
 FROM opposition_types, (VALUES
     (
         'Carrera de velocidad: 50 metros',
@@ -797,7 +797,7 @@ ON CONFLICT (opposition_type_id, name) DO NOTHING;
 
 INSERT INTO physical_tests
     (opposition_type_id, name, description, measurement_unit, passing_criteria, order_index, is_eliminatory)
-SELECT id, name, description, measurement_unit, passing_criteria::jsonb, order_index, is_eliminatory
+SELECT opposition_types.id, t.name, t.description, t.measurement_unit, t.passing_criteria::jsonb, t.order_index, t.is_eliminatory
 FROM opposition_types, (VALUES
     (
         'Carrera de resistencia: 3.000 metros',
@@ -847,7 +847,7 @@ ON CONFLICT (opposition_type_id, name) DO NOTHING;
 
 INSERT INTO physical_tests
     (opposition_type_id, name, description, measurement_unit, passing_criteria, order_index, is_eliminatory)
-SELECT id, name, description, measurement_unit, passing_criteria::jsonb, order_index, is_eliminatory
+SELECT opposition_types.id, t.name, t.description, t.measurement_unit, t.passing_criteria::jsonb, t.order_index, t.is_eliminatory
 FROM opposition_types, (VALUES
     (
         'Carrera de resistencia: 3.000 metros',
@@ -897,7 +897,7 @@ ON CONFLICT (opposition_type_id, name) DO NOTHING;
 
 INSERT INTO physical_tests
     (opposition_type_id, name, description, measurement_unit, passing_criteria, order_index, is_eliminatory)
-SELECT id, name, description, measurement_unit, passing_criteria::jsonb, order_index, is_eliminatory
+SELECT opposition_types.id, t.name, t.description, t.measurement_unit, t.passing_criteria::jsonb, t.order_index, t.is_eliminatory
 FROM opposition_types, (VALUES
     (
         'Carrera de resistencia: 3.000 metros',
@@ -947,7 +947,7 @@ ON CONFLICT (opposition_type_id, name) DO NOTHING;
 
 INSERT INTO physical_tests
     (opposition_type_id, name, description, measurement_unit, passing_criteria, order_index, is_eliminatory)
-SELECT id, name, description, measurement_unit, passing_criteria::jsonb, order_index, is_eliminatory
+SELECT opposition_types.id, t.name, t.description, t.measurement_unit, t.passing_criteria::jsonb, t.order_index, t.is_eliminatory
 FROM opposition_types, (VALUES
     (
         'Carrera de resistencia: 3.000 metros',
@@ -996,7 +996,7 @@ ON CONFLICT (opposition_type_id, name) DO NOTHING;
 
 INSERT INTO physical_tests
     (opposition_type_id, name, description, measurement_unit, passing_criteria, order_index, is_eliminatory)
-SELECT id, name, description, measurement_unit, passing_criteria::jsonb, order_index, is_eliminatory
+SELECT opposition_types.id, t.name, t.description, t.measurement_unit, t.passing_criteria::jsonb, t.order_index, t.is_eliminatory
 FROM opposition_types, (VALUES
     (
         'Carrera de resistencia: 1.500 metros',

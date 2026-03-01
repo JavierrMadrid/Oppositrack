@@ -59,6 +59,7 @@ import com.oppositrack.domain.usecase.trainer.UnlinkFromTrainerUseCase
 import com.oppositrack.domain.usecase.trainer.RemoveClientUseCase
 import com.oppositrack.domain.usecase.notification.GetMyNotificationsUseCase
 import com.oppositrack.domain.usecase.notification.GetUnreadNotificationCountUseCase
+import com.oppositrack.domain.usecase.notification.DeleteAllNotificationsUseCase
 import com.oppositrack.domain.usecase.notification.MarkAllNotificationsReadUseCase
 import com.oppositrack.domain.usecase.notification.MarkNotificationReadUseCase
 import com.oppositrack.domain.usecase.user.UpdateUserOppositionUseCase
@@ -191,6 +192,7 @@ val domainModule = module {
     singleOf(::GetUnreadNotificationCountUseCase)
     singleOf(::MarkNotificationReadUseCase)
     singleOf(::MarkAllNotificationsReadUseCase)
+    singleOf(::DeleteAllNotificationsUseCase)
 
     // Template Use Cases
     singleOf(::GetTrainerTemplatesUseCase)
