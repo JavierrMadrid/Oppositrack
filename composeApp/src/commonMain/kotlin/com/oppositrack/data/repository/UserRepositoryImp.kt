@@ -1,5 +1,7 @@
 package com.oppositrack.data.repository
 
+import com.oppositrack.core.data.AppCacheManager
+import com.oppositrack.core.data.CacheKeys
 import com.oppositrack.core.data.SupabaseClientProvider
 import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.SubscriptionType
@@ -17,109 +19,72 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /**
- * Implementation of UserRepository using Supabase
- * Handles user profile management and updates
+ * Production implementation of UserRepository using Supabase + AppCacheManager.
  *
  * Usa SharedFlow para emitir cambios de usuario sin duplicar datos.
  * Single Source of Truth: La base de datos.
  *
- * CACHE STRATEGY (MVP):
- * - In-memory cache for user profiles
- * - TTL: 2 minutes (same as AuthRepository)
- * - Invalidated on profile updates
- * - Includes cache metrics for monitoring
+ * Cache strategy:
+ *  - getUserById: TTL_10MIN, offline-first fallback.
+ *  - getClientsByTrainerId: TTL_5MIN, offline-first fallback.
+ *  - Write ops: invalidate affected keys then store fresh data.
  */
-class UserRepositoryImp : UserRepository {
+class UserRepositoryImp(
+    private val cache: AppCacheManager
+) : UserRepository {
 
     private val supabase = SupabaseClientProvider.client
     private val postgrest = supabase.postgrest
 
     // SharedFlow para emitir eventos de actualización de usuario
-    // No duplica datos - solo notifica cambios
     private val _userUpdates = MutableSharedFlow<User>(replay = 0)
 
-    // User cache with TTL (2 minutes - same as AuthRepository)
-    private val userCache = mutableMapOf<String, User>()
-    private val userCacheTime = mutableMapOf<String, Instant>()
-    private val userCacheDuration = 2.minutes
-
-    // Client list cache per trainer (avoids N+1 on every tab switch)
-    private val clientsCache = mutableMapOf<String, List<User>>()
-    private val clientsCacheTime = mutableMapOf<String, Instant>()
-
-    // Cache metrics
-    val cacheMetrics = CacheMetrics()
+    private val usersSerializer = ListSerializer(User.serializer())
 
     // =========================================================================
     // READ OPERATIONS
     // =========================================================================
 
     override suspend fun getUserById(userId: String): Result<User> {
+        // Cache-first
+        cache.get(CacheKeys.userProfile(userId), User.serializer(), CacheKeys.TTL_10MIN)
+            ?.let { return Result.success(it) }
+
         return try {
-            // Check cache validity
-            val now = Clock.System.now()
-            val cachedUser = userCache[userId]
-            val cacheTime = userCacheTime[userId]
-
-            if (cachedUser != null && cacheTime != null && (now - cacheTime) < userCacheDuration) {
-                cacheMetrics.recordHit()
-                return Result.success(cachedUser)
-            }
-
-            // Cache miss - fetch from database
-            cacheMetrics.recordMiss()
-
             val profileData = postgrest
                 .from("profiles")
-                .select {
-                    filter {
-                        eq("id", userId)
-                    }
-                }
+                .select { filter { eq("id", userId) } }
                 .decodeSingle<ProfileData>()
 
-            // Load opposition name if user has one
             val oppositionName = if (profileData.oppositionId != null) {
                 try {
-                    val opposition = postgrest
+                    postgrest
                         .from("opposition_types")
-                        .select {
-                            filter {
-                                eq("id", profileData.oppositionId)
-                            }
-                        }
+                        .select { filter { eq("id", profileData.oppositionId) } }
                         .decodeSingle<OppositionNameData>()
-                    opposition.name
-                } catch (_: Exception) {
-                    null
-                }
-            } else {
-                null
-            }
+                        .name
+                } catch (_: Exception) { null }
+            } else null
 
             val user = profileData.toDomain(oppositionName)
-
-            // Update cache
-            userCache[userId] = user
-            userCacheTime[userId] = now
-
+            cache.put(CacheKeys.userProfile(userId), user, User.serializer())
             Result.success(user)
         } catch (e: Exception) {
-            Result.error(e, "Error al cargar usuario")
+            val stale = cache.getStale(CacheKeys.userProfile(userId), User.serializer())
+            if (stale != null) Result.success(stale)
+            else Result.error(e, "Error al cargar usuario")
         }
     }
 
     override suspend fun searchUsers(query: String, limit: Int): Result<List<User>> {
         return try {
-            if (query.isBlank()) {
-                return Result.success(emptyList())
-            }
+            if (query.isBlank()) return Result.success(emptyList())
 
             val profilesData = postgrest
                 .from("profiles")
@@ -135,31 +100,24 @@ class UserRepositoryImp : UserRepository {
                 }
                 .decodeList<ProfileData>()
 
-            val users = profilesData.map { it.toDomain() }
-            Result.success(users)
+            Result.success(profilesData.map { it.toDomain() })
         } catch (e: Exception) {
             Result.error(e, "Error al buscar usuarios")
         }
     }
 
     override suspend fun getClientsByTrainerId(trainerId: String): Result<List<User>> {
-        return try {
-            // Check client list cache
-            val now = Clock.System.now()
-            val cachedClients = clientsCache[trainerId]
-            val cacheTime = clientsCacheTime[trainerId]
-            if (cachedClients != null && cacheTime != null && (now - cacheTime) < userCacheDuration) {
-                cacheMetrics.recordHit()
-                return Result.success(cachedClients)
-            }
-            cacheMetrics.recordMiss()
+        val cacheKey = CacheKeys.clientsByTrainer(trainerId)
 
+        // Cache-first
+        cache.get(cacheKey, usersSerializer, CacheKeys.TTL_5MIN)
+            ?.let { return Result.success(it) }
+
+        return try {
             val profilesData = postgrest
                 .from("profiles")
                 .select {
-                    filter {
-                        eq("trainer_id", trainerId)
-                    }
+                    filter { eq("trainer_id", trainerId) }
                     order(column = "name", order = Order.ASCENDING)
                 }
                 .decodeList<ProfileData>()
@@ -170,31 +128,22 @@ class UserRepositoryImp : UserRepository {
                 try {
                     postgrest
                         .from("opposition_types")
-                        .select {
-                            filter {
-                                isIn("id", oppositionIds)
-                            }
-                        }
+                        .select { filter { isIn("id", oppositionIds) } }
                         .decodeList<OppositionNameData>()
                         .associate { it.id to it.name }
-                } catch (_: Exception) {
-                    emptyMap()
-                }
-            } else {
-                emptyMap()
-            }
+                } catch (_: Exception) { emptyMap() }
+            } else emptyMap()
 
             val users = profilesData.map { profile ->
                 profile.toDomain(oppositionNames[profile.oppositionId])
             }
 
-            // Update client list cache
-            clientsCache[trainerId] = users
-            clientsCacheTime[trainerId] = now
-
+            cache.put(cacheKey, users, usersSerializer)
             Result.success(users)
         } catch (e: Exception) {
-            Result.error(e, "Error al cargar clientes del entrenador")
+            val stale = cache.getStale(cacheKey, usersSerializer)
+            if (stale != null) Result.success(stale)
+            else Result.error(e, "Error al cargar clientes del entrenador")
         }
     }
 
@@ -231,22 +180,14 @@ class UserRepositoryImp : UserRepository {
             val updatedProfile = postgrest
                 .from("profiles")
                 .update(update) {
-                    filter {
-                        eq("id", userId)
-                    }
+                    filter { eq("id", userId) }
                     select()
                 }
                 .decodeSingle<ProfileData>()
 
             val user = updatedProfile.toDomain()
-
-            // Update cache
-            userCache[userId] = user
-            userCacheTime[userId] = Clock.System.now()
-
-            // Emitir evento de actualización para observadores
+            cache.put(CacheKeys.userProfile(userId), user, User.serializer())
             _userUpdates.emit(user)
-
             Result.success(user)
         } catch (e: Exception) {
             Result.error(e, "Error al actualizar perfil")
@@ -258,14 +199,10 @@ class UserRepositoryImp : UserRepository {
         subscriptionType: SubscriptionType
     ): Result<User> {
         return try {
-            // Calculate expiration date based on subscription type
             val expiresAt = when (subscriptionType) {
                 SubscriptionType.FREE -> null
                 SubscriptionType.TRAINER_BASIC,
-                SubscriptionType.TRAINER_PRO -> {
-                    // Set expiration to 30 days from now (approximately 1 month)
-                    Clock.System.now().plus(30.days).toString()
-                }
+                SubscriptionType.TRAINER_PRO -> Clock.System.now().plus(30.days).toString()
             }
 
             val updates = buildMap<String, String?> {
@@ -277,22 +214,14 @@ class UserRepositoryImp : UserRepository {
             val updatedProfile = postgrest
                 .from("profiles")
                 .update(updates) {
-                    filter {
-                        eq("id", userId)
-                    }
+                    filter { eq("id", userId) }
                     select()
                 }
                 .decodeSingle<ProfileData>()
 
             val user = updatedProfile.toDomain()
-
-            // Update cache
-            userCache[userId] = user
-            userCacheTime[userId] = Clock.System.now()
-
-            // Emitir evento de actualización para observadores
+            cache.put(CacheKeys.userProfile(userId), user, User.serializer())
             _userUpdates.emit(user)
-
             Result.success(user)
         } catch (e: Exception) {
             Result.error(e, "Error al actualizar suscripción")
@@ -316,22 +245,14 @@ class UserRepositoryImp : UserRepository {
             val updatedProfile = postgrest
                 .from("profiles")
                 .update(updates) {
-                    filter {
-                        eq("id", userId)
-                    }
+                    filter { eq("id", userId) }
                     select()
                 }
                 .decodeSingle<ProfileData>()
 
             val user = updatedProfile.toDomain()
-
-            // Update cache
-            userCache[userId] = user
-            userCacheTime[userId] = Clock.System.now()
-
-            // Emitir evento de actualización para observadores
+            cache.put(CacheKeys.userProfile(userId), user, User.serializer())
             _userUpdates.emit(user)
-
             Result.success(user)
         } catch (e: Exception) {
             Result.error(e, "Error al actualizar oposición: ${e.message}")
@@ -351,26 +272,18 @@ class UserRepositoryImp : UserRepository {
             val updatedProfile = postgrest
                 .from("profiles")
                 .update(updates) {
-                    filter {
-                        eq("id", userId)
-                    }
+                    filter { eq("id", userId) }
                     select()
                 }
                 .decodeSingle<ProfileData>()
 
             val user = updatedProfile.toDomain()
+            cache.put(CacheKeys.userProfile(userId), user, User.serializer())
 
-            // Update user cache
-            userCache[userId] = user
-            userCacheTime[userId] = Clock.System.now()
+            // Evict all trainer client-list entries from L1; L2 expires naturally (TTL_5MIN)
+            cache.evictByPrefix("clients_trainer_")
 
-            // Invalidate client list cache (trainer assignment changed)
-            clientsCache.clear()
-            clientsCacheTime.clear()
-
-            // Emitir evento de actualización para observadores
             _userUpdates.emit(user)
-
             Result.success(user)
         } catch (e: Exception) {
             Result.error(e, "Error al actualizar entrenador: ${e.message}")
@@ -389,7 +302,6 @@ class UserRepositoryImp : UserRepository {
             val bucket = "profile-images"
             val fileName = "$userId.jpg"
 
-            // Upload to Supabase Storage
             supabase.storage
                 .from(bucket)
                 .upload(fileName, imageData) {
@@ -397,12 +309,8 @@ class UserRepositoryImp : UserRepository {
                     contentType = ContentType.Image.JPEG
                 }
 
-            // Get public URL
-            val publicUrl = supabase.storage
-                .from(bucket)
-                .publicUrl(fileName)
+            val publicUrl = supabase.storage.from(bucket).publicUrl(fileName)
 
-            // Update profile with new image URL
             val updatedProfile = postgrest
                 .from("profiles")
                 .update(
@@ -411,22 +319,14 @@ class UserRepositoryImp : UserRepository {
                         put("updated_at", Clock.System.now().toString())
                     }
                 ) {
-                    filter {
-                        eq("id", userId)
-                    }
+                    filter { eq("id", userId) }
                     select()
                 }
                 .decodeSingle<ProfileData>()
 
             val user = updatedProfile.toDomain()
-
-            // Update cache
-            userCache[userId] = user
-            userCacheTime[userId] = Clock.System.now()
-
-            // Emitir evento de actualización para observadores
+            cache.put(CacheKeys.userProfile(userId), user, User.serializer())
             _userUpdates.emit(user)
-
             Result.success(publicUrl)
         } catch (e: Exception) {
             Result.error(e, "Error al subir imagen de perfil")
@@ -438,15 +338,12 @@ class UserRepositoryImp : UserRepository {
     // =========================================================================
 
     override fun observeUserProfile(userId: String): Flow<Result<User>> {
-        // Retorna Flow que emite el valor actual + cualquier actualización futura
         return _userUpdates
             .filter { it.id == userId }
             .map { Result.success(it) }
             .onStart {
                 val initialUser = getUserById(userId)
-                if (initialUser is Result.Success) {
-                    emit(initialUser)
-                }
+                if (initialUser is Result.Success) emit(initialUser)
             }
     }
 
@@ -460,7 +357,6 @@ class UserRepositoryImp : UserRepository {
         @SerialName("name") val name: String
     )
 
-    // Update DTO — only non-null fields are serialized, so null = "don't touch this column"
     @Serializable
     private data class ProfileUpdate(
         val name: String? = null,
@@ -498,30 +394,28 @@ class UserRepositoryImp : UserRepository {
         @SerialName("updated_at") val updatedAt: String,
         @SerialName("subscription_expires_at") val subscriptionExpiresAt: String? = null
     ) {
-        fun toDomain(oppositionName: String? = null): User {
-            return User(
-                id = id,
-                email = email,
-                name = name ?: "Usuario",
-                role = UserRole.valueOf(role),
-                subscriptionType = SubscriptionType.valueOf(subscriptionType),
-                oppositionId = oppositionId,
-                oppositionName = oppositionName,
-                gender = gender?.let { com.oppositrack.domain.model.Gender.valueOf(it) },
-                age = age,
-                trainerId = trainerId,
-                profileImageUrl = profileImageUrl,
-                phoneNumber = phoneNumber,
-                weight = weight,
-                height = height,
-                location = location,
-                description = description,
-                additionalInfo = additionalInfo,
-                socialLinks = socialLinks ?: emptyList(),
-                createdAt = Instant.parse(createdAt),
-                updatedAt = Instant.parse(updatedAt),
-                subscriptionExpiresAt = subscriptionExpiresAt?.let { Instant.parse(it) }
-            )
-        }
+        fun toDomain(oppositionName: String? = null): User = User(
+            id = id,
+            email = email,
+            name = name ?: "Usuario",
+            role = UserRole.valueOf(role),
+            subscriptionType = SubscriptionType.valueOf(subscriptionType),
+            oppositionId = oppositionId,
+            oppositionName = oppositionName,
+            gender = gender?.let { com.oppositrack.domain.model.Gender.valueOf(it) },
+            age = age,
+            trainerId = trainerId,
+            profileImageUrl = profileImageUrl,
+            phoneNumber = phoneNumber,
+            weight = weight,
+            height = height,
+            location = location,
+            description = description,
+            additionalInfo = additionalInfo,
+            socialLinks = socialLinks ?: emptyList(),
+            createdAt = Instant.parse(createdAt),
+            updatedAt = Instant.parse(updatedAt),
+            subscriptionExpiresAt = subscriptionExpiresAt?.let { Instant.parse(it) }
+        )
     }
 }

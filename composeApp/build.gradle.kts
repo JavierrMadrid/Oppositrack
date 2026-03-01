@@ -119,6 +119,9 @@ kotlin {
             implementation(libs.supabase.postgrest)
             implementation(libs.supabase.auth)
             implementation(libs.supabase.storage)
+
+            // Persistent cache (replaces MVP in-memory cache - see CACHE_MIGRATION_PLAN.md)
+            implementation(libs.multiplatform.settings)
         }
 
         commonTest.dependencies {

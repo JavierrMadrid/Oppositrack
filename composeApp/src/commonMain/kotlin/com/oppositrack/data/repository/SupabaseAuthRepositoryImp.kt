@@ -1,5 +1,7 @@
 package com.oppositrack.data.repository
 
+import com.oppositrack.core.data.AppCacheManager
+import com.oppositrack.core.data.CacheKeys
 import com.oppositrack.core.data.SupabaseClientProvider
 import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.SubscriptionType
@@ -14,54 +16,43 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /**
- * Real implementation of AuthRepository using Supabase
+ * Production implementation of AuthRepository using Supabase + AppCacheManager.
  *
- * CACHE STRATEGY (MVP):
- * - In-memory cache for current user profile
- * - TTL: 2 minutes (profiles change less frequently)
- * - Invalidated on logout or profile updates
- * - Includes cache metrics for monitoring
- *
- * TODO (Production):
- * - Migrate to DataStore for persistence (see CACHE_MIGRATION_PLAN.md)
+ * Cache strategy:
+ *  - Cache-first: serve current user from L1/L2 if younger than TTL_10MIN.
+ *  - Network: fetch on cache miss / expiry.
+ *  - Offline-first: on network error, fall back to stale cached user.
+ *  - Invalidation: on logout / profile updates.
  */
-class SupabaseAuthRepositoryImp : AuthRepository {
+class SupabaseAuthRepositoryImp(
+    private val cache: AppCacheManager
+) : AuthRepository {
 
     private val supabase = SupabaseClientProvider.client
     private val auth = supabase.auth
     private val postgrest = supabase.postgrest
 
-    // User cache with TTL
-    private var cachedUser: User? = null
-    private var cachedUserId: String? = null
-    private var userCacheTime: Instant? = null
-    private val userCacheDuration = 2.minutes
-
-    // Cache metrics
-    val cacheMetrics = CacheMetrics()
-
     override suspend fun login(email: String, password: String): Result<User> {
         return try {
-            // Sign in with Supabase Auth
             auth.signInWith(Email) {
                 this.email = email
                 this.password = password
             }
 
-            // Get user session
             val session = auth.currentSessionOrNull()
                 ?: return Result.error(Exception("No session found"), "Error al iniciar sesión")
-
-            // Get user profile from database
             val userId = session.user?.id
                 ?: return Result.error(Exception("No user ID found"), "Error al obtener usuario")
 
             return when (val profileResult = getUserProfileById(userId)) {
-                is Result.Success -> Result.success(profileResult.data.toDomainUser())
+                is Result.Success -> {
+                    val user = profileResult.data.toDomainUser()
+                    cache.put(CacheKeys.userProfile(userId), user, User.serializer())
+                    Result.success(user)
+                }
                 is Result.Error -> Result.error(profileResult.exception, profileResult.message)
             }
         } catch (e: Exception) {
@@ -76,7 +67,6 @@ class SupabaseAuthRepositoryImp : AuthRepository {
         role: UserRole
     ): Result<User?> {
         return try {
-            // Pass name and role as user metadata so the DB trigger can create the profile
             auth.signUpWith(Email) {
                 this.email = email
                 this.password = password
@@ -88,17 +78,18 @@ class SupabaseAuthRepositoryImp : AuthRepository {
 
             val session = auth.currentSessionOrNull()
             if (session == null) {
-                // Email confirmation required — the DB trigger will create the profile when
-                // the user clicks the verification link and Supabase confirms the account.
                 return Result.success(null, "Revisa tu correo para confirmar el registro")
             }
 
-            // Dev mode: session available immediately — the trigger already created the profile.
             val userId = session.user?.id
                 ?: return Result.error(Exception("No user ID"), "Error al obtener usuario")
 
             return when (val profileResult = getUserProfileById(userId)) {
-                is Result.Success -> Result.success(profileResult.data.toDomainUser())
+                is Result.Success -> {
+                    val user = profileResult.data.toDomainUser()
+                    cache.put(CacheKeys.userProfile(userId), user, User.serializer())
+                    Result.success(user)
+                }
                 is Result.Error -> Result.error(profileResult.exception, profileResult.message)
             }
         } catch (e: Exception) {
@@ -108,9 +99,13 @@ class SupabaseAuthRepositoryImp : AuthRepository {
 
     override suspend fun logout(): Result<Unit> {
         return try {
+            // Invalidate user cache before signing out so we know the userId
+            val userId = auth.currentSessionOrNull()?.user?.id
             auth.signOut()
-            // Invalidate user cache on logout
-            invalidateUserCache()
+            if (userId != null) {
+                cache.invalidate(CacheKeys.userProfile(userId))
+            }
+            cache.clearMemory()
             Result.success(Unit)
         } catch (e: Exception) {
             Result.error(e, "Error al cerrar sesión")
@@ -120,48 +115,29 @@ class SupabaseAuthRepositoryImp : AuthRepository {
     override suspend fun getCurrentUser(): Result<User?> {
         return try {
             val session = auth.currentSessionOrNull() ?: return Result.success(null)
+            val userId = session.user?.id ?: return Result.success(null)
 
-            val userId = session.user?.id
-                ?: return Result.success(null)
+            // Cache-first
+            cache.get(CacheKeys.userProfile(userId), User.serializer(), CacheKeys.TTL_10MIN)
+                ?.let { return Result.success(it) }
 
-            // Check cache validity
-            val now = Clock.System.now()
-            if (cachedUser != null &&
-                cachedUserId == userId &&
-                userCacheTime != null &&
-                (now - userCacheTime!!) < userCacheDuration
-            ) {
-                cacheMetrics.recordHit()
-                return Result.success(cachedUser)
-            }
-
-            // Cache miss - fetch from database
-            cacheMetrics.recordMiss()
-
+            // Cache miss — fetch from database
             return when (val profileResult = getUserProfileById(userId)) {
                 is Result.Success -> {
                     val user = profileResult.data.toDomainUser()
-                    // Update cache
-                    cachedUser = user
-                    cachedUserId = userId
-                    userCacheTime = now
+                    cache.put(CacheKeys.userProfile(userId), user, User.serializer())
                     Result.success(user)
                 }
-                is Result.Error -> Result.error(profileResult.exception, profileResult.message)
+                is Result.Error -> {
+                    // Offline-first: serve stale cached user if available
+                    val stale = cache.getStale(CacheKeys.userProfile(userId), User.serializer())
+                    if (stale != null) Result.success(stale)
+                    else Result.error(profileResult.exception, profileResult.message)
+                }
             }
         } catch (e: Exception) {
             Result.error(e, "Error al obtener usuario actual")
         }
-    }
-
-    /**
-     * Invalidate user cache
-     * Call this when user profile changes
-     */
-    fun invalidateUserCache() {
-        cachedUser = null
-        cachedUserId = null
-        userCacheTime = null
     }
 
     override suspend fun getCurrentUserId(): String? {
@@ -180,18 +156,10 @@ class SupabaseAuthRepositoryImp : AuthRepository {
         }
     }
 
-    /**
-     * Helper function to get user profile from database
-     * Reuses common query logic to avoid code duplication
-     */
     private suspend fun getUserProfileById(userId: String): Result<UserProfile> {
         return try {
             val profile = postgrest.from("profiles")
-                .select {
-                    filter {
-                        eq("id", userId)
-                    }
-                }
+                .select { filter { eq("id", userId) } }
                 .decodeSingle<UserProfile>()
             Result.success(profile)
         } catch (e: Exception) {
@@ -201,20 +169,15 @@ class SupabaseAuthRepositoryImp : AuthRepository {
 
     override suspend fun signInWithGoogle(): Result<User> {
         return try {
-            // Session already established by compose-auth after verifying the ID token.
             val session = auth.currentSessionOrNull()
                 ?: return Result.error(Exception("No session"), "Error al iniciar sesión con Google")
             val userId = session.user?.id
                 ?: return Result.error(Exception("No user ID"), "Error al obtener usuario")
 
-            // The DB trigger 'handle_new_auth_user' creates the profile on first login.
-            // Just read it (works for both returning and new Google users).
             return when (val profileResult = getUserProfileById(userId)) {
                 is Result.Success -> {
                     val user = profileResult.data.toDomainUser()
-                    cachedUser = user
-                    cachedUserId = userId
-                    userCacheTime = Clock.System.now()
+                    cache.put(CacheKeys.userProfile(userId), user, User.serializer())
                     Result.success(user)
                 }
                 is Result.Error -> Result.error(profileResult.exception, profileResult.message)
@@ -235,7 +198,6 @@ class SupabaseAuthRepositoryImp : AuthRepository {
 
     override suspend fun updatePassword(oldPassword: String, newPassword: String): Result<Unit> {
         return try {
-            // Verify old password by re-authenticating
             val currentEmail = auth.currentSessionOrNull()?.user?.email
                 ?: return Result.error(Exception("No active session"), "No hay sesión activa")
 
@@ -248,66 +210,47 @@ class SupabaseAuthRepositoryImp : AuthRepository {
                 return Result.error(e, "La contraseña actual es incorrecta")
             }
 
-            // Old password verified — update to new password
-            auth.updateUser {
-                password = newPassword
-            }
+            auth.updateUser { password = newPassword }
             Result.success(Unit)
         } catch (e: Exception) {
             Result.error(e, "Error al actualizar contraseña")
         }
     }
 
-    /**
-     * Data class representing a user profile in Supabase database
-     */
     @Serializable
     private data class UserProfile(
         val id: String,
         val email: String,
         val name: String,
         val role: String,
-        @SerialName("subscription_type")
-        val subscriptionType: String,
-        @SerialName("profile_image_url")
-        val profileImageUrl: String? = null,
-        @SerialName("phone_number")
-        val phoneNumber: String? = null,
-        @SerialName("weight")
-        val weight: Float? = null,
-        @SerialName("height")
-        val height: Float? = null,
-        @SerialName("location")
-        val location: String? = null,
-        @SerialName("description")
-        val description: String? = null,
-        @SerialName("social_links")
-        val socialLinks: List<String>? = null,
-        @SerialName("created_at")
-        val createdAt: String,
-        @SerialName("updated_at")
-        val updatedAt: String,
-        @SerialName("subscription_expires_at")
-        val subscriptionExpiresAt: String? = null
+        @SerialName("subscription_type") val subscriptionType: String,
+        @SerialName("profile_image_url") val profileImageUrl: String? = null,
+        @SerialName("phone_number") val phoneNumber: String? = null,
+        @SerialName("weight") val weight: Float? = null,
+        @SerialName("height") val height: Float? = null,
+        @SerialName("location") val location: String? = null,
+        @SerialName("description") val description: String? = null,
+        @SerialName("social_links") val socialLinks: List<String>? = null,
+        @SerialName("created_at") val createdAt: String,
+        @SerialName("updated_at") val updatedAt: String,
+        @SerialName("subscription_expires_at") val subscriptionExpiresAt: String? = null
     ) {
-        fun toDomainUser(): User {
-            return User(
-                id = id,
-                email = email,
-                name = name,
-                role = UserRole.valueOf(role),
-                subscriptionType = SubscriptionType.valueOf(subscriptionType),
-                profileImageUrl = profileImageUrl,
-                phoneNumber = phoneNumber,
-                weight = weight,
-                height = height,
-                location = location,
-                description = description,
-                socialLinks = socialLinks ?: emptyList(),
-                createdAt = Instant.parse(createdAt),
-                updatedAt = Instant.parse(updatedAt),
-                subscriptionExpiresAt = subscriptionExpiresAt?.let { Instant.parse(it) }
-            )
-        }
+        fun toDomainUser(): User = User(
+            id = id,
+            email = email,
+            name = name,
+            role = UserRole.valueOf(role),
+            subscriptionType = SubscriptionType.valueOf(subscriptionType),
+            profileImageUrl = profileImageUrl,
+            phoneNumber = phoneNumber,
+            weight = weight,
+            height = height,
+            location = location,
+            description = description,
+            socialLinks = socialLinks ?: emptyList(),
+            createdAt = Instant.parse(createdAt),
+            updatedAt = Instant.parse(updatedAt),
+            subscriptionExpiresAt = subscriptionExpiresAt?.let { Instant.parse(it) }
+        )
     }
 }

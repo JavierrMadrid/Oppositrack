@@ -1,5 +1,7 @@
 package com.oppositrack.data.repository
 
+import com.oppositrack.core.data.AppCacheManager
+import com.oppositrack.core.data.CacheKeys
 import com.oppositrack.core.data.SupabaseClientProvider
 import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.*
@@ -8,18 +10,26 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlin.random.Random
 import kotlin.time.Clock
 import kotlin.time.Instant
 
 /**
- * Implementation of GroupRepository using Supabase
- * Handles trainer groups and client memberships
+ * Production implementation of GroupRepository using Supabase + AppCacheManager.
+ *
+ * Cache strategy:
+ *  - getGroupsForTrainer / getGroupsForClient: TTL_5MIN, offline-first fallback.
+ *  - Write ops: invalidate / evict affected cache entries.
  */
-class GroupRepositoryImp : GroupRepository {
+class GroupRepositoryImp(
+    private val cache: AppCacheManager
+) : GroupRepository {
 
     private val supabase = SupabaseClientProvider.client
     private val postgrest = supabase.postgrest
+
+    private val groupsSerializer = ListSerializer(TrainerGroup.serializer())
 
     // =========================================================================
     // CREATE OPERATIONS
@@ -33,7 +43,6 @@ class GroupRepositoryImp : GroupRepository {
         oppositionTypeId: String?
     ): Result<TrainerGroup> {
         return try {
-            // Generate unique invitation code
             val invitationCode = generateInvitationCode()
 
             val newGroup = TrainerGroupInsert(
@@ -48,10 +57,11 @@ class GroupRepositoryImp : GroupRepository {
 
             val groupData = postgrest
                 .from("trainer_groups")
-                .insert(newGroup) {
-                    select()
-                }
+                .insert(newGroup) { select() }
                 .decodeSingle<TrainerGroupData>()
+
+            // Invalidate trainer's group list so next read fetches fresh data
+            cache.invalidate(CacheKeys.groupsByTrainer(trainerId))
 
             Result.success(groupData.toDomain())
         } catch (e: Exception) {
@@ -64,7 +74,6 @@ class GroupRepositoryImp : GroupRepository {
         invitationCode: String
     ): Result<GroupMembership> {
         return try {
-            // Find group by invitation code
             val groupData = postgrest
                 .from("trainer_groups")
                 .select {
@@ -75,7 +84,6 @@ class GroupRepositoryImp : GroupRepository {
                 }
                 .decodeSingle<TrainerGroupData>()
 
-            // Check if group has space
             val currentMembers = postgrest
                 .from("group_memberships")
                 .select {
@@ -95,7 +103,6 @@ class GroupRepositoryImp : GroupRepository {
                 }
             }
 
-            // Check if already a member
             val existingMembership = try {
                 postgrest
                     .from("group_memberships")
@@ -106,9 +113,7 @@ class GroupRepositoryImp : GroupRepository {
                         }
                     }
                     .decodeSingle<GroupMembershipData>()
-            } catch (_: Exception) {
-                null
-            }
+            } catch (_: Exception) { null }
 
             if (existingMembership != null) {
                 return Result.error(
@@ -117,7 +122,6 @@ class GroupRepositoryImp : GroupRepository {
                 )
             }
 
-            // Create membership
             val newMembership = GroupMembershipInsert(
                 groupId = groupData.id,
                 clientId = clientId,
@@ -128,10 +132,11 @@ class GroupRepositoryImp : GroupRepository {
 
             val membershipData = postgrest
                 .from("group_memberships")
-                .insert(newMembership) {
-                    select()
-                }
+                .insert(newMembership) { select() }
                 .decodeSingle<GroupMembershipData>()
+
+            // Invalidate client's group list
+            cache.invalidate(CacheKeys.groupsByClient(clientId))
 
             Result.success(membershipData.toDomain())
         } catch (e: Exception) {
@@ -144,27 +149,39 @@ class GroupRepositoryImp : GroupRepository {
     // =========================================================================
 
     override suspend fun getGroupsForTrainer(trainerId: String): Result<List<TrainerGroup>> {
+        val cacheKey = CacheKeys.groupsByTrainer(trainerId)
+
+        // Cache-first
+        cache.get(cacheKey, groupsSerializer, CacheKeys.TTL_5MIN)
+            ?.let { return Result.success(it) }
+
         return try {
             val groupsData = postgrest
                 .from("trainer_groups")
                 .select {
-                    filter {
-                        eq("trainer_id", trainerId)
-                    }
+                    filter { eq("trainer_id", trainerId) }
                     order(column = "created_at", order = Order.DESCENDING)
                 }
                 .decodeList<TrainerGroupData>()
 
             val groups = groupsData.map { it.toDomain() }
+            cache.put(cacheKey, groups, groupsSerializer)
             Result.success(groups)
         } catch (e: Exception) {
-            Result.error(e, "Error al cargar grupos del entrenador")
+            val stale = cache.getStale(cacheKey, groupsSerializer)
+            if (stale != null) Result.success(stale)
+            else Result.error(e, "Error al cargar grupos del entrenador")
         }
     }
 
     override suspend fun getGroupsForClient(clientId: String): Result<List<TrainerGroup>> {
+        val cacheKey = CacheKeys.groupsByClient(clientId)
+
+        // Cache-first
+        cache.get(cacheKey, groupsSerializer, CacheKeys.TTL_5MIN)
+            ?.let { return Result.success(it) }
+
         return try {
-            // Get active memberships
             val membershipsData = postgrest
                 .from("group_memberships")
                 .select {
@@ -175,7 +192,6 @@ class GroupRepositoryImp : GroupRepository {
                 }
                 .decodeList<GroupMembershipData>()
 
-            // Batch-fetch all groups in a single query (1 query instead of N)
             val groupIds = membershipsData.map { it.groupId }
             val groups = if (groupIds.isEmpty()) {
                 emptyList()
@@ -183,21 +199,18 @@ class GroupRepositoryImp : GroupRepository {
                 try {
                     postgrest
                         .from("trainer_groups")
-                        .select {
-                            filter {
-                                isIn("id", groupIds)
-                            }
-                        }
+                        .select { filter { isIn("id", groupIds) } }
                         .decodeList<TrainerGroupData>()
                         .map { it.toDomain() }
-                } catch (_: Exception) {
-                    emptyList()
-                }
+                } catch (_: Exception) { emptyList() }
             }
 
+            cache.put(cacheKey, groups, groupsSerializer)
             Result.success(groups)
         } catch (e: Exception) {
-            Result.error(e, "Error al cargar grupos del cliente")
+            val stale = cache.getStale(cacheKey, groupsSerializer)
+            if (stale != null) Result.success(stale)
+            else Result.error(e, "Error al cargar grupos del cliente")
         }
     }
 
@@ -205,11 +218,7 @@ class GroupRepositoryImp : GroupRepository {
         return try {
             val groupData = postgrest
                 .from("trainer_groups")
-                .select {
-                    filter {
-                        eq("id", groupId)
-                    }
-                }
+                .select { filter { eq("id", groupId) } }
                 .decodeSingle<TrainerGroupData>()
 
             Result.success(groupData.toDomain())
@@ -222,11 +231,7 @@ class GroupRepositoryImp : GroupRepository {
         return try {
             val groupData = postgrest
                 .from("trainer_groups")
-                .select {
-                    filter {
-                        eq("invitation_code", code)
-                    }
-                }
+                .select { filter { eq("invitation_code", code) } }
                 .decodeSingle<TrainerGroupData>()
 
             Result.success(groupData.toDomain())
@@ -237,7 +242,6 @@ class GroupRepositoryImp : GroupRepository {
 
     override suspend fun getGroupMembers(groupId: String): Result<List<User>> {
         return try {
-            // Get active memberships
             val membershipsData = postgrest
                 .from("group_memberships")
                 .select {
@@ -249,8 +253,6 @@ class GroupRepositoryImp : GroupRepository {
                 }
                 .decodeList<GroupMembershipData>()
 
-            // Batch-fetch all profiles in a single query (1 query instead of N),
-            // preserving the original joined_at order from membershipsData.
             val clientIds = membershipsData.map { it.clientId }
             val members = if (clientIds.isEmpty()) {
                 emptyList()
@@ -258,20 +260,13 @@ class GroupRepositoryImp : GroupRepository {
                 try {
                     val profilesById = postgrest
                         .from("profiles")
-                        .select {
-                            filter {
-                                isIn("id", clientIds)
-                            }
-                        }
+                        .select { filter { isIn("id", clientIds) } }
                         .decodeList<ProfileData>()
                         .associateBy { it.id }
-                    // Rebuild in joined_at order (same order as membershipsData)
                     membershipsData.mapNotNull { membership ->
                         profilesById[membership.clientId]?.toDomain()
                     }
-                } catch (_: Exception) {
-                    emptyList()
-                }
+                } catch (_: Exception) { emptyList() }
             }
 
             Result.success(members)
@@ -320,12 +315,13 @@ class GroupRepositoryImp : GroupRepository {
             val updatedGroup = postgrest
                 .from("trainer_groups")
                 .update(updateDto) {
-                    filter {
-                        eq("id", groupId)
-                    }
+                    filter { eq("id", groupId) }
                     select()
                 }
                 .decodeSingle<TrainerGroupData>()
+
+            // Evict trainer group lists from L1 (L2 expires naturally)
+            cache.evictByPrefix("groups_trainer_")
 
             Result.success(updatedGroup.toDomain())
         } catch (e: Exception) {
@@ -341,11 +337,10 @@ class GroupRepositoryImp : GroupRepository {
         return try {
             postgrest
                 .from("trainer_groups")
-                .delete {
-                    filter {
-                        eq("id", groupId)
-                    }
-                }
+                .delete { filter { eq("id", groupId) } }
+
+            // Evict trainer group lists from L1 (L2 expires naturally)
+            cache.evictByPrefix("groups_trainer_")
 
             Result.success(Unit)
         } catch (e: Exception) {
@@ -362,11 +357,10 @@ class GroupRepositoryImp : GroupRepository {
 
             postgrest
                 .from("group_memberships")
-                .update(updates) {
-                    filter {
-                        eq("id", membershipId)
-                    }
-                }
+                .update(updates) { filter { eq("id", membershipId) } }
+
+            // Evict client group lists from L1 (L2 expires naturally)
+            cache.evictByPrefix("groups_client_")
 
             Result.success(Unit)
         } catch (e: Exception) {
@@ -393,6 +387,9 @@ class GroupRepositoryImp : GroupRepository {
                     }
                 }
 
+            // Invalidate this client's group list (we know the clientId)
+            cache.invalidate(CacheKeys.groupsByClient(clientId))
+
             Result.success(Unit)
         } catch (e: Exception) {
             Result.error(e, "Error al expulsar miembro")
@@ -404,7 +401,6 @@ class GroupRepositoryImp : GroupRepository {
         clientId: String
     ): Result<GroupMembership> {
         return try {
-            // Get group to verify existence and check capacity
             val groupData = postgrest
                 .from("trainer_groups")
                 .select {
@@ -415,7 +411,6 @@ class GroupRepositoryImp : GroupRepository {
                 }
                 .decodeSingle<TrainerGroupData>()
 
-            // Check if group has space
             val currentMembers = postgrest
                 .from("group_memberships")
                 .select {
@@ -435,7 +430,6 @@ class GroupRepositoryImp : GroupRepository {
                 }
             }
 
-            // Check if already a member
             val existingMembership = try {
                 postgrest
                     .from("group_memberships")
@@ -446,9 +440,7 @@ class GroupRepositoryImp : GroupRepository {
                         }
                     }
                     .decodeSingle<GroupMembershipData>()
-            } catch (_: Exception) {
-                null
-            }
+            } catch (_: Exception) { null }
 
             if (existingMembership != null) {
                 return Result.error(
@@ -457,7 +449,6 @@ class GroupRepositoryImp : GroupRepository {
                 )
             }
 
-            // Create membership
             val newMembership = GroupMembershipInsert(
                 groupId = groupId,
                 clientId = clientId,
@@ -468,10 +459,11 @@ class GroupRepositoryImp : GroupRepository {
 
             val membershipData = postgrest
                 .from("group_memberships")
-                .insert(newMembership) {
-                    select()
-                }
+                .insert(newMembership) { select() }
                 .decodeSingle<GroupMembershipData>()
+
+            // Invalidate this client's group list
+            cache.invalidate(CacheKeys.groupsByClient(clientId))
 
             Result.success(membershipData.toDomain())
         } catch (e: Exception) {
@@ -483,14 +475,9 @@ class GroupRepositoryImp : GroupRepository {
     // HELPER FUNCTIONS
     // =========================================================================
 
-    /**
-     * Generates a unique 6-character alphanumeric invitation code
-     */
     private fun generateInvitationCode(): String {
         val chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-        return (1..6)
-            .map { chars[Random.nextInt(chars.length)] }
-            .joinToString("")
+        return (1..6).map { chars[Random.nextInt(chars.length)] }.joinToString("")
     }
 
     // =========================================================================
@@ -510,20 +497,18 @@ class GroupRepositoryImp : GroupRepository {
         @SerialName("created_at") val createdAt: String,
         @SerialName("updated_at") val updatedAt: String
     ) {
-        fun toDomain(): TrainerGroup {
-            return TrainerGroup(
-                id = id,
-                trainerId = trainerId,
-                name = name,
-                description = description,
-                invitationCode = invitationCode,
-                maxMembers = maxMembers,
-                oppositionTypeId = oppositionTypeId,
-                isActive = isActive,
-                createdAt = Instant.parse(createdAt),
-                updatedAt = Instant.parse(updatedAt)
-            )
-        }
+        fun toDomain(): TrainerGroup = TrainerGroup(
+            id = id,
+            trainerId = trainerId,
+            name = name,
+            description = description,
+            invitationCode = invitationCode,
+            maxMembers = maxMembers,
+            oppositionTypeId = oppositionTypeId,
+            isActive = isActive,
+            createdAt = Instant.parse(createdAt),
+            updatedAt = Instant.parse(updatedAt)
+        )
     }
 
     @Serializable
@@ -558,18 +543,16 @@ class GroupRepositoryImp : GroupRepository {
         @SerialName("joined_at") val joinedAt: String,
         @SerialName("left_at") val leftAt: String? = null
     ) {
-        fun toDomain(): GroupMembership {
-            return GroupMembership(
-                id = id,
-                groupId = groupId,
-                clientId = clientId,
-                oppositionTypeId = oppositionTypeId,
-                role = GroupRole.valueOf(role),
-                status = MembershipStatus.valueOf(status),
-                joinedAt = Instant.parse(joinedAt),
-                leftAt = leftAt?.let { Instant.parse(it) }
-            )
-        }
+        fun toDomain(): GroupMembership = GroupMembership(
+            id = id,
+            groupId = groupId,
+            clientId = clientId,
+            oppositionTypeId = oppositionTypeId,
+            role = GroupRole.valueOf(role),
+            status = MembershipStatus.valueOf(status),
+            joinedAt = Instant.parse(joinedAt),
+            leftAt = leftAt?.let { Instant.parse(it) }
+        )
     }
 
     @Serializable
@@ -594,19 +577,17 @@ class GroupRepositoryImp : GroupRepository {
         @SerialName("updated_at") val updatedAt: String,
         @SerialName("subscription_expires_at") val subscriptionExpiresAt: String? = null
     ) {
-        fun toDomain(): User {
-            return User(
-                id = id,
-                email = email,
-                name = fullName ?: "Usuario",
-                role = UserRole.valueOf(role),
-                subscriptionType = SubscriptionType.valueOf(subscriptionType),
-                profileImageUrl = profileImageUrl,
-                phoneNumber = phoneNumber,
-                createdAt = Instant.parse(createdAt),
-                updatedAt = Instant.parse(updatedAt),
-                subscriptionExpiresAt = subscriptionExpiresAt?.let { Instant.parse(it) }
-            )
-        }
+        fun toDomain(): User = User(
+            id = id,
+            email = email,
+            name = fullName ?: "Usuario",
+            role = UserRole.valueOf(role),
+            subscriptionType = SubscriptionType.valueOf(subscriptionType),
+            profileImageUrl = profileImageUrl,
+            phoneNumber = phoneNumber,
+            createdAt = Instant.parse(createdAt),
+            updatedAt = Instant.parse(updatedAt),
+            subscriptionExpiresAt = subscriptionExpiresAt?.let { Instant.parse(it) }
+        )
     }
 }
