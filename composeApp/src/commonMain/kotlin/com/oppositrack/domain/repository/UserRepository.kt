@@ -26,7 +26,8 @@ interface UserRepository {
         height: Float? = null,
         location: String? = null,
         description: String? = null,
-        socialLinks: List<String>? = null
+        socialLinks: List<String>? = null,
+        additionalInfo: String? = null
     ): Result<User>
 
     /**

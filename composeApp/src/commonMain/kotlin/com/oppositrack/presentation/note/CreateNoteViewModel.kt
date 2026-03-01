@@ -8,6 +8,8 @@ import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.domain.model.UserRole
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.training.CreateTrainingUseCase
+import com.oppositrack.presentation.calendar.MonthlyCalendarViewModel
+import com.oppositrack.presentation.trainer.calendar.TrainerMonthlyCalendarViewModel
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -80,7 +82,12 @@ class CreateNoteViewModel(
                 )
             )
             result.handleResult(
-                onSuccess = { updateState { copy(isLoading = false, noteSaved = true) } },
+                onSuccess = {
+                    // Invalidate monthly calendar caches so the new note appears immediately
+                    MonthlyCalendarViewModel.invalidateCache()
+                    TrainerMonthlyCalendarViewModel.invalidateCache()
+                    updateState { copy(isLoading = false, noteSaved = true) }
+                },
                 onError = { _, message ->
                     updateState { copy(isLoading = false, error = message ?: "Error al guardar la nota") }
                 }

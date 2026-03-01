@@ -1,14 +1,18 @@
 package com.oppositrack.presentation.trainings
 
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -16,6 +20,7 @@ import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainingStatus
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.viewmodel.koinViewModel
@@ -97,11 +102,35 @@ fun TrainingsListScreen(
             }
         }
     ) { paddingValues ->
+        var dragAccumulated by remember { mutableStateOf(0f) }
         Column(
             modifier = modifier
                 .fillMaxSize()
                 .padding(paddingValues)
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            if (dragAccumulated < -80f) {
+                                viewModel.onEvent(TrainingsListEvent.NextDay)
+                            } else if (dragAccumulated > 80f) {
+                                viewModel.onEvent(TrainingsListEvent.PreviousDay)
+                            }
+                            dragAccumulated = 0f
+                        },
+                        onDragCancel = { dragAccumulated = 0f },
+                        onHorizontalDrag = { _, dragAmount ->
+                            dragAccumulated += dragAmount
+                        }
+                    )
+                }
         ) {
+            // Date navigation header
+            DateNavigationHeader(
+                selectedDate = state.selectedDate,
+                onPreviousDay = { viewModel.onEvent(TrainingsListEvent.PreviousDay) },
+                onNextDay = { viewModel.onEvent(TrainingsListEvent.NextDay) }
+            )
+
             // Status filter tabs
             StatusFilterTabs(
                 selectedStatus = state.selectedFilter,
@@ -143,6 +172,63 @@ fun TrainingsListScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun DateNavigationHeader(
+    selectedDate: LocalDate,
+    onPreviousDay: () -> Unit,
+    onNextDay: () -> Unit
+) {
+    val dayName = when (selectedDate.dayOfWeek) {
+        kotlinx.datetime.DayOfWeek.MONDAY -> "Lunes"
+        kotlinx.datetime.DayOfWeek.TUESDAY -> "Martes"
+        kotlinx.datetime.DayOfWeek.WEDNESDAY -> "Miércoles"
+        kotlinx.datetime.DayOfWeek.THURSDAY -> "Jueves"
+        kotlinx.datetime.DayOfWeek.FRIDAY -> "Viernes"
+        kotlinx.datetime.DayOfWeek.SATURDAY -> "Sábado"
+        kotlinx.datetime.DayOfWeek.SUNDAY -> "Domingo"
+    }
+    val monthName = when (selectedDate.month) {
+        kotlinx.datetime.Month.JANUARY -> "enero"
+        kotlinx.datetime.Month.FEBRUARY -> "febrero"
+        kotlinx.datetime.Month.MARCH -> "marzo"
+        kotlinx.datetime.Month.APRIL -> "abril"
+        kotlinx.datetime.Month.MAY -> "mayo"
+        kotlinx.datetime.Month.JUNE -> "junio"
+        kotlinx.datetime.Month.JULY -> "julio"
+        kotlinx.datetime.Month.AUGUST -> "agosto"
+        kotlinx.datetime.Month.SEPTEMBER -> "septiembre"
+        kotlinx.datetime.Month.OCTOBER -> "octubre"
+        kotlinx.datetime.Month.NOVEMBER -> "noviembre"
+        kotlinx.datetime.Month.DECEMBER -> "diciembre"
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(onClick = onPreviousDay) {
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                contentDescription = "Día anterior"
+            )
+        }
+        Text(
+            text = "$dayName, ${selectedDate.dayOfMonth} de $monthName",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+        IconButton(onClick = onNextDay) {
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = "Día siguiente"
+            )
         }
     }
 }

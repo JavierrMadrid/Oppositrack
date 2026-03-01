@@ -28,6 +28,7 @@ class EditProfileViewModel(
             is EditProfileEvent.HeightChanged -> updateState { copy(height = event.height) }
             is EditProfileEvent.LocationChanged -> updateState { copy(location = event.location) }
             is EditProfileEvent.DescriptionChanged -> updateState { copy(description = event.description) }
+            is EditProfileEvent.AdditionalInfoChanged -> updateState { copy(additionalInfo = event.additionalInfo) }
             is EditProfileEvent.AddSocialLink -> {
                 val trimmed = event.url.trim()
                 if (trimmed.isNotBlank() && !state.value.socialLinks.contains(trimmed)) {
@@ -64,6 +65,7 @@ class EditProfileViewModel(
                             height = user.height?.toString() ?: "",
                             location = user.location ?: "",
                             description = user.description ?: "",
+                            additionalInfo = user.additionalInfo ?: "",
                             socialLinks = user.socialLinks,
                             userRole = user.role
                         )
@@ -114,7 +116,8 @@ class EditProfileViewModel(
                     height = currentState.height.toFloatOrNull(),
                     location = currentState.location.takeIf { it.isNotBlank() },
                     description = currentState.description.takeIf { it.isNotBlank() },
-                    socialLinks = currentState.socialLinks.takeIf { it.isNotEmpty() }
+                    socialLinks = currentState.socialLinks.takeIf { it.isNotEmpty() },
+                    additionalInfo = currentState.additionalInfo.takeIf { it.isNotBlank() }
                 )
             )
 
@@ -144,6 +147,7 @@ data class EditProfileState(
     val height: String = "",       // String for TextField
     val location: String = "",
     val description: String = "",
+    val additionalInfo: String = "",
     val socialLinks: List<String> = emptyList(),
     val error: String? = null
 ) : UiState {
@@ -157,6 +161,7 @@ sealed class EditProfileEvent : UiEvent {
     data class HeightChanged(val height: String) : EditProfileEvent()
     data class LocationChanged(val location: String) : EditProfileEvent()
     data class DescriptionChanged(val description: String) : EditProfileEvent()
+    data class AdditionalInfoChanged(val additionalInfo: String) : EditProfileEvent()
     data class AddSocialLink(val url: String) : EditProfileEvent()
     data class RemoveSocialLink(val url: String) : EditProfileEvent()
     data class ImagePicked(val imageData: ByteArray) : EditProfileEvent()

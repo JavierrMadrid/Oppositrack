@@ -211,7 +211,8 @@ class UserRepositoryImp : UserRepository {
         height: Float?,
         location: String?,
         description: String?,
-        socialLinks: List<String>?
+        socialLinks: List<String>?,
+        additionalInfo: String?
     ): Result<User> {
         return try {
             val update = ProfileUpdate(
@@ -223,6 +224,7 @@ class UserRepositoryImp : UserRepository {
                 location = location,
                 description = description,
                 socialLinks = socialLinks,
+                additionalInfo = additionalInfo,
                 updatedAt = Clock.System.now().toString()
             )
 
@@ -469,6 +471,7 @@ class UserRepositoryImp : UserRepository {
         val location: String? = null,
         val description: String? = null,
         @SerialName("social_links") val socialLinks: List<String>? = null,
+        @SerialName("additional_info") val additionalInfo: String? = null,
         @SerialName("updated_at") val updatedAt: String? = null
     )
 
@@ -490,6 +493,7 @@ class UserRepositoryImp : UserRepository {
         @SerialName("location") val location: String? = null,
         @SerialName("description") val description: String? = null,
         @SerialName("social_links") val socialLinks: List<String>? = null,
+        @SerialName("additional_info") val additionalInfo: String? = null,
         @SerialName("created_at") val createdAt: String,
         @SerialName("updated_at") val updatedAt: String,
         @SerialName("subscription_expires_at") val subscriptionExpiresAt: String? = null
@@ -512,6 +516,7 @@ class UserRepositoryImp : UserRepository {
                 height = height,
                 location = location,
                 description = description,
+                additionalInfo = additionalInfo,
                 socialLinks = socialLinks ?: emptyList(),
                 createdAt = Instant.parse(createdAt),
                 updatedAt = Instant.parse(updatedAt),

@@ -259,6 +259,30 @@ private fun EditProfileContent(
             )
         }
 
+        // Additional info (both roles)
+        ModernCard {
+            Text(
+                text = "Información adicional (opcional)",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(bottom = 12.dp)
+            )
+            OutlinedTextField(
+                value = state.additionalInfo,
+                onValueChange = { onEvent(EditProfileEvent.AdditionalInfoChanged(it)) },
+                label = { Text("Información adicional") },
+                placeholder = { Text("Lesiones, objetivos, notas para el entrenador…") },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 100.dp),
+                maxLines = 8,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences,
+                    imeAction = ImeAction.Default
+                )
+            )
+        }
+
         // Save button at the bottom
         Button(
             onClick = { onEvent(EditProfileEvent.Save) },

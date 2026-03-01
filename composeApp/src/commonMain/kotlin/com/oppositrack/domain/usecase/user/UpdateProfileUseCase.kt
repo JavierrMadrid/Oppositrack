@@ -19,7 +19,9 @@ class UpdateProfileUseCase(
         val location: String? = null,
         // TRAINER fields
         val description: String? = null,
-        val socialLinks: List<String>? = null
+        val socialLinks: List<String>? = null,
+        // Both roles
+        val additionalInfo: String? = null
     )
 
     override suspend fun execute(params: Params): Result<User> {
@@ -38,7 +40,8 @@ class UpdateProfileUseCase(
             height = params.height,
             location = params.location,
             description = params.description,
-            socialLinks = params.socialLinks
+            socialLinks = params.socialLinks,
+            additionalInfo = params.additionalInfo
         )
     }
 }

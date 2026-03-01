@@ -26,6 +26,7 @@ data class User(
     val height: Float? = null,           // CLIENT only (cm)
     val location: String? = null,        // Both roles
     val description: String? = null,     // TRAINER only
+    val additionalInfo: String? = null,  // Both roles — free-text additional information
     val socialLinks: List<String> = emptyList(),  // TRAINER only (URLs)
     val createdAt: Instant,
     val updatedAt: Instant,

@@ -8,6 +8,13 @@ import com.oppositrack.domain.model.TrainingStatus
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.training.GetMyTrainingsUseCase
 import com.oppositrack.domain.usecase.training.CompleteTrainingUseCase
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
 
 /**
  * ViewModel for TrainingsListScreen
@@ -24,9 +31,10 @@ class TrainingsListViewModel(
     }
 
     override fun initialState(): TrainingsListState {
+        val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
         return TrainingsListState(
             allTrainings = emptyList(),
-            filteredTrainings = emptyList(),
+            selectedDate = today,
             selectedFilter = TrainingStatus.SCHEDULED,
             isLoading = true,
             error = null,
@@ -41,6 +49,12 @@ class TrainingsListViewModel(
             is TrainingsListEvent.CompleteTraining -> completeTraining(event.trainingId)
             is TrainingsListEvent.ClearError -> {
                 updateState { copy(error = null) }
+            }
+            TrainingsListEvent.PreviousDay -> {
+                updateState { copy(selectedDate = selectedDate.minus(1, DateTimeUnit.DAY)) }
+            }
+            TrainingsListEvent.NextDay -> {
+                updateState { copy(selectedDate = selectedDate.plus(1, DateTimeUnit.DAY)) }
             }
         }
     }
@@ -76,7 +90,6 @@ class TrainingsListViewModel(
                                 updateState {
                                     copy(
                                         allTrainings = trainings,
-                                        filteredTrainings = filterTrainingsByStatus(trainings, selectedFilter),
                                         isLoading = false,
                                         error = null
                                     )
@@ -106,20 +119,19 @@ class TrainingsListViewModel(
     }
 
     private fun filterByStatus(status: TrainingStatus) {
-        updateState {
-            copy(
-                selectedFilter = status,
-                filteredTrainings = filterTrainingsByStatus(allTrainings, status)
-            )
-        }
+        updateState { copy(selectedFilter = status) }
     }
 
-    private fun filterTrainingsByStatus(
+    private fun filterTrainingsByDateAndStatus(
         trainings: List<Training>,
+        date: LocalDate,
         status: TrainingStatus
     ): List<Training> {
-        return trainings.filter { it.status == status }
-            .sortedByDescending { it.scheduledDate }
+        return trainings.filter { training ->
+            val trainingDate = training.scheduledDate
+                .toLocalDateTime(TimeZone.currentSystemDefault()).date
+            trainingDate == date && training.status == status
+        }.sortedByDescending { it.scheduledDate }
     }
 
     private fun completeTraining(trainingId: String) {
@@ -152,12 +164,19 @@ class TrainingsListViewModel(
  */
 data class TrainingsListState(
     val allTrainings: List<Training>,
-    val filteredTrainings: List<Training>,
+    val selectedDate: LocalDate,
     val selectedFilter: TrainingStatus,
     val isLoading: Boolean,
     val error: String?,
     val isRefreshing: Boolean
-) : UiState
+) : UiState {
+    val filteredTrainings: List<Training>
+        get() = allTrainings.filter { training ->
+            val trainingDate = training.scheduledDate
+                .toLocalDateTime(TimeZone.currentSystemDefault()).date
+            trainingDate == selectedDate && training.status == selectedFilter
+        }.sortedByDescending { it.scheduledDate }
+}
 
 /**
  * Events for TrainingsListScreen
@@ -167,4 +186,6 @@ sealed interface TrainingsListEvent : UiEvent {
     data object Refresh : TrainingsListEvent
     data class CompleteTraining(val trainingId: String) : TrainingsListEvent
     data object ClearError : TrainingsListEvent
+    data object PreviousDay : TrainingsListEvent
+    data object NextDay : TrainingsListEvent
 }
