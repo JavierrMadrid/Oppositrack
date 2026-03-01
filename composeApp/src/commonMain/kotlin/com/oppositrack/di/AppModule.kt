@@ -104,6 +104,7 @@ import com.oppositrack.presentation.template.list.TemplateListViewModel
 import com.oppositrack.presentation.template.assign.AssignTemplateViewModel
 import com.oppositrack.presentation.result.RecordResultViewModel
 import com.oppositrack.presentation.trainings.TrainingsListViewModel
+import com.oppositrack.presentation.settings.ChangePasswordViewModel
 import com.oppositrack.domain.model.TestUnit
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModelOf
@@ -217,6 +218,7 @@ val presentationModule = module {
     viewModelOf(::EditProfileViewModel)
     viewModelOf(::SelectOppositionViewModel)
     viewModelOf(::SelectTrainingTypeViewModel)
+    viewModelOf(::ChangePasswordViewModel)
 
     // CreateFreeTrainingViewModel with optional parameters
     factory<CreateFreeTrainingViewModel> { (preselectedClientId: String?, preselectedDate: String?) ->

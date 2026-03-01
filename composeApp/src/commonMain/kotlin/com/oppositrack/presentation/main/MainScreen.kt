@@ -73,6 +73,7 @@ fun MainScreen(
     onNavigateToNoteDetail: ((String) -> Unit)? = null,
     onNavigateToNotifications: (() -> Unit)? = null,
     onNavigateToEditProfile: (() -> Unit)? = null,
+    onNavigateToSettings: (() -> Unit)? = null,
     onNavigateToCreateTrainerTraining: ((LocalDate) -> Unit)? = null,
     onNavigateToCreateTrainerNote: ((LocalDate) -> Unit)? = null,
     onNavigateToRecordResult: ((physicalTestId: String, testName: String, testUnit: String, trainingId: String) -> Unit)? = null,
@@ -239,6 +240,7 @@ fun MainScreen(
                                 onViewTrainer = onNavigateToTrainerInfo,
                                 onManageGroups = onNavigateToManageGroups,
                                 onEditProfile = onNavigateToEditProfile,
+                                onSettings = onNavigateToSettings,
                                 onNotifications = {
                                     viewModel.refreshUnreadCount()
                                     onNavigateToNotifications?.invoke()

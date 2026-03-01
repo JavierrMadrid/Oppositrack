@@ -59,7 +59,8 @@ fun ProfileScreen(
     onNotifications: (() -> Unit)? = null,
     onManageGroups: (() -> Unit)? = null,
     onSelectOpposition: (() -> Unit)? = null,
-    onViewTrainer: (() -> Unit)? = null
+    onViewTrainer: (() -> Unit)? = null,
+    onSettings: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val share = rememberShareLauncher()
@@ -143,6 +144,7 @@ fun ProfileScreen(
                         onSelectOpposition = onSelectOpposition,
                         onViewTrainer = onViewTrainer,
                         onEnterInvitationCode = { viewModel.onEvent(ProfileEvent.ShowInvitationDialog) },
+                        onSettings = onSettings,
                         onLogout = onLogout
                     )
                 }
@@ -164,6 +166,7 @@ private fun ProfileContent(
     onSelectOpposition: (() -> Unit)?,
     onViewTrainer: (() -> Unit)?,
     onEnterInvitationCode: (() -> Unit)?,
+    onSettings: (() -> Unit)?,
     onLogout: (() -> Unit)?
 ) {
     Column(
@@ -272,10 +275,10 @@ private fun ProfileContent(
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
             SettingItem(
-                icon = Icons.Default.Security,
-                title = "Privacidad y Seguridad",
-                subtitle = "Gestiona tu privacidad",
-                onClick = null // TODO: Implement in future
+                icon = Icons.Default.Settings,
+                title = "Ajustes",
+                subtitle = "Contraseña, términos y contacto",
+                onClick = onSettings
             )
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))

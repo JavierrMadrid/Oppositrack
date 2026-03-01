@@ -59,7 +59,8 @@ fun NotificationsScreen(
                         showDeleteConfirm = false
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = androidx.compose.ui.graphics.Color.White
                     )
                 ) {
                     Text("Eliminar todo")

@@ -39,6 +39,8 @@ fun SelectOppositionScreen(
     onNavigateBack: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var infoDismissed by remember { mutableStateOf(false) }
+    var showInfoDialog by remember { mutableStateOf(false) }
 
     // Recargar datos cuando se muestra la pantalla
     LaunchedEffect(Unit) {
@@ -52,6 +54,10 @@ fun SelectOppositionScreen(
         }
     }
 
+    if (showInfoDialog) {
+        OppositionInfoDialog(onDismiss = { showInfoDialog = false })
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -59,6 +65,14 @@ fun SelectOppositionScreen(
                 navigationIcon = {
                     IconButton(onClick = { onNavigateBack?.invoke() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showInfoDialog = true }) {
+                        Icon(
+                            imageVector = Icons.Default.Info,
+                            contentDescription = "Información sobre las oposiciones"
+                        )
                     }
                 }
             )
@@ -84,6 +98,11 @@ fun SelectOppositionScreen(
                 !state.hasOppositions -> {
                     EmptyStateContent()
                 }
+                !infoDismissed -> {
+                    OppositionInfoContent(
+                        onContinue = { infoDismissed = true }
+                    )
+                }
                 else -> {
                     SelectOppositionContent(
                         state = state,
@@ -93,6 +112,122 @@ fun SelectOppositionScreen(
             }
         }
     }
+}
+
+private const val OPPOSITION_INFO_TEXT =
+    "La información sobre oposiciones, pruebas físicas y requisitos mínimos que se muestra en " +
+    "esta aplicación se obtiene de los organismos convocantes oficiales (BOE, boletines " +
+    "autonómicos y páginas web institucionales). Nuestro equipo la revisa y actualiza " +
+    "periódicamente; sin embargo, los procesos selectivos pueden modificarse en cualquier " +
+    "momento mediante nuevas órdenes ministeriales, resoluciones o circulares, por lo que " +
+    "podría existir alguna diferencia con la convocatoria actualmente vigente.\n\n" +
+    "Te recomendamos verificar siempre los requisitos en la convocatoria oficial " +
+    "correspondiente antes de tomar cualquier decisión.\n\n" +
+    "Si detectas alguna discrepancia o tienes información más actualizada, no dudes en " +
+    "comunicárnosla. Puedes contactar con el equipo de soporte de Oppositrack a través de " +
+    "Ajustes → Contacto."
+
+/**
+ * Full-screen informative message shown before the user makes any selection
+ */
+@Composable
+private fun OppositionInfoContent(
+    onContinue: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Icon(
+            imageVector = Icons.Default.Info,
+            contentDescription = null,
+            modifier = Modifier.size(56.dp),
+            tint = MaterialTheme.colorScheme.primary
+        )
+
+        Text(
+            text = "Información importante",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
+        )
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+        ) {
+            Text(
+                text = OPPOSITION_INFO_TEXT,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(16.dp),
+                textAlign = TextAlign.Start
+            )
+        }
+
+        Button(
+            onClick = onContinue,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+            shape = ButtonShape
+        ) {
+            Text(
+                text = "Entendido, continuar",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+    }
+}
+
+/**
+ * Dialog showing the opposition info message (triggered from the TopBar info button)
+ */
+@Composable
+private fun OppositionInfoDialog(
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.Default.Info,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+        },
+        title = { Text("Sobre la información de oposiciones") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 300.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    text = OPPOSITION_INFO_TEXT,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cerrar")
+            }
+        }
+    )
 }
 
 /**
