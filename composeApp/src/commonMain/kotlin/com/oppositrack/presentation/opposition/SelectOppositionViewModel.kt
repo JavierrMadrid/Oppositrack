@@ -44,6 +44,7 @@ class SelectOppositionViewModel(
             is SelectOppositionEvent.SelectCategory -> selectCategory(event.category)
             is SelectOppositionEvent.SelectOpposition -> selectOpposition(event.opposition)
             is SelectOppositionEvent.SelectGender -> selectGender(event.gender)
+            is SelectOppositionEvent.SelectAge -> selectAge(event.age)
             is SelectOppositionEvent.ConfirmSelection -> confirmSelection()
             is SelectOppositionEvent.Refresh -> loadData()
         }
@@ -99,9 +100,10 @@ class SelectOppositionViewModel(
                                 oppositions.find { it.id == oppositionId }
                             }
 
-                            // Set category and gender from user if they exist
+                            // Set category, gender and age from user if they exist
                             val selectedCategory = currentOpposition?.category
                             val selectedGender = currentUser.gender
+                            val selectedAge = currentUser.age
 
                             updateState {
                                 copy(
@@ -109,6 +111,7 @@ class SelectOppositionViewModel(
                                     selectedCategory = selectedCategory,
                                     selectedOpposition = currentOpposition,
                                     selectedGender = selectedGender,
+                                    selectedAge = selectedAge,
                                     hasExistingTrainings = hasTrainings,
                                     currentOppositionId = currentUser.oppositionId,
                                     // Use physical tests from cached opposition (already loaded)
@@ -179,11 +182,21 @@ class SelectOppositionViewModel(
     }
 
     /**
-     * Confirm the selected opposition and gender, save to user profile
+     * Select age (start of age bracket) for physical test criteria
+     */
+    private fun selectAge(age: Int?) {
+        updateState {
+            copy(selectedAge = age)
+        }
+    }
+
+    /**
+     * Confirm the selected opposition, gender and age, save to user profile
      */
     private fun confirmSelection() {
         val selectedOpposition = state.value.selectedOpposition
         val selectedGender = state.value.selectedGender
+        val selectedAge = state.value.selectedAge
         val userId = state.value.currentUserId
 
         if (selectedOpposition == null) {
@@ -193,6 +206,11 @@ class SelectOppositionViewModel(
 
         if (selectedGender == null) {
             updateState { copy(error = "Debes seleccionar tu género") }
+            return
+        }
+
+        if (selectedAge == null) {
+            updateState { copy(error = "Debes seleccionar tu tramo de edad") }
             return
         }
 
@@ -207,7 +225,8 @@ class SelectOppositionViewModel(
             val params = UpdateUserOppositionUseCase.Params(
                 userId = userId,
                 oppositionId = selectedOpposition.id,
-                gender = selectedGender
+                gender = selectedGender,
+                age = selectedAge
             )
 
             val result = updateUserOppositionUseCase(params)
@@ -242,6 +261,7 @@ data class SelectOppositionState(
     val selectedCategory: OppositionCategory? = null,
     val selectedOpposition: Opposition? = null,
     val selectedGender: Gender? = null,
+    val selectedAge: Int? = null,
     val physicalTests: List<PhysicalTest> = emptyList(),
     val isLoading: Boolean = true,
     val isLoadingTests: Boolean = false,
@@ -252,7 +272,7 @@ data class SelectOppositionState(
     val currentOppositionId: String? = null
 ) : UiState {
     val canConfirm: Boolean
-        get() = selectedOpposition != null && selectedGender != null && !isSaving && canChangeOpposition
+        get() = selectedOpposition != null && selectedGender != null && selectedAge != null && !isSaving && canChangeOpposition
 
     val canChangeOpposition: Boolean
         get() = !hasExistingTrainings || selectedOpposition?.id == currentOppositionId
@@ -275,6 +295,7 @@ sealed class SelectOppositionEvent : UiEvent {
     data class SelectCategory(val category: OppositionCategory?) : SelectOppositionEvent()
     data class SelectOpposition(val opposition: Opposition) : SelectOppositionEvent()
     data class SelectGender(val gender: Gender?) : SelectOppositionEvent()
+    data class SelectAge(val age: Int?) : SelectOppositionEvent()
     data object ConfirmSelection : SelectOppositionEvent()
     data object Refresh : SelectOppositionEvent()
 }

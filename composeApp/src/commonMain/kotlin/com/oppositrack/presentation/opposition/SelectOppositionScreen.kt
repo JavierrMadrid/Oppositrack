@@ -18,6 +18,7 @@ import com.oppositrack.domain.model.Gender
 import com.oppositrack.domain.model.Opposition
 import com.oppositrack.domain.model.OppositionCategory
 import com.oppositrack.domain.model.PhysicalTest
+import com.oppositrack.domain.model.getPassingCriteria
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
 import org.koin.compose.koinInject
@@ -38,6 +39,8 @@ fun SelectOppositionScreen(
     onNavigateBack: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var infoDismissed by remember { mutableStateOf(false) }
+    var showInfoDialog by remember { mutableStateOf(false) }
 
     // Recargar datos cuando se muestra la pantalla
     LaunchedEffect(Unit) {
@@ -51,6 +54,10 @@ fun SelectOppositionScreen(
         }
     }
 
+    if (showInfoDialog) {
+        OppositionInfoDialog(onDismiss = { showInfoDialog = false })
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -58,6 +65,14 @@ fun SelectOppositionScreen(
                 navigationIcon = {
                     IconButton(onClick = { onNavigateBack?.invoke() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showInfoDialog = true }) {
+                        Icon(
+                            imageVector = Icons.Default.Info,
+                            contentDescription = "Información sobre las oposiciones"
+                        )
                     }
                 }
             )
@@ -83,6 +98,11 @@ fun SelectOppositionScreen(
                 !state.hasOppositions -> {
                     EmptyStateContent()
                 }
+                !infoDismissed -> {
+                    OppositionInfoContent(
+                        onContinue = { infoDismissed = true }
+                    )
+                }
                 else -> {
                     SelectOppositionContent(
                         state = state,
@@ -92,6 +112,122 @@ fun SelectOppositionScreen(
             }
         }
     }
+}
+
+private const val OPPOSITION_INFO_TEXT =
+    "La información sobre oposiciones, pruebas físicas y requisitos mínimos que se muestra en " +
+    "esta aplicación se obtiene de los organismos convocantes oficiales (BOE, boletines " +
+    "autonómicos y páginas web institucionales). Nuestro equipo la revisa y actualiza " +
+    "periódicamente; sin embargo, los procesos selectivos pueden modificarse en cualquier " +
+    "momento mediante nuevas órdenes ministeriales, resoluciones o circulares, por lo que " +
+    "podría existir alguna diferencia con la convocatoria actualmente vigente.\n\n" +
+    "Te recomendamos verificar siempre los requisitos en la convocatoria oficial " +
+    "correspondiente antes de tomar cualquier decisión.\n\n" +
+    "Si detectas alguna discrepancia o tienes información más actualizada, no dudes en " +
+    "comunicárnosla. Puedes contactar con el equipo de soporte de Oppositrack a través de " +
+    "Ajustes → Contacto."
+
+/**
+ * Full-screen informative message shown before the user makes any selection
+ */
+@Composable
+private fun OppositionInfoContent(
+    onContinue: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Icon(
+            imageVector = Icons.Default.Info,
+            contentDescription = null,
+            modifier = Modifier.size(56.dp),
+            tint = MaterialTheme.colorScheme.primary
+        )
+
+        Text(
+            text = "Información importante",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
+        )
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+        ) {
+            Text(
+                text = OPPOSITION_INFO_TEXT,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(16.dp),
+                textAlign = TextAlign.Start
+            )
+        }
+
+        Button(
+            onClick = onContinue,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+            shape = ButtonShape
+        ) {
+            Text(
+                text = "Entendido, continuar",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+    }
+}
+
+/**
+ * Dialog showing the opposition info message (triggered from the TopBar info button)
+ */
+@Composable
+private fun OppositionInfoDialog(
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.Default.Info,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+        },
+        title = { Text("Sobre la información de oposiciones") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 300.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    text = OPPOSITION_INFO_TEXT,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cerrar")
+            }
+        }
+    )
 }
 
 /**
@@ -113,7 +249,7 @@ private fun SelectOppositionContent(
     ) {
         // Instructions
         Text(
-            text = "Selecciona el tipo de oposición, la oposición específica y tu género",
+            text = "Selecciona el tipo de oposición, la oposición específica, tu género y tu tramo de edad",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -136,19 +272,33 @@ private fun SelectOppositionContent(
             }
         )
 
-        // Gender selector dropdown
-        GenderDropdown(
-            selectedGender = state.selectedGender,
-            onSelect = { gender ->
-                onEvent(SelectOppositionEvent.SelectGender(gender))
-            }
-        )
+        // Gender and age selectors side by side
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            GenderDropdown(
+                modifier = Modifier.weight(1f),
+                selectedGender = state.selectedGender,
+                onSelect = { gender ->
+                    onEvent(SelectOppositionEvent.SelectGender(gender))
+                }
+            )
+            AgeDropdown(
+                modifier = Modifier.weight(1f),
+                selectedAge = state.selectedAge,
+                onSelect = { age ->
+                    onEvent(SelectOppositionEvent.SelectAge(age))
+                }
+            )
+        }
 
         // Physical tests list (if opposition selected)
         if (state.selectedOpposition != null) {
             PhysicalTestsList(
                 tests = state.physicalTests,
                 selectedGender = state.selectedGender,
+                selectedAge = state.selectedAge,
                 isLoading = state.isLoadingTests
             )
         }
@@ -403,6 +553,7 @@ private fun OppositionDropdown(
 private fun PhysicalTestsList(
     tests: List<PhysicalTest>,
     selectedGender: Gender?,
+    selectedAge: Int?,
     isLoading: Boolean
 ) {
     ModernCard {
@@ -442,7 +593,8 @@ private fun PhysicalTestsList(
                 tests.forEach { test ->
                     PhysicalTestItem(
                         test = test,
-                        selectedGender = selectedGender
+                        selectedGender = selectedGender,
+                        selectedAge = selectedAge
                     )
                 }
             }
@@ -465,7 +617,8 @@ private fun PhysicalTestsList(
 @Composable
 private fun PhysicalTestItem(
     test: PhysicalTest,
-    selectedGender: Gender?
+    selectedGender: Gender?,
+    selectedAge: Int?
 ) {
     Row(
         modifier = Modifier
@@ -498,13 +651,9 @@ private fun PhysicalTestItem(
             }
         }
 
-        // Passing criteria (if gender is selected)
+        // Passing criteria (if gender is selected; age refines the value if ranges are available)
         if (selectedGender != null) {
-            val criteria = when (selectedGender) {
-                Gender.MALE -> test.passingCriteriaMale
-                Gender.FEMALE -> test.passingCriteriaFemale
-            }
-
+            val criteria = test.getPassingCriteria(selectedGender, selectedAge)
             if (criteria != null) {
                 Text(
                     text = formatPassingCriteriaShort(criteria, test.measurementUnit),
@@ -525,12 +674,14 @@ private fun PhysicalTestItem(
 @Composable
 private fun GenderDropdown(
     selectedGender: Gender?,
-    onSelect: (Gender?) -> Unit
+    onSelect: (Gender?) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     var expanded by remember { mutableStateOf(false) }
     val genders = Gender.entries
 
     ModernCard(
+        modifier = modifier,
         onClick = { expanded = true }
     ) {
         Row(
@@ -587,6 +738,100 @@ private fun GenderDropdown(
                     },
                     leadingIcon = {
                         if (gender == selectedGender) {
+                            Icon(
+                                Icons.Default.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Age brackets used in Spanish opposition physical tests.
+ * Each entry: first = label shown in the combo, second = Int stored in profile
+ * (the lower bound of the bracket, used to match ageRanges in passing_criteria).
+ */
+private val AGE_BRACKETS: List<Pair<String, Int>> = listOf(
+    "Hasta 24 años"  to 18,
+    "25 – 29 años"   to 25,
+    "30 – 34 años"   to 30,
+    "35 – 39 años"   to 35,
+    "40 años o más"  to 40
+)
+
+/**
+ * Dropdown selector for age bracket
+ */
+@Composable
+private fun AgeDropdown(
+    selectedAge: Int?,
+    onSelect: (Int?) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val selectedLabel = AGE_BRACKETS.find { it.second == selectedAge }?.first
+
+    ModernCard(
+        modifier = modifier,
+        onClick = { expanded = true }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Edad",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = selectedLabel ?: "Seleccionar...",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = if (selectedAge != null) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+            }
+
+            Icon(
+                imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            AGE_BRACKETS.forEach { (label, age) ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium
+                        )
+                    },
+                    onClick = {
+                        onSelect(age)
+                        expanded = false
+                    },
+                    leadingIcon = {
+                        if (age == selectedAge) {
                             Icon(
                                 Icons.Default.Check,
                                 contentDescription = null,

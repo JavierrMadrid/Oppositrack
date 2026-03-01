@@ -5,6 +5,7 @@ import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.Notification
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
+import com.oppositrack.domain.usecase.notification.DeleteAllNotificationsUseCase
 import com.oppositrack.domain.usecase.notification.GetMyNotificationsUseCase
 import com.oppositrack.domain.usecase.notification.MarkAllNotificationsReadUseCase
 import com.oppositrack.domain.usecase.notification.MarkNotificationReadUseCase
@@ -13,7 +14,8 @@ class NotificationsViewModel(
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val getMyNotificationsUseCase: GetMyNotificationsUseCase,
     private val markNotificationReadUseCase: MarkNotificationReadUseCase,
-    private val markAllNotificationsReadUseCase: MarkAllNotificationsReadUseCase
+    private val markAllNotificationsReadUseCase: MarkAllNotificationsReadUseCase,
+    private val deleteAllNotificationsUseCase: DeleteAllNotificationsUseCase
 ) : BaseViewModel<NotificationsState, NotificationsEvent>() {
 
     override fun initialState() = NotificationsState()
@@ -27,6 +29,7 @@ class NotificationsViewModel(
             NotificationsEvent.Refresh -> load()
             is NotificationsEvent.MarkRead -> markRead(event.notificationId)
             NotificationsEvent.MarkAllRead -> markAllRead()
+            NotificationsEvent.DeleteAll -> deleteAll()
         }
     }
 
@@ -98,6 +101,15 @@ class NotificationsViewModel(
             markAllNotificationsReadUseCase(userId)
         }
     }
+
+    private fun deleteAll() {
+        val userId = state.value.currentUserId ?: return
+        // Optimistic update: clear list immediately
+        updateState { copy(notifications = emptyList(), unreadCount = 0) }
+        launch {
+            deleteAllNotificationsUseCase(userId)
+        }
+    }
 }
 
 data class NotificationsState(
@@ -112,4 +124,5 @@ sealed class NotificationsEvent : UiEvent {
     data object Refresh : NotificationsEvent()
     data class MarkRead(val notificationId: String) : NotificationsEvent()
     data object MarkAllRead : NotificationsEvent()
+    data object DeleteAll : NotificationsEvent()
 }

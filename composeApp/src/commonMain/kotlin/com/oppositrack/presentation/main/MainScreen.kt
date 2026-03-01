@@ -6,7 +6,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.LibraryBooks
@@ -71,6 +73,7 @@ fun MainScreen(
     onNavigateToNoteDetail: ((String) -> Unit)? = null,
     onNavigateToNotifications: (() -> Unit)? = null,
     onNavigateToEditProfile: (() -> Unit)? = null,
+    onNavigateToSettings: (() -> Unit)? = null,
     onNavigateToCreateTrainerTraining: ((LocalDate) -> Unit)? = null,
     onNavigateToCreateTrainerNote: ((LocalDate) -> Unit)? = null,
     onNavigateToRecordResult: ((physicalTestId: String, testName: String, testUnit: String, trainingId: String) -> Unit)? = null,
@@ -98,7 +101,8 @@ fun MainScreen(
         bottomBar = {
             NavigationBar(
                 containerColor = MaterialTheme.colorScheme.surface,
-                tonalElevation = 3.dp
+                tonalElevation = 3.dp,
+                windowInsets = WindowInsets.navigationBars
             ) {
                 availableTabs.forEach { tab ->
                     NavigationBarItem(
@@ -236,6 +240,7 @@ fun MainScreen(
                                 onViewTrainer = onNavigateToTrainerInfo,
                                 onManageGroups = onNavigateToManageGroups,
                                 onEditProfile = onNavigateToEditProfile,
+                                onSettings = onNavigateToSettings,
                                 onNotifications = {
                                     viewModel.refreshUnreadCount()
                                     onNavigateToNotifications?.invoke()

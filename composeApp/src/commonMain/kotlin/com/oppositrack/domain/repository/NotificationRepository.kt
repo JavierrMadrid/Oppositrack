@@ -31,6 +31,11 @@ interface NotificationRepository {
     suspend fun markAllAsRead(userId: String): Result<Unit>
 
     /**
+     * Delete all notifications for a user permanently.
+     */
+    suspend fun deleteAllNotifications(userId: String): Result<Unit>
+
+    /**
      * Create a batch of notifications for multiple clients at once.
      * Used when a trainer assigns a training to multiple clients/groups.
      */

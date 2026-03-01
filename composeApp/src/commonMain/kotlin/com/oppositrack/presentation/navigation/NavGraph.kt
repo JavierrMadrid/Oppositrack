@@ -14,6 +14,10 @@ import com.oppositrack.presentation.auth.register.RegisterScreen
 import com.oppositrack.presentation.auth.register.RegisterViewModel
 import com.oppositrack.presentation.notifications.NotificationsScreen
 import com.oppositrack.presentation.profile.edit.EditProfileScreen
+import com.oppositrack.presentation.settings.ChangePasswordScreen
+import com.oppositrack.presentation.settings.ContactScreen
+import com.oppositrack.presentation.settings.SettingsScreen
+import com.oppositrack.presentation.settings.TermsScreen
 import com.oppositrack.presentation.dashboard.ClientDashboardScreen
 import com.oppositrack.presentation.dashboard.ClientDashboardViewModel
 import com.oppositrack.presentation.main.MainScreen
@@ -210,6 +214,9 @@ fun NavGraph(
                 },
                 onNavigateToEditProfile = {
                     navController.navigate(Screen.EditProfile)
+                },
+                onNavigateToSettings = {
+                    navController.navigate(Screen.Settings)
                 },
                 onNavigateToCreateTrainerTraining = { localDate: LocalDate ->
                     navController.navigate(Screen.CreateTrainerTraining(localDate.toString()))
@@ -752,6 +759,37 @@ fun NavGraph(
         composable<Screen.EditProfile> {
             EditProfileScreen(
                 onBack = { navController.popBackStack() }
+            )
+        }
+
+        // Settings Screen
+        composable<Screen.Settings> {
+            SettingsScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onNavigateToChangePassword = { navController.navigate(Screen.ChangePassword) },
+                onNavigateToTerms = { navController.navigate(Screen.TermsAndConditions) },
+                onNavigateToContact = { navController.navigate(Screen.Contact) }
+            )
+        }
+
+        // Change Password Screen
+        composable<Screen.ChangePassword> {
+            ChangePasswordScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        // Terms and Conditions Screen
+        composable<Screen.TermsAndConditions> {
+            TermsScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        // Contact Screen
+        composable<Screen.Contact> {
+            ContactScreen(
+                onNavigateBack = { navController.popBackStack() }
             )
         }
 

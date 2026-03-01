@@ -7,7 +7,6 @@ import com.oppositrack.domain.model.NotificationType
 import com.oppositrack.domain.repository.NotificationRepository
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
-import io.github.jan.supabase.postgrest.rpc
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
@@ -19,6 +18,9 @@ import kotlin.time.Instant
  *
  * Uses in-app notifications stored in the `notifications` table.
  * Retention: only notifications from the last 30 days are shown.
+ *
+ * DB schema columns: id, user_id, type, title, message, related_entity_id,
+ *                    is_read, created_at
  */
 class NotificationRepositoryImp : NotificationRepository {
 
@@ -56,7 +58,7 @@ class NotificationRepositoryImp : NotificationRepository {
                 .select {
                     filter {
                         eq("user_id", userId)
-                        eq("read", false)
+                        eq("is_read", false)
                         gte("created_at", cutoffDate)
                     }
                 }
@@ -72,12 +74,7 @@ class NotificationRepositoryImp : NotificationRepository {
         return try {
             postgrest
                 .from("notifications")
-                .update(
-                    mapOf(
-                        "read" to true,
-                        "read_at" to Clock.System.now().toString()
-                    )
-                ) {
+                .update(mapOf("is_read" to true)) {
                     filter {
                         eq("id", notificationId)
                     }
@@ -91,14 +88,33 @@ class NotificationRepositoryImp : NotificationRepository {
 
     override suspend fun markAllAsRead(userId: String): Result<Unit> {
         return try {
-            @Serializable
-            data class MarkAllReadParams(@SerialName("p_user_id") val userId: String)
-
-            postgrest.rpc("mark_all_notifications_read", MarkAllReadParams(userId))
+            postgrest
+                .from("notifications")
+                .update(mapOf("is_read" to true)) {
+                    filter {
+                        eq("user_id", userId)
+                        eq("is_read", false)
+                    }
+                }
 
             Result.success(Unit)
         } catch (e: Exception) {
             Result.error(e, "Error al marcar todas las notificaciones como leídas")
+        }
+    }
+
+    override suspend fun deleteAllNotifications(userId: String): Result<Unit> {
+        return try {
+            postgrest
+                .from("notifications")
+                .delete {
+                    filter {
+                        eq("user_id", userId)
+                    }
+                }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.error(e, "Error al eliminar notificaciones")
         }
     }
 
@@ -118,7 +134,7 @@ class NotificationRepositoryImp : NotificationRepository {
                     type = type.name,
                     title = title,
                     message = message,
-                    trainingId = relatedEntityId
+                    relatedEntityId = relatedEntityId
                 )
             }
 
@@ -143,10 +159,8 @@ class NotificationRepositoryImp : NotificationRepository {
         @SerialName("type") val type: String,
         @SerialName("title") val title: String,
         @SerialName("message") val message: String,
-        @SerialName("read") val isRead: Boolean = false,
-        @SerialName("training_id") val trainingId: String? = null,
-        @SerialName("group_id") val groupId: String? = null,
-        @SerialName("read_at") val readAt: String? = null,
+        @SerialName("is_read") val isRead: Boolean = false,
+        @SerialName("related_entity_id") val relatedEntityId: String? = null,
         @SerialName("created_at") val createdAt: String
     ) {
         fun toDomain(): Notification = Notification(
@@ -160,8 +174,8 @@ class NotificationRepositoryImp : NotificationRepository {
             title = title,
             message = message,
             isRead = isRead,
-            relatedEntityId = trainingId ?: groupId,
-            readAt = readAt?.let { Instant.parse(it) },
+            relatedEntityId = relatedEntityId,
+            readAt = null,
             createdAt = Instant.parse(createdAt)
         )
     }
@@ -172,6 +186,6 @@ class NotificationRepositoryImp : NotificationRepository {
         @SerialName("type") val type: String,
         @SerialName("title") val title: String,
         @SerialName("message") val message: String,
-        @SerialName("training_id") val trainingId: String? = null
+        @SerialName("related_entity_id") val relatedEntityId: String? = null
     )
 }

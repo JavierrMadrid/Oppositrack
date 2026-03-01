@@ -1,5 +1,6 @@
 package com.oppositrack.di
 
+import com.oppositrack.core.data.AppCacheManager
 import com.oppositrack.core.data.SupabaseClientProvider
 import com.oppositrack.data.repository.GroupRepositoryImp
 import com.oppositrack.data.repository.NotificationRepositoryImp
@@ -59,6 +60,7 @@ import com.oppositrack.domain.usecase.trainer.UnlinkFromTrainerUseCase
 import com.oppositrack.domain.usecase.trainer.RemoveClientUseCase
 import com.oppositrack.domain.usecase.notification.GetMyNotificationsUseCase
 import com.oppositrack.domain.usecase.notification.GetUnreadNotificationCountUseCase
+import com.oppositrack.domain.usecase.notification.DeleteAllNotificationsUseCase
 import com.oppositrack.domain.usecase.notification.MarkAllNotificationsReadUseCase
 import com.oppositrack.domain.usecase.notification.MarkNotificationReadUseCase
 import com.oppositrack.domain.usecase.user.UpdateUserOppositionUseCase
@@ -103,6 +105,7 @@ import com.oppositrack.presentation.template.list.TemplateListViewModel
 import com.oppositrack.presentation.template.assign.AssignTemplateViewModel
 import com.oppositrack.presentation.result.RecordResultViewModel
 import com.oppositrack.presentation.trainings.TrainingsListViewModel
+import com.oppositrack.presentation.settings.ChangePasswordViewModel
 import com.oppositrack.domain.model.TestUnit
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModelOf
@@ -117,6 +120,9 @@ import kotlin.time.Instant
 val dataModule = module {
     // Supabase Client
     single { SupabaseClientProvider.client }
+
+    // Production cache (L1 in-memory + L2 persistent via multiplatform-settings)
+    single { AppCacheManager() }
 
     // Repositories
     singleOf(::SupabaseAuthRepositoryImp) bind AuthRepository::class
@@ -191,6 +197,7 @@ val domainModule = module {
     singleOf(::GetUnreadNotificationCountUseCase)
     singleOf(::MarkNotificationReadUseCase)
     singleOf(::MarkAllNotificationsReadUseCase)
+    singleOf(::DeleteAllNotificationsUseCase)
 
     // Template Use Cases
     singleOf(::GetTrainerTemplatesUseCase)
@@ -215,6 +222,7 @@ val presentationModule = module {
     viewModelOf(::EditProfileViewModel)
     viewModelOf(::SelectOppositionViewModel)
     viewModelOf(::SelectTrainingTypeViewModel)
+    viewModelOf(::ChangePasswordViewModel)
 
     // CreateFreeTrainingViewModel with optional parameters
     factory<CreateFreeTrainingViewModel> { (preselectedClientId: String?, preselectedDate: String?) ->

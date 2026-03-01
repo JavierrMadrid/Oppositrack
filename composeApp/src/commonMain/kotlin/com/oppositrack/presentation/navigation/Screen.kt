@@ -169,6 +169,18 @@ sealed interface Screen {
     @Serializable
     data object EditProfile : Screen
 
+    @Serializable
+    data object Settings : Screen
+
+    @Serializable
+    data object ChangePassword : Screen
+
+    @Serializable
+    data object TermsAndConditions : Screen
+
+    @Serializable
+    data object Contact : Screen
+
     // Group preview before joining (CLIENT role) — entered via invitation code
     @Serializable
     data class GroupPreview(

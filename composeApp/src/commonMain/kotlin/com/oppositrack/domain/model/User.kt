@@ -17,6 +17,7 @@ data class User(
     val oppositionId: String? = null,  // Opposition selected by CLIENT (null if not configured)
     val oppositionName: String? = null,  // Name of the opposition (loaded when needed)
     val gender: Gender? = null,  // Gender for physical test criteria (null if not configured)
+    val age: Int? = null,          // Age in years for physical test criteria (null if not configured)
     val trainerId: String? = null,  // Assigned trainer for CLIENT (null if not assigned)
     val profileImageUrl: String? = null,
     val phoneNumber: String? = null,
@@ -25,6 +26,7 @@ data class User(
     val height: Float? = null,           // CLIENT only (cm)
     val location: String? = null,        // Both roles
     val description: String? = null,     // TRAINER only
+    val additionalInfo: String? = null,  // Both roles — free-text additional information
     val socialLinks: List<String> = emptyList(),  // TRAINER only (URLs)
     val createdAt: Instant,
     val updatedAt: Instant,

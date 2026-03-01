@@ -128,7 +128,8 @@ class HomeViewModel(
                                 userId = updatedUser.id,
                                 userName = updatedUser.name,
                                 oppositionId = updatedUser.oppositionId,
-                                userGender = updatedUser.gender
+                                userGender = updatedUser.gender,
+                                profileImageUrl = updatedUser.profileImageUrl
                             )
                         }
 
@@ -236,7 +237,8 @@ class HomeViewModel(
                     userId = user.id,
                     userName = user.name,
                     oppositionId = user.oppositionId,
-                    userGender = user.gender
+                    userGender = user.gender,
+                    profileImageUrl = user.profileImageUrl
                 )
             }
 
@@ -490,6 +492,7 @@ class HomeViewModel(
 data class HomeState(
     val userId: String = "",
     val userName: String = "",
+    val profileImageUrl: String? = null,
     val oppositionId: String? = null,
     val oppositionName: String? = null,
     val entrenamientoHoy: Training? = null,

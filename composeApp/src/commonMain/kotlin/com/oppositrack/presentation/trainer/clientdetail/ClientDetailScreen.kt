@@ -296,6 +296,16 @@ private fun InfoTab(
                             }
                         )
                     }
+
+                    // Additional info
+                    state.client?.additionalInfo?.let { additionalInfo ->
+                        HorizontalDivider()
+                        InfoRow(
+                            icon = Icons.Default.Info,
+                            label = "Información adicional",
+                            value = additionalInfo
+                        )
+                    }
                 }
             }
         }

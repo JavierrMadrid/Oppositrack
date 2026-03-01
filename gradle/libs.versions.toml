@@ -29,6 +29,9 @@ coil = "3.0.4"
 # Supabase
 supabase = "3.3.0"
 
+# Multiplatform Settings (persistent cache - production, referenced in CACHE_MIGRATION_PLAN.md)
+multiplatformSettings = "1.1.1"
+
 # Google / Credentials (Android — para Google Sign-In nativo)
 credentials = "1.3.0"
 google-identity = "1.1.1"
@@ -84,6 +87,9 @@ supabase-compose-auth = { module = "io.github.jan-tennert.supabase:compose-auth"
 credentials = { module = "androidx.credentials:credentials", version.ref = "credentials" }
 credentials-play-services = { module = "androidx.credentials:credentials-play-services-auth", version.ref = "credentials" }
 google-identity = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "google-identity" }
+
+# Multiplatform Settings
+multiplatform-settings = { module = "com.russhwolf:multiplatform-settings-no-arg", version.ref = "multiplatformSettings" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }

@@ -1,5 +1,7 @@
 package com.oppositrack.data.repository
 
+import com.oppositrack.core.data.AppCacheManager
+import com.oppositrack.core.data.CacheKeys
 import com.oppositrack.core.data.SupabaseClientProvider
 import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.NotificationType
@@ -23,43 +25,48 @@ import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlin.time.Instant
 
 /**
- * Supabase implementation of TrainingTemplateRepository
+ * Production implementation of TrainingTemplateRepository using Supabase + AppCacheManager.
  *
- * Handles:
- * - Creating and managing training templates
- * - Assigning templates to clients or groups
- * - Creating trainings from templates
+ * Cache strategy:
+ *  - getTemplatesForTrainer: TTL_5MIN, offline-first fallback.
+ *  - Write ops: invalidate / evict affected cache entries.
  */
 class TrainingTemplateRepositoryImp(
     private val trainingRepository: TrainingRepository,
     private val groupRepository: GroupRepository,
-    private val notificationRepository: NotificationRepository
+    private val notificationRepository: NotificationRepository,
+    private val cache: AppCacheManager
 ) : TrainingTemplateRepository {
 
     private val supabase = SupabaseClientProvider.client
     private val postgrest = supabase.postgrest
+
+    private val templatesSerializer = ListSerializer(TrainingTemplate.serializer())
 
     // =========================================================================
     // READ OPERATIONS
     // =========================================================================
 
     override suspend fun getTemplatesForTrainer(trainerId: String): Result<List<TrainingTemplate>> {
+        val cacheKey = CacheKeys.templatesByTrainer(trainerId)
+
+        // Cache-first
+        cache.get(cacheKey, templatesSerializer, CacheKeys.TTL_5MIN)
+            ?.let { return Result.success(it) }
+
         return try {
             val templatesData = postgrest
                 .from("training_templates")
                 .select {
-                    filter {
-                        eq("trainer_id", trainerId)
-                    }
+                    filter { eq("trainer_id", trainerId) }
                     order("created_at", Order.DESCENDING)
                 }
                 .decodeList<TrainingTemplateData>()
 
-            // Batch-fetch all exercises in a single query (1 query instead of N),
-            // then associate them by template_id.
             val templateIds = templatesData.map { it.id }
             val allExercisesByTemplateId = if (templateIds.isEmpty()) {
                 emptyMap()
@@ -68,16 +75,12 @@ class TrainingTemplateRepositoryImp(
                     postgrest
                         .from("template_exercises")
                         .select {
-                            filter {
-                                isIn("template_id", templateIds)
-                            }
+                            filter { isIn("template_id", templateIds) }
                             order("order_index", Order.ASCENDING)
                         }
                         .decodeList<TemplateExerciseData>()
                         .groupBy { it.templateId }
-                } catch (_: Exception) {
-                    emptyMap()
-                }
+                } catch (_: Exception) { emptyMap() }
             }
 
             val templates = templatesData.map { templateData ->
@@ -86,9 +89,12 @@ class TrainingTemplateRepositoryImp(
                 templateData.toDomain(exercises)
             }
 
+            cache.put(cacheKey, templates, templatesSerializer)
             Result.success(templates)
         } catch (e: Exception) {
-            Result.error(e, "Error al obtener plantillas")
+            val stale = cache.getStale(cacheKey, templatesSerializer)
+            if (stale != null) Result.success(stale)
+            else Result.error(e, "Error al obtener plantillas")
         }
     }
 
@@ -96,16 +102,10 @@ class TrainingTemplateRepositoryImp(
         return try {
             val templateData = postgrest
                 .from("training_templates")
-                .select {
-                    filter {
-                        eq("id", templateId)
-                    }
-                }
+                .select { filter { eq("id", templateId) } }
                 .decodeSingle<TrainingTemplateData>()
 
-            // Load exercises
             val exercises = getExercisesForTemplate(templateId).getOrNull() ?: emptyList()
-
             Result.success(templateData.toDomain(exercises))
         } catch (e: Exception) {
             Result.error(e, "Plantilla no encontrada")
@@ -117,9 +117,7 @@ class TrainingTemplateRepositoryImp(
             val exercisesData = postgrest
                 .from("template_exercises")
                 .select {
-                    filter {
-                        eq("template_id", templateId)
-                    }
+                    filter { eq("template_id", templateId) }
                     order("order_index", Order.ASCENDING)
                 }
                 .decodeList<TemplateExerciseData>()
@@ -145,7 +143,6 @@ class TrainingTemplateRepositoryImp(
         tags: List<String>
     ): Result<TrainingTemplate> {
         return try {
-            // 1. Create template
             val newTemplate = TrainingTemplateInsert(
                 trainerId = trainerId,
                 name = name,
@@ -158,12 +155,9 @@ class TrainingTemplateRepositoryImp(
 
             val templateData = postgrest
                 .from("training_templates")
-                .insert(newTemplate) {
-                    select()
-                }
+                .insert(newTemplate) { select() }
                 .decodeSingle<TrainingTemplateData>()
 
-            // 2. Create exercises
             val createdExercises = if (exercises.isNotEmpty()) {
                 val exercisesInsert = exercises.mapIndexed { index, exercise ->
                     TemplateExerciseInsert(
@@ -179,15 +173,14 @@ class TrainingTemplateRepositoryImp(
 
                 val exercisesData = postgrest
                     .from("template_exercises")
-                    .insert(exercisesInsert) {
-                        select()
-                    }
+                    .insert(exercisesInsert) { select() }
                     .decodeList<TemplateExerciseData>()
 
                 exercisesData.map { it.toDomain() }
-            } else {
-                emptyList()
-            }
+            } else emptyList()
+
+            // Invalidate this trainer's template list
+            cache.invalidate(CacheKeys.templatesByTrainer(trainerId))
 
             Result.success(templateData.toDomain(createdExercises))
         } catch (e: Exception) {
@@ -210,7 +203,6 @@ class TrainingTemplateRepositoryImp(
         tags: List<String>?
     ): Result<TrainingTemplate> {
         return try {
-            // Build update object
             val update = TrainingTemplateUpdate(
                 name = name,
                 description = description,
@@ -220,29 +212,19 @@ class TrainingTemplateRepositoryImp(
                 tags = tags
             )
 
-            // Update template
             val templateData = postgrest
                 .from("training_templates")
                 .update(update) {
-                    filter {
-                        eq("id", templateId)
-                    }
+                    filter { eq("id", templateId) }
                     select()
                 }
                 .decodeSingle<TrainingTemplateData>()
 
-            // Update exercises if provided
             val updatedExercises = if (exercises != null) {
-                // Delete old exercises
                 postgrest
                     .from("template_exercises")
-                    .delete {
-                        filter {
-                            eq("template_id", templateId)
-                        }
-                    }
+                    .delete { filter { eq("template_id", templateId) } }
 
-                // Insert new exercises
                 if (exercises.isNotEmpty()) {
                     val exercisesInsert = exercises.mapIndexed { index, exercise ->
                         TemplateExerciseInsert(
@@ -258,19 +240,17 @@ class TrainingTemplateRepositoryImp(
 
                     val exercisesData = postgrest
                         .from("template_exercises")
-                        .insert(exercisesInsert) {
-                            select()
-                        }
+                        .insert(exercisesInsert) { select() }
                         .decodeList<TemplateExerciseData>()
 
                     exercisesData.map { it.toDomain() }
-                } else {
-                    emptyList()
-                }
+                } else emptyList()
             } else {
-                // Fetch existing exercises
                 getExercisesForTemplate(templateId).getOrNull() ?: emptyList()
             }
+
+            // Evict all trainer template lists from L1 (L2 expires naturally in 5min)
+            cache.evictByPrefix("templates_trainer_")
 
             Result.success(templateData.toDomain(updatedExercises))
         } catch (e: Exception) {
@@ -284,14 +264,12 @@ class TrainingTemplateRepositoryImp(
 
     override suspend fun deleteTemplate(templateId: String): Result<Unit> {
         return try {
-            // Delete template (exercises will be cascade deleted)
             postgrest
                 .from("training_templates")
-                .delete {
-                    filter {
-                        eq("id", templateId)
-                    }
-                }
+                .delete { filter { eq("id", templateId) } }
+
+            // Evict all trainer template lists from L1 (L2 expires naturally in 5min)
+            cache.evictByPrefix("templates_trainer_")
 
             Result.success(Unit)
         } catch (e: Exception) {
@@ -313,14 +291,10 @@ class TrainingTemplateRepositoryImp(
     ): Result<List<Training>> {
         return try {
             val trainings = mutableListOf<Training>()
-
-            // Get all target client IDs (direct + from groups)
             val allClientIds = mutableSetOf<String>()
 
-            // Add direct clients
             clientIds?.let { allClientIds.addAll(it) }
 
-            // Add clients from groups
             groupIds?.forEach { groupId ->
                 val membersResult = groupRepository.getGroupMembers(groupId)
                 if (membersResult.isSuccess) {
@@ -329,7 +303,6 @@ class TrainingTemplateRepositoryImp(
                 }
             }
 
-            // Create one training for each client
             allClientIds.forEach { clientId ->
                 val trainingResult = createTrainingFromTemplate(
                     templateId = templateId,
@@ -340,13 +313,10 @@ class TrainingTemplateRepositoryImp(
 
                 if (trainingResult.isSuccess) {
                     val training = trainingResult.getOrNull()
-                    if (training != null) {
-                        trainings.add(training)
-                    }
+                    if (training != null) trainings.add(training)
                 }
             }
 
-            // Send in-app notifications to all affected clients
             if (trainings.isNotEmpty()) {
                 val notifiedClientIds = trainings.map { it.clientId }
                 val localDate = scheduledDate
@@ -383,7 +353,6 @@ class TrainingTemplateRepositoryImp(
         notes: String?
     ): Result<Training> {
         return try {
-            // Get template
             val templateResult = getTemplateById(templateId)
             val template = templateResult.getOrNull()
                 ?: return Result.error(
@@ -391,13 +360,12 @@ class TrainingTemplateRepositoryImp(
                     "Plantilla no encontrada"
                 )
 
-            // Convert template exercises to training exercises
             val trainingExercises = template.exercises.map { templateExercise ->
                 TrainingExercise(
-                    id = "", // Will be generated by createTraining
+                    id = "",
                     trainingId = "",
                     exerciseName = templateExercise.exerciseName,
-                    physicalTestId = null,  // TRAINER_ASSIGNED exercises don't link to physical_tests
+                    physicalTestId = null,
                     sets = templateExercise.sets,
                     repetitions = templateExercise.repetitions,
                     notes = templateExercise.notes,
@@ -405,16 +373,12 @@ class TrainingTemplateRepositoryImp(
                 )
             }
 
-            // Build description
             val description = buildString {
                 append(template.description)
-                if (!notes.isNullOrBlank()) {
-                    append("\n\nNotas: $notes")
-                }
+                if (!notes.isNullOrBlank()) append("\n\nNotas: $notes")
                 append("\n\nCreado desde plantilla: ${template.name}")
             }
 
-            // Create training
             trainingRepository.createTraining(
                 clientId = clientId,
                 trainerId = template.trainerId,
@@ -437,8 +401,6 @@ class TrainingTemplateRepositoryImp(
     // =========================================================================
 
     override fun observeTemplates(trainerId: String): Flow<Result<List<TrainingTemplate>>> = flow {
-        // For now, just emit once
-        // TODO: Implement real-time updates using Supabase Realtime
         emit(getTemplatesForTrainer(trainerId))
     }
 }
@@ -452,7 +414,7 @@ private data class TrainingTemplateData(
     val id: String,
     @SerialName("trainer_id") val trainerId: String,
     val name: String,
-    val description: String? = null,  // nullable in DB (TEXT column)
+    val description: String? = null,
     val category: String,
     val difficulty: String,
     @SerialName("estimated_duration") val estimatedDuration: Int,
@@ -469,7 +431,7 @@ private data class TrainingTemplateData(
         difficulty = TemplateDifficulty.valueOf(difficulty),
         estimatedDuration = estimatedDuration,
         exercises = exercises,
-        tags = tags ?: emptyList(),  // Convert null to empty list
+        tags = tags ?: emptyList(),
         createdAt = Instant.fromEpochMilliseconds(
             Instant.parse(createdAt).toEpochMilliseconds()
         ),
@@ -533,4 +495,3 @@ private data class TemplateExerciseInsert(
     val notes: String? = null,
     @SerialName("order_index") val orderIndex: Int = 0
 )
-

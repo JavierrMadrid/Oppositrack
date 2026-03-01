@@ -40,9 +40,43 @@ data class PhysicalTest(
     val measurementUnit: TestUnit,
     val passingCriteriaMale: PassingCriteria? = null,
     val passingCriteriaFemale: PassingCriteria? = null,
+    val ageCriteriaMale: List<AgeSpecificCriteria> = emptyList(),
+    val ageCriteriaFemale: List<AgeSpecificCriteria> = emptyList(),
     val orderIndex: Int = 0,
     val isEliminatory: Boolean = false
 )
+
+/**
+ * Criteria for a specific age range within a physical test
+ */
+@Serializable
+data class AgeSpecificCriteria(
+    val fromAge: Int,
+    val toAge: Int?,       // null = "fromAge and above"
+    val criteria: PassingCriteria
+)
+
+/**
+ * Returns the most specific passing criteria for the given gender and age.
+ * If age-range criteria exist and the user's age matches one, it takes precedence
+ * over the default gender-only criteria.
+ */
+fun PhysicalTest.getPassingCriteria(gender: Gender, age: Int?): PassingCriteria? {
+    val ageSpecificList = when (gender) {
+        Gender.MALE -> ageCriteriaMale
+        Gender.FEMALE -> ageCriteriaFemale
+    }
+    if (age != null && ageSpecificList.isNotEmpty()) {
+        val match = ageSpecificList.find { entry ->
+            age >= entry.fromAge && (entry.toAge == null || age <= entry.toAge)
+        }
+        if (match != null) return match.criteria
+    }
+    return when (gender) {
+        Gender.MALE -> passingCriteriaMale
+        Gender.FEMALE -> passingCriteriaFemale
+    }
+}
 
 @Serializable
 enum class TestUnit {

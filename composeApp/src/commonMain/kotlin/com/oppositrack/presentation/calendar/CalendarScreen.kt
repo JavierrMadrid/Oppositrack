@@ -1,5 +1,6 @@
 ﻿package com.oppositrack.presentation.calendar
 
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -23,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -98,6 +100,7 @@ private fun CalendarScreenClient(
     onNavigateToNoteDetail: ((String) -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var dragAccumulated by remember { mutableStateOf(0f) }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -121,6 +124,24 @@ private fun CalendarScreenClient(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            if (dragAccumulated < -80f) {
+                                viewModel.onEvent(
+                                    CalendarEvent.SelectDate(state.selectedDate.plus(1, DateTimeUnit.DAY))
+                                )
+                            } else if (dragAccumulated > 80f) {
+                                viewModel.onEvent(
+                                    CalendarEvent.SelectDate(state.selectedDate.minus(1, DateTimeUnit.DAY))
+                                )
+                            }
+                            dragAccumulated = 0f
+                        },
+                        onDragCancel = { dragAccumulated = 0f },
+                        onHorizontalDrag = { _, dragAmount -> dragAccumulated += dragAmount }
+                    )
+                }
         ) {
             // Header with title and month picker button
             Row(
@@ -352,6 +373,7 @@ private fun CalendarScreenTrainer(
     onNavigateToNoteDetail: ((String) -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var dragAccumulated by remember { mutableStateOf(0f) }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -377,6 +399,24 @@ private fun CalendarScreenTrainer(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(paddingValues)
+                    .pointerInput(Unit) {
+                        detectHorizontalDragGestures(
+                            onDragEnd = {
+                                if (dragAccumulated < -80f) {
+                                    viewModel.onEvent(
+                                        TrainerCalendarEvent.SelectDate(state.selectedDate.plus(1, DateTimeUnit.DAY))
+                                    )
+                                } else if (dragAccumulated > 80f) {
+                                    viewModel.onEvent(
+                                        TrainerCalendarEvent.SelectDate(state.selectedDate.minus(1, DateTimeUnit.DAY))
+                                    )
+                                }
+                                dragAccumulated = 0f
+                            },
+                            onDragCancel = { dragAccumulated = 0f },
+                            onHorizontalDrag = { _, dragAmount -> dragAccumulated += dragAmount }
+                        )
+                    }
             ) {
             // Header with title and action buttons
             Row(

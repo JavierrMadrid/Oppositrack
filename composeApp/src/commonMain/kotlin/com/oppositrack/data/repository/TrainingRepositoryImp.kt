@@ -287,8 +287,9 @@ class TrainingRepositoryImp(
             if (trainerId != null) {
                 backgroundScope.launch {
                     emitTrainerTrainingUpdate(trainerId)
-                    // Only notify when NOT from a template — assignTemplate() sends the notification itself
-                    if (templateId == null) {
+                    // Only notify when NOT a note and NOT from a template
+                    // Notes are personal annotations and should not generate notifications
+                    if (trainingType != TrainingType.NOTE && templateId == null) {
                         notificationRepository.createNotificationsForClients(
                             clientIds = listOf(clientId),
                             type = NotificationType.TRAINING_ASSIGNED,

@@ -26,16 +26,18 @@ interface UserRepository {
         height: Float? = null,
         location: String? = null,
         description: String? = null,
-        socialLinks: List<String>? = null
+        socialLinks: List<String>? = null,
+        additionalInfo: String? = null
     ): Result<User>
 
     /**
-     * Update user's selected opposition and gender (CLIENT only)
+     * Update user's selected opposition, gender and age (CLIENT only)
      */
     suspend fun updateOpposition(
         userId: String,
         oppositionId: String?,
-        gender: com.oppositrack.domain.model.Gender? = null
+        gender: com.oppositrack.domain.model.Gender? = null,
+        age: Int? = null
     ): Result<User>
 
     /**
