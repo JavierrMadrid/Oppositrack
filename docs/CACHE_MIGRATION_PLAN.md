@@ -1,39 +1,91 @@
-# Plan de Migración de Caché para Producción
+# Plan de Migración de Caché
 
-## Estado Actual (MVP)
-
-### Implementación
-- **Caché en memoria** en `OppositionRepositoryImp`
-- **TTL**: 10 minutos
-- **Scope**: Lista de oposiciones con sus pruebas físicas
-- **Invalidación**: Manual vía `invalidateCache()`
-
-### Ventajas MVP
-- ✅ Implementación rápida
-- ✅ Mejora inmediata de rendimiento
-- ✅ Reduce queries a Supabase
-- ✅ Sin dependencias adicionales
-
-### Limitaciones MVP
-- ❌ No persiste entre reinicios de app
-- ❌ Se pierde al liberar memoria
-- ❌ No funciona offline
+**Autor:** Claude
+**Última actualización:** 2026-03-02
+**Versión:** 2.0
 
 ---
 
-## Plan de Producción: Jetpack DataStore
+## Estado Actual — Caché en Memoria (MVP)
 
-### ¿Por qué DataStore?
+### Dónde está implementada
 
-**Jetpack DataStore** es la solución recomendada por Google para almacenamiento de datos estructurados:
+La caché en memoria está activa en **5 puntos** del proyecto:
 
-- **Tipado seguro** con Protocol Buffers o Preferences DataStore
-- **Asíncrono** por diseño (usa Kotlin Coroutines y Flow)
-- **Consistente** - garantiza integridad de datos
-- **Migración automática** desde SharedPreferences
-- **Multiplataforma** - soporta Android, iOS, Desktop (Kotlin Multiplatform)
+| Clase | TTL | Qué cachea | Invalidación |
+|-------|-----|------------|--------------|
+| `OppositionRepositoryImp` | 10 min | Lista de oposiciones con pruebas físicas | `invalidateCache()` |
+| `TrainingRepositoryImp` | 1 min | Entrenamientos por cliente y estado | Auto en create/update/delete |
+| `SupabaseAuthRepositoryImp` | 2 min | Perfil del usuario actual | `invalidateUserCache()` |
+| `UserRepositoryImp` | 2 min | Perfiles individuales + lista de clientes del entrenador | Auto en update |
+| `MonthlyCalendarViewModel` | 5 min | Colección de entrenamientos del calendario | `invalidateCache()` (companion) |
 
-### Arquitectura Propuesta
+### Implementación actual (patrón común)
+
+```kotlin
+// Patrón que usan todos los repositorios
+private var cachedData: List<T>? = null
+private var lastFetchTime: Instant? = null
+private val cacheValidityDuration = N.minutes
+
+// En cada función de lectura:
+val now = Clock.System.now()
+if (cachedData != null && lastFetchTime != null) {
+    if ((now - lastFetchTime!!) < cacheValidityDuration) {
+        cacheMetrics.recordHit()
+        return Result.success(cachedData!!)
+    }
+}
+cacheMetrics.recordMiss()
+// ...fetch de Supabase...
+cachedData = freshData
+lastFetchTime = now
+```
+
+### Métricas implementadas (`CacheMetrics`)
+
+```kotlin
+data class CacheMetrics(var hits: Long = 0, var misses: Long = 0) {
+    val hitRate: Double get() = hits.toDouble() / (hits + misses)
+    fun recordHit() { hits++ }
+    fun recordMiss() { misses++ }
+    fun reset() { hits = 0; misses = 0 }
+}
+```
+
+### Ventajas actuales
+- ✅ Implementación rápida y funcionando
+- ✅ Mejora notable de rendimiento (evita queries repetidas)
+- ✅ Métricas de hit/miss en todos los repositorios
+- ✅ Carga en batch (N+1 prevention en `OppositionRepositoryImp`)
+- ✅ Dependencia `multiplatform-settings` ya añadida al proyecto
+
+### Limitaciones actuales
+- ❌ No persiste entre reinicios de la app
+- ❌ Se pierde al liberar memoria (proceso eliminado por el SO)
+- ❌ No funciona en modo offline
+- ❌ Cada repositorio tiene su propia implementación sin abstracción común
+
+---
+
+## Tecnología elegida: Multiplatform Settings
+
+En lugar de Jetpack DataStore (solo Android), se usa la librería
+**`com.russhwolf:multiplatform-settings-no-arg`** ya añadida como dependencia,
+que funciona en **Android e iOS** de forma nativa:
+
+- **Android** → `SharedPreferences` como backend
+- **iOS** → `NSUserDefaults` como backend
+- **API** → key-value tipado, síncrono, sin Context
+- **Serialización** → objetos complejos via `kotlinx.serialization` + JSON
+
+```toml
+# gradle/libs.versions.toml
+multiplatformSettings = "1.1.1"
+multiplatform-settings = { module = "com.russhwolf:multiplatform-settings-no-arg", ... }
+```
+
+### Arquitectura objetivo
 
 ```
 ┌─────────────────────────────────────────┐
@@ -41,352 +93,213 @@
 └────────────────┬────────────────────────┘
                  │
 ┌────────────────▼────────────────────────┐
-│    Repository Layer (con caché)         │
-│  - Check DataStore primero              │
-│  - Fallback a Supabase si no hay cache  │
-│  - Actualiza DataStore con datos frescos│
+│    Repository Layer                     │
+│  1. Consulta SettingsCache              │
+│  2. Si válido → devuelve datos          │
+│  3. Si expirado → fetch a Supabase      │
+│  4. Actualiza SettingsCache             │
+│  5. Si error red → devuelve cache       │  ← modo offline
 └────────────────┬────────────────────────┘
                  │
         ┌────────┴────────┐
         │                 │
 ┌───────▼──────┐  ┌──────▼────────┐
-│  DataStore   │  │   Supabase    │
-│  (Local)     │  │   (Remote)    │
+│SettingsCache │  │   Supabase    │
+│ (Persistente)│  │   (Remoto)    │
 └──────────────┘  └───────────────┘
 ```
 
-### Implementación por Fases
+---
 
-#### Fase 1: Setup y Configuración
+## Plan de Implementación por Fases
 
-```kotlin
-// build.gradle.kts
-dependencies {
-    implementation("androidx.datastore:datastore-preferences:1.0.0")
-    // o para Proto DataStore:
-    implementation("androidx.datastore:datastore:1.0.0")
-}
-```
+### ✅ Fase 1: Preparación (COMPLETADA)
 
-#### Fase 2: Definir Schema con Proto (Recomendado)
+- [x] Caché en memoria funcional en los 5 repositorios
+- [x] `CacheMetrics` implementado
+- [x] Dependencia `multiplatform-settings-no-arg` añadida al `build.gradle.kts`
+- [x] Patrón de caché validado en producción
 
-```protobuf
-// oppositions_cache.proto
-syntax = "proto3";
+### 🔄 Fase 2: Infraestructura de Caché Persistente (EN CURSO)
 
-option java_package = "com.oppositrack.data.cache";
-option java_multiple_files = true;
+Crear la abstracción común que usarán todos los repositorios.
 
-message OppositionsCache {
-  repeated Opposition oppositions = 1;
-  int64 last_updated = 2;
-  int32 version = 3;
-}
-
-message Opposition {
-  string id = 1;
-  string name = 2;
-  string description = 3;
-  string category = 4;
-  repeated PhysicalTest physical_tests = 5;
-}
-
-message PhysicalTest {
-  string id = 1;
-  string name = 2;
-  string measurement_unit = 3;
-  bytes passing_criteria_json = 4; // JSON serializado
-}
-```
-
-#### Fase 3: Crear DataStore Manager
+**Archivos nuevos:**
+- `composeApp/src/commonMain/.../cache/SettingsCache.kt`
+- `composeApp/src/commonMain/.../cache/CacheEntry.kt`
 
 ```kotlin
-class OppositionsCacheManager(
-    private val context: Context
+// CacheEntry.kt — entrada con TTL serializable
+@Serializable
+data class CacheEntry<T>(
+    val data: T,
+    val cachedAtMs: Long   // System.currentTimeMillis()
 ) {
-    private val dataStore: DataStore<OppositionsCache> = context.createDataStore(
-        fileName = "oppositions_cache.pb",
-        serializer = OppositionsCacheSerializer
-    )
+    fun isValid(ttlMs: Long): Boolean =
+        System.currentTimeMillis() - cachedAtMs < ttlMs
+}
 
-    /**
-     * Read cached oppositions
-     */
-    suspend fun getCachedOppositions(): OppositionsCache? {
+// SettingsCache.kt — caché persistente multiplatforma
+class SettingsCache(private val settings: Settings) {
+
+    inline fun <reified T> get(key: String, ttlMs: Long): T? {
+        val json = settings.getStringOrNull(key) ?: return null
         return try {
-            dataStore.data.first()
-        } catch (e: Exception) {
-            null
-        }
+            val entry = Json.decodeFromString<CacheEntry<T>>(json)
+            if (entry.isValid(ttlMs)) entry.data else null
+        } catch (_: Exception) { null }
     }
 
-    /**
-     * Save oppositions to cache
-     */
-    suspend fun cacheOppositions(
-        oppositions: List<Opposition>,
-        timestamp: Long = System.currentTimeMillis()
-    ) {
-        dataStore.updateData { current ->
-            current.toBuilder()
-                .clearOppositions()
-                .addAllOppositions(oppositions.map { it.toProto() })
-                .setLastUpdated(timestamp)
-                .setVersion(current.version + 1)
-                .build()
-        }
+    inline fun <reified T> put(key: String, value: T) {
+        val entry = CacheEntry(data = value, cachedAtMs = System.currentTimeMillis())
+        settings.putString(key, Json.encodeToString(entry))
     }
 
-    /**
-     * Check if cache is valid
-     */
-    suspend fun isCacheValid(maxAgeMillis: Long = 10 * 60 * 1000): Boolean {
-        val cache = getCachedOppositions() ?: return false
-        val now = System.currentTimeMillis()
-        return (now - cache.lastUpdated) < maxAgeMillis
-    }
-
-    /**
-     * Clear cache
-     */
-    suspend fun clearCache() {
-        dataStore.updateData { current ->
-            current.toBuilder().clear().build()
-        }
-    }
+    fun invalidate(key: String) = settings.remove(key)
+    fun invalidateAll()         = settings.clear()
 }
 ```
 
-#### Fase 4: Integrar en Repository
+**Registro en DI (`AppModule.kt`):**
+```kotlin
+single { Settings() }
+single { SettingsCache(get()) }
+```
+
+### ⏳ Fase 3: Migración de Repositorios
+
+Migrar los repositorios de uno en uno, **sin romper el funcionamiento actual**.
+Estrategia: la caché persistente actúa como primera capa; la caché en memoria
+permanece como segunda capa (más rápida para la misma sesión).
+
+**Orden recomendado** (de menor a mayor frecuencia de cambio):
+
+1. **`OppositionRepositoryImp`** — datos casi estáticos, TTL 10 min → 24 h
+2. **`UserRepositoryImp`** — perfiles, TTL 2 min → 5 min
+3. **`SupabaseAuthRepositoryImp`** — perfil propio, TTL 2 min → 5 min
+4. **`TrainingRepositoryImp`** — entrenamientos, TTL 1 min → 2 min
+5. **`MonthlyCalendarViewModel`** — mover la caché al repositorio
+
+**Patrón de migración (ejemplo para OppositionRepository):**
 
 ```kotlin
 class OppositionRepositoryImp(
-    private val cacheManager: OppositionsCacheManager
+    private val settingsCache: SettingsCache
 ) : OppositionRepository {
 
+    private val cacheKey = "oppositions_list"
+    private val cacheTtl = 24 * 60 * 60 * 1000L   // 24 horas
+
+    // La caché en memoria sigue como capa L1 (rápida, misma sesión)
+    private var memoryCache: List<Opposition>? = null
+    private var memoryCacheTime: Instant? = null
+    private val memoryTtl = 10.minutes
+
     override suspend fun getAllOppositions(): Result<List<Opposition>> {
+        // L1: memoria (muy rápido)
+        val now = Clock.System.now()
+        memoryCacheTime?.let { t ->
+            if (now - t < memoryTtl && memoryCache != null) {
+                cacheMetrics.recordHit()
+                return Result.success(memoryCache!!)
+            }
+        }
+
+        // L2: disco (persistente, sobrevive reinicios)
+        settingsCache.get<List<Opposition>>(cacheKey, cacheTtl)?.let { cached ->
+            cacheMetrics.recordHit()
+            memoryCache = cached      // Calentar L1
+            memoryCacheTime = now
+            return Result.success(cached)
+        }
+
+        // L3: red (Supabase)
+        cacheMetrics.recordMiss()
         return try {
-            // 1. Check DataStore cache
-            if (cacheManager.isCacheValid()) {
-                val cached = cacheManager.getCachedOppositions()
-                if (cached != null) {
-                    println("[CACHE-DS] Returning cached oppositions")
-                    return Result.success(cached.oppositionsList.map { it.toDomain() })
-                }
-            }
-
-            // 2. Fetch from Supabase
-            println("[CACHE-DS] Fetching fresh oppositions")
-            val oppositionsData = postgrest
-                .from("opposition_types")
-                .select { ... }
-                .decodeList<OppositionTypeData>()
-
-            val oppositions = oppositionsData.map { it.toDomain() }
-            val oppositionsWithTests = oppositions.map {
-                loadPhysicalTestsForOpposition(it)
-            }
-
-            // 3. Update cache
-            cacheManager.cacheOppositions(oppositionsWithTests)
-            println("[CACHE-DS] Oppositions cached to DataStore")
-
-            Result.success(oppositionsWithTests)
+            val fresh = fetchFromSupabase()
+            settingsCache.put(cacheKey, fresh)     // Actualizar L2
+            memoryCache = fresh                    // Actualizar L1
+            memoryCacheTime = now
+            Result.success(fresh)
         } catch (e: Exception) {
-            // 4. Fallback to cache even if expired (offline mode)
-            val cached = cacheManager.getCachedOppositions()
-            if (cached != null) {
-                println("[CACHE-DS] Using expired cache due to network error")
-                return Result.success(cached.oppositionsList.map { it.toDomain() })
-            }
-            Result.error(e, "Error al cargar oposiciones")
+            // Fallback offline: intentar L2 aunque esté expirado
+            settingsCache.get<List<Opposition>>(cacheKey, Long.MAX_VALUE)
+                ?.let { Result.success(it) }
+                ?: Result.error(e, "Sin datos y sin conexión")
         }
     }
 }
 ```
 
-#### Fase 5: Background Sync con WorkManager
+### ⏳ Fase 4: Datos a Cachear (Prioridad)
 
-```kotlin
-class OppositionsSyncWorker(
-    context: Context,
-    params: WorkerParameters
-) : CoroutineWorker(context, params) {
+| Prioridad | Dato | Repository | TTL propuesto |
+|-----------|------|------------|---------------|
+| Alta | Oposiciones + pruebas físicas | `OppositionRepositoryImp` | 24 h |
+| Alta | Perfil del usuario propio | `SupabaseAuthRepositoryImp` | 5 min |
+| Alta | Lista de clientes (entrenador) | `UserRepositoryImp` | 5 min |
+| Media | Entrenamientos del mes actual | `TrainingRepositoryImp` | 2 min |
+| Media | Resultados de pruebas | `TestResultRepositoryImp` | 5 min |
+| Baja | Plantillas del entrenador | `TrainingTemplateRepositoryImp` | 30 min |
 
-    override suspend fun doWork(): Result {
-        return try {
-            // Refresh cache in background
-            val repository = get<OppositionRepository>() // Koin DI
-            repository.getAllOppositions(forceRefresh = true)
-            Result.success()
-        } catch (e: Exception) {
-            Result.retry()
-        }
-    }
+### ⏳ Fase 5: QA y Estabilización
 
-    companion object {
-        fun schedulePeriodicSync(context: Context) {
-            val syncRequest = PeriodicWorkRequestBuilder<OppositionsSyncWorker>(
-                repeatInterval = 1,
-                repeatIntervalTimeUnit = TimeUnit.HOURS
-            )
-                .setConstraints(
-                    Constraints.Builder()
-                        .setRequiredNetworkType(NetworkType.CONNECTED)
-                        .build()
-                )
-                .build()
+- [ ] Tests unitarios para `SettingsCache`
+- [ ] Verificar que `invalidateCache()` borra también la caché persistente
+- [ ] Verificar funcionamiento offline (modo avión + reabrir app)
+- [ ] Medir tiempos de carga con y sin caché persistente
+- [ ] Revisar consumo de espacio en disco
 
-            WorkManager.getInstance(context)
-                .enqueueUniquePeriodicWork(
-                    "opposition_sync",
-                    ExistingPeriodicWorkPolicy.KEEP,
-                    syncRequest
-                )
-        }
-    }
-}
-```
+---
 
-### Datos a Cachear (Prioridad)
-
-1. **Alta Prioridad**:
-   - ✅ Lista de oposiciones con pruebas físicas
-   - ✅ Perfil de usuario
-   - ✅ Configuración de la app
-
-2. **Media Prioridad**:
-   - Entrenamientos del último mes
-   - Resultados de pruebas (últimos 50)
-
-3. **Baja Prioridad**:
-   - Estadísticas calculadas
-   - Gráficos pre-renderizados
-
-### Estrategia de Invalidación
+## Estrategias de Caché Disponibles
 
 ```kotlin
 sealed class CacheStrategy {
-    // Usar siempre el cache si está disponible
+    /** Devolver siempre la caché si existe (incluso expirada). */
     object CacheFirst : CacheStrategy()
 
-    // Intentar red primero, fallback a cache
+    /** Intentar red primero; caché como fallback. */
     object NetworkFirst : CacheStrategy()
 
-    // Forzar actualización desde red
+    /** Ignorar caché, siempre ir a la red. */
     object ForceRefresh : CacheStrategy()
 
-    // TTL-based (usado en MVP actual)
-    data class TimeToLive(val maxAgeMinutes: Int = 10) : CacheStrategy()
-}
-```
-
-### Métricas y Monitoreo
-
-```kotlin
-class CacheMetrics {
-    var cacheHits: Long = 0
-    var cacheMisses: Long = 0
-    var cacheSize: Long = 0
-    var lastSyncTime: Long = 0
-
-    fun hitRate(): Double =
-        if (cacheHits + cacheMisses == 0L) 0.0
-        else cacheHits.toDouble() / (cacheHits + cacheMisses)
-}
-```
-
-### Testing
-
-```kotlin
-@Test
-fun `cache returns fresh data when valid`() = runTest {
-    // Arrange
-    val mockOppositions = listOf(...)
-    cacheManager.cacheOppositions(mockOppositions)
-
-    // Act
-    val result = repository.getAllOppositions()
-
-    // Assert
-    assertTrue(result is Result.Success)
-    assertEquals(mockOppositions, result.data)
-    verify(exactly = 0) { supabaseClient.from(...) } // No network call
-}
-
-@Test
-fun `cache fetches from network when expired`() = runTest {
-    // Arrange
-    val oldCache = OppositionsCache.newBuilder()
-        .setLastUpdated(System.currentTimeMillis() - 20 * 60 * 1000) // 20 min ago
-        .build()
-
-    // Act
-    val result = repository.getAllOppositions()
-
-    // Assert
-    assertTrue(result is Result.Success)
-    verify(exactly = 1) { supabaseClient.from(...) } // Network call made
+    /** Caché válida durante el TTL indicado (estrategia actual). */
+    data class TimeToLive(val ttlMs: Long) : CacheStrategy()
 }
 ```
 
 ---
 
-## Timeline de Migración
+## Beneficios Esperados tras la Migración
 
-### Semana 1-2: Preparación
-- [ ] Añadir dependencias de DataStore
-- [ ] Definir schema Proto
-- [ ] Crear OppositionsCacheManager
-- [ ] Unit tests para cache manager
-
-### Semana 3-4: Integración
-- [ ] Migrar OppositionRepositoryImp
-- [ ] Migrar UserRepository (perfil)
-- [ ] Integration tests
-- [ ] Performance benchmarking
-
-### Semana 5: Background Sync
-- [ ] Implementar WorkManager sync
-- [ ] Añadir métricas de cache
-- [ ] Testing de sincronización
-
-### Semana 6: QA y Release
-- [ ] Testing E2E
-- [ ] Documentación
-- [ ] Rollout gradual (beta → producción)
-
----
-
-## Beneficios Esperados
-
-### Performance
-- **Cache hit rate esperado**: ~80-90%
-- **Reducción de queries**: 70-80%
-- **Tiempo de carga**: <100ms (vs ~500ms actual)
+### Rendimiento
+- Cache hit rate esperado: **~80–90%**
+- Reducción de queries a Supabase: **~70%**
+- Tiempo de carga en arranque: **< 100 ms** (vs ~500 ms actuales)
 
 ### UX
-- **Modo offline**: Datos disponibles sin conexión
-- **Startup rápido**: App lista inmediatamente
-- **Menos spinners**: Experiencia más fluida
+- **Modo offline**: datos disponibles sin conexión
+- **Arranque instantáneo**: datos del día anterior disponibles al instante
+- **Menos spinners**: experiencia más fluida
 
-### Costos
-- **Ahorro Supabase**: ~50-60% menos queries
-- **Bandwidth**: Reducción de transferencia de datos
-- **Escalabilidad**: Mejor con más usuarios
+### Costes operativos
+- Ahorro estimado en Supabase: **~50% menos queries**
+
+---
+
+## Datos NO adecuados para caché persistente
+
+Estos datos siempre deben ir a la red (cambios frecuentes o críticos):
+- Invitaciones de entrenador (estado cambia rápido)
+- Notificaciones (deben ser en tiempo real)
+- Pagos / suscripciones
 
 ---
 
 ## Referencias
 
-- [DataStore Documentation](https://developer.android.com/topic/libraries/architecture/datastore)
-- [Protocol Buffers Guide](https://developers.google.com/protocol-buffers)
-- [WorkManager Guide](https://developer.android.com/topic/libraries/architecture/workmanager)
-- [Kotlin Multiplatform DataStore](https://github.com/russhwolf/multiplatform-settings)
-
----
-
-**Autor**: Claude
-**Fecha**: 2026-02-09
-**Versión**: 1.0
+- [Multiplatform Settings](https://github.com/russhwolf/multiplatform-settings)
+- [kotlinx.serialization](https://kotlinlang.org/docs/serialization.html)
+- [Kotlin Multiplatform](https://www.jetbrains.com/kotlin-multiplatform/)
