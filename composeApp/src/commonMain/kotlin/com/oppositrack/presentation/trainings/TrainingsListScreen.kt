@@ -28,7 +28,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import kotlinx.datetime.LocalDate
 
 /**
  * TrainingsList Screen - Shows all trainings for a client

@@ -1,4 +1,3 @@
-/*
 package com.oppositrack.data.repository.fake
 
 import com.oppositrack.core.util.Result
@@ -7,25 +6,22 @@ import com.oppositrack.domain.repository.GroupRepository
 import kotlin.random.Random
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
-import kotlin.time.Instant
 
-*/
 /**
- * Fake implementation of GroupRepository for testing
- * No database connection required - all data stored in memory
- *//*
-
+ * Fake implementation of GroupRepository for testing.
+ * No database connection required — all data stored in memory.
+ */
 class FakeGroupRepository : GroupRepository {
 
     // In-memory storage
     private val groups = mutableListOf<TrainerGroup>()
     private val memberships = mutableListOf<GroupMembership>()
 
-    // Auto-increment ID generator
+    // Auto-increment ID generators
     private var nextGroupId = 1
     private var nextMembershipId = 1
 
-    // For testing invitation codes
+    // Track used invitation codes to avoid collisions
     private val generatedCodes = mutableSetOf<String>()
 
     init {
@@ -33,7 +29,7 @@ class FakeGroupRepository : GroupRepository {
     }
 
     // =========================================================================
-    // CREATE OPERATIONS
+    // CREATE
     // =========================================================================
 
     override suspend fun createGroup(
@@ -67,18 +63,12 @@ class FakeGroupRepository : GroupRepository {
         clientId: String,
         invitationCode: String
     ): Result<GroupMembership> {
-        // Find group by invitation code
         val group = groups.find { it.invitationCode == invitationCode && it.isActive }
-            ?: return Result.error(
-                Exception("Invalid code"),
-                "Código de invitación no válido"
-            )
+            ?: return Result.error(Exception("Invalid code"), "Código de invitación no válido")
 
-        // Check if already a member
         val existingMembership = memberships.find {
             it.groupId == group.id && it.clientId == clientId
         }
-
         if (existingMembership != null) {
             return Result.error(
                 IllegalStateException("Already a member"),
@@ -86,11 +76,9 @@ class FakeGroupRepository : GroupRepository {
             )
         }
 
-        // Check max members limit
         val currentMembers = memberships.count {
             it.groupId == group.id && it.status == MembershipStatus.ACTIVE
         }
-
         group.maxMembers?.let { max ->
             if (currentMembers >= max) {
                 return Result.error(
@@ -100,7 +88,6 @@ class FakeGroupRepository : GroupRepository {
             }
         }
 
-        // Create membership
         val newMembership = GroupMembership(
             id = generateMembershipId(),
             groupId = group.id,
@@ -116,15 +103,58 @@ class FakeGroupRepository : GroupRepository {
         return Result.success(newMembership)
     }
 
+    override suspend fun addMemberToGroup(
+        groupId: String,
+        clientId: String
+    ): Result<GroupMembership> {
+        val group = groups.find { it.id == groupId }
+            ?: return Result.error(Exception("Not found"), "Grupo no encontrado")
+
+        val existingMembership = memberships.find {
+            it.groupId == groupId && it.clientId == clientId && it.status == MembershipStatus.ACTIVE
+        }
+        if (existingMembership != null) {
+            return Result.error(
+                IllegalStateException("Already a member"),
+                "El cliente ya es miembro del grupo"
+            )
+        }
+
+        val currentMembers = memberships.count {
+            it.groupId == groupId && it.status == MembershipStatus.ACTIVE
+        }
+        group.maxMembers?.let { max ->
+            if (currentMembers >= max) {
+                return Result.error(
+                    IllegalStateException("Group is full"),
+                    "El grupo está completo"
+                )
+            }
+        }
+
+        val newMembership = GroupMembership(
+            id = generateMembershipId(),
+            groupId = groupId,
+            clientId = clientId,
+            oppositionTypeId = group.oppositionTypeId,
+            role = GroupRole.MEMBER,
+            status = MembershipStatus.ACTIVE,
+            joinedAt = Clock.System.now(),
+            leftAt = null
+        )
+
+        memberships.add(newMembership)
+        return Result.success(newMembership)
+    }
+
     // =========================================================================
-    // READ OPERATIONS
+    // READ
     // =========================================================================
 
     override suspend fun getGroupsForTrainer(trainerId: String): Result<List<TrainerGroup>> {
         val trainerGroups = groups
             .filter { it.trainerId == trainerId }
             .sortedByDescending { it.createdAt }
-
         return Result.success(trainerGroups)
     }
 
@@ -132,11 +162,9 @@ class FakeGroupRepository : GroupRepository {
         val clientGroupIds = memberships
             .filter { it.clientId == clientId && it.status == MembershipStatus.ACTIVE }
             .map { it.groupId }
-
         val clientGroups = groups
             .filter { it.id in clientGroupIds }
             .sortedByDescending { it.createdAt }
-
         return Result.success(clientGroups)
     }
 
@@ -159,7 +187,6 @@ class FakeGroupRepository : GroupRepository {
     }
 
     override suspend fun getGroupMembers(groupId: String): Result<List<User>> {
-        // For fake, return simplified user objects
         val activeMemberIds = memberships
             .filter { it.groupId == groupId && it.status == MembershipStatus.ACTIVE }
             .map { it.clientId }
@@ -183,7 +210,7 @@ class FakeGroupRepository : GroupRepository {
     }
 
     // =========================================================================
-    // UPDATE OPERATIONS
+    // UPDATE
     // =========================================================================
 
     override suspend fun updateGroup(
@@ -191,7 +218,9 @@ class FakeGroupRepository : GroupRepository {
         name: String?,
         description: String?,
         maxMembers: Int?,
-        isActive: Boolean?
+        isActive: Boolean?,
+        oppositionTypeId: String?,
+        clearOpposition: Boolean
     ): Result<TrainerGroup> {
         val index = groups.indexOfFirst { it.id == groupId }
         if (index == -1) {
@@ -199,11 +228,18 @@ class FakeGroupRepository : GroupRepository {
         }
 
         val existing = groups[index]
+        val newOppositionId = when {
+            clearOpposition -> null
+            oppositionTypeId != null -> oppositionTypeId
+            else -> existing.oppositionTypeId
+        }
+
         val updated = existing.copy(
             name = name ?: existing.name,
             description = description ?: existing.description,
             maxMembers = maxMembers ?: existing.maxMembers,
             isActive = isActive ?: existing.isActive,
+            oppositionTypeId = newOppositionId,
             updatedAt = Clock.System.now()
         )
 
@@ -212,17 +248,16 @@ class FakeGroupRepository : GroupRepository {
     }
 
     // =========================================================================
-    // DELETE OPERATIONS
+    // DELETE
     // =========================================================================
 
     override suspend fun deleteGroup(groupId: String): Result<Unit> {
         val removed = groups.removeAll { it.id == groupId }
-        if (removed) {
-            // Cascade delete memberships
-            memberships.removeAll { it.groupId == groupId }
-            return Result.success(Unit)
+        if (!removed) {
+            return Result.error(Exception("Not found"), "Grupo no encontrado")
         }
-        return Result.error(Exception("Not found"), "Grupo no encontrado")
+        memberships.removeAll { it.groupId == groupId }
+        return Result.success(Unit)
     }
 
     override suspend fun leaveGroup(membershipId: String): Result<Unit> {
@@ -230,39 +265,29 @@ class FakeGroupRepository : GroupRepository {
         if (index == -1) {
             return Result.error(Exception("Not found"), "Membresía no encontrada")
         }
-
-        val existing = memberships[index]
-        memberships[index] = existing.copy(
+        memberships[index] = memberships[index].copy(
             status = MembershipStatus.INACTIVE,
             leftAt = Clock.System.now()
         )
-
         return Result.success(Unit)
     }
 
-    override suspend fun removeMember(
-        groupId: String,
-        clientId: String
-    ): Result<Unit> {
+    override suspend fun removeMember(groupId: String, clientId: String): Result<Unit> {
         val index = memberships.indexOfFirst {
             it.groupId == groupId && it.clientId == clientId
         }
-
         if (index == -1) {
             return Result.error(Exception("Not found"), "Membresía no encontrada")
         }
-
-        val existing = memberships[index]
-        memberships[index] = existing.copy(
+        memberships[index] = memberships[index].copy(
             status = MembershipStatus.REMOVED,
             leftAt = Clock.System.now()
         )
-
         return Result.success(Unit)
     }
 
     // =========================================================================
-    // HELPER FUNCTIONS
+    // HELPERS
     // =========================================================================
 
     private fun generateUniqueInvitationCode(): String {
@@ -270,7 +295,6 @@ class FakeGroupRepository : GroupRepository {
         do {
             code = generateInvitationCode()
         } while (code in generatedCodes || groups.any { it.invitationCode == code })
-
         generatedCodes.add(code)
         return code
     }
@@ -292,7 +316,6 @@ class FakeGroupRepository : GroupRepository {
     private fun setupSampleData() {
         val now = Clock.System.now()
 
-        // Create sample group
         val group1 = TrainerGroup(
             id = "fake-group-1",
             trainerId = "fake-trainer-1",
@@ -302,28 +325,26 @@ class FakeGroupRepository : GroupRepository {
             maxMembers = 10,
             oppositionTypeId = "fake-opposition-1",
             isActive = true,
-            createdAt = now.minus(30.days),
-            updatedAt = now.minus(30.days)
+            createdAt = now - 30.days,
+            updatedAt = now - 30.days
         )
-
         groups.add(group1)
         generatedCodes.add("TEST01")
 
-        // Create sample membership
-        val membership1 = GroupMembership(
-            id = "fake-membership-1",
-            groupId = "fake-group-1",
-            clientId = "fake-client-1",
-            oppositionTypeId = "fake-opposition-1",
-            role = GroupRole.MEMBER,
-            status = MembershipStatus.ACTIVE,
-            joinedAt = now.minus(25.days),
-            leftAt = null
+        memberships.add(
+            GroupMembership(
+                id = "fake-membership-1",
+                groupId = "fake-group-1",
+                clientId = "fake-client-1",
+                oppositionTypeId = "fake-opposition-1",
+                role = GroupRole.MEMBER,
+                status = MembershipStatus.ACTIVE,
+                joinedAt = now - 25.days,
+                leftAt = null
+            )
         )
 
-        memberships.add(membership1)
-
-        // Another group (full)
+        // Full group (maxMembers = 1, already at capacity)
         val group2 = TrainerGroup(
             id = "fake-group-2",
             trainerId = "fake-trainer-1",
@@ -333,28 +354,25 @@ class FakeGroupRepository : GroupRepository {
             maxMembers = 1,
             oppositionTypeId = null,
             isActive = true,
-            createdAt = now.minus(20.days),
-            updatedAt = now.minus(20.days)
+            createdAt = now - 20.days,
+            updatedAt = now - 20.days
         )
-
         groups.add(group2)
         generatedCodes.add("FULL01")
 
-        // Membership making it full
-        val membership2 = GroupMembership(
-            id = "fake-membership-2",
-            groupId = "fake-group-2",
-            clientId = "fake-client-2",
-            oppositionTypeId = null,
-            role = GroupRole.MEMBER,
-            status = MembershipStatus.ACTIVE,
-            joinedAt = now.minus(19.days),
-            leftAt = null
+        memberships.add(
+            GroupMembership(
+                id = "fake-membership-2",
+                groupId = "fake-group-2",
+                clientId = "fake-client-2",
+                oppositionTypeId = null,
+                role = GroupRole.MEMBER,
+                status = MembershipStatus.ACTIVE,
+                joinedAt = now - 19.days,
+                leftAt = null
+            )
         )
 
-        memberships.add(membership2)
-
-        // Update counters
         nextGroupId = 3
         nextMembershipId = 3
     }
@@ -372,7 +390,6 @@ class FakeGroupRepository : GroupRepository {
         setupSampleData()
     }
 
-    // Additional test helpers
     fun getAllGroups() = groups.toList()
     fun getAllMemberships() = memberships.toList()
     fun getMembershipsForGroup(groupId: String) = memberships.filter { it.groupId == groupId }
@@ -380,4 +397,3 @@ class FakeGroupRepository : GroupRepository {
         it.groupId == groupId && it.status == MembershipStatus.ACTIVE
     }
 }
-*/
