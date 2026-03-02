@@ -1,6 +1,5 @@
 package com.oppositrack.di
 
-import com.oppositrack.core.data.AppCacheManager
 import com.oppositrack.core.data.SupabaseClientProvider
 import com.oppositrack.data.repository.GroupRepositoryImp
 import com.oppositrack.data.repository.NotificationRepositoryImp
@@ -120,9 +119,6 @@ import kotlin.time.Instant
 val dataModule = module {
     // Supabase Client
     single { SupabaseClientProvider.client }
-
-    // Production cache (L1 in-memory + L2 persistent via multiplatform-settings)
-    single { AppCacheManager() }
 
     // Repositories
     singleOf(::SupabaseAuthRepositoryImp) bind AuthRepository::class
