@@ -55,6 +55,7 @@ import com.oppositrack.presentation.history.TrainingHistoryScreen
 import com.oppositrack.presentation.history.ResultHistoryScreen
 import com.oppositrack.presentation.trainer.training.CreateTrainerTrainingScreen
 import com.oppositrack.domain.model.TestUnit
+import com.oppositrack.presentation.auth.login.LoginEvent
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atTime
@@ -68,21 +69,29 @@ import kotlin.time.Instant
 @Composable
 fun NavGraph(
     navController: NavHostController,
-    startDestination: Screen = Screen.Login
+    startDestination: Screen = Screen.Login()
 ) {
     NavHost(
         navController = navController,
         startDestination = startDestination
     ) {
         // Login Screen
-        composable<Screen.Login> {
+        composable<Screen.Login> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.Login>()
             val viewModel = koinViewModel<LoginViewModel>()
             val state by viewModel.state.collectAsStateWithLifecycle()
+
+            // Si venimos del registro, pasar el email al ViewModel una sola vez
+            LaunchedEffect(args.verificationEmail) {
+                args.verificationEmail?.let {
+                    viewModel.onEvent(LoginEvent.SetVerificationEmail(it))
+                }
+            }
 
             LaunchedEffect(state.loginSuccess) {
                 if (state.loginSuccess) {
                     navController.navigate(Screen.Main) {
-                        popUpTo(Screen.Login) { inclusive = true }
+                        popUpTo(Screen.Login()) { inclusive = true }
                     }
                 }
             }
@@ -101,10 +110,20 @@ fun NavGraph(
             val viewModel = koinViewModel<RegisterViewModel>()
             val state by viewModel.state.collectAsStateWithLifecycle()
 
+            // Registro exitoso con sesión inmediata (modo dev)
             LaunchedEffect(state.registerSuccess) {
                 if (state.registerSuccess) {
                     navController.navigate(Screen.Main) {
-                        popUpTo(Screen.Login) { inclusive = true }
+                        popUpTo(Screen.Login()) { inclusive = true }
+                    }
+                }
+            }
+
+            // Registro normal → navegar al Login con el email para mostrar el banner
+            LaunchedEffect(state.awaitingEmailVerification) {
+                if (state.awaitingEmailVerification) {
+                    navController.navigate(Screen.Login(verificationEmail = state.email)) {
+                        popUpTo(Screen.Login()) { inclusive = true }
                     }
                 }
             }
@@ -125,7 +144,7 @@ fun NavGraph(
 
             LaunchedEffect(mainState.navigateToLogin) {
                 if (mainState.navigateToLogin) {
-                    navController.navigate(Screen.Login) {
+                    navController.navigate(Screen.Login()) {
                         popUpTo(0) { inclusive = true }
                     }
                 }
@@ -235,7 +254,7 @@ fun NavGraph(
                     )
                 },
                 onLogout = {
-                    navController.navigate(Screen.Login) {
+                    navController.navigate(Screen.Login()) {
                         popUpTo(0) { inclusive = true }
                     }
                 }

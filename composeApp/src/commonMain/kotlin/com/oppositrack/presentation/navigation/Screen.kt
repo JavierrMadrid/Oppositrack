@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
  */
 sealed interface Screen {
     @Serializable
-    data object Login : Screen
+    data class Login(val verificationEmail: String? = null) : Screen
 
     @Serializable
     data object Register : Screen

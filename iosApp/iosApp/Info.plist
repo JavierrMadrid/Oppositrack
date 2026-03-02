@@ -4,5 +4,17 @@
 <dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<!-- Custom URL scheme para deep links de Supabase: oppositrack://callback -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.oppositrack.deeplink</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>oppositrack</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

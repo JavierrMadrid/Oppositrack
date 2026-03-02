@@ -21,7 +21,7 @@ fun App() {
             val navController = rememberNavController()
             NavGraph(
                 navController = navController,
-                startDestination = Screen.Login
+                startDestination = Screen.Login()
             )
         }
     }

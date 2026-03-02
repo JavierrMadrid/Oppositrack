@@ -29,6 +29,9 @@ class LoginViewModel(
             is LoginEvent.ErrorDismissed -> updateState {
                 copy(errorMessage = null)
             }
+            is LoginEvent.SetVerificationEmail -> updateState {
+                copy(verificationEmail = event.email)
+            }
             is LoginEvent.GoogleSignInSucceeded -> completeGoogleSignIn()
             is LoginEvent.GoogleSignInFailed -> updateState {
                 copy(isGoogleLoading = false, errorMessage = event.message)
@@ -114,7 +117,8 @@ data class LoginState(
     val user: User? = null,
     val emailError: String? = null,
     val passwordError: String? = null,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val verificationEmail: String? = null   // set when coming from registration
 ) : UiState {
     val anyLoading: Boolean get() = isLoading || isGoogleLoading
 }
@@ -127,6 +131,7 @@ sealed class LoginEvent : UiEvent {
     data class PasswordChanged(val password: String) : LoginEvent()
     data object LoginClicked : LoginEvent()
     data object ErrorDismissed : LoginEvent()
+    data class SetVerificationEmail(val email: String) : LoginEvent()
     /** Enviado por la UI cuando compose-auth completa el flujo de Google con éxito. */
     data object GoogleSignInSucceeded : LoginEvent()
     /** Enviado por la UI cuando compose-auth falla o el usuario cancela. */
