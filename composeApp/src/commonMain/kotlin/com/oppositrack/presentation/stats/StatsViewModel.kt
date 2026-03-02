@@ -14,6 +14,10 @@ import com.oppositrack.core.presentation.UiState
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.number
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
 
 /**
  * ViewModel for Statistics screen (CLIENT only)
@@ -52,9 +56,9 @@ class StatsViewModel(
             is StatsEvent.SelectTest -> selectTest(event.testId)
             is StatsEvent.ClearFilter -> clearFilter()
             is StatsEvent.ChangeChartFilter -> updateState { copy(chartFilter = event.filter) }
-            is StatsEvent.ViewTestDetail -> {
-                // Navigation handled by screen
-            }
+            is StatsEvent.ChangeChartMonth -> updateState { copy(selectedMonth = event.month) }
+            is StatsEvent.ChangeChartYear -> updateState { copy(selectedYear = event.year) }
+            is StatsEvent.ViewTestDetail -> { /* Navigation handled by screen */ }
         }
     }
 
@@ -234,7 +238,7 @@ class StatsViewModel(
 /**
  * State for Stats screen
  */
-enum class StatsChartFilter { WEEK, MONTH, YEAR }
+enum class StatsChartFilter { LAST_7_DAYS, MONTH, YEAR }
 
 data class StatsState(
     val clientId: String? = null,
@@ -245,7 +249,11 @@ data class StatsState(
     val resultsByTestId: Map<String, List<TestResult>> = emptyMap(),
     val isLoading: Boolean = true,
     val error: String? = null,
-    val chartFilter: StatsChartFilter = StatsChartFilter.MONTH
+    val chartFilter: StatsChartFilter = StatsChartFilter.LAST_7_DAYS,
+    val selectedMonth: Int = Clock.System.now()
+        .toLocalDateTime(TimeZone.currentSystemDefault()).month.number,
+    val selectedYear: Int = Clock.System.now()
+        .toLocalDateTime(TimeZone.currentSystemDefault()).year,
 ) : UiState {
     /**
      * Filter historical results by selected test.
@@ -303,5 +311,7 @@ sealed class StatsEvent : UiEvent {
     data class SelectTest(val testId: String) : StatsEvent()
     data object ClearFilter : StatsEvent()
     data class ChangeChartFilter(val filter: StatsChartFilter) : StatsEvent()
+    data class ChangeChartMonth(val month: Int) : StatsEvent()
+    data class ChangeChartYear(val year: Int) : StatsEvent()
     data class ViewTestDetail(val testId: String) : StatsEvent()
 }

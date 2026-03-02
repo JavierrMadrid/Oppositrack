@@ -34,6 +34,7 @@ import com.oppositrack.presentation.components.LineChart
 import com.oppositrack.presentation.components.formatChartValue
 import com.oppositrack.presentation.theme.ButtonShape
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -135,7 +136,7 @@ fun StatsContent(
     // Full-screen chart dialog (outside LazyColumn so state survives)
     fullScreenProgress?.let { prog ->
         val allResults = state.resultsByTestId[prog.testId] ?: emptyList()
-        val filtered = filterByChartTime(allResults, state.chartFilter)
+        val filtered = filterByChartTime(allResults, state.chartFilter, state)
         FullScreenChartDialog(
             progress = prog,
             historicalResults = filtered,
@@ -177,9 +178,24 @@ fun StatsContent(
 
             // Chart time range filter chips
             item {
-                ChartTimeFilterChips(
-                    selectedFilter = state.chartFilter,
-                    onFilterChange = { onEvent(StatsEvent.ChangeChartFilter(it)) }
+                com.oppositrack.presentation.components.StatsFilterRow(
+                    selectedFilter = when (state.chartFilter) {
+                        StatsChartFilter.LAST_7_DAYS -> com.oppositrack.presentation.home.TrainingStatsFilter.LAST_7_DAYS
+                        StatsChartFilter.MONTH -> com.oppositrack.presentation.home.TrainingStatsFilter.MONTHLY
+                        StatsChartFilter.YEAR  -> com.oppositrack.presentation.home.TrainingStatsFilter.YEARLY
+                    },
+                    selectedMonth = state.selectedMonth,
+                    selectedYear = state.selectedYear,
+                    onFilterChange = { tsf ->
+                        val chartFilter = when (tsf) {
+                            com.oppositrack.presentation.home.TrainingStatsFilter.LAST_7_DAYS -> StatsChartFilter.LAST_7_DAYS
+                            com.oppositrack.presentation.home.TrainingStatsFilter.MONTHLY -> StatsChartFilter.MONTH
+                            com.oppositrack.presentation.home.TrainingStatsFilter.YEARLY  -> StatsChartFilter.YEAR
+                        }
+                        onEvent(StatsEvent.ChangeChartFilter(chartFilter))
+                    },
+                    onMonthChange = { onEvent(StatsEvent.ChangeChartMonth(it)) },
+                    onYearChange  = { onEvent(StatsEvent.ChangeChartYear(it)) }
                 )
             }
         }
@@ -196,7 +212,7 @@ fun StatsContent(
 
         items(state.displayProgress) { progress ->
             val allResults = state.resultsByTestId[progress.testId] ?: emptyList()
-            val historicalResults = filterByChartTime(allResults, state.chartFilter)
+            val historicalResults = filterByChartTime(allResults, state.chartFilter, state)
             ProgressCard(
                 progress = progress,
                 historicalResults = historicalResults,
@@ -930,41 +946,6 @@ private fun calculateConsecutiveTrendCount(
     return count
 }
 
-/**
- * Chart time range filter chips (Todos / Semana / Mes / Año)
- */
-@Composable
-private fun ChartTimeFilterChips(
-    selectedFilter: StatsChartFilter,
-    onFilterChange: (StatsChartFilter) -> Unit
-) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "Período:",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        StatsChartFilter.entries.forEach { filter ->
-            FilterChip(
-                selected = filter == selectedFilter,
-                onClick = { onFilterChange(filter) },
-                label = {
-                    Text(
-                        text = when (filter) {
-                            StatsChartFilter.WEEK  -> "Semana"
-                            StatsChartFilter.MONTH -> "Mes"
-                            StatsChartFilter.YEAR  -> "Año"
-                        },
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                }
-            )
-        }
-    }
-}
 
 /**
  * Full-screen chart dialog
@@ -1053,13 +1034,25 @@ private fun FullScreenChartDialog(
 /**
  * Filter test results by chart time range
  */
-private fun filterByChartTime(results: List<TestResult>, filter: StatsChartFilter): List<TestResult> {
-    val cutoff = Clock.System.now() - when (filter) {
-        StatsChartFilter.WEEK  -> 7.days
-        StatsChartFilter.MONTH -> 30.days
-        StatsChartFilter.YEAR  -> 365.days
+private fun filterByChartTime(results: List<TestResult>, filter: StatsChartFilter, state: StatsState): List<TestResult> {
+    return when (filter) {
+        StatsChartFilter.LAST_7_DAYS -> {
+            val cutoff = Clock.System.now() - 7.days
+            results.filter { it.recordedDate >= cutoff }
+        }
+        StatsChartFilter.MONTH -> {
+            results.filter { result ->
+                val ldt = result.recordedDate.toLocalDateTime(TimeZone.currentSystemDefault())
+                ldt.month.number == state.selectedMonth && ldt.year == state.selectedYear
+            }
+        }
+        StatsChartFilter.YEAR -> {
+            results.filter { result ->
+                val ldt = result.recordedDate.toLocalDateTime(TimeZone.currentSystemDefault())
+                ldt.year == state.selectedYear
+            }
+        }
     }
-    return results.filter { it.recordedDate >= cutoff }
 }
 
 /**

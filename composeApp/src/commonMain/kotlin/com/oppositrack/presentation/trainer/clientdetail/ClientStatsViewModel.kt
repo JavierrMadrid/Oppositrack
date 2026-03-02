@@ -23,7 +23,7 @@ class ClientStatsViewModel(
     override fun initialState() = ClientStatsState()
 
     init {
-        loadStats(TrainingStatsFilter.WEEKLY)
+        loadStats(TrainingStatsFilter.LAST_7_DAYS)
     }
 
     override fun onEvent(event: ClientStatsEvent) {
@@ -31,6 +31,14 @@ class ClientStatsViewModel(
             is ClientStatsEvent.ChangeFilter -> {
                 updateState { copy(selectedFilter = event.filter, isLoading = true) }
                 loadStats(event.filter)
+            }
+            is ClientStatsEvent.ChangeMonth -> {
+                updateState { copy(selectedMonth = event.month, isLoading = true) }
+                loadStats(TrainingStatsFilter.MONTHLY)
+            }
+            is ClientStatsEvent.ChangeYear -> {
+                updateState { copy(selectedYear = event.year, isLoading = true) }
+                loadStats(state.value.selectedFilter)
             }
         }
     }
@@ -64,15 +72,30 @@ class ClientStatsViewModel(
         today: LocalDate,
         filter: TrainingStatsFilter
     ): List<Training> {
-        val from = when (filter) {
-            TrainingStatsFilter.WEEKLY ->
-                today.minus(today.dayOfWeek.ordinal, DateTimeUnit.DAY)
-            TrainingStatsFilter.MONTHLY -> LocalDate(today.year, today.month, 1)
-            TrainingStatsFilter.YEARLY  -> LocalDate(today.year, 1, 1)
-        }
-        return trainings.filter { t ->
-            val date = t.scheduledDate.toLocalDateTime(TimeZone.currentSystemDefault()).date
-            date in from..today && t.status == TrainingStatus.COMPLETED
+        val currentState = state.value
+        return when (filter) {
+            TrainingStatsFilter.LAST_7_DAYS -> {
+                val from = today.minus(6, DateTimeUnit.DAY)
+                trainings.filter { t ->
+                    val date = t.scheduledDate.toLocalDateTime(TimeZone.currentSystemDefault()).date
+                    date >= from && date <= today && t.status == TrainingStatus.COMPLETED
+                }
+            }
+            TrainingStatsFilter.MONTHLY -> {
+                val month = currentState.selectedMonth
+                val year = currentState.selectedYear
+                trainings.filter { t ->
+                    val date = t.scheduledDate.toLocalDateTime(TimeZone.currentSystemDefault()).date
+                    date.month.number == month && date.year == year && t.status == TrainingStatus.COMPLETED
+                }
+            }
+            TrainingStatsFilter.YEARLY -> {
+                val year = currentState.selectedYear
+                trainings.filter { t ->
+                    val date = t.scheduledDate.toLocalDateTime(TimeZone.currentSystemDefault()).date
+                    date.year == year && t.status == TrainingStatus.COMPLETED
+                }
+            }
         }
     }
 
@@ -100,7 +123,11 @@ class ClientStatsViewModel(
 data class ClientStatsState(
     val trainingTypeCounts: Map<TrainingType, Int> = emptyMap(),
     val testTypeCounts: Map<String, Int> = emptyMap(),
-    val selectedFilter: TrainingStatsFilter = TrainingStatsFilter.WEEKLY,
+    val selectedFilter: TrainingStatsFilter = TrainingStatsFilter.LAST_7_DAYS,
+    val selectedMonth: Int = Clock.System.now()
+        .toLocalDateTime(TimeZone.currentSystemDefault()).month.number,
+    val selectedYear: Int = Clock.System.now()
+        .toLocalDateTime(TimeZone.currentSystemDefault()).year,
     val isLoading: Boolean = true
 ) : UiState {
     val totalTrainingCount: Int get() = trainingTypeCounts.values.sum()
@@ -109,5 +136,6 @@ data class ClientStatsState(
 
 sealed class ClientStatsEvent : UiEvent {
     data class ChangeFilter(val filter: TrainingStatsFilter) : ClientStatsEvent()
+    data class ChangeMonth(val month: Int) : ClientStatsEvent()
+    data class ChangeYear(val year: Int) : ClientStatsEvent()
 }
-

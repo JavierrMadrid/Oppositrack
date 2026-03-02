@@ -18,6 +18,9 @@ class NotificationsViewModel(
     private val deleteAllNotificationsUseCase: DeleteAllNotificationsUseCase
 ) : BaseViewModel<NotificationsState, NotificationsEvent>() {
 
+    // Guard para evitar que loadNotifications sobreescriba updates optimistas
+    private var isMarking = false
+
     override fun initialState() = NotificationsState()
 
     init {
@@ -53,11 +56,12 @@ class NotificationsViewModel(
         }
     }
 
-    private fun loadNotifications(userId: String) {
-        launch {
-            val result = getMyNotificationsUseCase(GetMyNotificationsUseCase.Params(userId))
-            result.handleResult(
-                onSuccess = { notifications ->
+    private suspend fun loadNotifications(userId: String) {
+        if (isMarking) return  // no sobreescribir durante un update optimista
+        val result = getMyNotificationsUseCase(GetMyNotificationsUseCase.Params(userId))
+        result.handleResult(
+            onSuccess = { notifications ->
+                if (!isMarking) {  // doble check tras await
                     updateState {
                         copy(
                             notifications = notifications,
@@ -65,16 +69,16 @@ class NotificationsViewModel(
                             unreadCount = notifications.count { !it.isRead }
                         )
                     }
-                },
-                onError = { _, message ->
-                    updateState { copy(isLoading = false, error = message) }
                 }
-            )
-        }
+            },
+            onError = { _, message ->
+                updateState { copy(isLoading = false, error = message) }
+            }
+        )
     }
 
     private fun markRead(notificationId: String) {
-        // Optimistic update
+        isMarking = true
         updateState {
             copy(
                 notifications = notifications.map {
@@ -84,13 +88,23 @@ class NotificationsViewModel(
             )
         }
         launch {
-            markNotificationReadUseCase(notificationId)
+            val result = markNotificationReadUseCase(notificationId)
+            isMarking = false
+            result.handleResult(
+                onSuccess = {
+                    // Recargar desde servidor para confirmar que se guardó
+                    state.value.currentUserId?.let { loadNotifications(it) }
+                },
+                onError = { _, _ ->
+                    state.value.currentUserId?.let { loadNotifications(it) }
+                }
+            )
         }
     }
 
     private fun markAllRead() {
         val userId = state.value.currentUserId ?: return
-        // Optimistic update
+        isMarking = true
         updateState {
             copy(
                 notifications = notifications.map { it.copy(isRead = true) },
@@ -98,7 +112,17 @@ class NotificationsViewModel(
             )
         }
         launch {
-            markAllNotificationsReadUseCase(userId)
+            val result = markAllNotificationsReadUseCase(userId)
+            isMarking = false
+            result.handleResult(
+                onSuccess = {
+                    // Recargar desde servidor para confirmar que se guardó
+                    loadNotifications(userId)
+                },
+                onError = { _, _ ->
+                    loadNotifications(userId)
+                }
+            )
         }
     }
 

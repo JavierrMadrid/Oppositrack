@@ -370,8 +370,12 @@ private fun InfoTab(
                 testCounts = statsState.testTypeCounts,
                 totalTestCount = statsState.totalTestCount,
                 selectedFilter = statsState.selectedFilter,
+                selectedMonth = statsState.selectedMonth,
+                selectedYear = statsState.selectedYear,
                 isStatsLoading = statsState.isLoading,
-                onFilterChange = { filter -> statsViewModel.onEvent(ClientStatsEvent.ChangeFilter(filter)) }
+                onFilterChange = { filter -> statsViewModel.onEvent(ClientStatsEvent.ChangeFilter(filter)) },
+                onMonthChange = { month -> statsViewModel.onEvent(ClientStatsEvent.ChangeMonth(month)) },
+                onYearChange = { year -> statsViewModel.onEvent(ClientStatsEvent.ChangeYear(year)) }
             )
         }
 

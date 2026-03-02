@@ -82,9 +82,7 @@ class HomeViewModel(
                 launch {
                     val userResult = getCurrentUserUseCase()
                     userResult.handleResult(
-                        onSuccess = { user ->
-                            if (user != null) loadHomeData(user)
-                        },
+                        onSuccess = { user -> if (user != null) loadHomeData(user) },
                         onError = { _, _ -> }
                     )
                 }
@@ -99,17 +97,29 @@ class HomeViewModel(
             is HomeEvent.CompleteWithResult -> completeTrainingWithResult(event.result, event.notes)
             is HomeEvent.ChangeStatsFilter -> {
                 updateState { copy(trainingStatsFilter = event.filter, isStatsLoading = true) }
-                launch {
-                    val userResult = getCurrentUserUseCase()
-                    userResult.handleResult(
-                        onSuccess = { user ->
-                            if (user != null) recalculateStats(user.id, event.filter)
-                            else updateState { copy(isStatsLoading = false) }
-                        },
-                        onError = { _, _ -> updateState { copy(isStatsLoading = false) } }
-                    )
-                }
+                launchRecalculate(event.filter)
             }
+            is HomeEvent.ChangeStatsMonth -> {
+                updateState { copy(selectedMonth = event.month, trainingStatsFilter = TrainingStatsFilter.MONTHLY, isStatsLoading = true) }
+                launchRecalculate(TrainingStatsFilter.MONTHLY)
+            }
+            is HomeEvent.ChangeStatsYear -> {
+                updateState { copy(selectedYear = event.year, isStatsLoading = true) }
+                launchRecalculate(state.value.trainingStatsFilter)
+            }
+        }
+    }
+
+    private fun launchRecalculate(filter: TrainingStatsFilter) {
+        launch {
+            val userResult = getCurrentUserUseCase()
+            userResult.handleResult(
+                onSuccess = { user ->
+                    if (user != null) recalculateStats(user.id, filter)
+                    else updateState { copy(isStatsLoading = false) }
+                },
+                onError = { _, _ -> updateState { copy(isStatsLoading = false) } }
+            )
         }
     }
 
@@ -370,17 +380,30 @@ class HomeViewModel(
      * Filter trainings by selected time range
      */
     private fun filterByRange(trainings: List<Training>, today: LocalDate, filter: TrainingStatsFilter): List<Training> {
-        val from = when (filter) {
-            TrainingStatsFilter.WEEKLY -> {
-                // Monday of current week
-                today.minus(today.dayOfWeek.isoDayNumber - 1, DateTimeUnit.DAY)
+        val currentState = state.value
+        return when (filter) {
+            TrainingStatsFilter.LAST_7_DAYS -> {
+                val from = today.minus(6, DateTimeUnit.DAY)
+                trainings.filter { training ->
+                    val date = training.scheduledDate.toLocalDateTime(TimeZone.currentSystemDefault()).date
+                    date in from..today && training.status == TrainingStatus.COMPLETED
+                }
             }
-            TrainingStatsFilter.MONTHLY -> LocalDate(today.year, today.month, 1)
-            TrainingStatsFilter.YEARLY -> LocalDate(today.year, 1, 1)
-        }
-        return trainings.filter { training ->
-            val date = training.scheduledDate.toLocalDateTime(TimeZone.currentSystemDefault()).date
-            date >= from && date <= today && training.status == TrainingStatus.COMPLETED
+            TrainingStatsFilter.MONTHLY -> {
+                val month = currentState.selectedMonth
+                val year = currentState.selectedYear
+                trainings.filter { training ->
+                    val date = training.scheduledDate.toLocalDateTime(TimeZone.currentSystemDefault()).date
+                    date.month.number == month && date.year == year && training.status == TrainingStatus.COMPLETED
+                }
+            }
+            TrainingStatsFilter.YEARLY -> {
+                val year = currentState.selectedYear
+                trainings.filter { training ->
+                    val date = training.scheduledDate.toLocalDateTime(TimeZone.currentSystemDefault()).date
+                    date.year == year && training.status == TrainingStatus.COMPLETED
+                }
+            }
         }
     }
 
@@ -506,7 +529,9 @@ data class HomeState(
     val isLoading: Boolean = true,
     val error: String? = null,
     // Training type stats
-    val trainingStatsFilter: TrainingStatsFilter = TrainingStatsFilter.WEEKLY,
+    val trainingStatsFilter: TrainingStatsFilter = TrainingStatsFilter.LAST_7_DAYS,
+    val selectedMonth: Int = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).month.number,
+    val selectedYear: Int = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).year,
     val isStatsLoading: Boolean = false,
     val trainingTypeCounts: Map<TrainingType, Int> = emptyMap(),
     // Test type stats (from completed TEST_SIMULATION trainings)
@@ -520,7 +545,7 @@ data class HomeState(
         get() = testTypeCounts.values.sum()
 }
 
-enum class TrainingStatsFilter { WEEKLY, MONTHLY, YEARLY }
+enum class TrainingStatsFilter { LAST_7_DAYS, MONTHLY, YEARLY }
 
 /**
  * Events for Home screen
@@ -536,6 +561,8 @@ sealed class HomeEvent : UiEvent {
     data object DismissResultDialog : HomeEvent()
     data class CompleteWithResult(val result: TestResultInput, val notes: String?) : HomeEvent()
     data class ChangeStatsFilter(val filter: TrainingStatsFilter) : HomeEvent()
+    data class ChangeStatsMonth(val month: Int) : HomeEvent()
+    data class ChangeStatsYear(val year: Int) : HomeEvent()
 }
 
 /**

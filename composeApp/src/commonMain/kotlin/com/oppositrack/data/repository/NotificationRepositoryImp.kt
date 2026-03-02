@@ -7,6 +7,8 @@ import com.oppositrack.domain.model.NotificationType
 import com.oppositrack.domain.repository.NotificationRepository
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
@@ -20,7 +22,8 @@ import kotlin.time.Instant
  * Retention: only notifications from the last 30 days are shown.
  *
  * DB schema columns: id, user_id, type, title, message, related_entity_id,
- *                    is_read, created_at
+ *                    read, read_at, created_at
+ *  NOTE: the boolean column is named "read" (not "is_read")
  */
 class NotificationRepositoryImp : NotificationRepository {
 
@@ -58,7 +61,7 @@ class NotificationRepositoryImp : NotificationRepository {
                 .select {
                     filter {
                         eq("user_id", userId)
-                        eq("is_read", false)
+                        eq("read", false)          // columna real: "read"
                         gte("created_at", cutoffDate)
                     }
                 }
@@ -72,33 +75,35 @@ class NotificationRepositoryImp : NotificationRepository {
 
     override suspend fun markAsRead(notificationId: String): Result<Unit> {
         return try {
-            postgrest
-                .from("notifications")
-                .update(mapOf("is_read" to true)) {
-                    filter {
-                        eq("id", notificationId)
+            withContext(NonCancellable) {
+                postgrest
+                    .from("notifications")
+                    .update(NotificationUpdateDto(isRead = true)) {
+                        filter { eq("id", notificationId) }
                     }
-                }
-
+            }
             Result.success(Unit)
         } catch (e: Exception) {
+            println("ERROR markAsRead: ${e.message}")
             Result.error(e, "Error al marcar notificación como leída")
         }
     }
 
     override suspend fun markAllAsRead(userId: String): Result<Unit> {
         return try {
-            postgrest
-                .from("notifications")
-                .update(mapOf("is_read" to true)) {
-                    filter {
-                        eq("user_id", userId)
-                        eq("is_read", false)
+            withContext(NonCancellable) {
+                postgrest
+                    .from("notifications")
+                    .update(NotificationUpdateDto(isRead = true)) {
+                        filter {
+                            eq("user_id", userId)
+                            eq("read", false)      // columna real: "read"
+                        }
                     }
-                }
-
+            }
             Result.success(Unit)
         } catch (e: Exception) {
+            println("ERROR markAllAsRead: ${e.message}")
             Result.error(e, "Error al marcar todas las notificaciones como leídas")
         }
     }
@@ -159,7 +164,7 @@ class NotificationRepositoryImp : NotificationRepository {
         @SerialName("type") val type: String,
         @SerialName("title") val title: String,
         @SerialName("message") val message: String,
-        @SerialName("is_read") val isRead: Boolean = false,
+        @SerialName("read") val isRead: Boolean = false,          // columna real: "read"
         @SerialName("related_entity_id") val relatedEntityId: String? = null,
         @SerialName("created_at") val createdAt: String
     ) {
@@ -187,5 +192,10 @@ class NotificationRepositoryImp : NotificationRepository {
         @SerialName("title") val title: String,
         @SerialName("message") val message: String,
         @SerialName("related_entity_id") val relatedEntityId: String? = null
+    )
+
+    @Serializable
+    private data class NotificationUpdateDto(
+        @SerialName("read") val isRead: Boolean          // columna real: "read"
     )
 }
