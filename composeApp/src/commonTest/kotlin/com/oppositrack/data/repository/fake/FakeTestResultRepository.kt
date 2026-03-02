@@ -1,4 +1,3 @@
-/*
 package com.oppositrack.data.repository.fake
 
 import com.oppositrack.core.util.Result
@@ -8,28 +7,25 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
-*/
 /**
- * Fake implementation of TestResultRepository for testing
- * No database connection required - all data stored in memory
- *//*
-
+ * Fake implementation of TestResultRepository for testing.
+ * No database connection required — all data stored in memory.
+ */
 class FakeTestResultRepository : TestResultRepository {
 
     // In-memory storage
     private val testResults = mutableListOf<TestResult>()
-    private val physicalTests = mutableMapOf<String, PhysicalTest>()
+    val physicalTests = mutableMapOf<String, PhysicalTest>()
 
     // Auto-increment ID generator
     private var nextId = 1
 
     init {
-        // Pre-populate with sample data
         setupSampleData()
     }
 
     // =========================================================================
-    // CREATE OPERATIONS
+    // CREATE
     // =========================================================================
 
     override suspend fun recordTestResult(
@@ -37,6 +33,7 @@ class FakeTestResultRepository : TestResultRepository {
         physicalTestId: String,
         trainingId: String?,
         value: Double,
+        passed: Boolean,
         notes: String?
     ): Result<TestResult> {
         val newResult = TestResult(
@@ -45,18 +42,17 @@ class FakeTestResultRepository : TestResultRepository {
             physicalTestId = physicalTestId,
             trainingId = trainingId,
             value = value,
-            passed = value < 240.0, // Simplified passing logic
+            passed = passed,
             recordedDate = Clock.System.now(),
             notes = notes,
             createdAt = Clock.System.now()
         )
-
         testResults.add(newResult)
         return Result.success(newResult)
     }
 
     // =========================================================================
-    // READ OPERATIONS
+    // READ
     // =========================================================================
 
     override suspend fun getTestResultsForClient(clientId: String): Result<List<TestResult>> {
@@ -85,6 +81,15 @@ class FakeTestResultRepository : TestResultRepository {
         }
     }
 
+    override suspend fun getTestResultByTrainingId(trainingId: String): Result<TestResult> {
+        val result = testResults.find { it.trainingId == trainingId }
+        return if (result != null) {
+            Result.success(result)
+        } else {
+            Result.error(Exception("Not found"), "Resultado no encontrado para ese entrenamiento")
+        }
+    }
+
     override suspend fun getTestResultsInRange(
         clientId: String,
         startDate: Instant,
@@ -93,15 +98,15 @@ class FakeTestResultRepository : TestResultRepository {
         val results = testResults
             .filter {
                 it.clientId == clientId &&
-                it.recordedDate >= startDate &&
-                it.recordedDate <= endDate
+                    it.recordedDate >= startDate &&
+                    it.recordedDate <= endDate
             }
             .sortedBy { it.recordedDate }
         return Result.success(results)
     }
 
     // =========================================================================
-    // UPDATE OPERATIONS
+    // UPDATE
     // =========================================================================
 
     override suspend fun updateTestResult(
@@ -113,20 +118,18 @@ class FakeTestResultRepository : TestResultRepository {
         if (index == -1) {
             return Result.error(Exception("Not found"), "Resultado no encontrado")
         }
-
         val existing = testResults[index]
         val updated = existing.copy(
             value = value ?: existing.value,
             notes = notes ?: existing.notes,
             passed = (value ?: existing.value) < 240.0
         )
-
         testResults[index] = updated
         return Result.success(updated)
     }
 
     // =========================================================================
-    // DELETE OPERATIONS
+    // DELETE
     // =========================================================================
 
     override suspend fun deleteTestResult(resultId: String): Result<Unit> {
@@ -139,17 +142,15 @@ class FakeTestResultRepository : TestResultRepository {
     }
 
     // =========================================================================
-    // PROGRESS TRACKING OPERATIONS
+    // PROGRESS
     // =========================================================================
 
     override suspend fun getClientProgressForOpposition(
         clientId: String,
         oppositionTypeId: String
     ): Result<ClientProgress> {
-        // For fake, just use first physical test
         val firstTest = physicalTests.values.firstOrNull()
-            ?: return Result.error(Exception("No tests"), "No hay pruebas")
-
+            ?: return Result.error(Exception("No tests"), "No hay pruebas disponibles")
         return getClientProgressForTest(clientId, firstTest.id)
     }
 
@@ -169,7 +170,6 @@ class FakeTestResultRepository : TestResultRepository {
         }
 
         val statistics = calculateStatistics(results)
-
         val progress = ClientProgress(
             clientId = clientId,
             physicalTestId = physicalTestId,
@@ -177,12 +177,11 @@ class FakeTestResultRepository : TestResultRepository {
             testResults = results,
             statistics = statistics
         )
-
         return Result.success(progress)
     }
 
     // =========================================================================
-    // HELPER FUNCTIONS
+    // HELPERS
     // =========================================================================
 
     private fun calculateStatistics(results: List<TestResult>): ProgressStatistics {
@@ -200,13 +199,11 @@ class FakeTestResultRepository : TestResultRepository {
         } else {
             val recentResults = results.takeLast(3)
             val olderResults = results.dropLast(3).takeLast(3)
-
             if (olderResults.isEmpty()) {
                 ProgressTrend.INSUFFICIENT_DATA
             } else {
                 val recentAvg = recentResults.map { it.value }.average()
                 val olderAvg = olderResults.map { it.value }.average()
-
                 when {
                     recentAvg < olderAvg * 0.95 -> ProgressTrend.IMPROVING
                     recentAvg > olderAvg * 1.05 -> ProgressTrend.DECLINING
@@ -233,15 +230,9 @@ class FakeTestResultRepository : TestResultRepository {
     // TEST HELPERS
     // =========================================================================
 
-    */
-/**
-     * Pre-populate with sample data for testing
-     *//*
-
     private fun setupSampleData() {
         val now = Clock.System.now()
 
-        // Add sample physical test
         physicalTests["fake-physical-test-1"] = PhysicalTest(
             id = "fake-physical-test-1",
             oppositionTypeId = "fake-opposition-1",
@@ -254,7 +245,7 @@ class FakeTestResultRepository : TestResultRepository {
             isEliminatory = true
         )
 
-        // Add sample test results with improving trend
+        // 3 results with improving trend
         testResults.add(
             TestResult(
                 id = "fake-result-1",
@@ -263,26 +254,24 @@ class FakeTestResultRepository : TestResultRepository {
                 trainingId = null,
                 value = 250.5,
                 passed = false,
-                recordedDate = now.minus(30.days),
+                recordedDate = now - 30.days,
                 notes = "Primer intento",
-                createdAt = now.minus(30.days)
+                createdAt = now - 30.days
             )
         )
-
         testResults.add(
             TestResult(
                 id = "fake-result-2",
                 clientId = "fake-client-1",
                 physicalTestId = "fake-physical-test-1",
-                trainingId = null,
+                trainingId = "fake-training-2",
                 value = 235.0,
                 passed = true,
-                recordedDate = now.minus(15.days),
+                recordedDate = now - 15.days,
                 notes = "Mejoría notable",
-                createdAt = now.minus(15.days)
+                createdAt = now - 15.days
             )
         )
-
         testResults.add(
             TestResult(
                 id = "fake-result-3",
@@ -291,32 +280,23 @@ class FakeTestResultRepository : TestResultRepository {
                 trainingId = null,
                 value = 220.0,
                 passed = true,
-                recordedDate = now.minus(5.days),
+                recordedDate = now - 5.days,
                 notes = "Excelente progreso",
-                createdAt = now.minus(5.days)
+                createdAt = now - 5.days
             )
         )
     }
 
-    */
-/**
-     * Clear all data - useful for test isolation
-     *//*
-
+    /** Remove all data — useful for complete test isolation. */
     fun clear() {
         testResults.clear()
         physicalTests.clear()
         nextId = 1
     }
 
-    */
-/**
-     * Reset to initial sample data
-     *//*
-
+    /** Reset to the initial sample data. */
     fun reset() {
         clear()
         setupSampleData()
     }
 }
-*/
