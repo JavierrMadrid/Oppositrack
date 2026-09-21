@@ -87,11 +87,9 @@ class SupabaseAuthRepositoryImp : AuthRepository {
             }
 
             val session = auth.currentSessionOrNull()
-            if (session == null) {
-                // Email confirmation required — the DB trigger will create the profile when
+                ?: // Email confirmation required — the DB trigger will create the profile when
                 // the user clicks the verification link and Supabase confirms the account.
                 return Result.success(null, "Revisa tu correo para confirmar el registro")
-            }
 
             // Dev mode: session available immediately — the trigger already created the profile.
             val userId = session.user?.id
@@ -102,7 +100,18 @@ class SupabaseAuthRepositoryImp : AuthRepository {
                 is Result.Error -> Result.error(profileResult.exception, profileResult.message)
             }
         } catch (e: Exception) {
-            Result.error(e, "Error al registrar usuario: ${e.message}")
+            val message = e.message ?: ""
+            when {
+                message.contains("user_already_exists", ignoreCase = true) ||
+                message.contains("User already registered", ignoreCase = true) ||
+                message.contains("already registered", ignoreCase = true) ||
+                message.contains("already been registered", ignoreCase = true) ||
+                message.contains("422") -> Result.error(
+                    EmailAlreadyRegisteredException(),
+                    "Este correo electrónico ya está registrado. Inicia sesión o usa otro correo."
+                )
+                else -> Result.error(e, "Error al registrar usuario: $message")
+            }
         }
     }
 
@@ -187,11 +196,7 @@ class SupabaseAuthRepositoryImp : AuthRepository {
     private suspend fun getUserProfileById(userId: String): Result<UserProfile> {
         return try {
             val profile = postgrest.from("profiles")
-                .select {
-                    filter {
-                        eq("id", userId)
-                    }
-                }
+                .select { filter { eq("id", userId) } }
                 .decodeSingle<UserProfile>()
             Result.success(profile)
         } catch (e: Exception) {
@@ -201,17 +206,41 @@ class SupabaseAuthRepositoryImp : AuthRepository {
 
     override suspend fun signInWithGoogle(): Result<User> {
         return try {
-            // Session already established by compose-auth after verifying the ID token.
             val session = auth.currentSessionOrNull()
                 ?: return Result.error(Exception("No session"), "Error al iniciar sesión con Google")
+
             val userId = session.user?.id
                 ?: return Result.error(Exception("No user ID"), "Error al obtener usuario")
 
-            // The DB trigger 'handle_new_auth_user' creates the profile on first login.
-            // Just read it (works for both returning and new Google users).
+            // Nombre real de Google desde los metadatos de Auth
+            val googleName = session.user?.userMetadata?.let { metadata ->
+                (metadata["full_name"] ?: metadata["name"])
+                    ?.toString()
+                    ?.trim('"')
+                    ?.takeIf { it.isNotBlank() }
+            }
+
             return when (val profileResult = getUserProfileById(userId)) {
                 is Result.Success -> {
-                    val user = profileResult.data.toDomainUser()
+                    val profile = profileResult.data
+                    val email = profile.email
+
+                    // Si el nombre del perfil es la parte local del email (valor por defecto
+                    // del trigger), actualizarlo con el nombre real de Google
+                    val nameIsDefault = profile.name == email.substringBefore("@")
+                    if (googleName != null && (nameIsDefault || profile.name.isBlank())) {
+                        try {
+                            postgrest.from("profiles")
+                                .update(mapOf("name" to googleName)) {
+                                    filter { eq("id", userId) }
+                                }
+                        } catch (_: Exception) { }
+                    }
+
+                    val user = profile.copy(
+                        name = if (googleName != null && (nameIsDefault || profile.name.isBlank()))
+                            googleName else profile.name
+                    ).toDomainUser()
                     cachedUser = user
                     cachedUserId = userId
                     userCacheTime = Clock.System.now()
@@ -311,3 +340,7 @@ class SupabaseAuthRepositoryImp : AuthRepository {
         }
     }
 }
+
+/** Lanzada cuando Supabase rechaza el registro porque el email ya existe. */
+class EmailAlreadyRegisteredException : Exception("user_already_exists")
+

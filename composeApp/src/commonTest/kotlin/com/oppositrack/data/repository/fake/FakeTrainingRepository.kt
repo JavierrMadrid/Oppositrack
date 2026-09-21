@@ -1,4 +1,3 @@
-/*
 package com.oppositrack.data.repository.fake
 
 import com.oppositrack.core.util.Result
@@ -10,12 +9,10 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
-*/
 /**
- * Fake implementation of TrainingRepository for testing
- * No database connection required - all data stored in memory
- *//*
-
+ * Fake implementation of TrainingRepository for testing.
+ * No database connection required — all data stored in memory.
+ */
 class FakeTrainingRepository : TrainingRepository {
 
     // In-memory storage
@@ -35,7 +32,7 @@ class FakeTrainingRepository : TrainingRepository {
     }
 
     // =========================================================================
-    // READ OPERATIONS
+    // READ
     // =========================================================================
 
     override suspend fun getTrainingsForClient(
@@ -46,32 +43,45 @@ class FakeTrainingRepository : TrainingRepository {
             .filter { it.clientId == clientId }
             .filter { status == null || it.status == status }
             .sortedByDescending { it.scheduledDate }
+        return Result.success(filtered.map { loadTrainingWithDetails(it.id) })
+    }
 
-        val withDetails = filtered.map { loadTrainingWithDetails(it.id) }
-        return Result.success(withDetails)
+    override suspend fun getTrainingsForClientBasic(
+        clientId: String,
+        status: TrainingStatus?
+    ): Result<List<Training>> {
+        val filtered = trainings
+            .filter { it.clientId == clientId }
+            .filter { status == null || it.status == status }
+            .sortedByDescending { it.scheduledDate }
+        return Result.success(filtered)
     }
 
     override suspend fun getTrainingsForTrainer(trainerId: String): Result<List<Training>> {
         val filtered = trainings
             .filter { it.trainerId == trainerId }
             .sortedByDescending { it.scheduledDate }
+        return Result.success(filtered.map { loadTrainingWithDetails(it.id) })
+    }
 
-        val withDetails = filtered.map { loadTrainingWithDetails(it.id) }
-        return Result.success(withDetails)
+    override suspend fun getTrainingsForClients(clientIds: List<String>): Result<List<Training>> {
+        val filtered = trainings
+            .filter { it.clientId in clientIds }
+            .sortedByDescending { it.scheduledDate }
+        return Result.success(filtered)
     }
 
     override suspend fun getTrainingById(trainingId: String): Result<Training> {
         val training = trainings.find { it.id == trainingId }
         return if (training != null) {
-            val withDetails = loadTrainingWithDetails(trainingId)
-            Result.success(withDetails)
+            Result.success(loadTrainingWithDetails(trainingId))
         } else {
             Result.error(Exception("Not found"), "Entrenamiento no encontrado")
         }
     }
 
     // =========================================================================
-    // CREATE OPERATIONS
+    // CREATE
     // =========================================================================
 
     override suspend fun createTraining(
@@ -87,7 +97,8 @@ class FakeTrainingRepository : TrainingRepository {
         category: TemplateCategory?,
         estimatedDuration: Int?,
         scheduledDate: Instant,
-        exercises: List<TrainingExercise>
+        exercises: List<TrainingExercise>,
+        color: String?
     ): Result<Training> {
         val trainingId = generateTrainingId()
         val now = Clock.System.now()
@@ -105,9 +116,10 @@ class FakeTrainingRepository : TrainingRepository {
             difficulty = difficulty,
             category = category,
             estimatedDuration = estimatedDuration,
+            color = color,
             scheduledDate = scheduledDate,
             status = TrainingStatus.SCHEDULED,
-            exercises = emptyList(), // Will be populated below
+            exercises = emptyList(),
             comments = emptyList(),
             attachments = emptyList(),
             createdAt = now,
@@ -117,20 +129,20 @@ class FakeTrainingRepository : TrainingRepository {
 
         trainings.add(newTraining)
 
-        // Create exercises
         exercises.forEach { exercise ->
-            val newExercise = exercise.copy(
-                id = generateExerciseId(),
-                trainingId = trainingId
+            this.exercises.add(
+                exercise.copy(
+                    id = generateExerciseId(),
+                    trainingId = trainingId
+                )
             )
-            this.exercises.add(newExercise)
         }
 
         return getTrainingById(trainingId)
     }
 
     // =========================================================================
-    // UPDATE OPERATIONS
+    // UPDATE
     // =========================================================================
 
     override suspend fun updateTraining(
@@ -142,7 +154,8 @@ class FakeTrainingRepository : TrainingRepository {
         exercises: List<TrainingExercise>?,
         difficulty: TemplateDifficulty?,
         category: TemplateCategory?,
-        estimatedDuration: Int?
+        estimatedDuration: Int?,
+        color: String?
     ): Result<Training> {
         val index = trainings.indexOfFirst { it.id == trainingId }
         if (index == -1) {
@@ -158,18 +171,15 @@ class FakeTrainingRepository : TrainingRepository {
             difficulty = difficulty ?: existing.difficulty,
             category = category ?: existing.category,
             estimatedDuration = estimatedDuration ?: existing.estimatedDuration,
+            color = color ?: existing.color,
             updatedAt = Clock.System.now(),
             completedAt = if (status == TrainingStatus.COMPLETED) Clock.System.now() else existing.completedAt
         )
 
         trainings[index] = updated
 
-        // Update exercises if provided
         if (exercises != null) {
-            // Remove old exercises for this training
             this.exercises.removeAll { it.trainingId == trainingId }
-
-            // Add new exercises
             exercises.forEach { exercise ->
                 this.exercises.add(
                     exercise.copy(
@@ -188,23 +198,22 @@ class FakeTrainingRepository : TrainingRepository {
     }
 
     // =========================================================================
-    // DELETE OPERATIONS
+    // DELETE
     // =========================================================================
 
     override suspend fun deleteTraining(trainingId: String): Result<Unit> {
         val removed = trainings.removeAll { it.id == trainingId }
-        if (removed) {
-            // Cascade delete
-            exercises.removeAll { it.trainingId == trainingId }
-            comments.removeAll { it.trainingId == trainingId }
-            attachments.removeAll { it.trainingId == trainingId }
-            return Result.success(Unit)
+        if (!removed) {
+            return Result.error(Exception("Not found"), "Entrenamiento no encontrado")
         }
-        return Result.error(Exception("Not found"), "Entrenamiento no encontrado")
+        exercises.removeAll { it.trainingId == trainingId }
+        comments.removeAll { it.trainingId == trainingId }
+        attachments.removeAll { it.trainingId == trainingId }
+        return Result.success(Unit)
     }
 
     // =========================================================================
-    // COMMENTS OPERATIONS
+    // COMMENTS
     // =========================================================================
 
     override suspend fun addComment(
@@ -212,24 +221,23 @@ class FakeTrainingRepository : TrainingRepository {
         authorId: String,
         content: String
     ): Result<Comment> {
-        val training = trainings.find { it.id == trainingId }
+        trainings.find { it.id == trainingId }
             ?: return Result.error(Exception("Training not found"), "Entrenamiento no encontrado")
 
         val newComment = Comment(
             id = generateCommentId(),
             trainingId = trainingId,
             authorId = authorId,
-            authorName = "Fake User", // Simplified for fake
+            authorName = "Fake User",
             content = content,
             createdAt = Clock.System.now()
         )
-
         comments.add(newComment)
         return Result.success(newComment)
     }
 
     // =========================================================================
-    // ATTACHMENTS OPERATIONS
+    // ATTACHMENTS
     // =========================================================================
 
     override suspend fun addAttachment(
@@ -239,7 +247,7 @@ class FakeTrainingRepository : TrainingRepository {
         fileData: ByteArray,
         fileType: AttachmentType
     ): Result<Attachment> {
-        val training = trainings.find { it.id == trainingId }
+        trainings.find { it.id == trainingId }
             ?: return Result.error(Exception("Training not found"), "Entrenamiento no encontrado")
 
         val newAttachment = Attachment(
@@ -254,13 +262,12 @@ class FakeTrainingRepository : TrainingRepository {
             mimeType = getMimeType(fileName),
             createdAt = Clock.System.now()
         )
-
         attachments.add(newAttachment)
         return Result.success(newAttachment)
     }
 
     // =========================================================================
-    // REALTIME OPERATIONS
+    // REALTIME
     // =========================================================================
 
     override fun observeTrainings(clientId: String): Flow<Result<List<Training>>> = flow {
@@ -272,19 +279,32 @@ class FakeTrainingRepository : TrainingRepository {
     }
 
     // =========================================================================
-    // HELPER FUNCTIONS
+    // TRAINER UNLINK
+    // =========================================================================
+
+    override suspend fun clearTrainerFromClientTrainings(
+        clientId: String,
+        trainerId: String
+    ): Result<Unit> {
+        val indices = trainings.indices.filter {
+            trainings[it].clientId == clientId && trainings[it].trainerId == trainerId
+        }
+        indices.forEach { i ->
+            trainings[i] = trainings[i].copy(trainerId = null)
+        }
+        return Result.success(Unit)
+    }
+
+    // =========================================================================
+    // HELPERS
     // =========================================================================
 
     private fun loadTrainingWithDetails(trainingId: String): Training {
         val training = trainings.find { it.id == trainingId }!!
-        val trainingExercises = exercises.filter { it.trainingId == trainingId }
-        val trainingComments = comments.filter { it.trainingId == trainingId }
-        val trainingAttachments = attachments.filter { it.trainingId == trainingId }
-
         return training.copy(
-            exercises = trainingExercises,
-            comments = trainingComments,
-            attachments = trainingAttachments
+            exercises = exercises.filter { it.trainingId == trainingId },
+            comments = comments.filter { it.trainingId == trainingId },
+            attachments = attachments.filter { it.trainingId == trainingId }
         )
     }
 
@@ -311,7 +331,6 @@ class FakeTrainingRepository : TrainingRepository {
     private fun setupSampleData() {
         val now = Clock.System.now()
 
-        // Create sample training
         val training1 = Training(
             id = "fake-training-1",
             clientId = "fake-client-1",
@@ -321,23 +340,22 @@ class FakeTrainingRepository : TrainingRepository {
             title = "Morning Cardio Session",
             description = "Cardio training with 1000m run",
             physicalTestId = null,
-            scheduledDate = now.plus(1.days),
+            scheduledDate = now + 1.days,
             status = TrainingStatus.SCHEDULED,
             exercises = emptyList(),
             comments = emptyList(),
             attachments = emptyList(),
-            createdAt = now.minus(7.days),
-            updatedAt = now.minus(7.days),
+            createdAt = now - 7.days,
+            updatedAt = now - 7.days,
             completedAt = null
         )
-
         trainings.add(training1)
 
-        // Add exercises
         exercises.add(
             TrainingExercise(
                 id = "fake-exercise-1",
                 trainingId = "fake-training-1",
+                exerciseName = "Carrera 1000m",
                 physicalTestId = "fake-physical-test-1",
                 targetValue = 220.0,
                 sets = 3,
@@ -347,7 +365,6 @@ class FakeTrainingRepository : TrainingRepository {
             )
         )
 
-        // Add completed training
         val training2 = Training(
             id = "fake-training-2",
             clientId = "fake-client-1",
@@ -357,19 +374,17 @@ class FakeTrainingRepository : TrainingRepository {
             title = "Previous Training Session",
             description = "Completed last week",
             physicalTestId = "fake-physical-test-1",
-            scheduledDate = now.minus(10.days),
+            scheduledDate = now - 10.days,
             status = TrainingStatus.COMPLETED,
             exercises = emptyList(),
             comments = emptyList(),
             attachments = emptyList(),
-            createdAt = now.minus(14.days),
-            updatedAt = now.minus(10.days),
-            completedAt = now.minus(10.days)
+            createdAt = now - 14.days,
+            updatedAt = now - 10.days,
+            completedAt = now - 10.days
         )
-
         trainings.add(training2)
 
-        // Add comment to first training
         comments.add(
             Comment(
                 id = "fake-comment-1",
@@ -377,11 +392,10 @@ class FakeTrainingRepository : TrainingRepository {
                 authorId = "fake-trainer-1",
                 authorName = "Fake Trainer",
                 content = "Remember to warm up properly!",
-                createdAt = now.minus(6.days)
+                createdAt = now - 6.days
             )
         )
 
-        // Update counters
         nextTrainingId = 3
         nextExerciseId = 2
         nextCommentId = 2
@@ -404,9 +418,7 @@ class FakeTrainingRepository : TrainingRepository {
         setupSampleData()
     }
 
-    // Helpers for testing specific scenarios
     fun getAllTrainings() = trainings.toList()
     fun getExercisesForTraining(trainingId: String) = exercises.filter { it.trainingId == trainingId }
     fun getCommentsForTraining(trainingId: String) = comments.filter { it.trainingId == trainingId }
 }
-*/

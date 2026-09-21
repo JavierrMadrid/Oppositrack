@@ -1,19 +1,52 @@
 package com.oppositrack.presentation.stats
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingFlat
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,16 +57,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.ProgressTrend
 import com.oppositrack.domain.model.TestProgress
 import com.oppositrack.domain.model.TestResult
 import com.oppositrack.domain.model.TestUnit
-import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.components.LineChart
+import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.components.formatChartValue
 import com.oppositrack.presentation.theme.ButtonShape
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -98,6 +134,11 @@ private fun StatsScreenClient(
                         modifier = Modifier.align(Alignment.Center)
                     )
                 }
+                state.noOppositionConfigured -> {
+                    NoOppositionContent(
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
                 state.error != null && !state.hasData -> {
                     StatsErrorContent(
                         error = state.error!!,
@@ -135,7 +176,7 @@ fun StatsContent(
     // Full-screen chart dialog (outside LazyColumn so state survives)
     fullScreenProgress?.let { prog ->
         val allResults = state.resultsByTestId[prog.testId] ?: emptyList()
-        val filtered = filterByChartTime(allResults, state.chartFilter)
+        val filtered = filterByChartTime(allResults, state.chartFilter, state)
         FullScreenChartDialog(
             progress = prog,
             historicalResults = filtered,
@@ -177,9 +218,24 @@ fun StatsContent(
 
             // Chart time range filter chips
             item {
-                ChartTimeFilterChips(
-                    selectedFilter = state.chartFilter,
-                    onFilterChange = { onEvent(StatsEvent.ChangeChartFilter(it)) }
+                com.oppositrack.presentation.components.StatsFilterRow(
+                    selectedFilter = when (state.chartFilter) {
+                        StatsChartFilter.LAST_7_DAYS -> com.oppositrack.presentation.home.TrainingStatsFilter.LAST_7_DAYS
+                        StatsChartFilter.MONTH -> com.oppositrack.presentation.home.TrainingStatsFilter.MONTHLY
+                        StatsChartFilter.YEAR  -> com.oppositrack.presentation.home.TrainingStatsFilter.YEARLY
+                    },
+                    selectedMonth = state.selectedMonth,
+                    selectedYear = state.selectedYear,
+                    onFilterChange = { tsf ->
+                        val chartFilter = when (tsf) {
+                            com.oppositrack.presentation.home.TrainingStatsFilter.LAST_7_DAYS -> StatsChartFilter.LAST_7_DAYS
+                            com.oppositrack.presentation.home.TrainingStatsFilter.MONTHLY -> StatsChartFilter.MONTH
+                            com.oppositrack.presentation.home.TrainingStatsFilter.YEARLY  -> StatsChartFilter.YEAR
+                        }
+                        onEvent(StatsEvent.ChangeChartFilter(chartFilter))
+                    },
+                    onMonthChange = { onEvent(StatsEvent.ChangeChartMonth(it)) },
+                    onYearChange  = { onEvent(StatsEvent.ChangeChartYear(it)) }
                 )
             }
         }
@@ -196,7 +252,7 @@ fun StatsContent(
 
         items(state.displayProgress) { progress ->
             val allResults = state.resultsByTestId[progress.testId] ?: emptyList()
-            val historicalResults = filterByChartTime(allResults, state.chartFilter)
+            val historicalResults = filterByChartTime(allResults, state.chartFilter, state)
             ProgressCard(
                 progress = progress,
                 historicalResults = historicalResults,
@@ -571,6 +627,37 @@ private fun HistoricalResultCard(
 }
 
 /**
+ * State shown when user has no opposition configured
+ */
+@Composable
+private fun NoOppositionContent(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Default.BarChart,
+            contentDescription = null,
+            modifier = Modifier.size(64.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+        )
+        Text(
+            text = "Sin oposición seleccionada",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center
+        )
+        Text(
+            text = "Las estadísticas muestran tus resultados en simulaciones de pruebas físicas. Para verlas, primero selecciona tu oposición en el perfil.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+/**
  * Empty state when no progress data
  * Made public so it can be reused in ClientDetailScreen for trainers
  */
@@ -930,41 +1017,6 @@ private fun calculateConsecutiveTrendCount(
     return count
 }
 
-/**
- * Chart time range filter chips (Todos / Semana / Mes / Año)
- */
-@Composable
-private fun ChartTimeFilterChips(
-    selectedFilter: StatsChartFilter,
-    onFilterChange: (StatsChartFilter) -> Unit
-) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "Período:",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        StatsChartFilter.entries.forEach { filter ->
-            FilterChip(
-                selected = filter == selectedFilter,
-                onClick = { onFilterChange(filter) },
-                label = {
-                    Text(
-                        text = when (filter) {
-                            StatsChartFilter.WEEK  -> "Semana"
-                            StatsChartFilter.MONTH -> "Mes"
-                            StatsChartFilter.YEAR  -> "Año"
-                        },
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                }
-            )
-        }
-    }
-}
 
 /**
  * Full-screen chart dialog
@@ -1053,13 +1105,25 @@ private fun FullScreenChartDialog(
 /**
  * Filter test results by chart time range
  */
-private fun filterByChartTime(results: List<TestResult>, filter: StatsChartFilter): List<TestResult> {
-    val cutoff = Clock.System.now() - when (filter) {
-        StatsChartFilter.WEEK  -> 7.days
-        StatsChartFilter.MONTH -> 30.days
-        StatsChartFilter.YEAR  -> 365.days
+private fun filterByChartTime(results: List<TestResult>, filter: StatsChartFilter, state: StatsState): List<TestResult> {
+    return when (filter) {
+        StatsChartFilter.LAST_7_DAYS -> {
+            val cutoff = Clock.System.now() - 7.days
+            results.filter { it.recordedDate >= cutoff }
+        }
+        StatsChartFilter.MONTH -> {
+            results.filter { result ->
+                val ldt = result.recordedDate.toLocalDateTime(TimeZone.currentSystemDefault())
+                ldt.month.number == state.selectedMonth && ldt.year == state.selectedYear
+            }
+        }
+        StatsChartFilter.YEAR -> {
+            results.filter { result ->
+                val ldt = result.recordedDate.toLocalDateTime(TimeZone.currentSystemDefault())
+                ldt.year == state.selectedYear
+            }
+        }
     }
-    return results.filter { it.recordedDate >= cutoff }
 }
 
 /**

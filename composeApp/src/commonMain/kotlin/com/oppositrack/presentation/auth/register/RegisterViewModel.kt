@@ -5,6 +5,7 @@ import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.User
 import com.oppositrack.domain.model.UserRole
+import com.oppositrack.data.repository.EmailAlreadyRegisteredException
 import com.oppositrack.domain.usecase.auth.RegisterUseCase
 
 /**
@@ -87,12 +88,19 @@ class RegisterViewModel(
                         }
                     }
                 },
-                onError = { _, message ->
+                onError = { exception, message ->
                     updateState {
-                        copy(
-                            isLoading = false,
-                            errorMessage = message ?: "Error al registrarse"
-                        )
+                        if (exception is EmailAlreadyRegisteredException) {
+                            copy(
+                                isLoading = false,
+                                emailError = message
+                            )
+                        } else {
+                            copy(
+                                isLoading = false,
+                                errorMessage = message ?: "Error al registrarse"
+                            )
+                        }
                     }
                 }
             )

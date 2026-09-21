@@ -30,20 +30,17 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
-import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NotificationsScreen(
-    viewModel: NotificationsViewModel = koinInject(),
+    viewModel: NotificationsViewModel = koinViewModel(),
     onBack: () -> Unit
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        viewModel.onEvent(NotificationsEvent.Refresh)
-    }
 
     // Confirmation dialog for delete all
     if (showDeleteConfirm) {
@@ -86,8 +83,11 @@ fun NotificationsScreen(
                 },
                 actions = {
                     if (state.unreadCount > 0) {
-                        TextButton(onClick = { viewModel.onEvent(NotificationsEvent.MarkAllRead) }) {
-                            Text("Marcar todo leído")
+                        IconButton(onClick = { viewModel.onEvent(NotificationsEvent.MarkAllRead) }) {
+                            Icon(
+                                imageVector = Icons.Default.DoneAll,
+                                contentDescription = "Marcar todo leído"
+                            )
                         }
                     }
                     if (state.notifications.isNotEmpty()) {
