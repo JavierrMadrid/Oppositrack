@@ -130,7 +130,8 @@ class StatsViewModel(
                 copy(
                     allProgress = emptyList(),
                     isLoading = false,
-                    error = "El cliente no tiene una oposición configurada"
+                    error = null,
+                    noOppositionConfigured = true
                 )
             }
             return
@@ -249,6 +250,7 @@ data class StatsState(
     val resultsByTestId: Map<String, List<TestResult>> = emptyMap(),
     val isLoading: Boolean = true,
     val error: String? = null,
+    val noOppositionConfigured: Boolean = false,
     val chartFilter: StatsChartFilter = StatsChartFilter.LAST_7_DAYS,
     val selectedMonth: Int = Clock.System.now()
         .toLocalDateTime(TimeZone.currentSystemDefault()).month.number,
