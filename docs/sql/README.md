@@ -1,286 +1,143 @@
-# Migraciones de Base de Datos — Oppositrack
+# Base de datos y migraciones
 
-Este directorio contiene todos los scripts SQL para Supabase.
+Todos los scripts se ejecutan en **Supabase → SQL Editor** (o con `psql`). El esquema se construye con un setup base y una secuencia de migraciones incrementales.
 
----
+## Estado actual
 
-## Inicio Rápido
+El proyecto `akdxazcgujwvmgbrlqzh` tiene aplicado el esquema completo a 2026-12-03: 17 tablas, incluidas `test_goals`, `messages` y `opposition_calls`, con RLS activo en todas, bucket `profile-images`, trigger `on_auth_user_created`, 20 oposiciones y 92 pruebas físicas. La migración `migration-2026-12-02-add-exam-date-and-test-goals.sql` añade `profiles.exam_date` y `test_goals`, y **se aplicó en remoto el 2026-12-02**.
 
-### Base de datos nueva
-Ejecuta el script unificado (incluye todo hasta 2026-02-06):
+> `migration-2026-12-02-add-messages.sql` (chat entrenador-cliente, F-16) se aplicó en remoto el 2026-12-02 desde el SQL Editor.
 
-```
-docs/sql/00-setup-completo-unificado.sql
-```
+> `migration-2026-12-02-add-opposition-calls.sql` (calendario de convocatorias, F-05) se aplicó en remoto el 2026-12-02 desde el SQL Editor.
 
-Después aplica las migraciones incrementales **en orden** (ver tabla de estado abajo).
+## Base de datos nueva
 
-### Base de datos existente
-Aplica solo las migraciones que aún no hayas ejecutado, en orden cronológico.
+Ejecuta en este orden:
 
----
-
-## Estado de Migraciones
-
-| Archivo | Fecha | Descripción | Incluido en setup unificado |
-|---------|-------|-------------|---------------------------|
-| `00-setup-completo-unificado.sql` | 2026-02-06 | Esquema base + RLS + 10 oposiciones seed | ✅ Es el setup base |
-| `migration-2026-02-06-add-gender.sql` | 2026-02-06 | Añade `profiles.gender` TEXT CHECK (MALE/FEMALE) | ⬜ Aplicar si no está en el setup |
-| `migration-2026-02-10-add-trainer-invitations.sql` | 2026-02-10 | Crea tabla `trainer_invitations` | ⬜ Aplicar |
-| `migration-2026-02-15-fix-trainer-view-clients-rls.sql` | 2026-02-15 | Simplifica RLS SELECT de profiles (elimina EXISTS recursivo) | ⬜ Aplicar |
-| `migration-2026-02-16-fix-group-memberships-rls.sql` | 2026-02-16 | Corrige RLS de `group_memberships` para entrenadores | ⬜ Aplicar |
-| `migration-2026-02-16-training-templates.sql` | 2026-02-16 | Crea tablas `training_templates` y `template_exercises` | ⬜ Aplicar |
-| `migration-2026-02-17-add-trainer-assigned-type.sql` | 2026-02-17 | Añade `TRAINER_ASSIGNED` al CHECK de `training_type` | ⬜ Aplicar |
-| `migration-2026-02-17-remove-target-value.sql` | 2026-02-17 | Elimina `target_value` de `template_exercises`, fix `tags` default | ⬜ Aplicar |
-| `migration-2026-02-18-add-training-template-fields.sql` | 2026-02-18 | Añade `difficulty`, `category`, `estimated_duration` a `trainings` | ⬜ Aplicar |
-| `migration-2026-02-20-decouple-exercises-from-physical-tests.sql` | 2026-02-20 | Añade `exercise_name` TEXT a `training_exercises` y `template_exercises`; hace `physical_test_id` nullable | ⬜ Aplicar |
-| `migration-2026-02-20-fix-rls-training-completion.sql` | 2026-02-20 | Corrige políticas UPDATE en `trainings` para completar entrenamientos | ⬜ Aplicar |
-
-### Scripts de emergencia / utilidad
-
-| Archivo | Uso |
-|---------|-----|
-| `fix-rls-todas-las-tablas-sin-recursion.sql` | Corrige RLS recursivo en todas las tablas (aplicar si hay error "infinite recursion") |
-| `rollback-and-fix-rls.sql` | Rollback de emergencia: elimina y recrea la política SELECT de profiles |
-| `debug-check-trainer-clients.sql` | Consultas diagnóstico para verificar relaciones entrenador-cliente |
-
----
-
-## Cómo ejecutar una migración
-
-### Opción A — Supabase Dashboard (recomendado)
-
-1. Ve a tu proyecto en [Supabase Dashboard](https://app.supabase.com)
-2. Navega a **SQL Editor**
-3. Crea una nueva query y pega el contenido del archivo
-4. Haz clic en **Run**
-
-### Opción B — psql CLI
-
-```bash
-psql "postgresql://postgres:[password]@[host]:5432/postgres" < nombre-del-archivo.sql
+```text
+00-setup-completo-unificado.sql
+migration-2026-02-06-add-gender.sql
+migration-2026-02-06-fix-test-results-rls.sql
+migration-2026-02-10-add-trainer-invitations.sql
+migration-2026-02-15-fix-trainer-view-clients-rls.sql
+migration-2026-02-16-fix-group-memberships-rls.sql
+migration-2026-02-16-training-templates.sql
+migration-2026-02-17-add-trainer-assigned-type.sql
+migration-2026-02-17-remove-target-value.sql
+migration-2026-02-18-add-training-template-fields.sql
+migration-2026-02-20-decouple-exercises-from-physical-tests.sql
+migration-2026-02-20-fix-rls-training-completion.sql
+migration-2026-02-25-add-note-type-and-color.sql
+migration-2026-02-25-fix-trainer-view-client-own-trainings.sql
+migration-2026-12-02-fix-notifications-read-column.sql
+migration-notifications-and-profile-v2.sql
+migration-2026-02-27-make-client-email-optional.sql
+migration-2026-02-27-profile-images-storage.sql
+migration-2026-02-28-auto-create-profile-trigger.sql
+migration-2026-03-01-add-age-to-profiles.sql
+migration-2026-03-01-add-additional-info-to-profiles.sql
+migration-2026-12-02-security-hardening.sql
+migration-2026-12-02-grants-public-schema.sql
+migration-2026-12-02-fix-rls-recursion.sql
+migration-2026-12-02-add-target-value-training-exercises.sql
+migration-2026-12-02-add-exam-date-and-test-goals.sql
+migration-2026-12-02-add-training-feedback.sql
+migration-2026-12-02-add-session-tracking.sql
+migration-2026-12-02-add-messages.sql
+migration-2026-12-02-add-simulation-group.sql
+migration-2026-12-02-add-opposition-calls.sql
+seed-2026-03-01-pruebas-fisicas-oposiciones.sql
 ```
 
----
+> El setup base actual ya crea `notifications.read`. La migración `migration-2026-12-02-fix-notifications-read-column.sql` existe para bases antiguas que aún tengan `is_read`; es idempotente y se ejecuta antes de `migration-notifications-and-profile-v2.sql`.
 
-## Esquema actual de tablas
+## Base de datos existente
 
-### `profiles`
-
-| Columna | Tipo | Descripción |
-|---------|------|-------------|
-| id | UUID PK | ID del usuario (= auth.users.id) |
-| email | TEXT UNIQUE | Email del usuario |
-| name | TEXT | Nombre completo |
-| role | TEXT | `TRAINER` / `CLIENT` |
-| subscription_type | TEXT | `FREE` / `TRAINER_BASIC` / `TRAINER_PRO` |
-| subscription_expires_at | TIMESTAMPTZ | Expiración de suscripción |
-| opposition_id | UUID FK | Oposición objetivo (CLIENT) |
-| gender | TEXT | `MALE` / `FEMALE` — añadido en 2026-02-06 |
-| trainer_id | UUID FK | Entrenador asignado (CLIENT) |
-| profile_image_url | TEXT | URL imagen de perfil |
-| phone_number | TEXT | Teléfono |
-| created_at | TIMESTAMPTZ | Fecha de creación |
-| updated_at | TIMESTAMPTZ | Última actualización |
-
-### `opposition_types`
-
-Tipos de oposiciones (Policía Nacional, Bomberos, etc.).
-
-| Columna | Tipo | Descripción |
-|---------|------|-------------|
-| id | UUID PK | |
-| name | TEXT | Nombre de la oposición |
-| description | TEXT | |
-| category | TEXT | Categoría (POLICE, FIRE, MILITARY, …) |
-| image_url | TEXT | |
-| requirements | TEXT | |
-| active | BOOLEAN | Solo se muestran las activas |
-
-### `physical_tests`
-
-Pruebas físicas de cada oposición.
-
-| Columna | Tipo | Descripción |
-|---------|------|-------------|
-| id | UUID PK | |
-| opposition_type_id | UUID FK | |
-| name | TEXT | Nombre de la prueba |
-| description | TEXT | |
-| measurement_unit | TEXT | `TIME` / `REPETITIONS` / `DISTANCE` / `POINTS` / `CENTIMETERS` |
-| passing_criteria | JSONB | `{ male: { min, max }, female: { min, max } }` |
-| order_index | INTEGER | Orden dentro de la oposición |
-
-### `trainings`
-
-| Columna | Tipo | Descripción |
-|---------|------|-------------|
-| id | UUID PK | |
-| client_id | UUID FK | Cliente |
-| trainer_id | UUID FK | Entrenador asignado (nullable) |
-| training_type | TEXT | `FREE` / `TEST_SIMULATION` / `TRAINER_ASSIGNED` |
-| physical_test_id | UUID FK | Solo para TEST_SIMULATION |
-| template_id | UUID FK | Plantilla origen (nullable) |
-| title | TEXT | |
-| description | TEXT | |
-| difficulty | TEXT | añadido 2026-02-18 |
-| category | TEXT | añadido 2026-02-18 |
-| estimated_duration | INTEGER | Minutos — añadido 2026-02-18 |
-| scheduled_date | TIMESTAMPTZ | |
-| completed_at | TIMESTAMPTZ | |
-| is_completed | BOOLEAN | |
-| created_at | TIMESTAMPTZ | |
-| updated_at | TIMESTAMPTZ | |
-
-### `training_exercises`
-
-| Columna | Tipo | Descripción |
-|---------|------|-------------|
-| id | UUID PK | |
-| training_id | UUID FK | |
-| physical_test_id | UUID FK | **nullable** desde 2026-02-20 |
-| exercise_name | TEXT | Nombre libre — añadido 2026-02-20 |
-| sets | INTEGER | |
-| repetitions | INTEGER | |
-| notes | TEXT | |
-| order_index | INTEGER | |
-
-### `test_results`
-
-| Columna | Tipo | Descripción |
-|---------|------|-------------|
-| id | UUID PK | |
-| training_id | UUID FK | |
-| client_id | UUID FK | |
-| physical_test_id | UUID FK | |
-| value | DECIMAL | Resultado numérico |
-| unit | TEXT | Unidad de medida |
-| passed | BOOLEAN | ¿Superó el criterio? |
-| notes | TEXT | |
-| recorded_at | TIMESTAMPTZ | |
-
-### `trainer_groups`
-
-| Columna | Tipo | Descripción |
-|---------|------|-------------|
-| id | UUID PK | |
-| trainer_id | UUID FK | |
-| name | TEXT | |
-| description | TEXT | |
-| invitation_code | TEXT UNIQUE | Código de 8 caracteres |
-| max_members | INTEGER | |
-| created_at | TIMESTAMPTZ | |
-| updated_at | TIMESTAMPTZ | |
-
-### `group_memberships`
-
-| Columna | Tipo | Descripción |
-|---------|------|-------------|
-| id | UUID PK | |
-| group_id | UUID FK | |
-| client_id | UUID FK | |
-| joined_at | TIMESTAMPTZ | |
-
-### `trainer_invitations`
-
-Creada en `migration-2026-02-10-add-trainer-invitations.sql`.
-
-| Columna | Tipo | Descripción |
-|---------|------|-------------|
-| id | UUID PK | |
-| trainer_id | UUID FK | |
-| client_email | TEXT | Email del cliente invitado |
-| invitation_code | TEXT UNIQUE | Código de 8 caracteres |
-| status | TEXT | `PENDING` / `ACCEPTED` / `EXPIRED` / `CANCELLED` |
-| expires_at | TIMESTAMPTZ | 7 días tras la creación |
-| message | TEXT | Mensaje personalizado (opcional) |
-| created_at | TIMESTAMPTZ | |
-| updated_at | TIMESTAMPTZ | |
-
-### `training_templates`
-
-Creada en `migration-2026-02-16-training-templates.sql`.
-
-| Columna | Tipo | Descripción |
-|---------|------|-------------|
-| id | UUID PK | |
-| trainer_id | UUID FK | |
-| title | TEXT | |
-| description | TEXT | |
-| training_type | TEXT | `FREE` / `TEST_SIMULATION` |
-| physical_test_id | UUID FK | Solo TEST_SIMULATION |
-| difficulty | TEXT | |
-| category | TEXT | |
-| estimated_duration | INTEGER | |
-| tags | TEXT[] | |
-| is_public | BOOLEAN | |
-| created_at | TIMESTAMPTZ | |
-| updated_at | TIMESTAMPTZ | |
-
-### `template_exercises`
-
-| Columna | Tipo | Descripción |
-|---------|------|-------------|
-| id | UUID PK | |
-| template_id | UUID FK | |
-| physical_test_id | UUID FK | nullable desde 2026-02-20 |
-| exercise_name | TEXT | Nombre libre — añadido 2026-02-20 |
-| sets | INTEGER | |
-| repetitions | INTEGER | |
-| notes | TEXT | |
-| order_index | INTEGER | |
-
----
-
-## Índices importantes
-
-Los siguientes índices existen (o deben existir) para las consultas más frecuentes:
+Aplica solo las migraciones que aún no hayas ejecutado, respetando las dependencias. Si no sabes el estado, consulta las columnas y políticas actuales antes de aplicar nada:
 
 ```sql
--- profiles
-CREATE INDEX idx_profiles_trainer_id ON profiles(trainer_id);
-CREATE INDEX idx_profiles_opposition_id ON profiles(opposition_id);
-CREATE INDEX idx_profiles_role ON profiles(role);
-
--- trainings
-CREATE INDEX idx_trainings_client_id ON trainings(client_id);
-CREATE INDEX idx_trainings_trainer_id ON trainings(trainer_id);
-CREATE INDEX idx_trainings_scheduled_date ON trainings(scheduled_date);
-
--- test_results
-CREATE INDEX idx_test_results_client_id ON test_results(client_id);
-CREATE INDEX idx_test_results_physical_test_id ON test_results(physical_test_id);
-
--- trainer_invitations
-CREATE INDEX idx_invitations_trainer_id ON trainer_invitations(trainer_id);
-CREATE INDEX idx_invitations_code ON trainer_invitations(invitation_code);
-CREATE INDEX idx_invitations_email ON trainer_invitations(client_email);
+SELECT table_name, column_name, data_type
+FROM information_schema.columns
+WHERE table_schema = 'public'
+ORDER BY table_name, ordinal_position;
 ```
 
----
+## Migraciones
 
-## Políticas RLS vigentes
+| Archivo | Propósito |
+|---|---|
+| `00-setup-completo-unificado.sql` | Esquema base, RLS, triggers, storage y seed de 10 oposiciones. |
+| `migration-2026-02-06-add-gender.sql` | `profiles.gender` para criterios de prueba. |
+| `migration-2026-02-06-fix-test-results-rls.sql` | Permite al entrenador gestionar resultados de sus clientes. |
+| `migration-2026-02-10-add-trainer-invitations.sql` | Tabla `trainer_invitations` y políticas. |
+| `migration-2026-02-15-fix-trainer-view-clients-rls.sql` | Corrige la RLS de `profiles` sin recursión. |
+| `migration-2026-02-16-fix-group-memberships-rls.sql` | Corrige RLS de grupos y membresías. |
+| `migration-2026-02-16-training-templates.sql` | Plantillas, ejercicios de plantilla y `trainings.template_id`. |
+| `migration-2026-02-17-add-trainer-assigned-type.sql` | Añade `TRAINER_ASSIGNED` al check de `training_type`. |
+| `migration-2026-02-17-remove-target-value.sql` | Elimina `template_exercises.target_value`. |
+| `migration-2026-02-18-add-training-template-fields.sql` | Añade dificultad, categoría y duración a `trainings`. |
+| `migration-2026-02-20-decouple-exercises-from-physical-tests.sql` | Ejercicios con nombre libre; `physical_test_id` nullable. |
+| `migration-2026-02-20-fix-rls-training-completion.sql` | Permite al cliente completar sus entrenamientos. |
+| `migration-2026-02-25-add-note-type-and-color.sql` | Tipo `NOTE` y columna `color`. |
+| `migration-2026-02-25-fix-trainer-view-client-own-trainings.sql` | El entrenador ve los entrenamientos libres de sus clientes. |
+| `migration-2026-12-02-fix-notifications-read-column.sql` | Normaliza `is_read` → `read` e índice de no leídas. |
+| `migration-notifications-and-profile-v2.sql` | Notificaciones (tipos, `read_at`, RLS, retención) y perfil extendido. |
+| `migration-2026-02-27-make-client-email-optional.sql` | `trainer_invitations.client_email` nullable. |
+| `migration-2026-02-27-profile-images-storage.sql` | Bucket `profile-images` y políticas. |
+| `migration-2026-02-28-auto-create-profile-trigger.sql` | Trigger que crea el perfil al registrarse en Auth. |
+| `migration-2026-03-01-add-age-to-profiles.sql` | `profiles.age` y criterios por tramo de edad. |
+| `migration-2026-03-01-add-additional-info-to-profiles.sql` | `profiles.additional_info`. |
+| `migration-2026-12-02-security-hardening.sql` | `search_path`, permisos de funciones, índices de FKs y consolidación de políticas RLS. |
+| `migration-2026-12-02-grants-public-schema.sql` | `GRANT` de tablas/secuencias a `anon`, `authenticated` y `service_role`; sin ellos PostgREST devuelve 42501. |
+| `migration-2026-12-02-fix-rls-recursion.sql` | Funciones `SECURITY DEFINER` y políticas sin recursión entre grupos, membresías, entrenamientos y resultados. |
+| `migration-2026-12-02-add-target-value-training-exercises.sql` | Añade `training_exercises.target_value`, que la app envía al crear ejercicios. |
+| `migration-2026-12-02-add-exam-date-and-test-goals.sql` | `profiles.exam_date` (F-01) y tabla `test_goals` con RLS (F-02). Aplicada en remoto el 2026-12-02. |
+| `migration-2026-12-02-add-training-feedback.sql` | `trainings.rpe` (1-10) y `trainings.session_notes` (F-09). Aplicada el 2026-12-02. |
+| `migration-2026-12-02-add-session-tracking.sql` | `trainings.started_at` y `training_exercises.is_completed`/`completed_at` (soporte de F-08). Aplicada el 2026-12-02. |
+| `migration-2026-12-02-add-messages.sql` | Tabla `messages` (chat entrenador-cliente, F-16), índices de hilo/no leídos, RLS de participantes y grant de select/insert/update. Aplicada el 2026-12-02. |
+| `migration-2026-12-02-add-simulation-group.sql` | `trainings.simulation_group_id` + índice parcial para agrupar simulacros completos (F-03/F-04). Sin cambios de RLS. Aplicada el 2026-12-02. |
+| `migration-2026-12-02-add-opposition-calls.sql` | Tabla `opposition_calls` (calendario de convocatorias, F-05), índices por oposición/fecha, RLS de lectura autenticada y escritura solo del entrenador creador, y trigger `updated_at`. Aplicada el 2026-12-02. |
+| `seed-2026-03-01-pruebas-fisicas-oposiciones.sql` | Oposiciones y pruebas físicas adicionales. |
 
-Las políticas activas siguen el patrón sin recursión (ver `fix-rls-todas-las-tablas-sin-recursion.sql`):
+## Scripts de emergencia
 
-- `profiles`: SELECT por `auth.uid() = id OR trainer_id = auth.uid()`
-- `trainings`: SELECT/INSERT/UPDATE/DELETE según `client_id` o `trainer_id`
-- `test_results`: solo el propio cliente o su entrenador
-- `training_templates`: trainers gestionan sus plantillas; todos pueden leer las públicas
-- `trainer_invitations`: trainers gestionan las suyas; clientes leen las dirigidas a su email
-- `trainer_groups` / `group_memberships`: trainers administran, clientes leen los suyos
+| Archivo | Cuándo usarlo |
+|---|---|
+| `fix-rls-todas-las-tablas-sin-recursion.sql` | Error de recursión infinita en políticas RLS. |
+| `rollback-and-fix-rls.sql` | Recrear la política SELECT de `profiles` tras un cambio problemático. |
+| `debug-check-trainer-clients.sql` | Consultas de diagnóstico de relaciones entrenador-cliente. |
 
----
+No apliques los scripts de emergencia de forma preventiva: pueden sustituir políticas de las migraciones.
 
-## Historial de cambios
+## Seeds
 
-| Fecha | Cambio |
-|-------|--------|
-| 2026-02-05 | Setup inicial — tablas base, RLS, 10 oposiciones seed |
-| 2026-02-06 | `profiles.gender`, fix recursión RLS, trainer_id |
-| 2026-02-10 | Tabla `trainer_invitations` |
-| 2026-02-15 | Simplificación RLS profiles SELECT |
-| 2026-02-16 | Tablas `training_templates` / `template_exercises`; fix RLS group_memberships |
-| 2026-02-17 | `TRAINER_ASSIGNED` training type; eliminado `target_value` |
-| 2026-02-18 | Campos `difficulty`, `category`, `estimated_duration` en trainings |
-| 2026-02-20 | Desacoplar ejercicios de physical_tests; fix RLS completar entrenamientos |
+- El setup base inserta 10 oposiciones.
+- El seed de 2026-03-01 añade oposiciones y pruebas físicas con `ON CONFLICT (opposition_type_id, name) DO NOTHING`, por lo que es idempotente.
+- Los valores del seed corresponden al rango 18-27 años. Las convocatorias reales cambian por año y tramo de edad; revisa la fuente oficial antes de producción.
+- La estructura de `passing_criteria` es `{ "male": { "min", "max", "target" }, "female": { ... } }`. `TIME` usa `max`; el resto usa `min`.
+- `seed-2026-12-02-dataset-pruebas-completas.sql` es un **seed de demostración opcional**. Requiere que existan los perfiles `zanahoriaconsida@gmail.com` (CLIENT) y `oppositrack.soporte@gmail.com` (TRAINER). Crea grupo y membresía, 5 plantillas, 73 entrenamientos (todos los tipos y estados), 40 resultados de las 5 pruebas de Ejército de Tierra, comentarios, adjuntos y notificaciones. Es idempotente: usa IDs reservados con prefijo `de0000...` y solo borra y recrea esas filas.
+
+## Reglas para nuevas migraciones
+
+1. Crea un archivo nuevo `migration-YYYY-MM-DD-descripcion.sql`; no edites migraciones ya aplicadas.
+2. Usa `IF NOT EXISTS`, `DROP ... IF EXISTS` y bloques `DO $$ ... $$` cuando haga falta para que sea idempotente.
+3. Activa RLS en tablas nuevas y define políticas explícitas.
+4. Añade índices para claves foráneas y consultas frecuentes.
+5. Documenta el archivo en la tabla de arriba y en `docs/DATA_MODEL.md` si cambia el modelo.
+6. Prueba en un proyecto Supabase de desarrollo antes de producción.
+
+## Verificación rápida
+
+```sql
+-- Tablas existentes
+SELECT table_name FROM information_schema.tables
+WHERE table_schema = 'public' ORDER BY table_name;
+
+-- RLS activo
+SELECT relname, relrowsecurity FROM pg_class
+WHERE relnamespace = 'public'::regnamespace AND relkind = 'r';
+
+-- Políticas por tabla
+SELECT tablename, policyname, cmd FROM pg_policies
+WHERE schemaname = 'public' ORDER BY tablename, policyname;
+```

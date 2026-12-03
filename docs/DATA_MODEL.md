@@ -1,0 +1,238 @@
+# Modelo de datos
+
+La persistencia está en **Supabase Postgres**. El cliente accede con el SDK Kotlin (Postgrest) usando la `anon key`; la autorización real la impone **Row Level Security (RLS)**.
+
+## Relaciones principales
+
+```
+auth.users 1─1 profiles
+profiles (TRAINER) 1─N trainer_groups
+profiles (TRAINER) 1─N trainer_invitations
+profiles (CLIENT)  N─1 profiles (trainer_id)
+profiles (CLIENT)  N─1 opposition_types (opposition_id)
+
+trainer_groups 1─N group_memberships N─1 profiles (client_id)
+trainer_groups 1─N trainings (group_id)
+profiles (TRAINER) 1─N trainings (trainer_id)
+profiles (CLIENT)  1─N trainings (client_id)
+
+trainings 1─N training_exercises
+trainings 1─N test_results
+trainings 1─N comments
+trainings 1─N attachments
+trainings N─1 training_templates (template_id)
+
+opposition_types 1─N physical_tests
+opposition_types 1─N opposition_calls
+physical_tests 1─N test_results
+physical_tests 1─N training_exercises (solo TEST_SIMULATION)
+
+profiles (CLIENT)  1─N test_goals
+physical_tests     1─N test_goals
+
+training_templates 1─N template_exercises
+profiles 1─N notifications
+profiles (TRAINER) 1─N opposition_calls (created_by)
+profiles (TRAINER) 1─N messages (trainer_id)
+profiles (CLIENT)  1─N messages (client_id)
+```
+
+## Tablas
+
+### `profiles`
+
+Perfil público y de negocio del usuario. `id` coincide con `auth.users.id`.
+
+| Grupo | Columnas |
+|---|---|
+| Identidad | `id`, `email`, `name`, `role` (`TRAINER`/`CLIENT`) |
+| Suscripción | `subscription_type` (`FREE`/`TRAINER_BASIC`/`TRAINER_PRO`), `subscription_expires_at` |
+| Relaciones | `opposition_id`, `trainer_id` (self-FK) |
+| Datos físicos | `gender` (`MALE`/`FEMALE`), `age`, `weight`, `height` |
+| Convocatoria | `exam_date` (`date`, nullable) — fecha del examen/cuenta atrás (F-01) |
+| Perfil | `profile_image_url`, `phone_number`, `location`, `description` (entrenador), `additional_info`, `social_links` (JSONB array) |
+| Auditoría | `created_at`, `updated_at` |
+
+### `opposition_types`
+
+Catálogo de oposiciones: `id`, `name` (único), `description`, `category`, `image_url`, `requirements`, `active`, timestamps. Categorías: `POLICE`, `FIREFIGHTERS`, `CIVIL_GUARD`, `MILITARY`, `PRISON_OFFICER`, `LOCAL_POLICE`, `OTHER`.
+
+### `opposition_calls`
+
+Calendario de convocatorias de una oposición (F-05). Cada fila la crea un
+entrenador y cualquier usuario autenticado puede leerla.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | `uuid` | PK, `gen_random_uuid()`. |
+| `opposition_id` | `uuid` | FK a `opposition_types(id)`, `on delete cascade`. |
+| `title` | `text` | Título visible (p. ej. "Convocatoria 2027"). Check `char_length` 1..120. |
+| `call_date` | `date` | Fecha de la convocatoria/examen. |
+| `registration_start` | `date` | Inicio del plazo de inscripción; nullable. |
+| `registration_end` | `date` | Fin del plazo; nullable. Check `registration_end >= registration_start` si ambos no son null. |
+| `source_url` | `text` | Enlace a la fuente oficial (BOE, boletín autonómico, web de la oposición). |
+| `notes` | `text` | Notas libres. |
+| `created_by` | `uuid` | FK a `profiles(id)`, `on delete cascade`. Entrenador autor. |
+| `created_at`, `updated_at` | `timestamptz` | `updated_at` lo refresca el trigger `update_opposition_calls_updated_at`. |
+
+Índices: `(opposition_id, call_date)`, `(call_date)` y `(created_by)`.
+La migración `migration-2026-12-02-add-opposition-calls.sql` crea la tabla y
+**aún no está aplicada en remoto**. Las validaciones de título, fechas y URL
+viven en `CreateOppositionCallUseCase`; los checks de la tabla son la última
+barrera.
+
+### `physical_tests`
+
+Pruebas físicas de una oposición. `measurement_unit`: `TIME`, `REPETITIONS`, `DISTANCE`, `POINTS`, `CENTIMETERS`. `passing_criteria` es JSONB:
+
+```json
+{
+  "male":   { "min": null, "max": 220.0, "target": null },
+  "female": { "min": null, "max": 260.0, "target": null }
+}
+```
+
+La app mapea `male`/`female` a `PassingCriteria` y puede contener `ageRanges` para tramos de edad. `is_eliminatory` marca pruebas eliminatorias. Restricción única `(opposition_type_id, name)`, lo que hace idempotente el seed.
+
+### `trainer_groups` y `group_memberships`
+
+- Grupo: `trainer_id`, `name`, `description`, `invitation_code` (único, 6 caracteres), `max_members`, `opposition_type_id`, `is_active`.
+- Membresía: `group_id`, `client_id`, `opposition_type_id`, `role` (`MEMBER`/`CO_TRAINER`), `status` (`ACTIVE`/`INACTIVE`/`REMOVED`), `joined_at`, `left_at`. Única por `(group_id, client_id)`.
+
+### `trainings`
+
+Entidad central. `training_type`: `FREE`, `TEST_SIMULATION`, `TRAINER_ASSIGNED`, `NOTE`. `status`: `SCHEDULED`, `IN_PROGRESS`, `COMPLETED`, `MISSED`, `CANCELLED`.
+
+Columnas relevantes: `client_id`, `trainer_id`, `group_id`, `title`, `description`, `scheduled_date`, `started_at` (inicio real de la sesión), `completed_at`, `physical_test_id` (simulación), `template_id`, `difficulty`, `category`, `estimated_duration`, `color` (notas), `rpe` (1-10) y `session_notes` (bienestar al terminar).
+
+`rpe` y `session_notes` las añade `migration-2026-12-02-add-training-feedback.sql` (F-09); `started_at` la añade `migration-2026-12-02-add-session-tracking.sql` (soporte de F-08). `rpe` está limitado por el check `trainings_rpe_range` (`null` o 1-10) y las notas se recortan y limitan a 500 caracteres en el caso de uso.
+
+`simulation_group_id` la añade `migration-2026-12-02-add-simulation-group.sql`
+(F-03/F-04, **pendiente de aplicar en remoto**). Es un `text` nullable generado en
+el caso de uso (`Uuid.random().toString()`) que agrupa los `TEST_SIMULATION` de
+un mismo **simulacro completo**: uno por cada prueba física de la oposición,
+creados juntos y con la misma `scheduled_date`. **No existe tabla de grupos**:
+la agrupación se resuelve filtrando entrenamientos por `simulation_group_id`.
+Cuenta con el índice parcial `idx_trainings_simulation_group`
+(`where simulation_group_id is not null`) y no necesita políticas RLS propias,
+porque las de `trainings` ya cubren la fila completa. Un simulacro puede quedar
+parcial si falla la creación de alguna de sus pruebas (no hay transacción ni
+rollback desde el cliente).
+
+Reglas de integridad:
+- `TEST_SIMULATION` requiere `physical_test_id`.
+- `TRAINER_ASSIGNED` requiere `trainer_id`.
+- `NOTE` no requiere claves especiales.
+- `FREE` no debe tener `physical_test_id` ni `trainer_id` (se valida también en el caso de uso).
+
+### `training_exercises`
+
+Ejercicios de un entrenamiento. `exercise_name` es texto libre; `physical_test_id` es nullable y solo se usa en simulaciones. También `target_value`, `sets`, `repetitions`, `duration_seconds`, `distance_meters`, `notes`, `order_index`.
+
+Modo sesión (F-08): `is_completed` (booleano, por defecto `false`) y `completed_at` marcan los checks de cada ejercicio. Se añaden con `migration-2026-12-02-add-session-tracking.sql`.
+
+### `test_results`
+
+Resultado de una prueba: `client_id`, `physical_test_id`, `training_id` (nullable), `value`, `passed`, `recorded_date`, `notes`. El valor siempre se guarda en la unidad base (segundos para `TIME`, repeticiones, metros, puntos o centímetros).
+
+### `test_goals`
+
+Objetivo personal de un cliente para una prueba física (F-02). Una sola marca
+por par `(client_id, physical_test_id)`; las variantes "mínima" y "soñada" no
+están modeladas.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | `uuid` | PK, `gen_random_uuid()`. |
+| `client_id` | `uuid` | FK a `profiles(id)`, `on delete cascade`. |
+| `physical_test_id` | `uuid` | FK a `physical_tests(id)`, `on delete cascade`. |
+| `target_value` | `double precision` | `check (target_value > 0)`. Unidad base de la prueba. |
+| `created_at`, `updated_at` | `timestamptz` | `updated_at` también lo refresca el trigger `update_test_goals_updated_at`. |
+
+Restricción única `(client_id, physical_test_id)` y índice por
+`physical_test_id`.
+
+### `comments` y `attachments`
+
+- Comentario: `training_id`, `author_id`, `content`, `is_private`, timestamps.
+- Adjunto: `training_id`, `uploaded_by`, `file_name`, `file_url`, `file_size`, `mime_type`.
+
+### `notifications`
+
+`user_id`, `type`, `title`, `message`, `related_entity_id`, `read` (booleano), `read_at`, `created_at`. Tipos: `TRAINING_ASSIGNED`, `TRAINING_UPDATED`, `TRAINING_COMPLETED`, `TRAINING_REMINDER`, `COMMENT_ADDED`, `GROUP_INVITATION`, `PROGRESS_MILESTONE`, `SUBSCRIPTION_EXPIRING`, `TEST_RESULT_ADDED`, `GENERAL`.
+
+La app filtra las de los últimos 30 días. El setup base actual usa `read`; la migración `migration-2026-12-02-fix-notifications-read-column.sql` normaliza bases antiguas que aún tengan `is_read`.
+
+### `messages`
+
+Chat directo entrenador-cliente (F-16). Cada fila es un mensaje de una
+conversación identificada por el par `(trainer_id, client_id)`.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | `uuid` | PK, `gen_random_uuid()`. |
+| `trainer_id` | `uuid` | FK a `profiles(id)`, `on delete cascade`. Entrenador de la conversación. |
+| `client_id` | `uuid` | FK a `profiles(id)`, `on delete cascade`. Cliente de la conversación. |
+| `sender_id` | `uuid` | FK a `profiles(id)`, `on delete cascade`. Autor; debe ser `trainer_id` o `client_id`. |
+| `content` | `text` | Check `char_length(content) between 1 and 2000` (`messages_content_length_check`). |
+| `created_at` | `timestamptz` | `now()` por defecto. Orden del hilo. |
+| `read_at` | `timestamptz` | `null` = no leído. Lo escribe el destinatario. |
+
+Índices: `(trainer_id, client_id, created_at desc)` para el hilo,
+`(client_id, read_at)` y `(trainer_id, read_at)` parciales (`where read_at is
+null`) para los no leídos, y `sender_id` para la FK. La migración
+`migration-2026-12-02-add-messages.sql` crea la tabla; **aún no está aplicada en
+remoto**.
+
+La app recorta el contenido y valida el máximo de 2000 caracteres en
+`SendChatMessageUseCase`; el check de la tabla es la última barrera. El
+destinatario marca `read_at` con un `update` filtrado por par, `sender_id !=
+reader` y `read_at is null`; un trigger (`messages_only_read_at_update`) impide
+que ese `update` cambie cualquier otra columna.
+
+### `trainer_invitations`
+
+Invitación de entrenador a cliente: `trainer_id`, `client_email` (nullable), `invitation_code` (único, 8 caracteres), `status` (`PENDING`/`ACCEPTED`/`EXPIRED`/`CANCELLED`), `message`, `expires_at`, `accepted_at`, `client_id`. Caduca a los 7 días y es de un solo uso.
+
+### `training_templates` y `template_exercises`
+
+- Plantilla: `trainer_id`, `name`, `description`, `category` (`CARDIO`, `STRENGTH`, `FLEXIBILITY`, `TEST_SIMULATION`, `MIXED`), `difficulty` (`BEGINNER`, `INTERMEDIATE`, `ADVANCED`), `estimated_duration`, `tags` (array), timestamps.
+- Ejercicio: `template_id`, `exercise_name`, `sets`, `repetitions`, `rest_time`, `notes`, `order_index`. Ya no tiene `target_value` (se define en la instancia del entrenamiento).
+
+## RLS (resumen)
+
+La autorización se basa en `auth.uid()`:
+
+- `profiles`: cada usuario ve su perfil; los perfiles de entrenador son visibles para autenticados; el entrenador puede ver a sus clientes por `trainer_id`.
+- `trainings`: visibles/modificables si eres el cliente o el entrenador. La migración de 2026-02-25 permite al entrenador ver los entrenamientos libres/simulaciones de sus clientes.
+- `test_results`: el cliente ve los suyos; el entrenador ve los de sus clientes. La migración de 2026-02-06 permite al entrenador insertar/actualizar resultados de sus clientes.
+- `trainer_groups` / `group_memberships`: el entrenador administra sus grupos; el cliente ve los grupos a los que pertenece.
+- `training_templates` / `template_exercises`: el entrenador gestiona sus plantillas.
+- `test_goals`: el cliente propietario gestiona sus objetivos; el entrenador del cliente (`profiles.trainer_id`) puede leerlos.
+- `notifications`: solo el propietario; el entrenador puede insertar para sus clientes.
+- `messages`: `select` para los dos participantes (`trainer_id = auth.uid() or client_id = auth.uid()`); `insert` solo con `sender_id = auth.uid()` y un par entrenador-cliente real (relación viva en `profiles`); `update` solo para el destinatario (`sender_id != auth.uid()`) y únicamente sobre `read_at`; sin política de `delete`.
+- `opposition_types` / `physical_tests`: lectura para autenticados.
+- `opposition_calls`: lectura para autenticados; alta solo de entrenadores y con `created_by = auth.uid()`; modificación y borrado solo del entrenador creador.
+
+Las políticas evolucionaron con migraciones; la fuente de verdad son los archivos de `docs/sql/`, no este resumen. La migración `migration-2026-12-02-security-hardening.sql` consolida las políticas duplicadas por tabla/acción y usa `(select auth.uid())` como InitPlan para evitar reevaluaciones por fila.
+
+## Storage
+
+| Bucket | Acceso | Contenido |
+|---|---|---|
+| `profile-images` | Lectura pública; escritura solo del propietario | Foto `<userId>.jpg`, máximo 5 MB |
+
+## Migraciones y seeds
+
+- Setup base: `docs/sql/00-setup-completo-unificado.sql`.
+- Migraciones incrementales: `docs/sql/migration-*.sql`.
+- Seed de pruebas físicas: `docs/sql/seed-2026-03-01-pruebas-fisicas-oposiciones.sql`.
+- Dataset de demostración: `docs/sql/seed-2026-12-02-dataset-pruebas-completas.sql` (requiere los perfiles de Javier Madrid y Daniel Madrid; idempotente).
+- Orden completo y utilidades: `docs/sql/README.md`.
+
+## Deuda y avisos
+
+- No hay una migración que cree `profiles.fcm_token`, aunque la Edge Function de push lo consulta. El push no está conectado al cliente.
+- El seed de pruebas físicas usa valores del rango 18-27 años; hay que revisar convocatorias y tramos de edad antes de producción.
+- No hay entorno de Supabase local ni tests contra Postgres real. Los tests usan fakes.
+- Las políticas RLS se probaron manualmente; no hay tests automatizados de RLS.
