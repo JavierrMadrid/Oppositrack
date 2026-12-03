@@ -9,18 +9,20 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.presentation.components.TrainingCard
 import com.oppositrack.presentation.theme.ButtonShape
+import com.oppositrack.presentation.util.buildTrainingsCsv
+import com.oppositrack.presentation.util.rememberShareLauncher
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
 import kotlinx.datetime.TimeZone
@@ -47,6 +49,7 @@ fun TrainingHistoryScreen(
     val viewModel = koinViewModel<TrainingHistoryViewModel> { parametersOf(clientId) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
+    val share = rememberShareLauncher()
 
     val shouldLoadMore by remember {
         derivedStateOf {
@@ -65,6 +68,33 @@ fun TrainingHistoryScreen(
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver")
+                    }
+                },
+                actions = {
+                    IconButton(
+                        onClick = {
+                            val csv = buildTrainingsCsv(
+                                trainings = state.filteredTrainings,
+                                groupNames = state.groups.associate { it.id to it.name }
+                            )
+                            val count = state.filteredTrainings.size
+                            val countLabel = if (count == 1) {
+                                "1 entrenamiento"
+                            } else {
+                                "$count entrenamientos"
+                            }
+                            share(
+                                "CSV de entrenamientos — Oppositrack\n" +
+                                    "$countLabel\n\n" +
+                                    csv
+                            )
+                        },
+                        enabled = state.filteredTrainings.isNotEmpty()
+                    ) {
+                        Icon(
+                            Icons.Default.Share,
+                            contentDescription = "Exportar historial de entrenamientos en CSV"
+                        )
                     }
                 }
             )

@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -16,6 +17,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.TestResult
 import com.oppositrack.presentation.components.ModernCard
+import com.oppositrack.presentation.util.buildResultsCsv
+import com.oppositrack.presentation.util.rememberShareLauncher
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
@@ -39,6 +42,7 @@ fun ResultHistoryScreen(
     val viewModel = koinViewModel<ResultHistoryViewModel> { parametersOf(clientId) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
+    val share = rememberShareLauncher()
 
     // Infinite scroll trigger
     val shouldLoadMore by remember {
@@ -63,6 +67,29 @@ fun ResultHistoryScreen(
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver")
+                    }
+                },
+                actions = {
+                    IconButton(
+                        onClick = {
+                            val csv = buildResultsCsv(
+                                results = state.filteredResults,
+                                testNames = state.testNames
+                            )
+                            val count = state.filteredResults.size
+                            val countLabel = if (count == 1) "1 resultado" else "$count resultados"
+                            share(
+                                "CSV de resultados — Oppositrack\n" +
+                                    "$countLabel\n\n" +
+                                    csv
+                            )
+                        },
+                        enabled = state.filteredResults.isNotEmpty()
+                    ) {
+                        Icon(
+                            Icons.Default.Share,
+                            contentDescription = "Exportar historial de resultados en CSV"
+                        )
                     }
                 }
             )
@@ -169,7 +196,7 @@ fun ResultHistoryScreen(
 
 @Composable
 private fun ResultCard(result: TestResult, testName: String? = null) {
-    ModernCard(elevation = 1.dp) {
+    ModernCard() {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             // Test name header
             if (!testName.isNullOrBlank()) {
