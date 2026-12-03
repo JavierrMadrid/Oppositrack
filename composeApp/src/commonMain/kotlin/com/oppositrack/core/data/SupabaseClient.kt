@@ -9,8 +9,8 @@ import io.github.jan.supabase.storage.Storage
 
 /**
  * Instala plugins adicionales específicos de plataforma en el cliente de Supabase.
- * Android: instala ComposeAuth con Google Sign-In nativo (Credential Manager).
- * iOS: no-op (Google Sign-In requiere pod GoogleSignIn — ver docs/SETUP.md).
+ * Android: no-op; Google Sign-In se gestiona con Credential Manager directamente.
+ * iOS: no-op (Google Sign-In requiere el SDK nativo — ver docs/DEVELOPMENT.md).
  */
 expect fun SupabaseClientBuilder.installPlatformAuth()
 

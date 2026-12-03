@@ -1,4 +1,4 @@
-﻿package com.oppositrack.presentation.training.edit
+package com.oppositrack.presentation.training.edit
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -350,7 +350,7 @@ private fun TemplateMetadataCard(
                     label = { Text("Dificultad (opcional)") },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
+                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true),
                     readOnly = true,
                     trailingIcon = {
                         Row {
@@ -401,7 +401,7 @@ private fun TemplateMetadataCard(
                     label = { Text("Categoría (opcional)") },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
+                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true),
                     readOnly = true,
                     trailingIcon = {
                         Row {

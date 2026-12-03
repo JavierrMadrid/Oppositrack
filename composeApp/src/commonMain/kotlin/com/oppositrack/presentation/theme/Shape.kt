@@ -5,32 +5,23 @@ import androidx.compose.material3.Shapes
 import androidx.compose.ui.unit.dp
 
 /**
- * Shape system for OpposiTrack app
- * Modern rounded corners for cards and components
+ * Shape system for OpposiTrack.
+ * Soft, generous corners with a consistent 20 dp card radius.
  */
-
 val Shapes = Shapes(
-    // Small components (chips, small buttons)
-    small = RoundedCornerShape(8.dp),
-
-    // Medium components (standard cards, dialogs)
+    small = RoundedCornerShape(10.dp),
     medium = RoundedCornerShape(16.dp),
-
-    // Large components (full-screen modals, large cards)
-    large = RoundedCornerShape(24.dp),
-
-    // Extra large (hero cards, feature cards)
+    large = RoundedCornerShape(22.dp),
     extraLarge = RoundedCornerShape(28.dp)
 )
 
-// Custom shapes for specific components
-val CardShape = RoundedCornerShape(16.dp)
-val ButtonShape = RoundedCornerShape(50)  // Pill shape
+val CardShape = RoundedCornerShape(20.dp)
+val ButtonShape = RoundedCornerShape(16.dp)
 val BottomSheetShape = RoundedCornerShape(
     topStart = 28.dp,
     topEnd = 28.dp,
     bottomStart = 0.dp,
     bottomEnd = 0.dp
 )
-val ChipShape = RoundedCornerShape(50)  // Pill shape
-val TextFieldShape = RoundedCornerShape(12.dp)
+val ChipShape = RoundedCornerShape(50)
+val TextFieldShape = RoundedCornerShape(14.dp)

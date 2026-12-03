@@ -358,6 +358,37 @@ private fun GroupInfoCard(
                 fontWeight = FontWeight.SemiBold
             )
 
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Estado",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Surface(
+                    color = if (group.isActive) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant
+                    },
+                    shape = MaterialTheme.shapes.small
+                ) {
+                    Text(
+                        text = if (group.isActive) "Activo" else "Inactivo",
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = if (group.isActive) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                }
+            }
+
             // Description
             group.description?.let { description ->
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -762,7 +793,7 @@ private fun EditGroupDialog(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, canChangeOpposition)
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, canChangeOpposition)
                     )
                     if (canChangeOpposition) {
                         ExposedDropdownMenu(

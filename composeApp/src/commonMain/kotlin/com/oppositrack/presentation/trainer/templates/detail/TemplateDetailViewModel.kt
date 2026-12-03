@@ -146,6 +146,7 @@ class TemplateDetailViewModel(
             is TemplateDetailEvent.MoveExerciseDown -> {
                 moveExercise(event.exerciseId, moveUp = false)
             }
+            TemplateDetailEvent.DismissError -> updateState { copy(error = null) }
             TemplateDetailEvent.SaveTemplate -> {
                 saveTemplate()
             }
@@ -440,7 +441,8 @@ class TemplateDetailViewModel(
                     category = state.value.category,
                     estimatedDuration = state.value.estimatedDuration,
                     scheduledDate = scheduledDate!!,
-                    exercises = exercisesList
+                    exercises = exercisesList,
+                    templateId = templateId
                 )
             ).onSuccess { _ ->
                 updateState { copy(isSaving = false, saveSuccess = true) }
@@ -505,7 +507,8 @@ class TemplateDetailViewModel(
                             category = state.value.category,
                             estimatedDuration = state.value.estimatedDuration,
                             scheduledDate = scheduledDate!!,
-                            exercises = exercisesList
+                            exercises = exercisesList,
+                            templateId = templateId
                         )
                     ).onSuccess { _ ->
                         successCount++
@@ -622,4 +625,5 @@ sealed class TemplateDetailEvent : UiEvent {
     data class MoveExerciseDown(val exerciseId: String) : TemplateDetailEvent()
 
     data object SaveTemplate : TemplateDetailEvent()
+    data object DismissError : TemplateDetailEvent()
 }

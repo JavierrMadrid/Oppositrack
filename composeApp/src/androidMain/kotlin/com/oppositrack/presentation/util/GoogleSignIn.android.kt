@@ -9,11 +9,11 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.NoCredentialException
-import com.example.oppositrack.BuildConfig
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.oppositrack.core.data.SupabaseClientProvider
+import com.oppositrack.core.data.SupabaseConfig
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.providers.builtin.IDToken
@@ -45,7 +45,7 @@ actual fun rememberGoogleSignInLauncher(
                             .addCredentialOption(
                                 GetGoogleIdOption.Builder()
                                     .setFilterByAuthorizedAccounts(true)
-                                    .setServerClientId(BuildConfig.GOOGLE_WEB_CLIENT_ID)
+                                    .setServerClientId(SupabaseConfig.googleWebClientId)
                                     .build()
                             )
                             .build()
@@ -58,7 +58,7 @@ actual fun rememberGoogleSignInLauncher(
                         GetCredentialRequest.Builder()
                             .addCredentialOption(
                                 GetSignInWithGoogleOption
-                                    .Builder(BuildConfig.GOOGLE_WEB_CLIENT_ID)
+                                    .Builder(SupabaseConfig.googleWebClientId)
                                     .build()
                             )
                             .build()

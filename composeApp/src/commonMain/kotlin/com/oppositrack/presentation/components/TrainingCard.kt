@@ -1,18 +1,21 @@
 package com.oppositrack.presentation.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -24,6 +27,15 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
+
+private data class TrainingTypeVisual(val color: Color, val label: String)
+
+private fun TrainingType.visual(): TrainingTypeVisual = when (this) {
+    TrainingType.FREE -> TrainingTypeVisual(TrainingTypeFree, "Entrenamiento libre")
+    TrainingType.TEST_SIMULATION -> TrainingTypeVisual(TrainingTypeTest, "Simulación de prueba")
+    TrainingType.TRAINER_ASSIGNED -> TrainingTypeVisual(TrainingTypeAssigned, "Asignado por entrenador")
+    TrainingType.NOTE -> TrainingTypeVisual(TrainingTypeNote, "Nota")
+}
 
 /**
  * Training card for lists
@@ -54,11 +66,32 @@ fun TrainingCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val typeVisual = training.trainingType.visual()
+
             // Left side: Training info
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
+                // Type badge: same colour code as the monthly calendar dots
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(typeVisual.color)
+                    )
+                    Text(
+                        text = typeVisual.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
                 // Title
                 Text(
                     text = training.title,
@@ -67,34 +100,6 @@ fun TrainingCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-
-                // Badge for trainer-assigned trainings (only visible to the client, not the trainer)
-                if (training.trainingType == TrainingType.TRAINER_ASSIGNED && !isTrainerView) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = MaterialTheme.shapes.small,
-                        modifier = Modifier.padding(top = 2.dp)
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.PersonAdd,
-                                contentDescription = null,
-                                modifier = Modifier.size(12.dp),
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                            Text(
-                                text = "Asignado por tu entrenador",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
-                }
 
                 // Badge for group trainings (visible to trainer)
                 if (isTrainerView && groupName != null) {
@@ -209,27 +214,27 @@ fun TrainingCard(
             ) {
                 val (statusColor, statusIcon, statusText) = when (training.status) {
                     TrainingStatus.SCHEDULED -> Triple(
-                        StatusScheduled,
+                        MaterialTheme.colorScheme.secondary,
                         Icons.Default.Schedule,
                         "Pendiente"
                     )
                     TrainingStatus.IN_PROGRESS -> Triple(
-                        StatusInProgress,
+                        MaterialTheme.colorScheme.primary,
                         Icons.Default.FitnessCenter,
                         "En curso"
                     )
                     TrainingStatus.COMPLETED -> Triple(
-                        StatusCompleted,
+                        MaterialTheme.colorScheme.tertiary,
                         Icons.Default.CheckCircle,
                         "Completado"
                     )
                     TrainingStatus.MISSED -> Triple(
-                        StatusCancelled,
+                        MaterialTheme.colorScheme.onSurfaceVariant,
                         Icons.Default.Block,
                         "Perdido"
                     )
                     TrainingStatus.CANCELLED -> Triple(
-                        StatusCancelled,
+                        MaterialTheme.colorScheme.onSurfaceVariant,
                         Icons.Default.Block,
                         "Cancelado"
                     )

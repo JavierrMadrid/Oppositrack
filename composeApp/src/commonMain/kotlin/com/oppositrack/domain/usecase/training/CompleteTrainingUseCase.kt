@@ -27,23 +27,26 @@ class CompleteTrainingUseCase(
     )
 
     override suspend fun execute(params: Params): Result<Training> {
-        // First, complete the training
-        val completionResult = trainingRepository.completeTraining(params.trainingId)
-
-        if (completionResult is Result.Error) {
-            return completionResult
+        // Trainings without a result (FREE / TRAINER_ASSIGNED) just complete.
+        if (params.testResult == null) {
+            return trainingRepository.completeTraining(params.trainingId)
         }
 
-        val training = (completionResult as Result.Success).data
+        // Load the training first: if the result cannot be stored, the training
+        // must stay pending so the user can retry instead of losing the result.
+        val trainingResult = trainingRepository.getTrainingById(params.trainingId)
+        if (trainingResult is Result.Error) {
+            return trainingResult
+        }
+        val training = (trainingResult as Result.Success).data
 
-        // If this is a TEST_SIMULATION with a result, record it
-        if (training.isTestSimulation && params.testResult != null && training.physicalTestId != null) {
-            // Calculate if the result passes the criteria
+        var recordedResultId: String? = null
+        if (training.isTestSimulation && training.physicalTestId != null) {
             val passed = params.passingCriteria?.let { criteria ->
                 params.testResult.passes(criteria)
             } ?: false
 
-            testResultRepository.recordTestResult(
+            val recordResult = testResultRepository.recordTestResult(
                 clientId = training.clientId,
                 physicalTestId = training.physicalTestId,
                 trainingId = training.id,
@@ -51,7 +54,19 @@ class CompleteTrainingUseCase(
                 passed = passed,
                 notes = params.notes
             )
-            // Note: We don't fail the training completion if test result recording fails
+
+            if (recordResult is Result.Error) {
+                return recordResult
+            }
+            recordedResultId = (recordResult as Result.Success).data.id
+        }
+
+        val completionResult = trainingRepository.completeTraining(params.trainingId)
+
+        // Keep both operations consistent: if completion fails, remove the
+        // result that was just stored so the user can retry cleanly.
+        if (completionResult is Result.Error && recordedResultId != null) {
+            testResultRepository.deleteTestResult(recordedResultId)
         }
 
         return completionResult

@@ -16,6 +16,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.oppositrack.domain.model.TestUnit
 import kotlin.math.max
 import kotlin.math.min
 
@@ -246,24 +247,23 @@ fun LineChart(
 }
 
 /**
- * Format value for chart label
+ * Format value for chart label using the test's measurement unit.
  */
-fun formatChartValue(value: Double, testName: String): String {
-    return when {
-        testName.contains("tiempo", ignoreCase = true) || testName.contains("carrera", ignoreCase = true) -> {
+fun formatChartValue(value: Double, unit: TestUnit): String {
+    return when (unit) {
+        TestUnit.TIME -> {
             val minutes = (value / 60).toInt()
-            val seconds = (value % 60).toInt()
-            "${minutes}:${seconds.toString().padStart(2, '0')}"
+            val seconds = value % 60
+            if (minutes > 0) {
+                "${minutes}:${seconds.toInt().toString().padStart(2, '0')}"
+            } else {
+                val rounded = (seconds * 10).toInt() / 10.0
+                if (rounded % 1.0 == 0.0) "${rounded.toInt()}s" else "${rounded}s"
+            }
         }
-        testName.contains("distancia", ignoreCase = true) || testName.contains("salto", ignoreCase = true) -> {
-            "${(value * 100).toInt() / 100.0}m"
-        }
-        testName.contains("repeticiones", ignoreCase = true) -> {
-            "${value.toInt()}"
-        }
-        else -> {
-            if (value % 1.0 == 0.0) value.toInt().toString()
-            else "${(value * 100).toInt() / 100.0}"
-        }
+        TestUnit.DISTANCE -> "${(value * 100).toInt() / 100.0}m"
+        TestUnit.CENTIMETERS -> "${value.toInt()}cm"
+        TestUnit.REPETITIONS -> value.toInt().toString()
+        TestUnit.POINTS -> "${(value * 10).toInt() / 10.0}"
     }
 }

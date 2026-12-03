@@ -18,6 +18,43 @@ class LoginViewModel(
 
     override fun initialState() = LoginState()
 
+    init {
+        restoreSession()
+    }
+
+    /**
+     * Supabase restores the persisted session on startup. If it is valid,
+     * skip the login screen and continue into the app.
+     */
+    private fun restoreSession() {
+        launch {
+            repeat(3) { attempt ->
+                if (attempt > 0) delay(400L * attempt)
+
+                var sessionFound = false
+                getCurrentUserUseCase().handleResult(
+                    onSuccess = { user ->
+                        if (user != null) {
+                            sessionFound = true
+                            updateState {
+                                copy(
+                                    loginSuccess = true,
+                                    user = user,
+                                    isLoading = false
+                                )
+                            }
+                        }
+                    },
+                    onError = { _, _ -> }
+                )
+
+                if (sessionFound) {
+                    return@launch
+                }
+            }
+        }
+    }
+
     override fun onEvent(event: LoginEvent) {
         when (event) {
             is LoginEvent.EmailChanged -> updateState { copy(email = event.email, emailError = null) }

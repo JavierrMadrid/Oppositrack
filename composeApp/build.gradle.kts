@@ -3,10 +3,72 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
-    alias(libs.plugins.androidLibrary)       // library, not application
+    alias(libs.plugins.androidKmpLibrary)     // KMP-aware Android library (AGP 9+)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.kotlinSerialization)
+}
+
+/**
+ * Generates the platform `actual object SupabaseConfig` from the credentials read from
+ * local.properties (gitignored). One file per platform, both wiring the same values.
+ *
+ * Declared as a typed task (inputs/outputs) instead of an ad-hoc task with a `doLast` block
+ * capturing the build script, so it is compatible with the configuration cache.
+ *
+ * Declared after the `plugins {}` block because Gradle requires that block to be the first
+ * statement of the script.
+ */
+abstract class GenerateSupabaseConfigTask : DefaultTask() {
+
+    @get:Input
+    abstract val packageName: Property<String>
+
+    @get:Input
+    abstract val fileName: Property<String>
+
+    @get:Input
+    abstract val supabaseUrl: Property<String>
+
+    @get:Input
+    abstract val supabaseKey: Property<String>
+
+    @get:Input
+    abstract val googleWebClientId: Property<String>
+
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val packageNameValue = packageName.get()
+        val targetDir = outputDirectory.get().asFile.resolve(packageNameValue.replace('.', '/'))
+        targetDir.mkdirs()
+        targetDir.resolve(fileName.get()).writeText(
+            """
+            package $packageNameValue
+
+            actual object SupabaseConfig {
+                actual val url: String = "${supabaseUrl.get().escapeForKotlinString()}"
+                actual val key: String = "${supabaseKey.get().escapeForKotlinString()}"
+                actual val googleWebClientId: String = "${googleWebClientId.get().escapeForKotlinString()}"
+            }
+            """.trimIndent() + "\n"
+        )
+    }
+
+    private fun String.escapeForKotlinString(): String = buildString {
+        for (char in this@escapeForKotlinString) {
+            when (char) {
+                '\\' -> append("\\\\")
+                '"' -> append("\\\"")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                '\t' -> append("\\t")
+                else -> append(char)
+            }
+        }
+    }
 }
 
 // Load credentials from local.properties (gitignored)
@@ -15,35 +77,67 @@ val localPropertiesFile = rootProject.file("local.properties")
 if (localPropertiesFile.exists()) {
     localPropertiesFile.inputStream().use { localProperties.load(it) }
 }
-val supabaseUrl = (localProperties["supabase.url"] as? String).orEmpty()
-val supabaseKey = (localProperties["supabase.key"] as? String).orEmpty()
-val googleWebClientId = (localProperties["google.web.client.id"] as? String).orEmpty()
+val supabaseUrlValue = (localProperties["supabase.url"] as? String).orEmpty()
+val supabaseKeyValue = (localProperties["supabase.key"] as? String).orEmpty()
+val googleWebClientIdValue = (localProperties["google.web.client.id"] as? String).orEmpty()
 
-// Task to generate SupabaseConfig.ios.kt for the iosMain sourceSet
-val generateIosSupabaseConfig by tasks.registering {
-    val outputDir = layout.buildDirectory.dir("generated/supabase/iosMain/kotlin")
-    outputs.dir(outputDir)
-    doLast {
-        val packageDir = outputDir.get().asFile.resolve("com/oppositrack/core/data")
-        packageDir.mkdirs()
-        packageDir.resolve("SupabaseConfig.ios.kt").writeText(
-            """
-package com.oppositrack.core.data
-
-actual object SupabaseConfig {
-    actual val url: String = "$supabaseUrl"
-    actual val key: String = "$supabaseKey"
+// Generated SupabaseConfig actuals (one per platform source set)
+val generateIosSupabaseConfig = tasks.register<GenerateSupabaseConfigTask>("generateIosSupabaseConfig") {
+    description = "Generates SupabaseConfig.ios.kt for the iosMain source set"
+    group = "build"
+    packageName.set("com.oppositrack.core.data")
+    fileName.set("SupabaseConfig.ios.kt")
+    this.supabaseUrl.set(supabaseUrlValue)
+    this.supabaseKey.set(supabaseKeyValue)
+    this.googleWebClientId.set(googleWebClientIdValue)
+    outputDirectory.set(layout.buildDirectory.dir("generated/supabase/iosMain/kotlin"))
 }
-""".trimIndent()
-        )
+
+val generateAndroidSupabaseConfig = tasks.register<GenerateSupabaseConfigTask>("generateAndroidSupabaseConfig") {
+    description = "Generates SupabaseConfig.android.kt for the androidMain source set"
+    group = "build"
+    packageName.set("com.oppositrack.core.data")
+    fileName.set("SupabaseConfig.android.kt")
+    this.supabaseUrl.set(supabaseUrlValue)
+    this.supabaseKey.set(supabaseKeyValue)
+    this.googleWebClientId.set(googleWebClientIdValue)
+    outputDirectory.set(layout.buildDirectory.dir("generated/supabase/androidMain/kotlin"))
+}
+
+compose {
+    // Coil 3.6.3 declara Skiko 0.150.1; Compose 1.13 resuelve 0.156.1.
+    // El uso de Skiko por parte de Coil (AsyncImage) es compatible con la versión resuelta.
+    dependencyCompatibility {
+        exclude("org.jetbrains.skiko")
     }
 }
 
 kotlin {
-    androidTarget {
+    compilerOptions {
+        // SupabaseConfig es un expect object; el aviso es solo de beta de expect/actual classes.
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
+
+    android {
+        namespace = "com.oppositrack.composeapp"
+        compileSdk {
+            version = release(37) {
+                minorApiLevel = 1
+            }
+        }
+        minSdk = 24
+
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_11)
         }
+
+        // Compose Multiplatform resources and Android resources
+        androidResources {
+            enable = true
+        }
+
+        // Enable JVM unit tests (commonTest runs as Android host tests)
+        withHostTestBuilder {}.configure {}
     }
 
     listOf(
@@ -57,25 +151,31 @@ kotlin {
     }
 
     sourceSets {
-        androidMain.dependencies {
-            implementation(libs.compose.uiToolingPreview)
-            implementation(libs.androidx.activity.compose)
+        androidMain {
+            // Generated SupabaseConfig.android.kt from local.properties
+            kotlin.srcDir(generateAndroidSupabaseConfig)
 
-            // Koin Android
-            implementation(libs.koin.android)
+            dependencies {
+                implementation(libs.compose.uiToolingPreview)
+                implementation(libs.androidx.activity.compose)
 
-            // Ktor Android
-            implementation(libs.ktor.client.android)
+                // Koin Android
+                implementation(libs.koin.android)
 
-            // Google Sign-In (Android native via Credential Manager)
-            implementation(libs.credentials)
-            implementation(libs.credentials.play.services)
-            implementation(libs.google.identity)
+                // Ktor Android
+                implementation(libs.ktor.client.android)
+
+                // Google Sign-In (Android native via Credential Manager)
+                implementation(libs.credentials)
+                implementation(libs.credentials.play.services)
+                implementation(libs.google.identity)
+            }
         }
 
         iosMain {
             // Generated SupabaseConfig.ios.kt from local.properties
             kotlin.srcDir(generateIosSupabaseConfig)
+
             dependencies {
                 // Ktor Darwin (iOS)
                 implementation(libs.ktor.client.darwin)
@@ -127,37 +227,5 @@ kotlin {
         commonTest.dependencies {
             implementation(libs.kotlin.test)
         }
-    }
-}
-
-android {
-    namespace = "com.example.oppositrack"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
-
-    defaultConfig {
-        minSdk = libs.versions.android.minSdk.get().toInt()
-
-        buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
-        buildConfigField("String", "SUPABASE_KEY", "\"$supabaseKey\"")
-        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
-    }
-
-    buildFeatures {
-        buildConfig = true
-    }
-
-    packaging {
-        resources {
-            excludes += "/META-INF/{AL2.0,LGPL2.1}"
-        }
-    }
-    buildTypes {
-        getByName("release") {
-            isMinifyEnabled = false
-        }
-    }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
     }
 }

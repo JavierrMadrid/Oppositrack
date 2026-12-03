@@ -9,6 +9,8 @@ import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
@@ -175,32 +177,33 @@ class TestResultRepositoryImp : TestResultRepository {
         notes: String?
     ): Result<TestResult> {
         return try {
-            val updates = mutableMapOf<String, Any?>()
-            value?.let {
-                updates["value"] = it
+            val updates = buildJsonObject {
+                value?.let {
+                    put("value", it)
 
-                // If value changes, recalculate passed status
-                val existingResult = postgrest
-                    .from("test_results")
-                    .select {
-                        filter {
-                            eq("id", resultId)
+                    // If value changes, recalculate passed status
+                    val existingResult = postgrest
+                        .from("test_results")
+                        .select {
+                            filter {
+                                eq("id", resultId)
+                            }
                         }
-                    }
-                    .decodeSingle<TestResultData>()
+                        .decodeSingle<TestResultData>()
 
-                val physicalTestData = postgrest
-                    .from("physical_tests")
-                    .select {
-                        filter {
-                            eq("id", existingResult.physicalTestId)
+                    val physicalTestData = postgrest
+                        .from("physical_tests")
+                        .select {
+                            filter {
+                                eq("id", existingResult.physicalTestId)
+                            }
                         }
-                    }
-                    .decodeSingle<PhysicalTestData>()
+                        .decodeSingle<PhysicalTestData>()
 
-                updates["passed"] = checkIfPassed(it, physicalTestData, existingResult.clientId)
+                    put("passed", checkIfPassed(it, physicalTestData, existingResult.clientId))
+                }
+                notes?.let { put("notes", it) }
             }
-            notes?.let { updates["notes"] = it }
 
             val updatedResult = postgrest
                 .from("test_results")

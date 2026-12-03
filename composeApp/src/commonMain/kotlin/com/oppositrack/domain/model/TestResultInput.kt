@@ -1,5 +1,6 @@
 package com.oppositrack.domain.model
 
+import com.oppositrack.core.util.formatDecimals
 import kotlinx.serialization.Serializable
 
 /**
@@ -100,9 +101,9 @@ fun TestResultInput.formatResult(): String {
             }.trim()
         }
         is TestResultInput.RepetitionResult -> "$count repeticiones"
-        is TestResultInput.DistanceResult -> String.format("%.2f m", meters)
-        is TestResultInput.PointsResult -> String.format("%.1f puntos", points)
-        is TestResultInput.CentimetersResult -> String.format("%.0f cm", centimeters)
+        is TestResultInput.DistanceResult -> "${meters.formatDecimals(2)} m"
+        is TestResultInput.PointsResult -> "${points.formatDecimals(1)} puntos"
+        is TestResultInput.CentimetersResult -> "${centimeters.formatDecimals(0)} cm"
     }
 }
 

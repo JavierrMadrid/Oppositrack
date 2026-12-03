@@ -2,13 +2,14 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.androidApplication)
-    kotlin("android")
+    // Built-in Kotlin is provided by AGP 9; applying kotlin("android") is no longer allowed.
     alias(libs.plugins.composeCompiler)
 }
 
 android {
     namespace = "com.example.oppositrack"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
+    compileSdkMinor = 1
 
     defaultConfig {
         applicationId = "com.example.oppositrack"

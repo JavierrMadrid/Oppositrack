@@ -178,7 +178,7 @@ fun CreateTrainerTrainingScreen(
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedClient) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, true)
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
                     )
                     ExposedDropdownMenu(
                         expanded = expandedClient,
@@ -209,7 +209,7 @@ fun CreateTrainerTrainingScreen(
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedGroup) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, true)
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
                     )
                     ExposedDropdownMenu(
                         expanded = expandedGroup,
@@ -327,7 +327,7 @@ fun CreateTrainerTrainingScreen(
                 )
                 SelectableActivityCard(
                     icon = Icons.Default.Add,
-                    accentColor = Color(0xFF10B981),  // emerald
+                    accentColor = MaterialTheme.colorScheme.tertiary,
                     title = "Desde cero",
                     description = "Crea un entrenamiento personalizado con los ejercicios que elijas.",
                     selected = selectedCreationMode == "BLANK",
@@ -336,7 +336,7 @@ fun CreateTrainerTrainingScreen(
                 )
                 SelectableActivityCard(
                     icon = Icons.AutoMirrored.Filled.Assignment,
-                    accentColor = Color(0xFFF59E0B),  // amber
+                    accentColor = MaterialTheme.colorScheme.secondary,
                     title = "Simulación de prueba",
                     description = "Simula una prueba física oficial de la oposición del cliente.",
                     selected = selectedCreationMode == "TEST_SIMULATION",

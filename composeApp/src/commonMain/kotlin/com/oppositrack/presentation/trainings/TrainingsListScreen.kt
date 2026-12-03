@@ -241,7 +241,7 @@ private fun StatusFilterTabs(
     completedCount: Int,
     missedCount: Int
 ) {
-    TabRow(
+    PrimaryTabRow(
         selectedTabIndex = when (selectedStatus) {
             TrainingStatus.SCHEDULED -> 0
             TrainingStatus.COMPLETED -> 1
@@ -540,8 +540,8 @@ private fun formatTrainingDate(training: Training): String {
         kotlinx.datetime.Month.DECEMBER -> "Dic"
     }
 
-    val hourFormatted = String.format("%02d", time.hour)
-    val minuteFormatted = String.format("%02d", time.minute)
+    val hourFormatted = time.hour.toString().padStart(2, '0')
+    val minuteFormatted = time.minute.toString().padStart(2, '0')
 
     return "$dayOfWeek, ${date.day} $month ${date.year} • $hourFormatted:$minuteFormatted"
 }

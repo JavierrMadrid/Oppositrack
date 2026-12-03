@@ -126,7 +126,7 @@ private fun GroupPreviewContent(
                         imageVector = Icons.Default.Groups,
                         contentDescription = null,
                         modifier = Modifier.size(40.dp),
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Column {
                         Text(
@@ -152,7 +152,7 @@ private fun GroupPreviewContent(
                             imageVector = Icons.Default.Info,
                             contentDescription = null,
                             modifier = Modifier.size(20.dp),
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
                             text = group.description,
@@ -171,7 +171,7 @@ private fun GroupPreviewContent(
                             imageVector = Icons.Default.People,
                             contentDescription = null,
                             modifier = Modifier.size(20.dp),
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
                             text = "Máximo $max miembros",

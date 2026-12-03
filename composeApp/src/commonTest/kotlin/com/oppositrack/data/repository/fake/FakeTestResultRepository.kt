@@ -169,7 +169,9 @@ class FakeTestResultRepository : TestResultRepository {
             )
         }
 
-        val statistics = calculateStatistics(results)
+        val measurementUnit = physicalTests[physicalTestId]?.measurementUnit
+            ?: TestUnit.REPETITIONS
+        val statistics = calculateStatistics(results, measurementUnit)
         val progress = ClientProgress(
             clientId = clientId,
             physicalTestId = physicalTestId,
@@ -184,32 +186,38 @@ class FakeTestResultRepository : TestResultRepository {
     // HELPERS
     // =========================================================================
 
-    private fun calculateStatistics(results: List<TestResult>): ProgressStatistics {
+    /**
+     * Same semantics as `TestResultRepositoryImp.calculateStatistics`:
+     * "best"/"worst" and trend direction depend on the measurement unit
+     * (lower is better for time-based tests, higher for reps/distance/points/cm).
+     */
+    private fun calculateStatistics(
+        results: List<TestResult>,
+        measurementUnit: TestUnit
+    ): ProgressStatistics {
         val totalTests = results.size
         val passedTests = results.count { it.passed }
         val failedTests = totalTests - passedTests
 
         val values = results.map { it.value }
         val averageValue = values.average()
-        val bestValue = values.minOrNull() ?: 0.0
-        val worstValue = values.maxOrNull() ?: 0.0
+        val lowerIsBetter = isLowerBetter(measurementUnit)
+
+        val bestValue = if (lowerIsBetter) {
+            values.minOrNull() ?: 0.0
+        } else {
+            values.maxOrNull() ?: 0.0
+        }
+        val worstValue = if (lowerIsBetter) {
+            values.maxOrNull() ?: 0.0
+        } else {
+            values.minOrNull() ?: 0.0
+        }
 
         val trend = if (results.size < 3) {
             ProgressTrend.INSUFFICIENT_DATA
         } else {
-            val recentResults = results.takeLast(3)
-            val olderResults = results.dropLast(3).takeLast(3)
-            if (olderResults.isEmpty()) {
-                ProgressTrend.INSUFFICIENT_DATA
-            } else {
-                val recentAvg = recentResults.map { it.value }.average()
-                val olderAvg = olderResults.map { it.value }.average()
-                when {
-                    recentAvg < olderAvg * 0.95 -> ProgressTrend.IMPROVING
-                    recentAvg > olderAvg * 1.05 -> ProgressTrend.DECLINING
-                    else -> ProgressTrend.STABLE
-                }
-            }
+            calculateTrendWithRegression(values, lowerIsBetter)
         }
 
         return ProgressStatistics(
@@ -222,6 +230,53 @@ class FakeTestResultRepository : TestResultRepository {
             trend = trend,
             lastUpdated = Clock.System.now()
         )
+    }
+
+    private fun isLowerBetter(measurementUnit: TestUnit): Boolean = when (measurementUnit) {
+        TestUnit.TIME -> true
+        TestUnit.REPETITIONS,
+        TestUnit.DISTANCE,
+        TestUnit.CENTIMETERS,
+        TestUnit.POINTS -> false
+    }
+
+    /**
+     * Linear regression over the result values (x = index, y = value).
+     * A trend is significant when the slope is more than 2% of the mean per result.
+     */
+    private fun calculateTrendWithRegression(
+        values: List<Double>,
+        lowerIsBetter: Boolean
+    ): ProgressTrend {
+        val n = values.size
+        val xMean = List(n) { it.toDouble() }.average()
+        val yMean = values.average()
+
+        var numerator = 0.0
+        var denominator = 0.0
+        for (i in 0 until n) {
+            val dx = i - xMean
+            numerator += dx * (values[i] - yMean)
+            denominator += dx * dx
+        }
+
+        val slope = if (denominator != 0.0) numerator / denominator else 0.0
+        val percentageChangePerResult = if (yMean != 0.0) (slope / yMean) * 100 else 0.0
+        val threshold = 2.0
+
+        return if (lowerIsBetter) {
+            when {
+                percentageChangePerResult < -threshold -> ProgressTrend.IMPROVING
+                percentageChangePerResult > threshold -> ProgressTrend.DECLINING
+                else -> ProgressTrend.STABLE
+            }
+        } else {
+            when {
+                percentageChangePerResult > threshold -> ProgressTrend.IMPROVING
+                percentageChangePerResult < -threshold -> ProgressTrend.DECLINING
+                else -> ProgressTrend.STABLE
+            }
+        }
     }
 
     private fun generateId(): String = "fake-test-result-${nextId++}"

@@ -1,8 +1,0 @@
-package com.oppositrack.core.data
-
-import com.example.oppositrack.BuildConfig
-
-actual object SupabaseConfig {
-    actual val url: String = BuildConfig.SUPABASE_URL
-    actual val key: String = BuildConfig.SUPABASE_KEY
-}

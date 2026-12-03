@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -15,6 +18,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import com.oppositrack.domain.model.UserRole
 
@@ -37,7 +41,10 @@ fun RegisterScreen(
                 title = { Text(if (state.awaitingEmailVerification) "Verifica tu correo" else "Registro") },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Text("←")
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Volver"
+                        )
                     }
                 }
             )
@@ -116,6 +123,7 @@ fun RegisterScreen(
                     imeAction = ImeAction.Next
                 ),
                 singleLine = true,
+                enabled = !state.isLoading,
                 isError = state.nameError != null,
                 supportingText = state.nameError?.let { { Text(it) } }
             )
@@ -133,6 +141,7 @@ fun RegisterScreen(
                     imeAction = ImeAction.Next
                 ),
                 singleLine = true,
+                enabled = !state.isLoading,
                 isError = state.emailError != null,
                 supportingText = state.emailError?.let { { Text(it) } }
             )
@@ -151,11 +160,17 @@ fun RegisterScreen(
                     imeAction = ImeAction.Next
                 ),
                 singleLine = true,
+                enabled = !state.isLoading,
                 isError = state.passwordError != null,
                 supportingText = state.passwordError?.let { { Text(it) } },
                 trailingIcon = {
                     IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                        Text(if (passwordVisible) "👁" else "👁‍🗨")
+                        Icon(
+                            imageVector = if (passwordVisible) Icons.Default.VisibilityOff
+                            else Icons.Default.Visibility,
+                            contentDescription = if (passwordVisible) "Ocultar contraseña"
+                            else "Mostrar contraseña"
+                        )
                     }
                 }
             )
@@ -173,12 +188,21 @@ fun RegisterScreen(
                     keyboardType = KeyboardType.Password,
                     imeAction = ImeAction.Done
                 ),
+                keyboardActions = KeyboardActions(
+                    onDone = { if (!state.isLoading) onEvent(RegisterEvent.RegisterClicked) }
+                ),
                 singleLine = true,
+                enabled = !state.isLoading,
                 isError = state.confirmPasswordError != null,
                 supportingText = state.confirmPasswordError?.let { { Text(it) } },
                 trailingIcon = {
                     IconButton(onClick = { confirmPasswordVisible = !confirmPasswordVisible }) {
-                        Text(if (confirmPasswordVisible) "👁" else "👁‍🗨")
+                        Icon(
+                            imageVector = if (confirmPasswordVisible) Icons.Default.VisibilityOff
+                            else Icons.Default.Visibility,
+                            contentDescription = if (confirmPasswordVisible) "Ocultar contraseña"
+                            else "Mostrar contraseña"
+                        )
                     }
                 }
             )
@@ -202,12 +226,14 @@ fun RegisterScreen(
                     selected = state.selectedRole == UserRole.CLIENT,
                     onClick = { onEvent(RegisterEvent.RoleSelected(UserRole.CLIENT)) },
                     label = { Text("Cliente") },
+                    enabled = !state.isLoading,
                     modifier = Modifier.weight(1f)
                 )
                 FilterChip(
                     selected = state.selectedRole == UserRole.TRAINER,
                     onClick = { onEvent(RegisterEvent.RoleSelected(UserRole.TRAINER)) },
                     label = { Text("Entrenador") },
+                    enabled = !state.isLoading,
                     modifier = Modifier.weight(1f)
                 )
             }

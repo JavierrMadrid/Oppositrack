@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -23,7 +24,12 @@ fun NoteCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val bgColor = training.color?.parseHexColor() ?: MaterialTheme.colorScheme.surfaceVariant
+    val customBgColor = training.color?.parseHexColor()
+    val bgColor = customBgColor ?: MaterialTheme.colorScheme.surfaceVariant
+    // Texto legible sobre cualquier color elegido por el usuario (y sobre el fallback del tema).
+    val contentColor = customBgColor
+        ?.let { if (it.luminance() > 0.5f) Color.Black else Color.White }
+        ?: MaterialTheme.colorScheme.onSurfaceVariant
 
     Card(
         onClick = onClick,
@@ -41,7 +47,7 @@ fun NoteCard(
                 text = training.title,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
-                color = Color.White,
+                color = contentColor,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)

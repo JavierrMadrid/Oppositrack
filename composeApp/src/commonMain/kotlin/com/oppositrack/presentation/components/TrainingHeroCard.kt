@@ -42,7 +42,6 @@ fun TrainingHeroCard(
             { onClick(training.id) }
         } else null,
         modifier = modifier.fillMaxWidth(),
-        elevation = 4.dp,
         containerColor = MaterialTheme.colorScheme.primaryContainer
     ) {
         if (training != null) {
@@ -75,7 +74,7 @@ fun TrainingHeroCard(
                         imageVector = Icons.Default.FitnessCenter,
                         contentDescription = null,
                         modifier = Modifier.size(40.dp),
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
 
@@ -134,7 +133,7 @@ fun TrainingHeroCard(
                             modifier = Modifier.weight(1f),
                             shape = ButtonShape,
                             colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = MaterialTheme.colorScheme.primary
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                         ) {
                             Icon(

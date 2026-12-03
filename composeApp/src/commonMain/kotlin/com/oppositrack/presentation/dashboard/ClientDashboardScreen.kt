@@ -43,7 +43,7 @@ fun ClientDashboardScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = if (state.userName.isNotEmpty()) "Hola, ${state.userName}" else "Dashboard"
+                        text = if (state.userName.isNotEmpty()) "Hola, ${state.userName}" else "Inicio"
                     )
                 },
                 actions = {
@@ -400,9 +400,9 @@ private fun ProgressStat(label: String, value: String) {
 @Composable
 private fun trainingTypeColor(type: TrainingType): Color = when (type) {
     TrainingType.FREE -> MaterialTheme.colorScheme.primary
-    TrainingType.TEST_SIMULATION -> Color(0xFFF59E0B)
+    TrainingType.TEST_SIMULATION -> MaterialTheme.colorScheme.secondary
     TrainingType.TRAINER_ASSIGNED -> MaterialTheme.colorScheme.tertiary
-    TrainingType.NOTE -> Color(0xFF10B981)
+    TrainingType.NOTE -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
 private fun trainingTypeIcon(type: TrainingType) = when (type) {

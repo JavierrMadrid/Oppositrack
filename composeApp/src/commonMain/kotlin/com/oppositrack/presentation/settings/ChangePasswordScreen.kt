@@ -69,8 +69,10 @@ fun ChangePasswordScreen(
                 trailingIcon = {
                     IconButton(onClick = { showCurrent = !showCurrent }) {
                         Icon(
-                            if (showCurrent) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                            contentDescription = null
+                            imageVector = if (showCurrent) Icons.Default.VisibilityOff
+                            else Icons.Default.Visibility,
+                            contentDescription = if (showCurrent) "Ocultar contraseña"
+                            else "Mostrar contraseña"
                         )
                     }
                 },
@@ -88,8 +90,10 @@ fun ChangePasswordScreen(
                 trailingIcon = {
                     IconButton(onClick = { showNew = !showNew }) {
                         Icon(
-                            if (showNew) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                            contentDescription = null
+                            imageVector = if (showNew) Icons.Default.VisibilityOff
+                            else Icons.Default.Visibility,
+                            contentDescription = if (showNew) "Ocultar contraseña"
+                            else "Mostrar contraseña"
                         )
                     }
                 },
@@ -107,8 +111,10 @@ fun ChangePasswordScreen(
                 trailingIcon = {
                     IconButton(onClick = { showConfirm = !showConfirm }) {
                         Icon(
-                            if (showConfirm) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                            contentDescription = null
+                            imageVector = if (showConfirm) Icons.Default.VisibilityOff
+                            else Icons.Default.Visibility,
+                            contentDescription = if (showConfirm) "Ocultar contraseña"
+                            else "Mostrar contraseña"
                         )
                     }
                 },
