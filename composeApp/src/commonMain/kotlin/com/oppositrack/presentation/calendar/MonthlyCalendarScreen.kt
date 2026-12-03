@@ -16,6 +16,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -23,15 +26,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.Training
+import com.oppositrack.presentation.theme.TrainingTypeAssigned
+import com.oppositrack.presentation.theme.TrainingTypeFree
+import com.oppositrack.presentation.theme.TrainingTypeNote
+import com.oppositrack.presentation.theme.TrainingTypeTest
 import com.oppositrack.domain.model.TrainingType
 import kotlinx.datetime.LocalDate
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
-
-private val DOT_COLOR_TEST = Color(0xFFE53935)        // Red — TEST_SIMULATION
-private val DOT_COLOR_FREE = Color(0xFF43A047)         // Green — FREE
-private val DOT_COLOR_ASSIGNED = Color(0xFF1E88E5)     // Blue — TRAINER_ASSIGNED
-private val DOT_COLOR_NOTE_DEFAULT = Color(0xFFFF9800) // Orange — NOTE fallback
 
 private val DAY_HEADERS = listOf("L", "M", "X", "J", "V", "S", "D")
 
@@ -147,9 +149,9 @@ fun MonthlyCalendarScreen(
             title = { Text("Leyenda") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    LegendItem(color = DOT_COLOR_TEST, label = "Simulación de prueba")
-                    LegendItem(color = DOT_COLOR_FREE, label = "Entrenamiento libre")
-                    LegendItem(color = DOT_COLOR_ASSIGNED, label = "Asignado por entrenador")
+                    LegendItem(color = TrainingTypeTest, label = "Simulación de prueba")
+                    LegendItem(color = TrainingTypeFree, label = "Entrenamiento libre")
+                    LegendItem(color = TrainingTypeAssigned, label = "Asignado por entrenador")
                 }
             },
             confirmButton = {
@@ -208,6 +210,7 @@ private fun CalendarGrid(
                         if (day in 1..state.daysInMonth) {
                             DayCell(
                                 day = day,
+                                monthName = state.monthName,
                                 trainings = state.trainingsByDay[day] ?: emptyList(),
                                 onClick = { onDayClick(day) }
                             )
@@ -222,6 +225,7 @@ private fun CalendarGrid(
 @Composable
 private fun DayCell(
     day: Int,
+    monthName: String,
     trainings: List<Training>,
     onClick: () -> Unit
 ) {
@@ -229,12 +233,20 @@ private fun DayCell(
     val nonNotes = trainings.filter { !it.isNote }
     val dotColors = nonNotes.map { it.trainingDotColor() }.distinct().take(3)
 
+    // Etiqueta accesible: sin esto TalkBack solo lee "5" sin contexto.
+    val dayDescription = when (trainings.size) {
+        0 -> "$day de $monthName"
+        1 -> "$day de $monthName, 1 entrenamiento"
+        else -> "$day de $monthName, ${trainings.size} entrenamientos"
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(1.dp)
             .clip(MaterialTheme.shapes.small)
             .clickable(onClick = onClick)
+            .semantics { contentDescription = dayDescription }
             .padding(horizontal = 2.dp, vertical = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top
@@ -267,7 +279,8 @@ private fun DayCell(
 
         // Note text chips (up to 3)
         notes.take(3).forEach { note ->
-            val noteColor = note.color?.parseHexColor() ?: DOT_COLOR_NOTE_DEFAULT
+            val noteColor = note.color?.parseHexColor() ?: TrainingTypeNote
+            val noteContentColor = if (noteColor.luminance() > 0.5f) Color.Black else Color.White
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -280,7 +293,7 @@ private fun DayCell(
                     text = note.title,
                     style = MaterialTheme.typography.labelSmall,
                     fontSize = 8.sp,
-                    color = Color.White,
+                    color = noteContentColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 2.dp, vertical = 1.dp)
@@ -312,10 +325,10 @@ private fun LegendItem(color: Color, label: String) {
 
 /** Returns the dot color for a non-NOTE training based on its type. */
 private fun Training.trainingDotColor(): Color = when (trainingType) {
-    TrainingType.TEST_SIMULATION -> DOT_COLOR_TEST
-    TrainingType.FREE -> DOT_COLOR_FREE
-    TrainingType.TRAINER_ASSIGNED -> DOT_COLOR_ASSIGNED
-    TrainingType.NOTE -> DOT_COLOR_NOTE_DEFAULT
+    TrainingType.TEST_SIMULATION -> TrainingTypeTest
+    TrainingType.FREE -> TrainingTypeFree
+    TrainingType.TRAINER_ASSIGNED -> TrainingTypeAssigned
+    TrainingType.NOTE -> TrainingTypeNote
 }
 
 /** Parses a hex color string (e.g. "#E53935") to a Compose Color. */
