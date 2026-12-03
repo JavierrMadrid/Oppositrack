@@ -44,6 +44,10 @@ profiles (CLIENT)  1─N messages (client_id)
 profiles (CLIENT)  1─N adjustment_requests (client_id)
 profiles (TRAINER) 1─N adjustment_requests (trainer_id)
 trainings          1─N adjustment_requests (training_id, nullable)
+
+profiles (TRAINER) 1─N pinned_messages (trainer_id)
+profiles (CLIENT)  1─N pinned_messages (client_id, nullable)
+trainer_groups     1─N pinned_messages (group_id, nullable)
 ```
 
 ## Tablas
@@ -307,6 +311,47 @@ personal o de grupo (función `is_trainer_for_client(client_id, trainer_id)`);
 `update` para el entrenador destinatario (solo a `RESOLVED`/`DISMISSED`) o para
 el cliente dueño de una `PENDING` (solo a `CANCELLED`). No hay política de
 `delete`: las filas desaparecen con el perfil por `cascade`.
+
+### `pinned_messages`
+
+Mensaje fijado por un entrenador para un cliente o para uno de sus grupos
+(P-08). El cliente lo ve destacado en Inicio; los miembros del grupo ven el
+fijado colectivo. Solo puede haber **un fijado vigente por destino**:
+reemplazarlo es actualizar la misma fila, no acumular mensajes.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | `uuid` | PK, `extensions.uuid_generate_v4()`. |
+| `trainer_id` | `uuid` | FK a `profiles(id)`, `on delete cascade`. Entrenador autor. |
+| `client_id` | `uuid` nullable | FK a `profiles(id)`, `on delete cascade`. Destino directo. Excluyente con `group_id`. |
+| `group_id` | `uuid` nullable | FK a `trainer_groups(id)`, `on delete cascade`. Destino colectivo. Excluyente con `client_id`. |
+| `content` | `text` | Check `char_length(content) between 1 and 500` (`pinned_messages_content_length_check`). |
+| `created_at`, `updated_at` | `timestamptz` | `updated_at` lo refresca el trigger `update_pinned_messages_updated_at`. |
+
+Restricción `pinned_messages_exactly_one_target_check`:
+`num_nonnulls(client_id, group_id) = 1`. Los índices únicos parciales
+`uq_pinned_messages_client` (sobre `client_id where client_id is not null`) y
+`uq_pinned_messages_group` (sobre `group_id where group_id is not null`)
+garantizan un único fijado por destino. La migración
+`migration-2026-12-04-add-pinned-messages.sql` crea la tabla y se aplicó en
+remoto el 2026-12-04.
+
+**RLS:**
+- **SELECT**: el entrenador autor (`trainer_id = auth.uid()`), el cliente
+  destinatario (`client_id = auth.uid()`) o un miembro **ACTIVE** del grupo
+  destinatario (función `SECURITY DEFINER` `is_active_group_member(group_id)`).
+- **INSERT/UPDATE**: solo `trainer_id = auth.uid()` y con un destino válido:
+  un cliente suyo (personal o de alguno de sus grupos, vía
+  `is_trainer_for_client(client_id, auth.uid())`) o un grupo suyo (vía
+  `is_group_trainer(group_id)`).
+- **DELETE**: solo `trainer_id = auth.uid()`.
+
+La app valida contenido no vacío y máximo 500 caracteres en
+`PinClientMessageUseCase` / `PinGroupMessageUseCase`; recorta el texto antes
+de enviarlo y los checks de la tabla son la última barrera. El reemplazo se
+resuelve en `PinnedMessageRepositoryImp` con un UPDATE por destino y, solo si
+no existía fila, un INSERT; ante una carrera el índice único parcial lo impide
+y se reintenta el UPDATE.
 
 ### `push_tokens`
 

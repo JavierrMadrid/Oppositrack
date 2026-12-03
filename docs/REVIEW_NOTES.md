@@ -21,6 +21,7 @@
 | 2026-12-03 | P-05: revisión semanal | Tabla `weekly_reviews` por cliente y lunes ISO en Europe/Madrid; el entrenador marca/desmarca y el cliente ve un banner en Inicio. Sin notas ni puntuación. | Ver preguntas 2.10: notas, push, historial y automatización. |
 | 2026-12-03 | P-06: feedback anclado | `comments` admite ancla a sesión o marca; el entrenador comenta desde el detalle de sesión o el historial de marcas, y el cliente ve el feed en Inicio. | Fix de RLS: `test_results_select` ahora incluye al entrenador personal/de grupo. El botón "Consultar historial completo" aparece siempre que haya marcas para poder comentarlas. Ver pregunta 2.11. |
 | 2026-12-04 | P-07: pedir ajuste | Tabla `adjustment_requests` con 5 motivos; el cliente crea desde una sesión, el entrenador ve una cola y resuelve/descarta con nota; ambos reciben notificación. | Ver preguntas 2.12: límites de solicitudes, historial del entrenador y tono de la respuesta. |
+| 2026-12-04 | P-08: comentario fijado | Tabla `pinned_messages` con un destino (cliente o grupo); el entrenador fija/edita/desfija desde la ficha o el grupo, y el cliente ve el fijado directo y el de su grupo destacados en Inicio. | Ver preguntas 2.13: varios grupos, prioridad y notificación al fijar. |
 
 ## 2. Preguntas abiertas para la revisión
 
@@ -133,6 +134,17 @@
   resueltas de un cliente (hoy solo ve las pendientes)? P-11 lo necesitará.
 - **Pregunta:** ¿la resolución debe proponer un cambio concreto de
   entrenamiento (reprogramar, bajar carga) y aplicarlo, o basta la nota?
+
+### 2.13 Comentario fijado
+
+- El cliente puede ver el fijado directo y los fijados de sus grupos a la vez.
+  Con muchos grupos, la tarjeta de Inicio puede crecer.
+- **Pregunta:** ¿mostramos solo el fijado directo y, si no hay, el del grupo
+  principal? ¿O todos con un límite?
+- **Pregunta:** ¿el fijado debe caducar (p. ej. una semana) o mantenerse hasta
+  que el entrenador lo cambie?
+- **Pregunta:** ¿avisamos al cliente (push/in-app) cuando el entrenador fija o
+  cambia el mensaje?
 
 ## 3. Bloqueos externos (no se pueden resolver desde el código)
 

@@ -10,6 +10,7 @@ import com.oppositrack.data.repository.GroupRepositoryImp
 import com.oppositrack.data.repository.NotificationRepositoryImp
 import com.oppositrack.data.repository.OppositionRepositoryImp
 import com.oppositrack.data.repository.PendingInvitationRepositoryImp
+import com.oppositrack.data.repository.PinnedMessageRepositoryImp
 import com.oppositrack.data.repository.PushTokenRepositoryImp
 import com.oppositrack.data.repository.SupabaseAuthRepositoryImp
 import com.oppositrack.data.repository.TestGoalRepositoryImp
@@ -28,6 +29,7 @@ import com.oppositrack.domain.repository.GroupRepository
 import com.oppositrack.domain.repository.NotificationRepository
 import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.repository.PendingInvitationRepository
+import com.oppositrack.domain.repository.PinnedMessageRepository
 import com.oppositrack.domain.repository.PushTokenRepository
 import com.oppositrack.domain.repository.TestGoalRepository
 import com.oppositrack.domain.repository.WeeklyReviewRepository
@@ -112,6 +114,7 @@ import com.oppositrack.domain.usecase.weeklyreview.GetWeekReviewUseCase
 import com.oppositrack.domain.usecase.weeklyreview.MarkWeekReviewedUseCase
 import com.oppositrack.domain.usecase.weeklyreview.UnmarkWeekReviewedUseCase
 import com.oppositrack.domain.usecase.adjustment.*
+import com.oppositrack.domain.usecase.pinned.*
 import com.oppositrack.domain.usecase.template.*
 import com.oppositrack.presentation.achievements.AchievementsViewModel
 import com.oppositrack.presentation.adjustment.AdjustmentRequestsViewModel
@@ -192,6 +195,8 @@ val dataModule = module {
     singleOf(::WeeklyReviewRepositoryImp) bind WeeklyReviewRepository::class
     // P-07 · solicitudes de ajuste cliente -> entrenador
     singleOf(::AdjustmentRequestRepositoryImp) bind AdjustmentRequestRepository::class
+    // P-08 · mensaje fijado por cliente o grupo
+    singleOf(::PinnedMessageRepositoryImp) bind PinnedMessageRepository::class
     // F-16 · chat entrenador-cliente
     singleOf(::ChatRepositoryImp) bind ChatRepository::class
     // P-06 · comentarios anclados a sesion o marca
@@ -302,6 +307,14 @@ val domainModule = module {
     singleOf(::GetAdjustmentsForClientUseCase)
     singleOf(::ResolveAdjustmentRequestUseCase)
     singleOf(::CancelAdjustmentRequestUseCase)
+
+    // Pinned message Use Cases (P-08)
+    singleOf(::GetPinnedMessagesForClientUseCase)
+    singleOf(::GetPinnedMessagesForTrainerClientUseCase)
+    singleOf(::GetPinnedMessageForGroupUseCase)
+    singleOf(::PinClientMessageUseCase)
+    singleOf(::PinGroupMessageUseCase)
+    singleOf(::UnpinMessageUseCase)
 
     // Chat Use Cases (F-16)
     singleOf(::GetChatMessagesUseCase)
@@ -519,7 +532,11 @@ val presentationModule = module {
             // P-05 · revisión semanal
             getWeekReviewUseCase = get(),
             markWeekReviewedUseCase = get(),
-            unmarkWeekReviewedUseCase = get()
+            unmarkWeekReviewedUseCase = get(),
+            // P-08 · mensaje fijado
+            getPinnedMessagesForTrainerClientUseCase = get(),
+            pinClientMessageUseCase = get(),
+            unpinMessageUseCase = get()
         )
     }
 
@@ -535,7 +552,11 @@ val presentationModule = module {
             deleteGroupUseCase = get(),
             getTrainerClientsUseCase = get(),
             getCurrentUserUseCase = get(),
-            getAllOppositionsUseCase = get()
+            getAllOppositionsUseCase = get(),
+            // P-08 · mensaje fijado del grupo
+            getPinnedMessageForGroupUseCase = get(),
+            pinGroupMessageUseCase = get(),
+            unpinMessageUseCase = get()
         )
     }
 

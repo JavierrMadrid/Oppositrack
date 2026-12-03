@@ -4,6 +4,7 @@ import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.Opposition
+import com.oppositrack.domain.model.PinnedMessage
 import com.oppositrack.domain.model.TrainerGroup
 import com.oppositrack.domain.model.User
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
@@ -14,6 +15,9 @@ import com.oppositrack.domain.usecase.group.GetGroupByIdUseCase
 import com.oppositrack.domain.usecase.group.RemoveClientFromGroupUseCase
 import com.oppositrack.domain.usecase.group.UpdateGroupUseCase
 import com.oppositrack.domain.usecase.opposition.GetAllOppositionsUseCase
+import com.oppositrack.domain.usecase.pinned.GetPinnedMessageForGroupUseCase
+import com.oppositrack.domain.usecase.pinned.PinGroupMessageUseCase
+import com.oppositrack.domain.usecase.pinned.UnpinMessageUseCase
 import com.oppositrack.domain.usecase.trainer.GetTrainerClientsUseCase
 import kotlinx.coroutines.coroutineScope
 
@@ -37,7 +41,11 @@ class GroupDetailViewModel(
     private val deleteGroupUseCase: DeleteGroupUseCase,
     private val getTrainerClientsUseCase: GetTrainerClientsUseCase,
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
-    private val getAllOppositionsUseCase: GetAllOppositionsUseCase
+    private val getAllOppositionsUseCase: GetAllOppositionsUseCase,
+    // P-08 · mensaje fijado del grupo
+    private val getPinnedMessageForGroupUseCase: GetPinnedMessageForGroupUseCase,
+    private val pinGroupMessageUseCase: PinGroupMessageUseCase,
+    private val unpinMessageUseCase: UnpinMessageUseCase
 ) : BaseViewModel<GroupDetailState, GroupDetailEvent>() {
 
     override fun initialState() = GroupDetailState(groupId = groupId)
@@ -45,6 +53,7 @@ class GroupDetailViewModel(
     init {
         loadGroupDetails()
         loadOppositions()
+        loadPinnedMessage()
     }
 
     override fun onEvent(event: GroupDetailEvent) {
@@ -77,7 +86,27 @@ class GroupDetailViewModel(
                 updateState { copy(showAddMemberDialog = false) }
             }
             is GroupDetailEvent.AddMember -> addMember(event.userId)
-            GroupDetailEvent.Refresh -> loadGroupDetails()
+            GroupDetailEvent.Refresh -> {
+                loadGroupDetails()
+                loadPinnedMessage()
+            }
+
+            // P-08 · mensaje fijado del grupo
+            GroupDetailEvent.RefreshPinned -> loadPinnedMessage()
+            GroupDetailEvent.OpenPinDialog -> updateState {
+                copy(showPinDialog = true, pinDialogError = null)
+            }
+            GroupDetailEvent.DismissPinDialog -> updateState {
+                copy(showPinDialog = false, pinDialogError = null)
+            }
+            is GroupDetailEvent.SavePinned -> savePinned(event.content)
+            GroupDetailEvent.RequestUnpinPinned -> updateState {
+                copy(showUnpinPinnedDialog = true, pinnedActionError = null)
+            }
+            GroupDetailEvent.DismissUnpinPinned -> updateState {
+                copy(showUnpinPinnedDialog = false)
+            }
+            GroupDetailEvent.ConfirmUnpinPinned -> unpinPinnedMessage()
         }
     }
 
@@ -128,6 +157,131 @@ class GroupDetailViewModel(
                         copy(
                             isLoading = false,
                             error = message ?: "Error al cargar información del grupo"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    // =========================================================================
+    // P-08 · MENSAJE FIJADO DEL GRUPO
+    // =========================================================================
+
+    private fun loadPinnedMessage() {
+        updateState { copy(isLoadingPinned = true, pinnedError = null) }
+
+        launch {
+            getPinnedMessageForGroupUseCase(
+                GetPinnedMessageForGroupUseCase.Params(groupId = groupId)
+            ).handleResult(
+                onSuccess = { pinned ->
+                    updateState {
+                        copy(
+                            pinnedMessage = pinned,
+                            isLoadingPinned = false,
+                            pinnedError = null
+                        )
+                    }
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isLoadingPinned = false,
+                            pinnedError = message
+                                ?: "No se pudo cargar el mensaje fijado del grupo"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    /**
+     * Fija o reemplaza el mensaje del grupo. La validación se repite aquí
+     * (vacío y máximo) para no depender solo del formulario.
+     */
+    private fun savePinned(rawContent: String) {
+        if (state.value.isSavingPinned) return
+
+        val content = rawContent.trim()
+        when {
+            content.isEmpty() -> {
+                updateState {
+                    copy(pinDialogError = "El mensaje fijado no puede estar vacío")
+                }
+                return
+            }
+            content.length > PinnedMessage.MAX_CONTENT_LENGTH -> {
+                updateState {
+                    copy(
+                        pinDialogError = "El mensaje fijado no puede superar los " +
+                            PinnedMessage.MAX_CONTENT_LENGTH + " caracteres"
+                    )
+                }
+                return
+            }
+        }
+
+        updateState { copy(isSavingPinned = true, pinDialogError = null) }
+
+        launch {
+            pinGroupMessageUseCase(
+                PinGroupMessageUseCase.Params(groupId = groupId, content = content)
+            ).handleResult(
+                onSuccess = { pinned ->
+                    updateState {
+                        copy(
+                            pinnedMessage = pinned,
+                            isSavingPinned = false,
+                            showPinDialog = false,
+                            pinDialogError = null,
+                            pinnedActionError = null
+                        )
+                    }
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isSavingPinned = false,
+                            pinDialogError = message
+                                ?: "No se pudo guardar el mensaje fijado"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    private fun unpinPinnedMessage() {
+        val message = state.value.pinnedMessage ?: return
+        if (state.value.isSavingPinned) return
+
+        updateState {
+            copy(
+                showUnpinPinnedDialog = false,
+                isSavingPinned = true,
+                pinnedActionError = null
+            )
+        }
+
+        launch {
+            unpinMessageUseCase(UnpinMessageUseCase.Params(id = message.id)).handleResult(
+                onSuccess = {
+                    updateState {
+                        copy(
+                            pinnedMessage = null,
+                            isSavingPinned = false,
+                            pinnedActionError = null
+                        )
+                    }
+                },
+                onError = { _, messageText ->
+                    updateState {
+                        copy(
+                            isSavingPinned = false,
+                            pinnedActionError = messageText
+                                ?: "No se pudo desfijar el mensaje"
                         )
                     }
                 }
@@ -344,7 +498,16 @@ data class GroupDetailState(
     val isLoadingClients: Boolean = false,
     val isOperating: Boolean = false,
     val groupDeleted: Boolean = false,
-    val error: String? = null
+    val error: String? = null,
+    // P-08 · mensaje fijado del grupo
+    val pinnedMessage: PinnedMessage? = null,
+    val isLoadingPinned: Boolean = true,
+    val pinnedError: String? = null,
+    val pinnedActionError: String? = null,
+    val showPinDialog: Boolean = false,
+    val isSavingPinned: Boolean = false,
+    val pinDialogError: String? = null,
+    val showUnpinPinnedDialog: Boolean = false
 ) : UiState {
     val oppositionName: String?
         get() = availableOppositions.find { it.id == group?.oppositionTypeId }?.name
@@ -372,4 +535,13 @@ sealed class GroupDetailEvent : UiEvent {
     data object OpenAddMemberDialog : GroupDetailEvent()
     data object CloseAddMemberDialog : GroupDetailEvent()
     data object Refresh : GroupDetailEvent()
+
+    // P-08 · mensaje fijado del grupo
+    data object RefreshPinned : GroupDetailEvent()
+    data object OpenPinDialog : GroupDetailEvent()
+    data object DismissPinDialog : GroupDetailEvent()
+    data class SavePinned(val content: String) : GroupDetailEvent()
+    data object RequestUnpinPinned : GroupDetailEvent()
+    data object DismissUnpinPinned : GroupDetailEvent()
+    data object ConfirmUnpinPinned : GroupDetailEvent()
 }

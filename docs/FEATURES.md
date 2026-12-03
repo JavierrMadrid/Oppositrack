@@ -329,6 +329,102 @@ El entrenador puede comentar una sesión (`TRAINING`) o una marca
 - La migración amplía el CHECK de `notifications.type` y su política de INSERT
   para que el cliente pueda notificar a su entrenador.
 
+### 18. Mensaje fijado (flujo, contrato y persistencia)
+
+**Qué hace**
+
+- El entrenador fija **un** mensaje por cliente o por grupo. El cliente lo ve
+  destacado en Inicio; los miembros de un grupo ven el fijado colectivo.
+- Fijar de nuevo el mismo destino **reemplaza** el contenido: no se acumulan
+  mensajes ni se duplican filas.
+- El cliente ve, en una sola lista, su fijado directo más los fijados de los
+  grupos a los que pertenece, del más reciente al más antiguo y con el nombre
+  del entrenador que lo escribió.
+- El entrenador ve ese mismo conjunto en la ficha del cliente.
+
+**Dónde se ve y se gestiona**
+
+- **Ficha del cliente (entrenador)**, pestaña Información → tarjeta "Mensaje
+  fijado", justo después de "Revisión semanal". Si hay fijado directo muestra
+  contenido, autor ("Fijado por … · actualizado el …") y las acciones "Editar" y
+  "Desfijar". "Desfijar" pide confirmación. Sin fijado directo, explica para qué
+  sirve y ofrece "Fijar mensaje". Los fijados de sus grupos se muestran debajo
+  como tarjeta informativa ("Se gestiona en el detalle del grupo"): desde la
+  ficha no se editan para no duplicar el flujo.
+- **Detalle de grupo (entrenador)** → misma tarjeta "Mensaje fijado" bajo la
+  información del grupo. Carga solo el fijado de ese grupo
+  (`GetPinnedMessageForGroupUseCase`), permite fijarlo si no hay, editarlo o
+  desfijarlo con confirmación.
+- **Inicio del cliente** → tarjeta "Mensaje de tu entrenador" con el fijado
+  directo como principal (`tertiaryContainer`) y, si existe, "Mensaje para tu
+  grupo" (`secondaryContainer`) debajo. Muestra autor, contenido y fecha. Se
+  coloca después del feedback y del entrenamiento de hoy, y no tapa la revisión
+  semanal. Sin fijados no se pinta nada.
+- **Formulario común** (`PinMessageDialog`): campo multilínea con etiqueta
+  "Mensaje", contador "n / 500" y límite de entrada. "Guardar" se deshabilita
+  con el texto vacío o mientras guarda; el diálogo muestra el error del caso de
+  uso si falla y conserva el texto. Al guardar se reemplaza el fijado del mismo
+  destino, sin recargar la pantalla.
+- **Estados y accesibilidad**: la tarjeta del entrenador cubre comprobando,
+  error de carga con "Reintentar", sin mensaje y con mensaje; los errores de
+  guardar/desfijar se muestran dentro de la tarjeta. Las acciones llevan
+  `contentDescription`, los botones mantienen al menos 48 dp de alto y el color
+  no es el único indicador (icono + texto). Las tarjetas del cliente se anuncian
+  como un único bloque con lector de pantalla.
+- Los fijados de Inicio y de la ficha se refrescan al volver a la pantalla
+  (`RefreshPinned`) sin recargar el resto. Si falla la carga en Inicio se omite
+  en silencio: es información secundaria.
+
+**Contrato**
+
+- `PinnedMessage`: `id`, `trainerId`, `clientId` nullable, `groupId`
+  nullable, `content`, `createdAt`, `updatedAt` y `trainerName` resuelto por
+  la capa de datos. `isForGroup` indica si el destino es un grupo.
+- `PinnedMessageRepository`:
+  - `getForClient(clientId): Result<List<PinnedMessage>>` — fijado directo +
+    fijados de los grupos del cliente.
+  - `getForTrainerClient(clientId): Result<List<PinnedMessage>>` — el mismo
+    conjunto para la ficha del entrenador.
+  - `getForGroup(groupId): Result<PinnedMessage?>` — fijado vigente del grupo
+    o null; lo usa el detalle de grupo para mostrarlo, editarlo o desfijarlo.
+  - `pinForClient(clientId, content): Result<PinnedMessage>`.
+  - `pinForGroup(groupId, content): Result<PinnedMessage>`.
+  - `unpin(id): Result<Unit>`.
+- Casos de uso (Koin, `domainModule`):
+  `GetPinnedMessagesForClientUseCase`,
+  `GetPinnedMessagesForTrainerClientUseCase`, `GetPinnedMessageForGroupUseCase`,
+  `PinClientMessageUseCase`, `PinGroupMessageUseCase` y
+  `UnpinMessageUseCase`.
+
+**Reglas**
+
+- El contenido se recorta y debe quedar entre 1 y 500 caracteres
+  (`PinnedMessage.MAX_CONTENT_LENGTH`); vacío o demasiado largo devuelve error
+  en español y no escribe nada.
+- El entrenador se resuelve siempre por la sesión (`GetCurrentUserUseCase`):
+  los casos de uso de escritura y de lectura de la ficha rechazan sesiones que
+  no sean de entrenador. El cliente que lee Inicio se resuelve igual y debe ser
+  `CLIENT`.
+- Un entrenador no puede fijarse un mensaje a sí mismo.
+- `unpin` exige sesión de entrenador; RLS limita el borrado al autor.
+- La lectura de gestión del grupo (`GetPinnedMessageForGroupUseCase`) también
+  exige sesión de entrenador y rechaza un `groupId` vacío.
+
+**Persistencia**
+
+- Tabla `pinned_messages` (migración
+  `migration-2026-12-04-add-pinned-messages.sql`, aplicada en remoto el
+  2026-12-04). El proyecto pasa a 21 tablas.
+- Destino exclusivo: `num_nonnulls(client_id, group_id) = 1`. Índices únicos
+  parciales por `client_id` y `group_id`, así que solo hay un fijado por
+  cliente y uno por grupo. Reemplazar es un UPDATE de esa fila; si no existía,
+  un INSERT.
+- RLS: lee el entrenador autor, el cliente destinatario o un miembro activo del
+  grupo. Solo el entrenador autor inserta, actualiza y borra, y solo sobre un
+  cliente suyo (personal o de grupo) o un grupo suyo.
+- `trainerName` se resuelve en lote contra `profiles`, sin N+1; si esa
+  consulta falla, la lista sigue siendo válida con el nombre a null.
+
 ## Inventario de pantallas
 
 | Área | Pantalla | Propósito |
@@ -337,7 +433,7 @@ El entrenador puede comentar una sesión (`TRAINING`) o una marca
 | Auth | `LoginScreen` | Email/contraseña y Google. |
 | Auth | `RegisterScreen` | Registro con rol y verificación de email. |
 | Auth | `SelectOppositionScreen` | Elegir oposición y datos físicos. |
-| Cliente | `HomeScreen` | Cuenta atrás del examen, aviso de revisión semanal, entrenamiento del día, racha y resumen. |
+| Cliente | `HomeScreen` | Cuenta atrás del examen, aviso de revisión semanal, entrenamiento del día, feedback, mensaje fijado, racha y resumen. |
 | Cliente | `CalendarScreen` | Semana, creación y acceso a notas. |
 | Cliente | `MonthlyCalendarScreen` | Vista mensual. |
 | Cliente | `TrainingsListScreen` | Listado completo de entrenamientos. |
@@ -358,8 +454,8 @@ El entrenador puede comentar una sesión (`TRAINING`) o una marca
 | Compartida | `CreateTestSimulationScreen` | Crear simulación de prueba. |
 | Compartida | `CreateNoteScreen` / `NoteDetailScreen` | Notas de calendario. |
 | Entrenador | `TrainerClientsScreen` | Lista y búsqueda de clientes. |
-| Entrenador | `ClientDetailScreen` | Información, revisión semanal, pagos (placeholder) y estadísticas. |
-| Entrenador | `ManageGroupsScreen` / `GroupDetailScreen` | Grupos y miembros. |
+| Entrenador | `ClientDetailScreen` | Información, revisión semanal, mensaje fijado, pagos (placeholder) y estadísticas. |
+| Entrenador | `ManageGroupsScreen` / `GroupDetailScreen` | Grupos, miembros y mensaje fijado del grupo. |
 | Entrenador | `TrainingTemplatesScreen` / `TemplateDetailScreen` | Plantillas. |
 | Entrenador | `CreateTrainerTrainingScreen` | Asignar entrenamiento. |
 | Entrenador | `CreateGroupTestSimulationScreen` | Simulación para un grupo. |

@@ -2,11 +2,16 @@ package com.oppositrack.presentation.trainer.clientdetail
 
 import com.oppositrack.data.repository.fake.FakeAuthRepository
 import com.oppositrack.data.repository.fake.FakeGroupRepository
+import com.oppositrack.data.repository.fake.FakePinnedMessageRepository
 import com.oppositrack.data.repository.fake.FakeTestResultRepository
 import com.oppositrack.data.repository.fake.FakeTrainingRepository
 import com.oppositrack.data.repository.fake.FakeUserRepository
 import com.oppositrack.data.repository.fake.FakeWeeklyReviewRepository
+import com.oppositrack.domain.model.PinnedMessage
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
+import com.oppositrack.domain.usecase.pinned.GetPinnedMessagesForTrainerClientUseCase
+import com.oppositrack.domain.usecase.pinned.PinClientMessageUseCase
+import com.oppositrack.domain.usecase.pinned.UnpinMessageUseCase
 import com.oppositrack.domain.usecase.trainer.GetClientDetailUseCase
 import com.oppositrack.domain.usecase.trainer.RemoveClientUseCase
 import com.oppositrack.domain.usecase.weeklyreview.GetWeekReviewUseCase
@@ -21,6 +26,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -46,6 +52,8 @@ class ClientDetailViewModelTest {
     private lateinit var reviewRepository: FakeWeeklyReviewRepository
     private lateinit var userRepository: FakeUserRepository
     private lateinit var trainingRepository: FakeTrainingRepository
+    private lateinit var groupRepository: FakeGroupRepository
+    private lateinit var pinnedRepository: FakePinnedMessageRepository
 
     @BeforeTest
     fun setup() {
@@ -53,6 +61,10 @@ class ClientDetailViewModelTest {
         reviewRepository = FakeWeeklyReviewRepository()
         userRepository = FakeUserRepository()
         trainingRepository = FakeTrainingRepository()
+        groupRepository = FakeGroupRepository()
+        pinnedRepository = FakePinnedMessageRepository(groupRepository)
+        pinnedRepository.currentTrainerId = TRAINER_ID
+        pinnedRepository.trainerNames[TRAINER_ID] = "Test Trainer"
     }
 
     @AfterTest
@@ -60,6 +72,8 @@ class ClientDetailViewModelTest {
         Dispatchers.resetMain()
         reviewRepository.clear()
         userRepository.clear()
+        groupRepository.clear()
+        pinnedRepository.clear()
     }
 
     @Test
@@ -172,6 +186,142 @@ class ClientDetailViewModelTest {
         assertNotNull(state.reviewError)
     }
 
+    // =========================================================================
+    // P-08 · MENSAJE FIJADO
+    // =========================================================================
+
+    @Test
+    fun `loads the direct pinned message and the group ones`() = runTest(dispatcher) {
+        seedPinned(clientId = CLIENT_ID, content = "Mensaje directo")
+        seedPinned(groupId = GROUP_ID, content = "Mensaje del grupo")
+
+        val viewModel = createViewModel()
+        val state = awaitState(viewModel) {
+            !it.isLoadingPinned && it.pinnedMessages.size == 2
+        }
+
+        assertEquals("Mensaje directo", state.directPinnedMessage?.content)
+        assertEquals(1, state.groupPinnedMessages.size)
+        assertEquals(GROUP_ID, state.groupPinnedMessages.first().groupId)
+        assertNull(state.pinnedError)
+    }
+
+    @Test
+    fun `pins a message when the client has none`() = runTest(dispatcher) {
+        val viewModel = createViewModel()
+        awaitState(viewModel) { !it.isLoadingPinned }
+
+        viewModel.onEvent(ClientDetailEvent.OpenPinDialog)
+        assertTrue(viewModel.state.value.showPinDialog)
+
+        viewModel.onEvent(ClientDetailEvent.SavePinned("Nuevo mensaje"))
+        val state = awaitState(viewModel) {
+            !it.isSavingPinned && it.directPinnedMessage != null
+        }
+
+        assertFalse(state.showPinDialog)
+        assertEquals("Nuevo mensaje", state.directPinnedMessage?.content)
+        assertEquals(1, pinnedRepository.getAll().size)
+        assertEquals(CLIENT_ID, pinnedRepository.getAll().first().clientId)
+    }
+
+    @Test
+    fun `editing replaces the existing direct pinned message`() = runTest(dispatcher) {
+        seedPinned(clientId = CLIENT_ID, content = "Mensaje antiguo")
+        val viewModel = createViewModel()
+        awaitState(viewModel) { !it.isLoadingPinned && it.directPinnedMessage != null }
+
+        viewModel.onEvent(ClientDetailEvent.OpenPinDialog)
+        viewModel.onEvent(ClientDetailEvent.SavePinned("Mensaje actualizado"))
+
+        val state = awaitState(viewModel) {
+            !it.isSavingPinned && it.directPinnedMessage?.content == "Mensaje actualizado"
+        }
+
+        assertFalse(state.showPinDialog)
+        assertEquals(1, pinnedRepository.getAll().size)
+        assertEquals("Mensaje actualizado", pinnedRepository.getAll().first().content)
+    }
+
+    @Test
+    fun `unpin asks for confirmation and removes the message`() = runTest(dispatcher) {
+        seedPinned(clientId = CLIENT_ID, content = "Mensaje directo")
+        val viewModel = createViewModel()
+        awaitState(viewModel) { !it.isLoadingPinned && it.directPinnedMessage != null }
+
+        viewModel.onEvent(ClientDetailEvent.RequestUnpinPinned)
+        assertTrue(viewModel.state.value.showUnpinPinnedDialog)
+
+        viewModel.onEvent(ClientDetailEvent.ConfirmUnpinPinned)
+        val state = awaitState(viewModel) {
+            !it.isSavingPinned && it.directPinnedMessage == null
+        }
+
+        assertFalse(state.showUnpinPinnedDialog)
+        assertTrue(pinnedRepository.getAll().isEmpty())
+    }
+
+    @Test
+    fun `empty content is rejected without saving`() = runTest(dispatcher) {
+        val viewModel = createViewModel()
+        awaitState(viewModel) { !it.isLoadingPinned }
+
+        viewModel.onEvent(ClientDetailEvent.OpenPinDialog)
+        viewModel.onEvent(ClientDetailEvent.SavePinned("   "))
+
+        val state = awaitState(viewModel) { it.pinDialogError != null }
+
+        assertTrue(state.showPinDialog)
+        assertTrue(state.pinDialogError!!.contains("vacío"))
+        assertTrue(pinnedRepository.getAll().isEmpty())
+    }
+
+    @Test
+    fun `content over 500 characters is rejected without saving`() = runTest(dispatcher) {
+        val viewModel = createViewModel()
+        awaitState(viewModel) { !it.isLoadingPinned }
+
+        viewModel.onEvent(ClientDetailEvent.OpenPinDialog)
+        viewModel.onEvent(ClientDetailEvent.SavePinned("x".repeat(501)))
+
+        val state = awaitState(viewModel) { it.pinDialogError != null }
+
+        assertTrue(state.showPinDialog)
+        assertTrue(state.pinDialogError!!.contains("500"))
+        assertTrue(pinnedRepository.getAll().isEmpty())
+    }
+
+    @Test
+    fun `pinned load error is shown in the card`() = runTest(dispatcher) {
+        pinnedRepository.failGet = IllegalStateException("fallo simulado")
+
+        val viewModel = createViewModel()
+        val state = awaitState(viewModel) { !it.isLoadingPinned && it.pinnedError != null }
+
+        assertNull(state.directPinnedMessage)
+        assertTrue(state.pinnedMessages.isEmpty())
+    }
+
+    private fun seedPinned(
+        clientId: String? = null,
+        groupId: String? = null,
+        content: String
+    ) {
+        val now = Clock.System.now()
+        pinnedRepository.seed(
+            PinnedMessage(
+                id = "pinned-" + (clientId ?: groupId),
+                trainerId = TRAINER_ID,
+                clientId = clientId,
+                groupId = groupId,
+                content = content,
+                createdAt = now,
+                updatedAt = now,
+                trainerName = "Test Trainer"
+            )
+        )
+    }
+
     private fun seedReview() {
         runBlocking {
             reviewRepository.markReviewed(
@@ -183,28 +333,45 @@ class ClientDetailViewModelTest {
         }
     }
 
-    private fun createViewModel(): ClientDetailViewModel = ClientDetailViewModel(
-        clientId = CLIENT_ID,
-        getClientDetailUseCase = GetClientDetailUseCase(
-            userRepository = userRepository,
-            trainingRepository = trainingRepository,
-            testResultRepository = FakeTestResultRepository(),
-            groupRepository = FakeGroupRepository()
-        ),
-        removeClientUseCase = RemoveClientUseCase(
-            userRepository = userRepository,
-            trainingRepository = trainingRepository
-        ),
-        getWeekReviewUseCase = GetWeekReviewUseCase(reviewRepository),
-        markWeekReviewedUseCase = MarkWeekReviewedUseCase(
-            getCurrentUserUseCase = GetCurrentUserUseCase(
-                authRepository = FakeAuthRepository(TRAINER_ID),
-                userRepository = userRepository
+    private fun createViewModel(): ClientDetailViewModel {
+        val currentUser = GetCurrentUserUseCase(
+            authRepository = FakeAuthRepository(TRAINER_ID),
+            userRepository = userRepository
+        )
+        return ClientDetailViewModel(
+            clientId = CLIENT_ID,
+            getClientDetailUseCase = GetClientDetailUseCase(
+                userRepository = userRepository,
+                trainingRepository = trainingRepository,
+                testResultRepository = FakeTestResultRepository(),
+                groupRepository = groupRepository
             ),
-            weeklyReviewRepository = reviewRepository
-        ),
-        unmarkWeekReviewedUseCase = UnmarkWeekReviewedUseCase(reviewRepository)
-    )
+            removeClientUseCase = RemoveClientUseCase(
+                userRepository = userRepository,
+                trainingRepository = trainingRepository
+            ),
+            getWeekReviewUseCase = GetWeekReviewUseCase(reviewRepository),
+            markWeekReviewedUseCase = MarkWeekReviewedUseCase(
+                getCurrentUserUseCase = currentUser,
+                weeklyReviewRepository = reviewRepository
+            ),
+            unmarkWeekReviewedUseCase = UnmarkWeekReviewedUseCase(reviewRepository),
+            // P-08 · mensaje fijado
+            getPinnedMessagesForTrainerClientUseCase =
+                GetPinnedMessagesForTrainerClientUseCase(
+                    getCurrentUserUseCase = currentUser,
+                    pinnedMessageRepository = pinnedRepository
+                ),
+            pinClientMessageUseCase = PinClientMessageUseCase(
+                getCurrentUserUseCase = currentUser,
+                pinnedMessageRepository = pinnedRepository
+            ),
+            unpinMessageUseCase = UnpinMessageUseCase(
+                getCurrentUserUseCase = currentUser,
+                pinnedMessageRepository = pinnedRepository
+            )
+        )
+    }
 
     /**
      * Espera a que el ViewModel llegue al estado esperado. Los casos de uso
@@ -227,5 +394,6 @@ class ClientDetailViewModelTest {
     private companion object {
         const val CLIENT_ID = "fake-client-1"
         const val TRAINER_ID = "fake-trainer-1"
+        const val GROUP_ID = "fake-group-1"
     }
 }

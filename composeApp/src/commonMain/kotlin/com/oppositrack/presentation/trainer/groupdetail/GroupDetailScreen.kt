@@ -22,6 +22,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.Opposition
 import com.oppositrack.domain.model.User
 import com.oppositrack.presentation.components.ModernCard
+import com.oppositrack.presentation.pinned.PinMessageDialog
+import com.oppositrack.presentation.pinned.TrainerPinnedMessageCard
+import com.oppositrack.presentation.pinned.UnpinPinnedMessageDialog
 import com.oppositrack.presentation.theme.ButtonShape
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -140,6 +143,15 @@ fun GroupDetailScreen(
                         onRemoveMember = { userId ->
                             viewModel.onEvent(GroupDetailEvent.RemoveMember(userId))
                         },
+                        onRefreshPinned = {
+                            viewModel.onEvent(GroupDetailEvent.RefreshPinned)
+                        },
+                        onOpenPinDialog = {
+                            viewModel.onEvent(GroupDetailEvent.OpenPinDialog)
+                        },
+                        onRequestUnpinPinned = {
+                            viewModel.onEvent(GroupDetailEvent.RequestUnpinPinned)
+                        },
                         onNavigateToGroupSimulation = onNavigateToGroupSimulation
                     )
                 }
@@ -157,6 +169,30 @@ fun GroupDetailScreen(
                 }
             }
         }
+    }
+
+    // P-08 · fijar/editar el mensaje del grupo
+    if (state.showPinDialog) {
+        PinMessageDialog(
+            title = if (state.pinnedMessage == null) {
+                "Fijar mensaje del grupo"
+            } else {
+                "Editar mensaje del grupo"
+            },
+            initialContent = state.pinnedMessage?.content.orEmpty(),
+            isSaving = state.isSavingPinned,
+            error = state.pinDialogError,
+            onDismiss = { viewModel.onEvent(GroupDetailEvent.DismissPinDialog) },
+            onSave = { content -> viewModel.onEvent(GroupDetailEvent.SavePinned(content)) }
+        )
+    }
+
+    // P-08 · desfijar pide confirmación
+    if (state.showUnpinPinnedDialog) {
+        UnpinPinnedMessageDialog(
+            onConfirm = { viewModel.onEvent(GroupDetailEvent.ConfirmUnpinPinned) },
+            onDismiss = { viewModel.onEvent(GroupDetailEvent.DismissUnpinPinned) }
+        )
     }
 
     // Edit dialog
@@ -233,6 +269,9 @@ fun GroupDetailScreen(
 private fun GroupDetailContent(
     state: GroupDetailState,
     onRemoveMember: (String) -> Unit,
+    onRefreshPinned: () -> Unit,
+    onOpenPinDialog: () -> Unit,
+    onRequestUnpinPinned: () -> Unit,
     onNavigateToGroupSimulation: ((String) -> Unit)?
 ) {
     val group = state.group!!
@@ -246,6 +285,22 @@ private fun GroupDetailContent(
         // Group info card
         item {
             GroupInfoCard(group = group, oppositionName = state.oppositionName)
+        }
+
+        // P-08 · mensaje fijado del grupo
+        item {
+            TrainerPinnedMessageCard(
+                message = state.pinnedMessage,
+                isLoading = state.isLoadingPinned,
+                error = state.pinnedError,
+                actionError = state.pinnedActionError,
+                onRetry = onRefreshPinned,
+                onPin = onOpenPinDialog,
+                onEdit = onOpenPinDialog,
+                onUnpin = onRequestUnpinPinned,
+                emptyDescription = "Fija un mensaje para todo el grupo: lo verán " +
+                    "destacado en su Inicio. Puedes cambiarlo o quitarlo cuando quieras."
+            )
         }
 
         // Simulation section

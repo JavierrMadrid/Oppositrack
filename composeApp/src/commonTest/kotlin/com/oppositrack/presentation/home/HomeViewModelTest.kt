@@ -2,15 +2,19 @@ package com.oppositrack.presentation.home
 
 import com.oppositrack.data.repository.fake.FakeAuthRepository
 import com.oppositrack.data.repository.fake.FakeCommentRepository
+import com.oppositrack.data.repository.fake.FakeGroupRepository
 import com.oppositrack.data.repository.fake.FakeOppositionRepository
+import com.oppositrack.data.repository.fake.FakePinnedMessageRepository
 import com.oppositrack.data.repository.fake.FakeTestResultRepository
 import com.oppositrack.data.repository.fake.FakeTrainingRepository
 import com.oppositrack.data.repository.fake.FakeUserRepository
 import com.oppositrack.data.repository.fake.FakeWeeklyReviewRepository
 import com.oppositrack.domain.model.FeedbackAnchorType
+import com.oppositrack.domain.model.PinnedMessage
 import com.oppositrack.domain.model.TestUnit
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.opposition.GetOppositionByIdUseCase
+import com.oppositrack.domain.usecase.pinned.GetPinnedMessagesForClientUseCase
 import com.oppositrack.domain.usecase.training.CompleteTrainingUseCase
 import com.oppositrack.domain.usecase.training.GetMyTrainingsUseCase
 import com.oppositrack.domain.usecase.training.GetRecentTrainerFeedbackUseCase
@@ -53,6 +57,8 @@ class HomeViewModelTest {
     private lateinit var trainingRepository: FakeTrainingRepository
     private lateinit var oppositionRepository: FakeOppositionRepository
     private lateinit var commentRepository: FakeCommentRepository
+    private lateinit var groupRepository: FakeGroupRepository
+    private lateinit var pinnedRepository: FakePinnedMessageRepository
 
     @BeforeTest
     fun setup() {
@@ -62,6 +68,10 @@ class HomeViewModelTest {
         trainingRepository = FakeTrainingRepository()
         oppositionRepository = FakeOppositionRepository()
         commentRepository = FakeCommentRepository()
+        groupRepository = FakeGroupRepository()
+        pinnedRepository = FakePinnedMessageRepository(groupRepository)
+        pinnedRepository.currentTrainerId = TRAINER_ID
+        pinnedRepository.trainerNames[TRAINER_ID] = "Test Trainer"
     }
 
     @AfterTest
@@ -76,6 +86,8 @@ class HomeViewModelTest {
         reviewRepository.clear()
         userRepository.clear()
         commentRepository.clear()
+        groupRepository.clear()
+        pinnedRepository.clear()
     }
 
     @Test
@@ -131,6 +143,60 @@ class HomeViewModelTest {
         assertEquals(FeedbackAnchorType.TRAINING, previous.anchorType)
         assertEquals("Fuerza de piernas", previous.anchorLabel)
         assertEquals("fake-training-1", previous.anchorId)
+    }
+
+    // =========================================================================
+    // P-08 · MENSAJE FIJADO EN INICIO
+    // =========================================================================
+
+    @Test
+    fun `shows the direct pinned message and the group one`() = runTest(dispatcher) {
+        seedPinned(direct = true)
+        seedPinned(direct = false)
+
+        val viewModel = createViewModel()
+        val state = awaitState(viewModel) { !it.isLoading && it.pinnedMessages.size == 2 }
+
+        assertEquals("Mensaje directo del entrenador", state.directPinnedMessage?.content)
+        assertEquals(1, state.groupPinnedMessages.size)
+        assertEquals(GROUP_ID, state.groupPinnedMessages.first().groupId)
+        assertEquals("Test Trainer", state.directPinnedMessage?.trainerName)
+    }
+
+    @Test
+    fun `hides the pinned section when the client has none`() = runTest(dispatcher) {
+        val viewModel = createViewModel()
+        val state = awaitState(viewModel) { !it.isLoading && !it.isLoadingPinned }
+
+        assertTrue(state.pinnedMessages.isEmpty())
+        assertNull(state.directPinnedMessage)
+        assertTrue(state.groupPinnedMessages.isEmpty())
+        assertNull(state.pinnedError)
+    }
+
+    @Test
+    fun `a pinned load error leaves the section hidden`() = runTest(dispatcher) {
+        pinnedRepository.failGet = IllegalStateException("fallo simulado")
+
+        val viewModel = createViewModel()
+        val state = awaitState(viewModel) { !it.isLoading && it.pinnedError != null }
+
+        assertTrue(state.pinnedMessages.isEmpty())
+        assertNull(state.directPinnedMessage)
+        assertTrue(state.groupPinnedMessages.isEmpty())
+    }
+
+    @Test
+    fun `refreshing on return to home picks up a new pinned message`() = runTest(dispatcher) {
+        val viewModel = createViewModel()
+        awaitState(viewModel) { !it.isLoading && !it.isLoadingPinned }
+        assertTrue(viewModel.state.value.pinnedMessages.isEmpty())
+
+        seedPinned(direct = true)
+        viewModel.onEvent(HomeEvent.RefreshPinned)
+
+        val state = awaitState(viewModel) { it.directPinnedMessage != null }
+        assertEquals("Mensaje directo del entrenador", state.directPinnedMessage?.content)
     }
 
     @Test
@@ -192,6 +258,34 @@ class HomeViewModelTest {
         )
     }
 
+    /** P-08 · siembra un fijado directo o uno del grupo por defecto del cliente. */
+    private fun seedPinned(direct: Boolean) {
+        val now = Clock.System.now()
+        pinnedRepository.seed(
+            if (direct) {
+                PinnedMessage(
+                    id = "pinned-direct",
+                    trainerId = TRAINER_ID,
+                    clientId = CLIENT_ID,
+                    content = "Mensaje directo del entrenador",
+                    createdAt = now,
+                    updatedAt = now,
+                    trainerName = "Test Trainer"
+                )
+            } else {
+                PinnedMessage(
+                    id = "pinned-group",
+                    trainerId = TRAINER_ID,
+                    groupId = GROUP_ID,
+                    content = "Mensaje para todo el grupo",
+                    createdAt = now,
+                    updatedAt = now,
+                    trainerName = "Test Trainer"
+                )
+            }
+        )
+    }
+
     private fun seedReview() = runBlocking {
         reviewRepository.markReviewed(
             clientId = CLIENT_ID,
@@ -217,7 +311,14 @@ class HomeViewModelTest {
         trainingRepository = trainingRepository,
         oppositionRepository = oppositionRepository,
         getWeekReviewUseCase = GetWeekReviewUseCase(reviewRepository),
-        getRecentTrainerFeedbackUseCase = GetRecentTrainerFeedbackUseCase(commentRepository)
+        getRecentTrainerFeedbackUseCase = GetRecentTrainerFeedbackUseCase(commentRepository),
+        getPinnedMessagesForClientUseCase = GetPinnedMessagesForClientUseCase(
+            getCurrentUserUseCase = GetCurrentUserUseCase(
+                authRepository = FakeAuthRepository(CLIENT_ID),
+                userRepository = userRepository
+            ),
+            pinnedMessageRepository = pinnedRepository
+        )
     )
 
     private suspend fun awaitState(
@@ -236,5 +337,6 @@ class HomeViewModelTest {
     private companion object {
         const val CLIENT_ID = "fake-client-1"
         const val TRAINER_ID = "fake-trainer-1"
+        const val GROUP_ID = "fake-group-1"
     }
 }

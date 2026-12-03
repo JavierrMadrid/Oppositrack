@@ -38,6 +38,7 @@ import com.oppositrack.presentation.components.SkeletonCircle
 import com.oppositrack.presentation.components.SkeletonText
 import com.oppositrack.presentation.components.StreakWidget
 import com.oppositrack.presentation.components.TrainingHeroCard
+import com.oppositrack.presentation.pinned.ClientPinnedMessagesSection
 import com.oppositrack.presentation.training.detail.SessionFeedbackDialog
 import com.oppositrack.presentation.theme.Sizes
 import com.oppositrack.presentation.theme.Spacing
@@ -119,6 +120,8 @@ private fun HomeScreenClient(
         viewModel.onEvent(HomeEvent.RefreshWeekReview)
         // P-06 · y el feedback reciente del entrenador, sin recargar Inicio.
         viewModel.onEvent(HomeEvent.RefreshFeedback)
+        // P-08 · y los mensajes fijados de su entrenador o de sus grupos.
+        viewModel.onEvent(HomeEvent.RefreshPinned)
     }
 
     Column(
@@ -308,6 +311,14 @@ private fun HomeScreenClient(
                 onOpenTraining = { trainingId ->
                     onNavigateToTrainingDetail?.invoke(trainingId, false)
                 }
+            )
+
+            // P-08 · mensaje fijado del entrenador (directo como principal y,
+            // si lo hay, el del grupo). Va después del feedback y del
+            // entrenamiento de hoy para no tapar ninguna acción principal.
+            ClientPinnedMessagesSection(
+                directMessage = state.directPinnedMessage,
+                groupMessages = state.groupPinnedMessages
             )
 
             // Streak Widget

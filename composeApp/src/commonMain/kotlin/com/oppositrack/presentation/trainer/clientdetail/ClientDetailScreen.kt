@@ -25,6 +25,10 @@ import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.components.TrainingCard
 import com.oppositrack.presentation.components.TrainingStatsSection
 import com.oppositrack.presentation.home.TrainingStatsFilter
+import com.oppositrack.presentation.pinned.GroupPinnedInfoCard
+import com.oppositrack.presentation.pinned.PinMessageDialog
+import com.oppositrack.presentation.pinned.TrainerPinnedMessageCard
+import com.oppositrack.presentation.pinned.UnpinPinnedMessageDialog
 import com.oppositrack.presentation.stats.EmptyStateContent
 import com.oppositrack.presentation.stats.StatsContent
 import com.oppositrack.presentation.stats.StatsErrorContent
@@ -92,6 +96,27 @@ fun ClientDetailScreen(
         UnmarkWeekReviewDialog(
             onConfirm = { viewModel.onEvent(ClientDetailEvent.ConfirmUnmarkReview) },
             onDismiss = { viewModel.onEvent(ClientDetailEvent.DismissUnmarkReview) }
+        )
+    }
+
+    // P-08 · fijar/editar el mensaje directo del cliente
+    if (state.showPinDialog) {
+        val direct = state.directPinnedMessage
+        PinMessageDialog(
+            title = if (direct == null) "Fijar mensaje" else "Editar mensaje fijado",
+            initialContent = direct?.content.orEmpty(),
+            isSaving = state.isSavingPinned,
+            error = state.pinDialogError,
+            onDismiss = { viewModel.onEvent(ClientDetailEvent.DismissPinDialog) },
+            onSave = { content -> viewModel.onEvent(ClientDetailEvent.SavePinned(content)) }
+        )
+    }
+
+    // P-08 · desfijar pide confirmación
+    if (state.showUnpinPinnedDialog) {
+        UnpinPinnedMessageDialog(
+            onConfirm = { viewModel.onEvent(ClientDetailEvent.ConfirmUnpinPinned) },
+            onDismiss = { viewModel.onEvent(ClientDetailEvent.DismissUnpinPinned) }
         )
     }
 
@@ -193,6 +218,15 @@ fun ClientDetailScreen(
                         onRetryWeekReview = {
                             viewModel.onEvent(ClientDetailEvent.RefreshWeekReview)
                         },
+                        onRefreshPinned = {
+                            viewModel.onEvent(ClientDetailEvent.RefreshPinned)
+                        },
+                        onOpenPinDialog = {
+                            viewModel.onEvent(ClientDetailEvent.OpenPinDialog)
+                        },
+                        onRequestUnpinPinned = {
+                            viewModel.onEvent(ClientDetailEvent.RequestUnpinPinned)
+                        },
                         onNavigateToTrainingDetail = onNavigateToTrainingDetail,
                         onNavigateToTrainingHistory = onNavigateToTrainingHistory,
                         onNavigateToResultHistory = onNavigateToResultHistory
@@ -213,6 +247,9 @@ private fun ClientDetailContent(
     onMarkWeekReviewed: () -> Unit,
     onRequestUnmarkReview: () -> Unit,
     onRetryWeekReview: () -> Unit,
+    onRefreshPinned: () -> Unit,
+    onOpenPinDialog: () -> Unit,
+    onRequestUnpinPinned: () -> Unit,
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?,
     onNavigateToTrainingHistory: ((clientId: String) -> Unit)? = null,
     onNavigateToResultHistory: ((clientId: String?) -> Unit)? = null
@@ -252,6 +289,9 @@ private fun ClientDetailContent(
                 onMarkWeekReviewed = onMarkWeekReviewed,
                 onRequestUnmarkReview = onRequestUnmarkReview,
                 onRetryWeekReview = onRetryWeekReview,
+                onRefreshPinned = onRefreshPinned,
+                onOpenPinDialog = onOpenPinDialog,
+                onRequestUnpinPinned = onRequestUnpinPinned,
                 onNavigateToTrainingDetail = onNavigateToTrainingDetail,
                 onNavigateToTrainingHistory = onNavigateToTrainingHistory
             )
@@ -273,6 +313,9 @@ private fun InfoTab(
     onMarkWeekReviewed: () -> Unit,
     onRequestUnmarkReview: () -> Unit,
     onRetryWeekReview: () -> Unit,
+    onRefreshPinned: () -> Unit,
+    onOpenPinDialog: () -> Unit,
+    onRequestUnpinPinned: () -> Unit,
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?,
     onNavigateToTrainingHistory: ((clientId: String) -> Unit)? = null
 ) {
@@ -448,6 +491,26 @@ private fun InfoTab(
                 onRequestUnmark = onRequestUnmarkReview,
                 onRetry = onRetryWeekReview
             )
+        }
+
+        // P-08 · mensaje fijado directo (editable) + fijados de grupo (solo
+        // lectura: se gestionan en el detalle del grupo).
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                TrainerPinnedMessageCard(
+                    message = state.directPinnedMessage,
+                    isLoading = state.isLoadingPinned,
+                    error = state.pinnedError,
+                    actionError = state.pinnedActionError,
+                    onRetry = onRefreshPinned,
+                    onPin = onOpenPinDialog,
+                    onEdit = onOpenPinDialog,
+                    onUnpin = onRequestUnpinPinned
+                )
+                state.groupPinnedMessages.forEach { groupMessage ->
+                    GroupPinnedInfoCard(message = groupMessage)
+                }
+            }
         }
 
         // Training stats charts

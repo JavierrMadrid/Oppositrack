@@ -3,11 +3,15 @@ package com.oppositrack.presentation.trainer.clientdetail
 import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
+import com.oppositrack.domain.model.PinnedMessage
 import com.oppositrack.domain.model.TestResult
 import com.oppositrack.domain.model.TrainerGroup
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.User
 import com.oppositrack.domain.model.WeeklyReview
+import com.oppositrack.domain.usecase.pinned.GetPinnedMessagesForTrainerClientUseCase
+import com.oppositrack.domain.usecase.pinned.PinClientMessageUseCase
+import com.oppositrack.domain.usecase.pinned.UnpinMessageUseCase
 import com.oppositrack.domain.usecase.trainer.GetClientDetailUseCase
 import com.oppositrack.domain.usecase.trainer.RemoveClientUseCase
 import com.oppositrack.domain.usecase.weeklyreview.GetWeekReviewUseCase
@@ -34,7 +38,11 @@ class ClientDetailViewModel(
     private val removeClientUseCase: RemoveClientUseCase,
     private val getWeekReviewUseCase: GetWeekReviewUseCase,
     private val markWeekReviewedUseCase: MarkWeekReviewedUseCase,
-    private val unmarkWeekReviewedUseCase: UnmarkWeekReviewedUseCase
+    private val unmarkWeekReviewedUseCase: UnmarkWeekReviewedUseCase,
+    // P-08 · mensaje fijado para el cliente (solo el directo es editable aquí)
+    private val getPinnedMessagesForTrainerClientUseCase: GetPinnedMessagesForTrainerClientUseCase,
+    private val pinClientMessageUseCase: PinClientMessageUseCase,
+    private val unpinMessageUseCase: UnpinMessageUseCase
 ) : BaseViewModel<ClientDetailState, ClientDetailEvent>() {
 
     override fun initialState() = ClientDetailState(clientId = clientId)
@@ -45,6 +53,7 @@ class ClientDetailViewModel(
     init {
         loadClientDetail()
         loadWeekReview()
+        loadPinnedMessages()
     }
 
     override fun onEvent(event: ClientDetailEvent) {
@@ -55,6 +64,7 @@ class ClientDetailViewModel(
             ClientDetailEvent.Refresh -> {
                 loadClientDetail()
                 loadWeekReview()
+                loadPinnedMessages()
             }
             ClientDetailEvent.RequestUnlink -> updateState { copy(showUnlinkDialog = true) }
             ClientDetailEvent.DismissUnlink -> updateState { copy(showUnlinkDialog = false) }
@@ -70,6 +80,23 @@ class ClientDetailViewModel(
                 copy(showUnmarkReviewDialog = false)
             }
             ClientDetailEvent.ConfirmUnmarkReview -> unmarkWeekReviewed()
+
+            // P-08 · mensaje fijado directo del cliente
+            ClientDetailEvent.RefreshPinned -> loadPinnedMessages()
+            ClientDetailEvent.OpenPinDialog -> updateState {
+                copy(showPinDialog = true, pinDialogError = null)
+            }
+            ClientDetailEvent.DismissPinDialog -> updateState {
+                copy(showPinDialog = false, pinDialogError = null)
+            }
+            is ClientDetailEvent.SavePinned -> savePinned(event.content)
+            ClientDetailEvent.RequestUnpinPinned -> updateState {
+                copy(showUnpinPinnedDialog = true, pinnedActionError = null)
+            }
+            ClientDetailEvent.DismissUnpinPinned -> updateState {
+                copy(showUnpinPinnedDialog = false)
+            }
+            ClientDetailEvent.ConfirmUnpinPinned -> unpinPinnedMessage()
         }
     }
 
@@ -206,6 +233,137 @@ class ClientDetailViewModel(
         }
     }
 
+    // =========================================================================
+    // P-08 · MENSAJE FIJADO
+    // =========================================================================
+
+    /**
+     * Carga el fijado directo del cliente y los fijados de sus grupos. Los de
+     * grupo se muestran solo como información: se gestionan en su detalle.
+     */
+    private fun loadPinnedMessages() {
+        updateState { copy(isLoadingPinned = true, pinnedError = null) }
+
+        launch {
+            getPinnedMessagesForTrainerClientUseCase(
+                GetPinnedMessagesForTrainerClientUseCase.Params(clientId = clientId)
+            ).handleResult(
+                onSuccess = { messages ->
+                    updateState {
+                        copy(
+                            pinnedMessages = messages,
+                            isLoadingPinned = false,
+                            pinnedError = null
+                        )
+                    }
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isLoadingPinned = false,
+                            pinnedError = message
+                                ?: "No se pudo cargar el mensaje fijado"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    /**
+     * Fija o reemplaza el mensaje directo del cliente. La validación de la UI
+     * se repite aquí (vacío y máximo) para que un evento mal formado no llegue
+     * al caso de uso ni a la base de datos.
+     */
+    private fun savePinned(rawContent: String) {
+        if (state.value.isSavingPinned) return
+
+        val content = rawContent.trim()
+        when {
+            content.isEmpty() -> {
+                updateState {
+                    copy(pinDialogError = "El mensaje fijado no puede estar vacío")
+                }
+                return
+            }
+            content.length > PinnedMessage.MAX_CONTENT_LENGTH -> {
+                updateState {
+                    copy(
+                        pinDialogError = "El mensaje fijado no puede superar los " +
+                            PinnedMessage.MAX_CONTENT_LENGTH + " caracteres"
+                    )
+                }
+                return
+            }
+        }
+
+        updateState { copy(isSavingPinned = true, pinDialogError = null) }
+
+        launch {
+            pinClientMessageUseCase(
+                PinClientMessageUseCase.Params(clientId = clientId, content = content)
+            ).handleResult(
+                onSuccess = { pinned ->
+                    updateState {
+                        copy(
+                            pinnedMessages = pinnedMessages
+                                .filterNot { it.clientId == clientId } + pinned,
+                            isSavingPinned = false,
+                            showPinDialog = false,
+                            pinDialogError = null,
+                            pinnedActionError = null
+                        )
+                    }
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isSavingPinned = false,
+                            pinDialogError = message
+                                ?: "No se pudo guardar el mensaje fijado"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    private fun unpinPinnedMessage() {
+        val message = state.value.directPinnedMessage ?: return
+        if (state.value.isSavingPinned) return
+
+        updateState {
+            copy(
+                showUnpinPinnedDialog = false,
+                isSavingPinned = true,
+                pinnedActionError = null
+            )
+        }
+
+        launch {
+            unpinMessageUseCase(UnpinMessageUseCase.Params(id = message.id)).handleResult(
+                onSuccess = {
+                    updateState {
+                        copy(
+                            pinnedMessages = pinnedMessages.filterNot { it.id == message.id },
+                            isSavingPinned = false,
+                            pinnedActionError = null
+                        )
+                    }
+                },
+                onError = { _, messageText ->
+                    updateState {
+                        copy(
+                            isSavingPinned = false,
+                            pinnedActionError = messageText
+                                ?: "No se pudo desfijar el mensaje"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
     private fun removeClient() {
         val trainerId = currentTrainerId ?: return
 
@@ -264,7 +422,16 @@ data class ClientDetailState(
     val isLoadingReview: Boolean = true,
     val isSavingReview: Boolean = false,
     val reviewError: String? = null,
-    val showUnmarkReviewDialog: Boolean = false
+    val showUnmarkReviewDialog: Boolean = false,
+    // P-08 · mensaje fijado (directo editable + fijados de grupo informativos)
+    val pinnedMessages: List<PinnedMessage> = emptyList(),
+    val isLoadingPinned: Boolean = true,
+    val pinnedError: String? = null,
+    val pinnedActionError: String? = null,
+    val showPinDialog: Boolean = false,
+    val isSavingPinned: Boolean = false,
+    val pinDialogError: String? = null,
+    val showUnpinPinnedDialog: Boolean = false
 ) : UiState {
     val progressPercentage: Int
         get() = if (totalTrainings > 0) {
@@ -276,6 +443,14 @@ data class ClientDetailState(
     /** La semana en curso ya está marcada como revisada. */
     val isWeekReviewed: Boolean
         get() = weekReview != null
+
+    /** Fijado directo del cliente: único editable desde esta ficha. */
+    val directPinnedMessage: PinnedMessage?
+        get() = pinnedMessages.firstOrNull { it.clientId != null && !it.isForGroup }
+
+    /** Fijados de sus grupos: informativos, se gestionan en el detalle del grupo. */
+    val groupPinnedMessages: List<PinnedMessage>
+        get() = pinnedMessages.filter { it.isForGroup }
 }
 
 /**
@@ -295,4 +470,13 @@ sealed class ClientDetailEvent : UiEvent {
     data object RequestUnmarkReview : ClientDetailEvent()
     data object DismissUnmarkReview : ClientDetailEvent()
     data object ConfirmUnmarkReview : ClientDetailEvent()
+
+    // P-08 · mensaje fijado
+    data object RefreshPinned : ClientDetailEvent()
+    data object OpenPinDialog : ClientDetailEvent()
+    data object DismissPinDialog : ClientDetailEvent()
+    data class SavePinned(val content: String) : ClientDetailEvent()
+    data object RequestUnpinPinned : ClientDetailEvent()
+    data object DismissUnpinPinned : ClientDetailEvent()
+    data object ConfirmUnpinPinned : ClientDetailEvent()
 }

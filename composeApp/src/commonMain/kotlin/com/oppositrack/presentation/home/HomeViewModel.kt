@@ -6,6 +6,7 @@ import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.Gender
 import com.oppositrack.domain.model.PassingCriteria
 import com.oppositrack.domain.model.PhysicalTest
+import com.oppositrack.domain.model.PinnedMessage
 import com.oppositrack.domain.model.TestResultInput
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainingStatus
@@ -18,6 +19,7 @@ import com.oppositrack.domain.usecase.training.GetMyTrainingsUseCase
 import com.oppositrack.domain.usecase.training.GetRecentTrainerFeedbackUseCase
 import com.oppositrack.domain.usecase.training.UpdateTrainingFeedbackUseCase
 import com.oppositrack.domain.usecase.opposition.GetOppositionByIdUseCase
+import com.oppositrack.domain.usecase.pinned.GetPinnedMessagesForClientUseCase
 import com.oppositrack.domain.usecase.weeklyreview.GetWeekReviewUseCase
 import com.oppositrack.domain.util.currentWeekStart
 import com.oppositrack.domain.repository.OppositionRepository
@@ -50,7 +52,9 @@ class HomeViewModel(
     // P-05 · aviso de revisión semanal del entrenador
     private val getWeekReviewUseCase: GetWeekReviewUseCase,
     // P-06 · feedback reciente del entrenador anclado a sesiones y marcas
-    private val getRecentTrainerFeedbackUseCase: GetRecentTrainerFeedbackUseCase
+    private val getRecentTrainerFeedbackUseCase: GetRecentTrainerFeedbackUseCase,
+    // P-08 · mensaje fijado directo + fijados de los grupos del cliente
+    private val getPinnedMessagesForClientUseCase: GetPinnedMessagesForClientUseCase
 ) : BaseViewModel<HomeState, HomeEvent>() {
 
     /** Token del último feed pedido; descarta respuestas antiguas (P-06). */
@@ -107,6 +111,8 @@ class HomeViewModel(
             HomeEvent.RefreshWeekReview -> refreshWeekReview()
             // P-06 · y el feedback reciente del entrenador
             HomeEvent.RefreshFeedback -> refreshTrainerFeedback()
+            // P-08 · y los mensajes fijados que debe ver el cliente
+            HomeEvent.RefreshPinned -> refreshPinnedMessages()
             HomeEvent.NavigateToCalendar -> { /* navigation handled by screen */ }
             HomeEvent.NavigateToStats -> { /* navigation handled by screen */ }
             HomeEvent.NavigateToRecordResult -> { /* navigation handled by screen */ }
@@ -291,6 +297,10 @@ class HomeViewModel(
             // cuando llegue, sin recargar la pantalla.
             launch { loadTrainerFeedback(user.id) }
 
+            // P-08 · los fijados también son secundarios: se pintan cuando
+            // llegan y, si fallan, Inicio sigue funcionando sin tarjeta.
+            launch { loadPinnedMessages() }
+
             // El resto se carga en paralelo. El esqueleto se retira cuando
             // terminan entrenamientos y revisión semanal: así el aviso no
             // aparece a destiempo ni lo pisa una respuesta antigua.
@@ -449,6 +459,47 @@ class HomeViewModel(
         val userId = state.value.userId
         if (userId.isEmpty()) return
         launch { loadTrainerFeedback(userId) }
+    }
+
+    // =========================================================================
+    // P-08 · MENSAJE FIJADO
+    // =========================================================================
+
+    /**
+     * Carga el fijado directo y los de los grupos del cliente.
+     *
+     * Es información secundaria: si falla se guarda el error y no se pinta
+     * nada, sin tapar la revisión semanal, el feedback ni el entrenamiento de
+     * hoy.
+     */
+    private suspend fun loadPinnedMessages() {
+        updateState { copy(isLoadingPinned = true, pinnedError = null) }
+
+        getPinnedMessagesForClientUseCase().handleResult(
+            onSuccess = { messages ->
+                updateState {
+                    copy(
+                        pinnedMessages = messages,
+                        isLoadingPinned = false,
+                        pinnedError = null
+                    )
+                }
+            },
+            onError = { _, message ->
+                updateState {
+                    copy(
+                        isLoadingPinned = false,
+                        pinnedError = message ?: "No se pudieron cargar los mensajes fijados"
+                    )
+                }
+            }
+        )
+    }
+
+    /** Refresca solo los fijados al volver a Inicio, sin recargar la pantalla. */
+    private fun refreshPinnedMessages() {
+        if (state.value.userId.isEmpty()) return
+        launch { loadPinnedMessages() }
     }
 
     /**
@@ -741,6 +792,11 @@ data class HomeState(
     val weekReview: WeeklyReview? = null,
     /** P-06 · últimos comentarios del entrenador (máx. 3). Vacío = sin feedback. */
     val recentFeedback: List<TrainerFeedback> = emptyList(),
+    /** P-08 · fijado directo + fijados de los grupos del cliente. */
+    val pinnedMessages: List<PinnedMessage> = emptyList(),
+    val isLoadingPinned: Boolean = true,
+    /** Error al cargar fijados: secundario, la UI no pinta la tarjeta. */
+    val pinnedError: String? = null,
     val isLoading: Boolean = true,
     val error: String? = null,
     // Training type stats
@@ -758,6 +814,14 @@ data class HomeState(
         get() = trainingTypeCounts.values.sum()
     val totalTestCount: Int
         get() = testTypeCounts.values.sum()
+
+    /** P-08 · fijado directo, el que se muestra como principal en Inicio. */
+    val directPinnedMessage: PinnedMessage?
+        get() = pinnedMessages.firstOrNull { !it.isForGroup }
+
+    /** P-08 · fijados de los grupos del cliente. */
+    val groupPinnedMessages: List<PinnedMessage>
+        get() = pinnedMessages.filter { it.isForGroup }
 }
 
 enum class TrainingStatsFilter { LAST_7_DAYS, MONTHLY, YEARLY }
@@ -774,6 +838,8 @@ sealed class HomeEvent : UiEvent {
     data object RefreshWeekReview : HomeEvent()
     /** P-06 · recarga solo el feedback del entrenador al volver a Inicio. */
     data object RefreshFeedback : HomeEvent()
+    /** P-08 · recarga solo los mensajes fijados al volver a Inicio. */
+    data object RefreshPinned : HomeEvent()
     data class StartTraining(val trainingId: String) : HomeEvent()
     data class CompleteTraining(val trainingId: String) : HomeEvent()
     data object NavigateToCalendar : HomeEvent()

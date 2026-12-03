@@ -7,11 +7,11 @@
 > en [FEATURES.md](FEATURES.md).
 
 - **Última actualización:** 2026-12-04.
-- **Fase actual:** Fase 1 · Presencia y bucle de ajuste (en curso).
-- **Siguiente tarea:** P-08 · Comentario fijado.
+- **Fase actual:** Fase 2 · Plan con autor (en curso).
+- **Siguiente tarea:** P-09 · Plan inverso desde la fecha de examen.
 - **Estado de código:** `androidApp:assembleDebug` OK el 2026-12-03. Hay
   cambios sin commitear en el working tree; no revertirlos sin revisar.
-- **Tests:** 581 tests, 0 fallos (2026-12-04).
+- **Tests:** 630 tests, 0 fallos (2026-12-04).
 
 ## 0. Cómo usar este documento (para agentes)
 
@@ -78,7 +78,7 @@ Detalle competitivo y modelo de negocio en
 | Notificaciones in-app + push Android | Completo en Android; iOS pendiente de APNs. |
 | Convocatorias | Completo; sin seed ni recordatorios. |
 | Onboarding de producto, logros locales | Completo; sin plan inicial ni retos. |
-| Tests de dominio/datos/ViewModel | 581 tests rápidos con fakes. |
+| Tests de dominio/datos/ViewModel | 630 tests rápidos con fakes. |
 | Build Android e iOS | Última verificación documentada: OK. |
 | RGPD | Política pública, exportación JSON, borrado de cuenta y consentimiento en el registro. |
 
@@ -107,8 +107,8 @@ bloqueada por un servicio externo.
 | Fase | Estado | Dependencia |
 |---|---|---|
 | 0 · Embudo y presencia | Cerrada | Nada. |
-| 1 · Presencia y bucle de ajuste | En curso | Fase 0. |
-| 2 · Plan con autor | Pendiente | Fase 1. |
+| 1 · Presencia y bucle de ajuste | Cerrada | Fase 0. |
+| 2 · Plan con autor | En curso | Fase 1. |
 | 3 · Baremo y simulacro | Pendiente | Fase 2 y datos de la convocatoria. |
 | 4 · Profundidad y retención | Pendiente | Fase 3. |
 | 5 · Publicación y escala | Pendiente y paralelizable | Servicios externos. |
@@ -138,7 +138,7 @@ check-in en el día a día.
 **Salida:** el canal entrenador→cliente deja de tener fricción y el cliente
 siente presencia desde el primer día.
 
-### Fase 1 · Presencia y bucle de ajuste (2-3 semanas) — EN CURSO
+### Fase 1 · Presencia y bucle de ajuste (2-3 semanas) — CERRADA
 
 **Objetivo:** que el cliente sienta que su entrenador le sigue y que el
 entrenador pueda actuar sin salir de la app.
@@ -148,12 +148,12 @@ entrenador pueda actuar sin salir de la app.
 | P-05 | Estado de revisión semanal | El entrenador marca "semana revisada" en la ficha del cliente; el cliente ve "Revisado el [fecha]" en Inicio. Se guarda por cliente y semana. **Hecho 2026-12-03**: verificado en AVD; marcar, desmarcar y banner del cliente. | P-04, migración. |
 | P-06 | Feedback anclado | El entrenador comenta una sesión o una marca; el comentario aparece en el detalle y en Inicio, no solo en el chat. **Hecho 2026-12-03**: verificado en AVD con comentarios en sesión y marca, feed "Feedback de tu entrenador" en Inicio y navegación "Ver sesión". | Modelo de comentario anclado. |
 | P-07 | Pedir ajuste | El cliente envía una solicitud con motivo (no puedo hoy, me duele, me ha costado, subir carga, cambio de fecha). El entrenador la ve en una cola, la resuelve y el cliente ve el estado. **Hecho 2026-12-04**: verificado en AVD; crear desde la sesión, cola con contador, resolver con nota y estado "Resuelta" en "Mis solicitudes". | P-06, notificaciones. |
-| P-08 | Comentario fijado | El entrenador fija un mensaje por cliente o grupo; el cliente lo ve destacado en Inicio. | Nada. |
+| P-08 | Comentario fijado | El entrenador fija un mensaje por cliente o grupo; el cliente lo ve destacado en Inicio. **Hecho 2026-12-04**: verificado en AVD con fijado directo y de grupo, edición/desfijado y tarjetas destacadas en Inicio. | Nada. |
 
 **Salida:** el chat deja de ser el único canal; la relación queda anclada a
 datos y el entrenador tiene una cola de acción.
 
-### Fase 2 · Plan con autor (3-4 semanas)
+### Fase 2 · Plan con autor (3-4 semanas) — EN CURSO
 
 **Objetivo:** que el plan tenga responsable visible y que ajustarlo cueste
 minutos, no una conversación de WhatsApp.
@@ -315,6 +315,7 @@ negocio que cobrar; no antes.
 | Fase 2 · Diferenciación | Simulacro completo, alertas, chat, share texto, CSV. | 331 tests; Android e iOS OK; migraciones aplicadas. |
 | Fase 3 · Escala | Convocatorias, onboarding, logros. | 399 tests; Android e iOS OK; smoke test. |
 | Fase 0 · Embudo y presencia | Invitación de entrenador/grupo en el registro, sello del entrenador, código de grupo compartible y check-in de 3 toques. | 465 tests; Android e iOS OK; P-01 a P-04 verificadas en AVD. |
+| Fase 1 · Presencia y bucle de ajuste | Revisión semanal, feedback anclado, pedir ajuste y comentario fijado. | 630 tests; Android e iOS OK; P-05 a P-08 verificadas en AVD. |
 | Extra dic 2026 | Push Android, chat Realtime, estadísticas, pulido y RGPD. | 437 tests documentados; push y Realtime verificados en AVD; exportación y borrado verificados contra Supabase. |
 
 ### Bitácora
@@ -331,6 +332,7 @@ negocio que cobrar; no antes.
 | 2026-12-03 | P-05 · revisión semanal: tabla `weekly_reviews` (cliente/semana ISO), marcar/desmarcar en la ficha del entrenador y banner "Revisado el …" en Inicio del cliente. | 505 tests, 0 fallos; Android e iOS OK; verificado en AVD con `week_start=2026-11-30`: marcar, desmarcar, volver a marcar y banner del cliente. | P-06. |
 | 2026-12-03 | P-06 · feedback anclado: `comments` con ancla a sesión o marca, comentarios en el detalle, hoja de comentarios por marca en el historial y feed "Feedback de tu entrenador" en Inicio. | 532 tests, 0 fallos; Android e iOS OK; verificado en AVD con comentario de sesión y de marca, y feed del cliente. Incluye fix de RLS para que el entrenador vinculado vea las marcas de su cliente. | P-07. |
 | 2026-12-04 | P-07 · pedir ajuste: tabla `adjustment_requests`, 5 motivos, cola del entrenador con contador, resolución/descarte con nota, historial y cancelación del cliente, y notificaciones de solicitud/resolución. | 581 tests, 0 fallos; Android e iOS OK; verificado en AVD: solicitud desde una sesión, notificación al entrenador, cola con 1 pendiente, resolución con nota y estado "Resuelta" en el cliente. | P-08. |
+| 2026-12-04 | P-08 · comentario fijado: tabla `pinned_messages` por cliente o grupo, tarjeta de gestión en ficha y detalle de grupo, y tarjetas destacadas en Inicio (directa y de grupo). | 630 tests, 0 fallos; Android e iOS OK; verificado en AVD con fijado directo y de grupo, edición/desfijado y visualización en Inicio. | P-09. |
 
 > Añade una fila por tarea cerrada. No borres las anteriores: el historial es
 > el handoff para el siguiente agente.
