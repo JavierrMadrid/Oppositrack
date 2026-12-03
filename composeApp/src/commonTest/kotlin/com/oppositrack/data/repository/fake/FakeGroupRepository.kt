@@ -186,27 +186,53 @@ class FakeGroupRepository : GroupRepository {
         }
     }
 
-    override suspend fun getGroupMembers(groupId: String): Result<List<User>> {
-        val activeMemberIds = memberships
-            .filter { it.groupId == groupId && it.status == MembershipStatus.ACTIVE }
-            .map { it.clientId }
+    override suspend fun getGroupMembers(groupId: String): Result<List<User>> =
+        getGroupMembersForGroups(listOf(groupId)).map { it[groupId].orEmpty() }
 
-        val members = activeMemberIds.mapIndexed { index, clientId ->
-            User(
-                id = clientId,
-                email = "member$index@test.com",
-                name = "Member $index",
-                role = UserRole.CLIENT,
-                subscriptionType = SubscriptionType.FREE,
-                profileImageUrl = null,
-                phoneNumber = null,
-                createdAt = Clock.System.now(),
-                updatedAt = Clock.System.now(),
-                subscriptionExpiresAt = null
-            )
+    override suspend fun getGroupMembersForGroups(
+        groupIds: List<String>
+    ): Result<Map<String, List<User>>> {
+        if (groupIds.isEmpty()) return Result.success(emptyMap())
+
+        val membersByGroup = groupIds.associateWith { emptyList<User>() }.toMutableMap()
+        groupIds.forEach { groupId ->
+            val activeMemberIds = memberships
+                .filter { it.groupId == groupId && it.status == MembershipStatus.ACTIVE }
+                .sortedBy { it.joinedAt }
+                .map { it.clientId }
+
+            membersByGroup[groupId] = activeMemberIds.mapIndexed { index, clientId ->
+                User(
+                    id = clientId,
+                    email = "member$index@test.com",
+                    name = "Member $index",
+                    role = UserRole.CLIENT,
+                    subscriptionType = SubscriptionType.FREE,
+                    profileImageUrl = null,
+                    phoneNumber = null,
+                    createdAt = Clock.System.now(),
+                    updatedAt = Clock.System.now(),
+                    subscriptionExpiresAt = null
+                )
+            }
         }
 
-        return Result.success(members)
+        return Result.success(membersByGroup)
+    }
+
+    override suspend fun getGroupMemberCounts(
+        groupIds: List<String>
+    ): Result<Map<String, Int>> {
+        if (groupIds.isEmpty()) return Result.success(emptyMap())
+
+        val counts = groupIds.associateWith { 0 }.toMutableMap()
+        groupIds.forEach { groupId ->
+            counts[groupId] = memberships.count {
+                it.groupId == groupId && it.status == MembershipStatus.ACTIVE
+            }
+        }
+
+        return Result.success(counts)
     }
 
     // =========================================================================

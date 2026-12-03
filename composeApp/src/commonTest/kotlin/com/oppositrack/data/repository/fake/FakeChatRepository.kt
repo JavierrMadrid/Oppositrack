@@ -3,6 +3,10 @@ package com.oppositrack.data.repository.fake
 import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.ChatMessage
 import com.oppositrack.domain.repository.ChatRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.filter
 import kotlin.time.Clock
 
 /**
@@ -16,6 +20,10 @@ import kotlin.time.Clock
 class FakeChatRepository : ChatRepository {
 
     private val messages = mutableListOf<ChatMessage>()
+    private val realtimeMessages = MutableSharedFlow<ChatMessage>(
+        replay = 16,
+        extraBufferCapacity = 16
+    )
     private var nextId = 1
 
     override suspend fun getMessages(
@@ -48,8 +56,16 @@ class FakeChatRepository : ChatRepository {
         )
 
         messages.add(message)
+        realtimeMessages.tryEmit(message)
         return Result.success(message)
     }
+
+    override fun observeMessages(
+        trainerId: String,
+        clientId: String
+    ): Flow<ChatMessage> = realtimeMessages
+        .asSharedFlow()
+        .filter { it.trainerId == trainerId && it.clientId == clientId }
 
     override suspend fun markConversationRead(
         trainerId: String,

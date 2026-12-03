@@ -346,19 +346,22 @@ class TrainingTemplateRepositoryImp(
                 }
             }
 
-            // Send in-app notifications to all affected clients
+            // Enviar notificaciones in-app a todos los clientes afectados. Cada
+            // notificación apunta al entrenamiento concreto de su cliente: una
+            // asignación a un grupo crea un entrenamiento distinto por miembro.
             if (trainings.isNotEmpty()) {
-                val notifiedClientIds = trainings.map { it.clientId }
                 val localDate = scheduledDate
                     .toLocalDateTime(TimeZone.currentSystemDefault())
                     .date
-                notificationRepository.createNotificationsForClients(
-                    clientIds = notifiedClientIds,
-                    type = NotificationType.TRAINING_ASSIGNED,
-                    title = "Nuevo entrenamiento asignado",
-                    message = "Tu entrenador te ha asignado un entrenamiento para el ${localDate.day}/${localDate.month.number}/${localDate.year}",
-                    relatedEntityId = trainings.firstOrNull()?.id
-                )
+                trainings.forEach { training ->
+                    notificationRepository.createNotificationsForClients(
+                        clientIds = listOf(training.clientId),
+                        type = NotificationType.TRAINING_ASSIGNED,
+                        title = "Nuevo entrenamiento asignado",
+                        message = "Tu entrenador te ha asignado un entrenamiento para el ${localDate.day}/${localDate.month.number}/${localDate.year}",
+                        relatedEntityId = training.id
+                    )
+                }
             }
 
             if (trainings.isEmpty()) {

@@ -59,7 +59,11 @@ class FullSimulationUseCaseTest {
             getPhysicalTestsForOpposition = getPhysicalTests,
             createTraining = CreateTrainingUseCase(trainingRepository)
         )
-        getSummary = GetFullSimulationSummaryUseCase(trainingRepository, testResultRepository)
+        getSummary = GetFullSimulationSummaryUseCase(
+            trainingRepository = trainingRepository,
+            testResultRepository = testResultRepository,
+            oppositionRepository = oppositionRepository
+        )
     }
 
     @AfterTest
@@ -243,6 +247,28 @@ class FullSimulationUseCaseTest {
         assertFalse(pending.hasResult)
         assertNull(pending.passed)
         assertNull(pending.resultValue)
+    }
+
+    @Test
+    fun `summary links each test with its training and measurement unit`() = runBlocking {
+        val group = createFullSimulation(
+            CreateFullSimulationUseCase.Params(
+                clientId = clientId,
+                oppositionId = oppositionId,
+                title = "Simulacro enlazado",
+                scheduledDate = scheduledDate
+            )
+        ).getOrNull()!!
+
+        val summary = getSummary(
+            GetFullSimulationSummaryUseCase.Params(clientId, group.groupId)
+        ).getOrNull()!!
+
+        assertEquals(group.trainings.map { it.id }, summary.tests.map { it.trainingId })
+        assertTrue(
+            summary.tests.all { it.measurementUnit != null },
+            "Todas las pruebas del simulacro deben traer su unidad desde el batch"
+        )
     }
 
     @Test

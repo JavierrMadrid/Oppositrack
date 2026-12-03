@@ -1,21 +1,24 @@
 /**
  * Supabase Edge Function: send-push-notification
  *
- * Triggered by a Database Webhook on the `notifications` table INSERT event.
- * Looks up the recipient's FCM token and sends a push notification via
- * Firebase Cloud Messaging (FCM) HTTP v1 API.
+ * Se ejecuta desde un Database Webhook en el INSERT de `notifications`.
+ * Busca todos los tokens del destinatario en `public.push_tokens` y envía
+ * una notificación por la API HTTP v1 de Firebase Cloud Messaging.
  *
- * Required environment variables (set in Supabase Dashboard → Edge Functions → Secrets):
- *   SUPABASE_URL          - Your project URL (set automatically in hosted env)
- *   SUPABASE_SERVICE_ROLE_KEY - Service role key to bypass RLS
- *   FCM_PROJECT_ID        - Firebase project ID (from google-services.json)
- *   FCM_SERVICE_ACCOUNT_JSON - Full JSON string of the Firebase service account key
+ * Secretos necesarios (Supabase → Edge Functions → Secrets):
+ *   FCM_PROJECT_ID            - ID del proyecto Firebase.
+ *   FCM_SERVICE_ACCOUNT_JSON  - JSON completo de la service account.
+ *   WEBHOOK_SECRET            - Secreto compartido con el Database Webhook.
+ *   SUPABASE_URL              - Lo inyecta Supabase en hosted.
+ *   SUPABASE_SERVICE_ROLE_KEY - Lo inyecta Supabase en hosted.
  *
- * Database Webhook setup:
- *   Table: notifications
- *   Event: INSERT
- *   HTTP POST → https://<project-ref>.supabase.co/functions/v1/send-push-notification
- *   HTTP Headers: { "Authorization": "Bearer <anon-key>" }
+ * Despliegue:
+ *   supabase functions deploy send-push-notification --no-verify-jwt
+ *
+ * Database Webhook:
+ *   Tabla: notifications, evento INSERT.
+ *   POST https://<project-ref>.supabase.co/functions/v1/send-push-notification
+ *   Header: x-webhook-secret: <WEBHOOK_SECRET>
  */
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -25,6 +28,7 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const FCM_PROJECT_ID = Deno.env.get("FCM_PROJECT_ID")!;
 const FCM_SERVICE_ACCOUNT_JSON = Deno.env.get("FCM_SERVICE_ACCOUNT_JSON")!;
+const WEBHOOK_SECRET = Deno.env.get("WEBHOOK_SECRET")!;
 
 interface NotificationRecord {
   id: string;
@@ -33,7 +37,7 @@ interface NotificationRecord {
   message: string;
   type: string;
   related_entity_id: string | null;
-  is_read: boolean;
+  read: boolean;
   created_at: string;
 }
 
@@ -44,46 +48,79 @@ interface WebhookPayload {
   schema: string;
 }
 
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
 Deno.serve(async (req: Request) => {
+  if (req.method !== "POST") {
+    return json({ error: "Method not allowed" }, 405);
+  }
+
+  if (!WEBHOOK_SECRET || req.headers.get("x-webhook-secret") !== WEBHOOK_SECRET) {
+    return json({ error: "Unauthorized" }, 401);
+  }
+
+  let payload: WebhookPayload;
   try {
-    const payload: WebhookPayload = await req.json();
+    payload = await req.json();
+  } catch {
+    return json({ error: "Invalid JSON" }, 400);
+  }
 
-    // Only process INSERT events
-    if (payload.type !== "INSERT" || payload.table !== "notifications") {
-      return new Response("Ignored", { status: 200 });
-    }
+  if (payload.type !== "INSERT" || payload.table !== "notifications") {
+    return json({ ignored: true });
+  }
 
-    const notification = payload.record;
+  const notification = payload.record;
+  if (!notification?.user_id) {
+    return json({ error: "Missing user_id" }, 400);
+  }
 
-    // Create admin Supabase client (bypasses RLS)
-    const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+  // Cliente admin: la función necesita leer y borrar tokens de cualquier usuario.
+  const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
-    // Fetch the recipient's FCM token
-    const { data: profile, error } = await supabase
-      .from("profiles")
-      .select("fcm_token")
-      .eq("id", notification.user_id)
-      .single();
+  const { data: tokens, error } = await supabase
+    .from("push_tokens")
+    .select("token")
+    .eq("user_id", notification.user_id);
 
-    if (error || !profile?.fcm_token) {
-      console.log(`No FCM token for user ${notification.user_id} — skipping push.`);
-      return new Response("No token", { status: 200 });
-    }
+  if (error) {
+    console.error("Failed to load push tokens:", error.message);
+    return json({ error: "Failed to load tokens" }, 500);
+  }
 
-    const fcmToken: string = profile.fcm_token;
+  if (!tokens || tokens.length === 0) {
+    console.log(`No push tokens for user ${notification.user_id} — skipping.`);
+    return json({ sent: 0, reason: "No tokens" });
+  }
 
-    // Get an OAuth2 access token for FCM v1 API
+  let accessToken: string | null | undefined;
+  try {
     const serviceAccount = JSON.parse(FCM_SERVICE_ACCOUNT_JSON);
     const auth = new GoogleAuth({
       credentials: serviceAccount,
       scopes: ["https://www.googleapis.com/auth/firebase.messaging"],
     });
-    const accessToken = await auth.getAccessToken();
+    accessToken = await auth.getAccessToken();
+  } catch (err) {
+    console.error("Failed to authenticate with FCM:", err);
+    return json({ error: "FCM authentication failed" }, 500);
+  }
 
-    // Send FCM message via HTTP v1 API
-    const fcmUrl = `https://fcm.googleapis.com/v1/projects/${FCM_PROJECT_ID}/messages:send`;
+  if (!accessToken) {
+    return json({ error: "Empty FCM access token" }, 500);
+  }
 
-    const fcmResponse = await fetch(fcmUrl, {
+  const fcmUrl = `https://fcm.googleapis.com/v1/projects/${FCM_PROJECT_ID}/messages:send`;
+  let sent = 0;
+  let failed = 0;
+
+  for (const { token } of tokens) {
+    const response = await fetch(fcmUrl, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -91,7 +128,7 @@ Deno.serve(async (req: Request) => {
       },
       body: JSON.stringify({
         message: {
-          token: fcmToken,
+          token,
           notification: {
             title: notification.title,
             body: notification.message,
@@ -105,27 +142,31 @@ Deno.serve(async (req: Request) => {
             priority: "high",
             notification: {
               channel_id: "oppositrack_notifications",
-              click_action: "FLUTTER_NOTIFICATION_CLICK",
+            },
+          },
+          apns: {
+            payload: {
+              aps: { sound: "default" },
             },
           },
         },
       }),
     });
 
-    if (!fcmResponse.ok) {
-      const errorBody = await fcmResponse.text();
-      console.error(`FCM error ${fcmResponse.status}: ${errorBody}`);
-      return new Response(`FCM error: ${errorBody}`, { status: 500 });
+    if (response.ok) {
+      sent++;
+      continue;
     }
 
-    const result = await fcmResponse.json();
-    console.log(`Push sent successfully: ${result.name}`);
-    return new Response(JSON.stringify({ success: true, messageId: result.name }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    });
-  } catch (err) {
-    console.error("Edge function error:", err);
-    return new Response(`Internal error: ${err}`, { status: 500 });
+    failed++;
+    const errorBody = await response.text();
+    console.error(`FCM error ${response.status} for ${token.slice(0, 12)}...: ${errorBody}`);
+
+    // Token caducado o de otro proyecto: se elimina para no reintentar.
+    if (/UNREGISTERED|SENDER_ID_MISMATCH/.test(errorBody)) {
+      await supabase.from("push_tokens").delete().eq("token", token);
+    }
   }
+
+  return json({ sent, failed });
 });

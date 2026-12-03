@@ -68,6 +68,13 @@ fun TrainingHeroCard(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
+                        // P-02 · sello del entrenador (Home es solo del cliente)
+                        trainerSealText(training, isTrainerView = false)?.let { sealText ->
+                            TrainerSeal(
+                                text = sealText,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                        }
                     }
 
                     Icon(
@@ -103,7 +110,7 @@ fun TrainingHeroCard(
 
                     // Exercises count
                     Text(
-                        text = "${training.exercises.size} ejercicios",
+                        text = "${training.exerciseCount} ejercicios",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
                     )

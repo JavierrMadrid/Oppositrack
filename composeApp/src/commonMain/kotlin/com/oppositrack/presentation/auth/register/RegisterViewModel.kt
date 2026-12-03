@@ -6,6 +6,8 @@ import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.User
 import com.oppositrack.domain.model.UserRole
 import com.oppositrack.data.repository.EmailAlreadyRegisteredException
+import com.oppositrack.domain.model.invitationKindFor
+import com.oppositrack.domain.model.normalizeInvitationCode
 import com.oppositrack.domain.usecase.auth.RegisterUseCase
 
 /**
@@ -32,7 +34,25 @@ class RegisterViewModel(
                 copy(confirmPassword = event.confirmPassword, confirmPasswordError = null)
             }
             is RegisterEvent.RoleSelected -> updateState {
-                copy(selectedRole = event.role)
+                if (event.role == UserRole.TRAINER) {
+                    copy(
+                        selectedRole = event.role,
+                        invitationCode = "",
+                        invitationCodeError = null
+                    )
+                } else {
+                    copy(selectedRole = event.role)
+                }
+            }
+            is RegisterEvent.LegalAcceptedChanged -> updateState {
+                copy(acceptedLegal = event.accepted, errorMessage = null)
+            }
+            is RegisterEvent.InvitationCodeChanged -> updateState {
+                copy(
+                    invitationCode = normalizeInvitationCode(event.value),
+                    invitationCodeError = null,
+                    errorMessage = null
+                )
             }
             is RegisterEvent.RegisterClicked -> register()
             is RegisterEvent.ErrorDismissed -> updateState {
@@ -43,6 +63,25 @@ class RegisterViewModel(
 
     private fun register() {
         val currentState = state.value
+
+        if (!currentState.acceptedLegal) {
+            updateState {
+                copy(
+                    errorMessage = "Debes aceptar los términos y la política de privacidad para crear la cuenta"
+                )
+            }
+            return
+        }
+
+        val invitationCode = currentState.invitationCode.trim().uppercase()
+        if (invitationCode.isNotEmpty() && invitationKindFor(invitationCode) == null) {
+            updateState {
+                copy(
+                    invitationCodeError = "El código debe tener 6 caracteres (grupo) u 8 (entrenador)"
+                )
+            }
+            return
+        }
 
         // Clear previous errors
         updateState {
@@ -63,7 +102,9 @@ class RegisterViewModel(
                     password = currentState.password,
                     confirmPassword = currentState.confirmPassword,
                     name = currentState.name,
-                    role = currentState.selectedRole
+                    role = currentState.selectedRole,
+                    acceptedLegal = currentState.acceptedLegal,
+                    invitationCode = invitationCode.takeIf { it.isNotBlank() }
                 )
             )
 
@@ -83,7 +124,8 @@ class RegisterViewModel(
                             copy(
                                 isLoading = false,
                                 registerSuccess = true,
-                                user = user
+                                user = user,
+                                registeredWithInvitation = invitationCode.isNotBlank()
                             )
                         }
                     }
@@ -117,6 +159,10 @@ data class RegisterState(
     val password: String = "",
     val confirmPassword: String = "",
     val selectedRole: UserRole = UserRole.CLIENT,
+    val acceptedLegal: Boolean = false,
+    val invitationCode: String = "",
+    val invitationCodeError: String? = null,
+    val registeredWithInvitation: Boolean = false,
     val isLoading: Boolean = false,
     val registerSuccess: Boolean = false,
     val awaitingEmailVerification: Boolean = false,
@@ -137,6 +183,8 @@ sealed class RegisterEvent : UiEvent {
     data class PasswordChanged(val password: String) : RegisterEvent()
     data class ConfirmPasswordChanged(val confirmPassword: String) : RegisterEvent()
     data class RoleSelected(val role: UserRole) : RegisterEvent()
+    data class LegalAcceptedChanged(val accepted: Boolean) : RegisterEvent()
+    data class InvitationCodeChanged(val value: String) : RegisterEvent()
     data object RegisterClicked : RegisterEvent()
     data object ErrorDismissed : RegisterEvent()
 }

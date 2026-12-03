@@ -98,13 +98,15 @@ Modelos principales:
 - `TrainingTemplate`, `TemplateExercise`, `TemplateDifficulty`, `TemplateCategory`.
 - `TestGoal` (objetivo personal por prueba, F-02).
 - `ChatMessage` (mensaje directo entrenador-cliente, F-16).
+- `Comment` (anclado a sesión o marca) y `TrainerFeedback` (feed de Inicio),
+  con `FeedbackAnchorType` (`TRAINING`/`TEST_RESULT`), P-06.
 - `FullSimulationGroup`, `FullSimulationSummary`, `FullSimulationTestSummary`
   (simulacro completo y su resumen, F-03/F-04). El grupo no tiene tabla propia:
   se identifica por `Training.simulationGroupId`.
 
-Interfaces de repositorio (11):
+Interfaces de repositorio (13):
 
-`AuthRepository`, `UserRepository`, `TrainingRepository`, `TestResultRepository`, `TestGoalRepository`, `OppositionRepository`, `GroupRepository`, `TrainerInvitationRepository`, `NotificationRepository`, `TrainingTemplateRepository`, `ChatRepository`.
+`AuthRepository`, `UserRepository`, `TrainingRepository`, `TestResultRepository`, `TestGoalRepository`, `OppositionRepository`, `GroupRepository`, `TrainerInvitationRepository`, `NotificationRepository`, `TrainingTemplateRepository`, `ChatRepository`, `CommentRepository`, `AccountDataRepository`.
 
 Casos de uso por feature:
 
@@ -112,24 +114,27 @@ Casos de uso por feature:
 |---|---|
 | Auth | `LoginUseCase`, `RegisterUseCase`, `GetCurrentUserUseCase`, `SignInWithGoogleUseCase` |
 | User | `UpdateProfileUseCase`, `GetUserByIdUseCase`, `UpdateUserOppositionUseCase`, `UpdateExamDateUseCase` |
-| Training | `GetMyTrainingsUseCase`, `CreateTrainingUseCase`, `UpdateTrainingUseCase`, `CompleteTrainingUseCase`, `DeleteTrainingUseCase`, `AddCommentUseCase`, `StartTrainingSessionUseCase`, `SetExerciseCompletedUseCase`, `UpdateTrainingFeedbackUseCase`, `DuplicateTrainingUseCase` |
-| Progress | `RecordTestResultUseCase`, `GetMyProgressUseCase`, `GetProgressForTestUseCase`, `GetHistoricalResultsUseCase`, `GetAllTestsProgressUseCase` |
+| Training | `GetMyTrainingsUseCase`, `CreateTrainingUseCase`, `UpdateTrainingUseCase`, `CompleteTrainingUseCase`, `DeleteTrainingUseCase`, `AddCommentUseCase`, `AddResultCommentUseCase`, `GetCommentsForResultUseCase`, `GetRecentTrainerFeedbackUseCase`, `StartTrainingSessionUseCase`, `SetExerciseCompletedUseCase`, `UpdateTrainingFeedbackUseCase`, `DuplicateTrainingUseCase` |
+| Progress | `RecordTestResultUseCase`, `GetMyProgressUseCase`, `GetProgressForTestUseCase`, `GetHistoricalResultsUseCase`, `GetStatsOverviewUseCase` |
 | Goal | `GetTestGoalsUseCase`, `SetTestGoalUseCase`, `DeleteTestGoalUseCase` |
 | Opposition | `GetAllOppositionsUseCase`, `SearchOppositionsUseCase`, `GetPhysicalTestsForOppositionUseCase` |
 | Group | `CreateGroupUseCase`, `JoinGroupByCodeUseCase`, `GetGroupMembersUseCase`, `AddClientToGroupUseCase`, ... |
 | Trainer | `GetTrainerClientsUseCase`, `CreateTrainerInvitationUseCase`, `JoinTrainerByCodeUseCase`, `UnlinkFromTrainerUseCase`, `RemoveClientUseCase` |
 | Template | `GetTrainerTemplatesUseCase`, `CreateTemplateUseCase`, `AssignTemplateUseCase`, `CreateTrainingFromTemplateUseCase`, ... |
 | Notification | `GetMyNotificationsUseCase`, `MarkNotificationReadUseCase`, `DeleteAllNotificationsUseCase`, ... |
-| Chat (F-16) | `GetChatMessagesUseCase`, `SendChatMessageUseCase`, `MarkChatReadUseCase`, `GetChatUnreadCountUseCase` |
+| Chat (F-16) | `GetChatMessagesUseCase`, `ObserveChatMessagesUseCase`, `SendChatMessageUseCase`, `MarkChatReadUseCase`, `GetChatUnreadCountUseCase` |
+| RGPD | `ExportAccountDataUseCase`, `DeleteAccountUseCase` (Edge Functions `export-account-data` y `delete-account`) |
 | Simulation (F-03/F-04) | `CreateFullSimulationUseCase`, `GetFullSimulationSummaryUseCase` (módulo Koin `simulationModule`) |
 
 ### `data`
 
-Cada repositorio implementa una interfaz de dominio y traduce DTOs `@Serializable` a modelos. Los mensajes de error están en español y se devuelven como `Result.Error`.
+Cada repositorio implementa una interfaz de dominio y traduce DTOs `@Serializable` a modelos. Los mensajes de error están en español y se devuelven como `Result.Error`. Las operaciones de privacidad usan el plugin `Functions` para invocar Edge Functions autenticadas.
 
 Patrones destacados:
 
-- **Batch loading anti N+1** en `TrainingRepositoryImp`: carga entrenamientos y luego ejercicios, comentarios y adjuntos en consultas paralelas por lote.
+- **Batch loading anti N+1** en `TrainingRepositoryImp`: los listados cargan entrenamientos y solo los `training_id` de sus ejercicios para el contador (`exerciseCount`); el detalle completo se reserva a `getTrainingById`. Los listados no cargan comentarios ni adjuntos.
+- **Consultas batch** también en estadísticas (`GetStatsOverviewUseCase`), resumen de simulacro, miembros de grupos y resultados de varios clientes.
+- **Paginación en servidor** en los historiales de entrenamientos y resultados (`range` + `count=exact`), con filtros server-side y exportación CSV completa solo al pulsar compartir.
 - **Carga por lotes de pruebas físicas** en `OppositionRepositoryImp` para evitar una query por oposición.
 - **Caché in-memory con TTL** por repositorio (ver tabla abajo).
 - **Flujos reactivos** con `MutableSharedFlow` en `UserRepositoryImp` y `TrainingRepositoryImp` para notificar cambios sin duplicar datos.
@@ -158,6 +163,11 @@ Pestañas:
 Tema: Material 3 con paleta **tinta y cobalto**, modo claro y oscuro, tipografía **Outfit** y formas propias en `presentation/theme`. Guía visual: `docs/DESIGN_SYSTEM.md`.
 
 ## Autenticación
+
+Al arrancar, `SplashScreen` (con `SplashViewModel`) comprueba la sesión
+persistida mediante `GetCurrentUserUseCase` (hasta 3 intentos) y decide si
+entrar en `Main` o mostrar `Login`. Así el usuario ya autenticado no ve el
+formulario de acceso.
 
 ### Email/contraseña
 

@@ -133,8 +133,6 @@ fun FullSimulationSummaryScreen(
                     SummaryContent(
                         summary = summary,
                         error = state.error,
-                        trainingIdByTestId = state.trainingIdByTestId,
-                        unitByTestId = state.unitByTestId,
                         onNavigateToTrainingDetail = onNavigateToTrainingDetail,
                         onRetry = { viewModel.onEvent(FullSimulationSummaryEvent.Refresh) }
                     )
@@ -156,8 +154,6 @@ fun FullSimulationSummaryScreen(
 private fun SummaryContent(
     summary: FullSimulationSummary,
     error: String?,
-    trainingIdByTestId: Map<String, String>,
-    unitByTestId: Map<String, TestUnit>,
     onNavigateToTrainingDetail: ((String) -> Unit)?,
     onRetry: () -> Unit
 ) {
@@ -194,8 +190,6 @@ private fun SummaryContent(
                     summary.tests.forEachIndexed { index, test ->
                         TestSummaryRow(
                             test = test,
-                            trainingId = test.testId?.let { trainingIdByTestId[it] },
-                            unit = test.testId?.let { unitByTestId[it] },
                             onOpenTraining = onNavigateToTrainingDetail
                         )
                         if (index < summary.tests.lastIndex) {
@@ -396,8 +390,6 @@ private fun MetricDivider() {
 @Composable
 private fun TestSummaryRow(
     test: FullSimulationTestSummary,
-    trainingId: String?,
-    unit: TestUnit?,
     onOpenTraining: ((String) -> Unit)?
 ) {
     Row(
@@ -429,7 +421,7 @@ private fun TestSummaryRow(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = simulationMarkText(test, unit),
+                text = simulationMarkText(test, test.measurementUnit),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -437,6 +429,7 @@ private fun TestSummaryRow(
 
         TestStatusChip(hasResult = test.hasResult, passed = test.passed)
 
+        val trainingId = test.trainingId
         if (trainingId != null && onOpenTraining != null) {
             TextButton(
                 onClick = { onOpenTraining(trainingId) },

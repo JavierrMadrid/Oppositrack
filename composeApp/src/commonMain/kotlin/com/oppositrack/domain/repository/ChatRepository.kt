@@ -2,6 +2,7 @@ package com.oppositrack.domain.repository
 
 import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.ChatMessage
+import kotlinx.coroutines.flow.Flow
 
 /**
  * Repositorio del chat directo entrenador-cliente (F-16).
@@ -24,6 +25,15 @@ interface ChatRepository {
         clientId: String,
         limit: Int = 100
     ): Result<List<ChatMessage>>
+
+    /**
+     * Escucha en tiempo real los mensajes nuevos de la conversación.
+     * La suscripción se cancela al dejar de recolectar el flow.
+     */
+    fun observeMessages(
+        trainerId: String,
+        clientId: String
+    ): Flow<ChatMessage>
 
     /**
      * Inserta un mensaje de [senderId] en la conversación y devuelve la fila

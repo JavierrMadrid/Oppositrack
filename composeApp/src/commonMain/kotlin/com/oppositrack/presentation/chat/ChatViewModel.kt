@@ -9,7 +9,9 @@ import com.oppositrack.domain.model.UserRole
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.chat.GetChatMessagesUseCase
 import com.oppositrack.domain.usecase.chat.MarkChatReadUseCase
+import com.oppositrack.domain.usecase.chat.ObserveChatMessagesUseCase
 import com.oppositrack.domain.usecase.chat.SendChatMessageUseCase
+import kotlinx.coroutines.Job
 import kotlin.time.Clock
 
 /** Límite de longitud del mensaje, alineado con el contrato de envío (F-16). */
@@ -31,12 +33,14 @@ class ChatViewModel(
     private val getChatMessagesUseCase: GetChatMessagesUseCase,
     private val sendChatMessageUseCase: SendChatMessageUseCase,
     private val markChatReadUseCase: MarkChatReadUseCase,
+    private val observeChatMessagesUseCase: ObserveChatMessagesUseCase,
     private val otherUserId: String,
     private val otherUserName: String
 ) : BaseViewModel<ChatState, ChatEvent>() {
 
     private var trainerId: String? = null
     private var clientId: String? = null
+    private var realtimeJob: Job? = null
 
     override fun initialState() = ChatState(otherUserName = otherUserName)
 
@@ -133,6 +137,7 @@ class ChatViewModel(
                     }
 
                     loadMessages()
+                    startObservingMessages()
                 }
                 is Result.Error -> updateState {
                     copy(
@@ -261,12 +266,41 @@ class ChatViewModel(
         }
     }
 
+    private fun startObservingMessages() {
+        val trainer = trainerId ?: return
+        val client = clientId ?: return
+        if (realtimeJob?.isActive == true) return
+
+        realtimeJob = launch {
+            observeChatMessagesUseCase(trainer, client).collect { message ->
+                updateState {
+                    copy(
+                        messages = (messages + message)
+                            .distinctBy { it.id }
+                            .sortedBy { it.createdAt }
+                    )
+                }
+
+                // Si el mensaje llega con el chat abierto, se marca leído.
+                if (message.senderId != state.value.currentUserId) {
+                    markConversationRead()
+                }
+            }
+        }
+    }
+
     private fun refresh() {
         if (trainerId == null || clientId == null) {
             openConversation()
         } else {
             loadMessages()
+            startObservingMessages()
         }
+    }
+
+    override fun onCleared() {
+        realtimeJob?.cancel()
+        super.onCleared()
     }
 }
 

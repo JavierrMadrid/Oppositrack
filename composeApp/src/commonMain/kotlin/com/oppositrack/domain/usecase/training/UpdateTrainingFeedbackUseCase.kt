@@ -12,7 +12,9 @@ import com.oppositrack.domain.repository.TrainingRepository
  * - rpe is null (not registered / cleared) or between 1 and 10.
  * - sessionNotes is trimmed, limited to 500 characters and stored as null
  *   when blank.
- * - Both fields can be cleared by passing null.
+ * - sleepQuality, painLevel and energyLevel are null (not registered /
+ *   cleared) or between 1 and 5 (P-04 · check-in de 3 toques).
+ * - Every field can be cleared by passing null.
  */
 class UpdateTrainingFeedbackUseCase(
     private val trainingRepository: TrainingRepository
@@ -21,7 +23,10 @@ class UpdateTrainingFeedbackUseCase(
     data class Params(
         val trainingId: String,
         val rpe: Int? = null,
-        val sessionNotes: String? = null
+        val sessionNotes: String? = null,
+        val sleepQuality: Int? = null,
+        val painLevel: Int? = null,
+        val energyLevel: Int? = null
     )
 
     override suspend fun execute(params: Params): Result<Training> {
@@ -52,10 +57,40 @@ class UpdateTrainingFeedbackUseCase(
             )
         }
 
+        params.sleepQuality?.let { value ->
+            if (value !in MIN_CHECKIN..MAX_CHECKIN) {
+                return Result.error(
+                    IllegalArgumentException("sleepQuality fuera de rango"),
+                    "El sueño debe estar entre 1 y 5"
+                )
+            }
+        }
+
+        params.painLevel?.let { value ->
+            if (value !in MIN_CHECKIN..MAX_CHECKIN) {
+                return Result.error(
+                    IllegalArgumentException("painLevel fuera de rango"),
+                    "El dolor debe estar entre 1 y 5"
+                )
+            }
+        }
+
+        params.energyLevel?.let { value ->
+            if (value !in MIN_CHECKIN..MAX_CHECKIN) {
+                return Result.error(
+                    IllegalArgumentException("energyLevel fuera de rango"),
+                    "La energía debe estar entre 1 y 5"
+                )
+            }
+        }
+
         return trainingRepository.updateTrainingFeedback(
             trainingId = trainingId,
             rpe = rpe,
-            sessionNotes = notes
+            sessionNotes = notes,
+            sleepQuality = params.sleepQuality,
+            painLevel = params.painLevel,
+            energyLevel = params.energyLevel
         )
     }
 
@@ -63,5 +98,7 @@ class UpdateTrainingFeedbackUseCase(
         const val MIN_RPE = 1
         const val MAX_RPE = 10
         const val MAX_NOTES_LENGTH = 500
+        const val MIN_CHECKIN = 1
+        const val MAX_CHECKIN = 5
     }
 }

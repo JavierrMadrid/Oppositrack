@@ -36,7 +36,8 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun NotificationsScreen(
     viewModel: NotificationsViewModel = koinViewModel(),
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onNotificationClick: (Notification) -> Unit
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -123,7 +124,8 @@ fun NotificationsScreen(
                 else -> {
                     NotificationsList(
                         notifications = state.notifications,
-                        onMarkRead = { id -> viewModel.onEvent(NotificationsEvent.MarkRead(id)) }
+                        onMarkRead = { id -> viewModel.onEvent(NotificationsEvent.MarkRead(id)) },
+                        onNotificationClick = onNotificationClick
                     )
                 }
             }
@@ -134,7 +136,8 @@ fun NotificationsScreen(
 @Composable
 private fun NotificationsList(
     notifications: List<Notification>,
-    onMarkRead: (String) -> Unit
+    onMarkRead: (String) -> Unit,
+    onNotificationClick: (Notification) -> Unit
 ) {
     val now = Clock.System.now()
 
@@ -169,7 +172,8 @@ private fun NotificationsList(
             items(items, key = { it.id }) { notification ->
                 NotificationItem(
                     notification = notification,
-                    onMarkRead = onMarkRead
+                    onMarkRead = onMarkRead,
+                    onNotificationClick = onNotificationClick
                 )
             }
         }
@@ -179,7 +183,8 @@ private fun NotificationsList(
 @Composable
 private fun NotificationItem(
     notification: Notification,
-    onMarkRead: (String) -> Unit
+    onMarkRead: (String) -> Unit,
+    onNotificationClick: (Notification) -> Unit
 ) {
     val containerColor = if (notification.isRead) {
         MaterialTheme.colorScheme.surface
@@ -189,7 +194,9 @@ private fun NotificationItem(
 
     Surface(
         onClick = {
+            // El item siempre avisa del click; si era informativa no habrá navegación.
             if (!notification.isRead) onMarkRead(notification.id)
+            onNotificationClick(notification)
         },
         color = containerColor,
         modifier = Modifier.fillMaxWidth()

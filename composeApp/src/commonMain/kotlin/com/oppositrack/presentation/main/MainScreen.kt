@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.LibraryBooks
@@ -73,7 +74,10 @@ private val SkeletonHeadingHeight = 28.dp
  *
  * @param viewModel MainViewModel
  * @param onNavigateToSelectOpposition Callback to navigate to opposition selection
- * @param onNavigateToCreateTraining Callback to navigate to create training (CLIENT)
+ * @param onNavigateToCreateTraining Callback to navigate to create training on today (CLIENT).
+ *   Se usa desde Inicio y Estadísticas, donde no hay un día elegido.
+ * @param onNavigateToCreateTrainingForDate Callback to navigate to create training on the
+ *   given day (CLIENT, calendario). Mantiene la fecha que el usuario está viendo.
  * @param onNavigateToCreateTrainingForClient Callback to navigate to create training for client (TRAINER)
  * @param onNavigateToTrainingDetail Callback to navigate to training detail
  * @param onNavigateToTrainerInfo Callback to navigate to trainer info
@@ -88,6 +92,7 @@ fun MainScreen(
     viewModel: MainViewModel = koinInject(),
     onNavigateToSelectOpposition: (() -> Unit)? = null,
     onNavigateToCreateTraining: (() -> Unit)? = null,
+    onNavigateToCreateTrainingForDate: ((LocalDate) -> Unit)? = null,
     onNavigateToCreateTrainingForClient: ((String, String, LocalDateTime) -> Unit)? = null,
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
     onNavigateToTrainerInfo: (() -> Unit)? = null,
@@ -106,9 +111,19 @@ fun MainScreen(
     onNavigateToCalls: (() -> Unit)? = null,
     onNavigateToCreateTrainerTraining: ((LocalDate) -> Unit)? = null,
     onNavigateToCreateTrainerNote: ((LocalDate) -> Unit)? = null,
-    onNavigateToRecordResult: ((physicalTestId: String, testName: String, testUnit: String, trainingId: String) -> Unit)? = null
+    onNavigateToRecordResult: ((physicalTestId: String, testName: String, testUnit: String, trainingId: String) -> Unit)? = null,
+    onNavigateToTerms: (() -> Unit)? = null,
+    onNavigateToPrivacy: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(state.invitationMessage) {
+        state.invitationMessage?.let { message ->
+            snackbarHostState.showSnackbar(message)
+            viewModel.onEvent(MainEvent.ClearInvitationMessage)
+        }
+    }
 
     // Refresh the unread badge whenever this destination resumes, e.g. after
     // returning from the notifications screen where they were marked read.
@@ -140,6 +155,7 @@ fun MainScreen(
         val useNavigationRail = maxWidth >= RailWidthBreakpoint
 
         Scaffold(
+            snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
                 if (!useNavigationRail) {
                     MainNavigationBar(
@@ -209,7 +225,15 @@ fun MainScreen(
                                         UserRole.CLIENT -> CalendarScreen(
                                             isClient = true,
                                             onNavigateToTrainingDetail = onNavigateToTrainingDetail,
-                                            onNavigateToCreateTraining = onNavigateToCreateTraining,
+                                            // El calendario sí conoce el día elegido; si no se
+                                            // ha proporcionado, cae al comportamiento de hoy.
+                                            onNavigateToCreateTraining = { date ->
+                                                if (onNavigateToCreateTrainingForDate != null) {
+                                                    onNavigateToCreateTrainingForDate.invoke(date)
+                                                } else {
+                                                    onNavigateToCreateTraining?.invoke()
+                                                }
+                                            },
                                             onNavigateToMonthlyCalendar = onNavigateToMonthlyCalendar,
                                             onNavigateToNoteDetail = onNavigateToNoteDetail
                                         )
@@ -299,6 +323,77 @@ fun MainScreen(
             }
         }
     }
+
+    if (state.needsLegalConsent) {
+        LegalConsentDialog(
+            isAccepting = state.isAcceptingLegal,
+            errorMessage = state.legalConsentError,
+            onAccept = { viewModel.onEvent(MainEvent.AcceptLegalConsent) },
+            onNavigateToTerms = onNavigateToTerms,
+            onNavigateToPrivacy = onNavigateToPrivacy,
+            onLogout = { viewModel.onEvent(MainEvent.Logout) }
+        )
+    }
+}
+
+@Composable
+private fun LegalConsentDialog(
+    isAccepting: Boolean,
+    errorMessage: String?,
+    onAccept: () -> Unit,
+    onNavigateToTerms: (() -> Unit)?,
+    onNavigateToPrivacy: (() -> Unit)?,
+    onLogout: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = { /* Obligatorio aceptar o cerrar sesión. */ },
+        title = { Text("Términos y privacidad") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    "Para continuar, confirma que has leído y aceptas los términos y la " +
+                        "política de privacidad, incluido el tratamiento de tus datos " +
+                        "físicos para el seguimiento de tu entrenamiento."
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (onNavigateToTerms != null) {
+                        TextButton(onClick = onNavigateToTerms) {
+                            Text("Términos")
+                        }
+                    }
+                    if (onNavigateToPrivacy != null) {
+                        TextButton(onClick = onNavigateToPrivacy) {
+                            Text("Privacidad")
+                        }
+                    }
+                }
+                if (errorMessage != null) {
+                    Text(
+                        text = errorMessage,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onAccept, enabled = !isAccepting) {
+                if (isAccepting) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text("Acepto y continúo")
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onLogout, enabled = !isAccepting) {
+                Text("Cerrar sesión")
+            }
+        }
+    )
 }
 
 /**

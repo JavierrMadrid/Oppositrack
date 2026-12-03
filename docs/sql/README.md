@@ -4,11 +4,25 @@ Todos los scripts se ejecutan en **Supabase → SQL Editor** (o con `psql`). El 
 
 ## Estado actual
 
-El proyecto `akdxazcgujwvmgbrlqzh` tiene aplicado el esquema completo a 2026-12-03: 17 tablas, incluidas `test_goals`, `messages` y `opposition_calls`, con RLS activo en todas, bucket `profile-images`, trigger `on_auth_user_created`, 20 oposiciones y 92 pruebas físicas. La migración `migration-2026-12-02-add-exam-date-and-test-goals.sql` añade `profiles.exam_date` y `test_goals`, y **se aplicó en remoto el 2026-12-02**.
+El proyecto `akdxazcgujwvmgbrlqzh` tiene aplicado el esquema completo a 2026-12-03: 19 tablas, incluidas `test_goals`, `messages`, `opposition_calls` y `weekly_reviews`, con RLS activo en todas, bucket `profile-images`, trigger `on_auth_user_created`, 20 oposiciones y 92 pruebas físicas. La migración `migration-2026-12-02-add-exam-date-and-test-goals.sql` añade `profiles.exam_date` y `test_goals`, y **se aplicó en remoto el 2026-12-02**.
 
 > `migration-2026-12-02-add-messages.sql` (chat entrenador-cliente, F-16) se aplicó en remoto el 2026-12-02 desde el SQL Editor.
 
 > `migration-2026-12-02-add-opposition-calls.sql` (calendario de convocatorias, F-05) se aplicó en remoto el 2026-12-02 desde el SQL Editor.
+
+> `migration-2026-12-03-performance-indexes.sql` (índices compuestos y política única de `test_goals`) se aplicó en remoto el 2026-12-03 desde el SQL Editor.
+
+> `migration-2026-12-03-add-push-tokens.sql` (tabla `push_tokens` para FCM/APNs) se aplicó en remoto el 2026-12-03. El proyecto pasa a 18 tablas.
+
+> `migration-2026-12-03-join-group-by-code.sql` (RPC `join_group_by_code`) se aplicó en remoto el 2026-12-03. Necesaria porque la RLS de `trainer_groups` impide resolver el código a un cliente que todavía no es miembro.
+
+> `migration-2026-12-03-add-session-checkin.sql` (check-in de 3 toques: `sleep_quality`, `pain_level`, `energy_level`, P-04) se aplicó en remoto el 2026-12-03 con la CLI de Supabase.
+
+> `migration-2026-12-03-add-weekly-reviews.sql` (estado de revisión semanal, P-05) se aplicó en remoto el 2026-12-03 con la CLI de Supabase. El proyecto pasa a 19 tablas.
+
+> `migration-2026-12-03-anchored-comments.sql` (comentarios anclados a sesión o marca, P-06) se aplicó en remoto el 2026-12-03 con la CLI de Supabase. Mantiene 19 tablas: amplía `comments` con `test_result_id`, CHECK de ancla única y RLS para ambos anclas.
+
+> `migration-2026-12-03-fix-test-results-trainer-select.sql` (P-06) se aplicó en remoto el 2026-12-03. Alinea `test_results_select` con `trainings_select`: el entrenador personal (`profiles.trainer_id`) o de grupo puede ver las marcas de su cliente aunque no haya creado el entrenamiento.
 
 ## Base de datos nueva
 
@@ -46,6 +60,14 @@ migration-2026-12-02-add-session-tracking.sql
 migration-2026-12-02-add-messages.sql
 migration-2026-12-02-add-simulation-group.sql
 migration-2026-12-02-add-opposition-calls.sql
+migration-2026-12-03-performance-indexes.sql
+migration-2026-12-03-add-push-tokens.sql
+migration-2026-12-03-add-legal-bucket.sql
+migration-2026-12-03-join-group-by-code.sql
+migration-2026-12-03-add-session-checkin.sql
+migration-2026-12-03-add-weekly-reviews.sql
+migration-2026-12-03-anchored-comments.sql
+migration-2026-12-03-fix-test-results-trainer-select.sql
 seed-2026-03-01-pruebas-fisicas-oposiciones.sql
 ```
 
@@ -97,6 +119,14 @@ ORDER BY table_name, ordinal_position;
 | `migration-2026-12-02-add-messages.sql` | Tabla `messages` (chat entrenador-cliente, F-16), índices de hilo/no leídos, RLS de participantes y grant de select/insert/update. Aplicada el 2026-12-02. |
 | `migration-2026-12-02-add-simulation-group.sql` | `trainings.simulation_group_id` + índice parcial para agrupar simulacros completos (F-03/F-04). Sin cambios de RLS. Aplicada el 2026-12-02. |
 | `migration-2026-12-02-add-opposition-calls.sql` | Tabla `opposition_calls` (calendario de convocatorias, F-05), índices por oposición/fecha, RLS de lectura autenticada y escritura solo del entrenador creador, y trigger `updated_at`. Aplicada el 2026-12-02. |
+| `migration-2026-12-03-performance-indexes.sql` | Índices compuestos para entrenamientos, ejercicios, comentarios, resultados, notificaciones y membresías; unifica las dos políticas SELECT de `test_goals`. Aplicada el 2026-12-03. |
+| `migration-2026-12-03-add-push-tokens.sql` | Tabla `push_tokens` para tokens FCM/APNs por usuario y dispositivo, con RLS de propietario. Aplicada en remoto el 2026-12-03. |
+| `migration-2026-12-03-add-legal-bucket.sql` | Bucket público `legal` para las páginas de privacidad y términos. Aplicada en remoto el 2026-12-03. |
+| `migration-2026-12-03-join-group-by-code.sql` | RPC `join_group_by_code(text)` para unirse a un grupo sin exponer `trainer_groups` a no miembros. Aplicada en remoto el 2026-12-03. |
+| `migration-2026-12-03-add-session-checkin.sql` | `trainings.sleep_quality`, `trainings.pain_level` y `trainings.energy_level` (smallint 1-5, nullable) con checks idempotentes, para el check-in de 3 toques (P-04). Aplicada en remoto el 2026-12-03. |
+| `migration-2026-12-03-add-weekly-reviews.sql` | Tabla `weekly_reviews` (una fila por cliente y semana ISO), con unicidad `(client_id, week_start)`, índices, trigger `updated_at` y RLS de cliente/entrenador para el estado de revisión semanal (P-05). Aplicada en remoto el 2026-12-03. |
+| `migration-2026-12-03-anchored-comments.sql` | `comments.training_id` nullable, nueva columna `test_result_id` (FK a `test_results`, cascade), CHECK `num_nonnulls(training_id, test_result_id) = 1`, índice `(test_result_id, created_at desc)` y RLS de SELECT/INSERT para ambos anclas con `is_training_visible` / `is_test_result_visible` (P-06). Aplicada en remoto el 2026-12-03. |
+| `migration-2026-12-03-fix-test-results-trainer-select.sql` | Corrige `test_results_select` para que el entrenador personal o de grupo del cliente vea sus marcas, igual que `trainings_select` (P-06). Aplicada en remoto el 2026-12-03. |
 | `seed-2026-03-01-pruebas-fisicas-oposiciones.sql` | Oposiciones y pruebas físicas adicionales. |
 
 ## Scripts de emergencia

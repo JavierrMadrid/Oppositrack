@@ -11,6 +11,9 @@ profiles (TRAINER) 1─N trainer_invitations
 profiles (CLIENT)  N─1 profiles (trainer_id)
 profiles (CLIENT)  N─1 opposition_types (opposition_id)
 
+profiles (TRAINER) 1─N weekly_reviews (trainer_id)
+profiles (CLIENT)  1─N weekly_reviews (client_id)
+
 trainer_groups 1─N group_memberships N─1 profiles (client_id)
 trainer_groups 1─N trainings (group_id)
 profiles (TRAINER) 1─N trainings (trainer_id)
@@ -18,7 +21,8 @@ profiles (CLIENT)  1─N trainings (client_id)
 
 trainings 1─N training_exercises
 trainings 1─N test_results
-trainings 1─N comments
+trainings 1─N comments (ancla sesion)
+test_results 1─N comments (ancla marca)
 trainings 1─N attachments
 trainings N─1 training_templates (template_id)
 
@@ -32,6 +36,7 @@ physical_tests     1─N test_goals
 
 training_templates 1─N template_exercises
 profiles 1─N notifications
+profiles 1─N push_tokens
 profiles (TRAINER) 1─N opposition_calls (created_by)
 profiles (TRAINER) 1─N messages (trainer_id)
 profiles (CLIENT)  1─N messages (client_id)
@@ -52,6 +57,8 @@ Perfil público y de negocio del usuario. `id` coincide con `auth.users.id`.
 | Convocatoria | `exam_date` (`date`, nullable) — fecha del examen/cuenta atrás (F-01) |
 | Perfil | `profile_image_url`, `phone_number`, `location`, `description` (entrenador), `additional_info`, `social_links` (JSONB array) |
 | Auditoría | `created_at`, `updated_at` |
+
+El consentimiento legal del registro (`terms_accepted_at` y `privacy_accepted_at`) se guarda en `auth.users.user_metadata`, no en `profiles`, y se incluye en la exportación de datos.
 
 ### `opposition_types`
 
@@ -98,12 +105,28 @@ La app mapea `male`/`female` a `PassingCriteria` y puede contener `ageRanges` pa
 
 - Grupo: `trainer_id`, `name`, `description`, `invitation_code` (único, 6 caracteres), `max_members`, `opposition_type_id`, `is_active`.
 - Membresía: `group_id`, `client_id`, `opposition_type_id`, `role` (`MEMBER`/`CO_TRAINER`), `status` (`ACTIVE`/`INACTIVE`/`REMOVED`), `joined_at`, `left_at`. Única por `(group_id, client_id)`.
+- Unirse por código usa la RPC `join_group_by_code(text)` (SECURITY DEFINER): busca el grupo activo por código, valida aforo y duplicados y crea o reactiva la membresía del usuario autenticado. No se expone `trainer_groups` a no miembros.
 
 ### `trainings`
 
 Entidad central. `training_type`: `FREE`, `TEST_SIMULATION`, `TRAINER_ASSIGNED`, `NOTE`. `status`: `SCHEDULED`, `IN_PROGRESS`, `COMPLETED`, `MISSED`, `CANCELLED`.
 
 Columnas relevantes: `client_id`, `trainer_id`, `group_id`, `title`, `description`, `scheduled_date`, `started_at` (inicio real de la sesión), `completed_at`, `physical_test_id` (simulación), `template_id`, `difficulty`, `category`, `estimated_duration`, `color` (notas), `rpe` (1-10) y `session_notes` (bienestar al terminar).
+
+Check-in de 3 toques (P-04): tres `smallint` nullable, cada uno con check
+`null` o 1-5 y `NULL` = no registrado (al guardar el feedback se escriben nulls
+explícitos para poder limpiarlos).
+
+| Columna | Tipo | Semántica |
+|---|---|---|
+| `sleep_quality` | `smallint` nullable, check `trainings_sleep_quality_range` | Sueño percibido: 1 = muy malo, 5 = muy bueno. |
+| `pain_level` | `smallint` nullable, check `trainings_pain_level_range` | Dolor/molestias: 1 = sin dolor, 5 = mucho dolor. |
+| `energy_level` | `smallint` nullable, check `trainings_energy_level_range` | Energía: 1 = agotado, 5 = con mucha energía. |
+
+Las tres columnas las añade `migration-2026-12-03-add-session-checkin.sql`,
+aplicada en remoto el 2026-12-03. Los valores se validan además en
+`UpdateTrainingFeedbackUseCase` (mensajes "El sueño debe estar entre 1 y 5",
+etc.) y se escriben desde `TrainingRepository.updateTrainingFeedback`.
 
 `rpe` y `session_notes` las añade `migration-2026-12-02-add-training-feedback.sql` (F-09); `started_at` la añade `migration-2026-12-02-add-session-tracking.sql` (soporte de F-08). `rpe` está limitado por el check `trainings_rpe_range` (`null` o 1-10) y las notas se recortan y limitan a 500 caracteres en el caso de uso.
 
@@ -154,8 +177,40 @@ Restricción única `(client_id, physical_test_id)` y índice por
 
 ### `comments` y `attachments`
 
-- Comentario: `training_id`, `author_id`, `content`, `is_private`, timestamps.
-- Adjunto: `training_id`, `uploaded_by`, `file_name`, `file_url`, `file_size`, `mime_type`.
+Un comentario (P-06) se ancla **exactamente a una** sesión o a una marca. El
+cliente y su entrenador pueden comentar; el autor solo edita y borra lo suyo.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | `uuid` | PK. |
+| `training_id` | `uuid` nullable | FK a `trainings(id)`, `on delete cascade`. Ancla de sesión. |
+| `test_result_id` | `uuid` nullable | FK a `test_results(id)`, `on delete cascade`. Ancla de marca. |
+| `author_id` | `uuid` | FK a `profiles(id)`, `on delete cascade`. Autor del comentario. |
+| `content` | `text` | Texto visible. La app valida 1..1000 caracteres. |
+| `is_private` | `boolean` | Reservado; hoy la app no lo usa. |
+| `created_at`, `updated_at` | `timestamptz` | `updated_at` lo refresca el trigger. |
+
+Restricción `comments_exactly_one_anchor`:
+`num_nonnulls(training_id, test_result_id) = 1`. Índices por
+`training_id`, `author_id`, `created_at` y
+`(test_result_id, created_at desc)`.
+
+RLS de `comments`:
+- **SELECT**: el ancla debe ser visible. Sesión visible si el usuario es el
+  cliente dueño, el entrenador asignado, el entrenador personal del cliente o
+  el entrenador de alguno de sus grupos. Marca visible si el usuario es el
+  cliente dueño, su entrenador personal o el entrenador de alguno de sus
+  grupos. Se resuelve con las funciones `SECURITY DEFINER`
+  `is_training_visible(uuid)` e `is_test_result_visible(uuid)`, que
+  reutilizan `is_trainer_of_client`, `is_trainer_of_group_client` e
+  `is_trainer_of_training_client`.
+- **INSERT**: `author_id = auth.uid()` y el ancla visible para el autor. El
+  cliente puede comentar su propia sesión o marca; el entrenador puede
+  comentar a sus clientes.
+- **UPDATE/DELETE**: solo el autor (`author_id = auth.uid()`).
+
+Los adjuntos siguen anclados solo a una sesión (`training_id`, `uploaded_by`,
+`file_name`, `file_url`, `file_size`, `mime_type`); su UI aún no existe.
 
 ### `notifications`
 
@@ -190,6 +245,52 @@ destinatario marca `read_at` con un `update` filtrado por par, `sender_id !=
 reader` y `read_at is null`; un trigger (`messages_only_read_at_update`) impide
 que ese `update` cambie cualquier otra columna.
 
+### `weekly_reviews`
+
+Estado de revisión semanal del entrenador sobre un cliente (P-05). Una fila por
+cliente y **semana ISO** (lunes como inicio, fecha local Europe/Madrid).
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | `uuid` | PK, `extensions.uuid_generate_v4()`. |
+| `client_id` | `uuid` | FK a `profiles(id)`, `on delete cascade`. Cliente revisado. |
+| `trainer_id` | `uuid` | FK a `profiles(id)`, `on delete cascade`. Entrenador autor. |
+| `week_start` | `date` | Lunes de la semana revisada. |
+| `reviewed_at` | `timestamptz` | Momento del marcado; se refresca en cada upsert. |
+| `notes` | `text` | Notas opcionales del entrenador. |
+| `created_at`, `updated_at` | `timestamptz` | `updated_at` lo refresca el trigger `update_weekly_reviews_updated_at`. |
+
+Clave única `(client_id, week_start)`: `markReviewed` hace upsert y marcar dos
+veces la misma semana actualiza `reviewed_at`/`notes` en vez de duplicar. El
+índice único cubre las consultas por cliente y semana; hay además un índice
+`(trainer_id, week_start)`. La migración
+`migration-2026-12-03-add-weekly-reviews.sql` crea la tabla y se aplicó en
+remoto el 2026-12-03.
+
+**RLS:** `select` si `client_id = auth.uid()` o `trainer_id = auth.uid()`;
+`insert`/`update` solo si `trainer_id = auth.uid()` y el entrenador es el
+entrenador personal del cliente (`is_trainer_of_client`, equivalente a
+`profiles.trainer_id = auth.uid()`) o entrenador de alguno de sus grupos
+(`is_trainer_of_group_client`); `delete` solo si `trainer_id = auth.uid()`.
+
+### `push_tokens`
+
+Tokens de notificaciones push por usuario y dispositivo. Se guardan fuera de
+`profiles` para que un entrenador no pueda leer el token de sus clientes.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | `uuid` | PK, `gen_random_uuid()`. |
+| `user_id` | `uuid` | FK a `auth.users(id)`, `on delete cascade`. |
+| `token` | `text` | Token FCM (Android) o APNs (iOS). |
+| `platform` | `text` | `android` o `ios`. |
+| `created_at`, `updated_at` | `timestamptz` | `updated_at` lo refresca el trigger `update_push_tokens_updated_at`. |
+
+Clave única `(user_id, token)` para hacer upsert sin duplicados y permitir
+varios dispositivos por usuario. La migración
+`migration-2026-12-03-add-push-tokens.sql` crea la tabla y se aplicó en remoto
+el 2026-12-03.
+
 ### `trainer_invitations`
 
 Invitación de entrenador a cliente: `trainer_id`, `client_email` (nullable), `invitation_code` (único, 8 caracteres), `status` (`PENDING`/`ACCEPTED`/`EXPIRED`/`CANCELLED`), `message`, `expires_at`, `accepted_at`, `client_id`. Caduca a los 7 días y es de un solo uso.
@@ -205,14 +306,16 @@ La autorización se basa en `auth.uid()`:
 
 - `profiles`: cada usuario ve su perfil; los perfiles de entrenador son visibles para autenticados; el entrenador puede ver a sus clientes por `trainer_id`.
 - `trainings`: visibles/modificables si eres el cliente o el entrenador. La migración de 2026-02-25 permite al entrenador ver los entrenamientos libres/simulaciones de sus clientes.
-- `test_results`: el cliente ve los suyos; el entrenador ve los de sus clientes. La migración de 2026-02-06 permite al entrenador insertar/actualizar resultados de sus clientes.
+- `test_results`: el cliente ve los suyos; el entrenador personal (`profiles.trainer_id`) o de grupo ve los de sus clientes. La migración de 2026-02-06 permite al entrenador insertar/actualizar resultados; la de 2026-12-03 alinea el SELECT con esa visibilidad.
 - `trainer_groups` / `group_memberships`: el entrenador administra sus grupos; el cliente ve los grupos a los que pertenece.
 - `training_templates` / `template_exercises`: el entrenador gestiona sus plantillas.
 - `test_goals`: el cliente propietario gestiona sus objetivos; el entrenador del cliente (`profiles.trainer_id`) puede leerlos.
 - `notifications`: solo el propietario; el entrenador puede insertar para sus clientes.
+- `push_tokens`: solo el propietario puede leer, insertar, actualizar y borrar sus tokens; la Edge Function de push usa `service_role`. Los entrenadores no tienen acceso.
 - `messages`: `select` para los dos participantes (`trainer_id = auth.uid() or client_id = auth.uid()`); `insert` solo con `sender_id = auth.uid()` y un par entrenador-cliente real (relación viva en `profiles`); `update` solo para el destinatario (`sender_id != auth.uid()`) y únicamente sobre `read_at`; sin política de `delete`.
 - `opposition_types` / `physical_tests`: lectura para autenticados.
 - `opposition_calls`: lectura para autenticados; alta solo de entrenadores y con `created_by = auth.uid()`; modificación y borrado solo del entrenador creador.
+- `weekly_reviews`: el cliente lee sus revisiones y el entrenador las que ha marcado; solo el entrenador del cliente (directo o de grupo) puede marcar, actualizar y borrar.
 
 Las políticas evolucionaron con migraciones; la fuente de verdad son los archivos de `docs/sql/`, no este resumen. La migración `migration-2026-12-02-security-hardening.sql` consolida las políticas duplicadas por tabla/acción y usa `(select auth.uid())` como InitPlan para evitar reevaluaciones por fila.
 
@@ -221,6 +324,7 @@ Las políticas evolucionaron con migraciones; la fuente de verdad son los archiv
 | Bucket | Acceso | Contenido |
 |---|---|---|
 | `profile-images` | Lectura pública; escritura solo del propietario | Foto `<userId>.jpg`, máximo 5 MB |
+| `legal` | Lectura pública | Páginas estáticas de privacidad y términos, servidas por la Edge Function `legal` |
 
 ## Migraciones y seeds
 
@@ -228,11 +332,15 @@ Las políticas evolucionaron con migraciones; la fuente de verdad son los archiv
 - Migraciones incrementales: `docs/sql/migration-*.sql`.
 - Seed de pruebas físicas: `docs/sql/seed-2026-03-01-pruebas-fisicas-oposiciones.sql`.
 - Dataset de demostración: `docs/sql/seed-2026-12-02-dataset-pruebas-completas.sql` (requiere los perfiles de Javier Madrid y Daniel Madrid; idempotente).
+- Índices compuestos de rendimiento y política única de `test_goals`: `docs/sql/migration-2026-12-03-performance-indexes.sql` (aplicada en remoto el 2026-12-03).
+- Check-in de 3 toques en `trainings`: `docs/sql/migration-2026-12-03-add-session-checkin.sql` (aplicada en remoto el 2026-12-03).
+- Revisión semanal: `docs/sql/migration-2026-12-03-add-weekly-reviews.sql` (aplicada en remoto el 2026-12-03).
 - Orden completo y utilidades: `docs/sql/README.md`.
 
 ## Deuda y avisos
 
-- No hay una migración que cree `profiles.fcm_token`, aunque la Edge Function de push lo consulta. El push no está conectado al cliente.
+- Push Android conectado y probado: `push_tokens` + Edge Function `send-push-notification` + Database Webhook. iOS sigue pendiente de APNs y de la cuenta Apple.
 - El seed de pruebas físicas usa valores del rango 18-27 años; hay que revisar convocatorias y tramos de edad antes de producción.
 - No hay entorno de Supabase local ni tests contra Postgres real. Los tests usan fakes.
 - Las políticas RLS se probaron manualmente; no hay tests automatizados de RLS.
+- La tabla remota `attachments` no tiene `file_type` ni `test_result_id`, que el DTO `AttachmentData` espera; la app ya no carga adjuntos en listados/detalle hasta alinear esquema y modelo.

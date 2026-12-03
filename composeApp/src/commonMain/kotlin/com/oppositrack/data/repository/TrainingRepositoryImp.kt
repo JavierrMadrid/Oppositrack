@@ -1,24 +1,24 @@
 package com.oppositrack.data.repository
 
 import com.oppositrack.core.data.SupabaseClientProvider
+import com.oppositrack.core.util.PagedResult
 import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.*
 import com.oppositrack.domain.repository.NotificationRepository
 import com.oppositrack.domain.repository.TrainingRepository
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.postgrest.query.Count
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNull
@@ -195,6 +195,71 @@ class TrainingRepositoryImp(
             Result.success(trainings)
         } catch (e: Exception) {
             Result.error(e, "Error al cargar entrenamientos de clientes")
+        }
+    }
+
+    /**
+     * Página del historial de entrenamientos de un cliente.
+     *
+     * Filtra por tipo (si se indica), grupo y texto del título. Cuando
+     * [trainingType] es null se excluyen las notas (NOTE), que no forman
+     * parte del historial de entrenamientos.
+     *
+     * Solo trae una página con el total del servidor y calcula
+     * [Training.exerciseCount] con una única consulta ligera a
+     * `training_exercises`; los ejercicios completos no se cargan.
+     */
+    override suspend fun getTrainingsForClientHistoryPage(
+        clientId: String,
+        groupId: String?,
+        trainingType: TrainingType?,
+        searchQuery: String?,
+        limit: Int,
+        offset: Int
+    ): Result<PagedResult<Training>> {
+        return try {
+            val safeLimit = limit.coerceAtLeast(1)
+            val safeOffset = offset.coerceAtLeast(0)
+            val query = searchQuery?.trim().orEmpty()
+
+            val response = postgrest
+                .from("trainings")
+                .select {
+                    filter {
+                        eq("client_id", clientId)
+                        if (trainingType != null) {
+                            eq("training_type", trainingType.name)
+                        } else {
+                            neq("training_type", TrainingType.NOTE.name)
+                        }
+                        if (groupId != null) eq("group_id", groupId)
+                        if (query.isNotBlank()) ilike("title", "%$query%")
+                    }
+                    order(column = "scheduled_date", order = Order.DESCENDING)
+                    range(safeOffset.toLong(), (safeOffset + safeLimit - 1).toLong())
+                    count(Count.EXACT)
+                }
+
+            val trainingsData = response.decodeList<TrainingData>()
+            val exerciseCounts = loadExerciseCounts(trainingsData.map { it.id })
+
+            val trainings = trainingsData.map { td ->
+                td.toDomain(
+                    exercises = emptyList(),
+                    comments = emptyList(),
+                    attachments = emptyList(),
+                    exerciseCount = exerciseCounts[td.id] ?: 0
+                )
+            }
+
+            Result.success(
+                PagedResult(
+                    items = trainings,
+                    total = response.countOrNull()?.toInt()
+                )
+            )
+        } catch (e: Exception) {
+            Result.error(e, "Error al cargar el historial de entrenamientos")
         }
     }
 
@@ -408,15 +473,21 @@ class TrainingRepositoryImp(
     override suspend fun updateTrainingFeedback(
         trainingId: String,
         rpe: Int?,
-        sessionNotes: String?
+        sessionNotes: String?,
+        sleepQuality: Int?,
+        painLevel: Int?,
+        energyLevel: Int?
     ): Result<Training> {
         return try {
             val now = Clock.System.now()
 
-            // Explicit JSON nulls so the client can clear both fields.
+            // Explicit JSON nulls so the client can clear every field.
             val updateData = buildJsonObject {
                 put("rpe", rpe?.let { JsonPrimitive(it) } ?: JsonNull)
                 put("session_notes", sessionNotes?.let { JsonPrimitive(it) } ?: JsonNull)
+                put("sleep_quality", sleepQuality?.let { JsonPrimitive(it) } ?: JsonNull)
+                put("pain_level", painLevel?.let { JsonPrimitive(it) } ?: JsonNull)
+                put("energy_level", energyLevel?.let { JsonPrimitive(it) } ?: JsonNull)
                 put("updated_at", now.toString())
             }
 
@@ -690,29 +761,18 @@ class TrainingRepositoryImp(
     // =========================================================================
 
     override fun observeTrainings(clientId: String): Flow<Result<List<Training>>> {
-        // Retorna Flow que emite el valor actual + cualquier actualización futura
+        // Solo cambios posteriores: la carga inicial la hacen Home y Calendar
+        // con una consulta directa. Evita duplicar la lectura al suscribirse.
         return _trainingUpdates
             .filter { it.first == clientId }
             .map { Result.success(it.second) }
-            .onStart {
-                val initialTrainings = getTrainingsForClient(clientId)
-                if (initialTrainings is Result.Success) {
-                    emit(initialTrainings)
-                }
-            }
     }
 
     override fun observeTrainingsForTrainer(trainerId: String): Flow<Result<List<Training>>> {
-        // Retorna Flow que emite el valor actual + cualquier actualización futura
+        // Solo cambios posteriores: TrainerCalendar ya hace su carga inicial.
         return _trainerTrainingUpdates
             .filter { it.first == trainerId }
             .map { Result.success(it.second) }
-            .onStart {
-                val initialTrainings = getTrainingsForTrainer(trainerId)
-                if (initialTrainings is Result.Success) {
-                    emit(initialTrainings)
-                }
-            }
     }
 
     // =========================================================================
@@ -757,76 +817,62 @@ class TrainingRepositoryImp(
     // =========================================================================
 
     /**
-     * Loads a training with all its details (exercises, comments, attachments)
-     */
-    /**
-     * Loads exercises, comments and attachments for a single training (3 sequential DB calls).
+     * Loads exercises and comments for a single training (2 sequential DB calls).
      * Use [loadTrainingsWithDetailsBatch] when loading multiple trainings.
+     *
+     * Los adjuntos no se cargan: la tabla remota no tiene las columnas que espera
+     * el DTO y ninguna pantalla los muestra todavía.
      */
     private suspend fun loadTrainingWithDetails(trainingData: TrainingData): Training {
         val exercises = loadExercises(trainingData.id)
         val comments = loadComments(trainingData.id)
-        val attachments = loadAttachments(trainingData.id)
-        return trainingData.toDomain(exercises, comments, attachments)
+        return trainingData.toDomain(exercises, comments, emptyList())
     }
 
     /**
-     * Batch-loads exercises, comments, and attachments for a list of trainings using
-     * 3 parallel IN-clause queries instead of N×3 individual queries (N+1 fix).
+     * Batch-loads only what list/calendar screens need: the number of exercises
+     * per training, obtained with a single lightweight IN-clause query that
+     * selects just `training_id`.
      *
-     * Before: 50 trainings × 3 queries = 150 DB calls
-     * After : 3 parallel DB calls regardless of list size
+     * The full [TrainingExerciseData] rows are not fetched anymore, so
+     * [Training.exercises] stays empty and [Training.exerciseCount] carries the
+     * counter. Comments and attachments are not loaded either; the
+     * single-training detail load remains the only path with full details.
      */
     private suspend fun loadTrainingsWithDetailsBatch(trainingDataList: List<TrainingData>): List<Training> {
         if (trainingDataList.isEmpty()) return emptyList()
-        if (trainingDataList.size == 1) return listOf(loadTrainingWithDetails(trainingDataList.first()))
 
-        val ids = trainingDataList.map { it.id }
+        val exerciseCounts = loadExerciseCounts(trainingDataList.map { it.id })
 
-        return coroutineScope {
-            // Run 3 queries in parallel
-            val exercisesDeferred = async {
-                try {
-                    postgrest.from("training_exercises").select {
-                        filter { isIn("training_id", ids) }
-                        order(column = "order_index", order = Order.ASCENDING)
-                    }.decodeList<TrainingExerciseData>()
-                } catch (_: Exception) { emptyList() }
-            }
-            val commentsDeferred = async {
-                try {
-                    postgrest.from("comments").select {
-                        filter { isIn("training_id", ids) }
-                        order(column = "created_at", order = Order.ASCENDING)
-                    }.decodeList<CommentData>()
-                } catch (_: Exception) { emptyList() }
-            }
-            val attachmentsDeferred = async {
-                try {
-                    postgrest.from("training_attachments").select {
-                        filter { isIn("training_id", ids) }
-                    }.decodeList<AttachmentData>()
-                } catch (_: Exception) { emptyList() }
-            }
+        return trainingDataList.map { td ->
+            td.toDomain(
+                exercises = emptyList(),
+                comments = emptyList(),
+                attachments = emptyList(),
+                exerciseCount = exerciseCounts[td.id] ?: 0
+            )
+        }
+    }
 
-            val allExercises = exercisesDeferred.await().groupBy { it.trainingId }
-            val allComments = commentsDeferred.await().groupBy { it.trainingId }
-            val allAttachments = attachmentsDeferred.await().groupBy { it.trainingId }
-
-            // Batch-fetch all comment author names in one query
-            val allAuthorIds = allComments.values.flatten().map { it.authorId }.distinct()
-            val authorNames = batchFetchAuthorNames(allAuthorIds)
-            val commentsByTraining = allComments.mapValues { (_, comments) ->
-                comments.map { it.toDomain(authorNames[it.authorId] ?: "Usuario") }
-            }
-
-            trainingDataList.map { td ->
-                td.toDomain(
-                    exercises = allExercises[td.id]?.map { it.toDomain() } ?: emptyList(),
-                    comments = commentsByTraining[td.id] ?: emptyList(),
-                    attachments = allAttachments[td.id]?.map { it.toDomain() } ?: emptyList()
-                )
-            }
+    /**
+     * Cuenta los ejercicios de una lista de entrenamientos en una sola consulta
+     * ligera (solo la columna `training_id`). Devuelve el conteo por id; si la
+     * consulta falla, devuelve un mapa vacío para no romper el listado.
+     */
+    @Suppress("SwallowedException")
+    private suspend fun loadExerciseCounts(trainingIds: List<String>): Map<String, Int> {
+        if (trainingIds.isEmpty()) return emptyMap()
+        return try {
+            postgrest
+                .from("training_exercises")
+                .select(columns = Columns.list("training_id")) {
+                    filter { isIn("training_id", trainingIds) }
+                }
+                .decodeList<TrainingExerciseIdData>()
+                .groupingBy { it.trainingId }
+                .eachCount()
+        } catch (_: Exception) {
+            emptyMap()
         }
     }
 
@@ -903,28 +949,6 @@ class TrainingRepositoryImp(
     }
 
     /**
-     * Loads attachments for a training
-     */
-    @Suppress("SwallowedException")
-    private suspend fun loadAttachments(trainingId: String): List<Attachment> {
-        return try {
-            val attachmentsData = postgrest
-                .from("attachments")
-                .select {
-                    filter {
-                        eq("training_id", trainingId)
-                    }
-                    order(column = "created_at", order = Order.DESCENDING)
-                }
-                .decodeList<AttachmentData>()
-
-            attachmentsData.map { it.toDomain() }
-        } catch (_: Exception) {
-            emptyList()
-        }
-    }
-
-    /**
      * Gets MIME type from file name
      */
     private fun getMimeType(fileName: String): String {
@@ -966,12 +990,16 @@ class TrainingRepositoryImp(
         @SerialName("started_at") val startedAt: String? = null,
         @SerialName("rpe") val rpe: Int? = null,
         @SerialName("session_notes") val sessionNotes: String? = null,
+        @SerialName("sleep_quality") val sleepQuality: Int? = null,
+        @SerialName("pain_level") val painLevel: Int? = null,
+        @SerialName("energy_level") val energyLevel: Int? = null,
         @SerialName("simulation_group_id") val simulationGroupId: String? = null
     ) {
         fun toDomain(
             exercises: List<TrainingExercise>,
             comments: List<Comment>,
-            attachments: List<Attachment>
+            attachments: List<Attachment>,
+            exerciseCount: Int = exercises.size
         ): Training {
             return Training(
                 id = id,
@@ -992,12 +1020,16 @@ class TrainingRepositoryImp(
                 exercises = exercises,
                 comments = comments,
                 attachments = attachments,
+                exerciseCount = exerciseCount,
                 createdAt = Instant.parse(createdAt),
                 updatedAt = Instant.parse(updatedAt),
                 completedAt = completedAt?.let { Instant.parse(it) },
                 startedAt = startedAt?.let { Instant.parse(it) },
                 rpe = rpe,
                 sessionNotes = sessionNotes,
+                sleepQuality = sleepQuality,
+                painLevel = painLevel,
+                energyLevel = energyLevel,
                 simulationGroupId = simulationGroupId
             )
         }
@@ -1054,6 +1086,12 @@ class TrainingRepositoryImp(
         }
     }
 
+    /** DTO mínimo para contar ejercicios sin descargar la fila completa. */
+    @Serializable
+    private data class TrainingExerciseIdData(
+        @SerialName("training_id") val trainingId: String
+    )
+
     @Serializable
     private data class TrainingExerciseInsert(
         @SerialName("training_id") val trainingId: String,
@@ -1069,7 +1107,8 @@ class TrainingRepositoryImp(
     @Serializable
     private data class CommentData(
         @SerialName("id") val id: String,
-        @SerialName("training_id") val trainingId: String,
+        @SerialName("training_id") val trainingId: String? = null,
+        @SerialName("test_result_id") val testResultId: String? = null,
         @SerialName("author_id") val authorId: String,
         @SerialName("content") val content: String,
         @SerialName("created_at") val createdAt: String
@@ -1078,6 +1117,7 @@ class TrainingRepositoryImp(
             return Comment(
                 id = id,
                 trainingId = trainingId,
+                testResultId = testResultId,
                 authorId = authorId,
                 authorName = authorName,
                 content = content,

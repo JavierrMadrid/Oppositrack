@@ -1,0 +1,240 @@
+package com.oppositrack.presentation.home
+
+import com.oppositrack.data.repository.fake.FakeAuthRepository
+import com.oppositrack.data.repository.fake.FakeCommentRepository
+import com.oppositrack.data.repository.fake.FakeOppositionRepository
+import com.oppositrack.data.repository.fake.FakeTestResultRepository
+import com.oppositrack.data.repository.fake.FakeTrainingRepository
+import com.oppositrack.data.repository.fake.FakeUserRepository
+import com.oppositrack.data.repository.fake.FakeWeeklyReviewRepository
+import com.oppositrack.domain.model.FeedbackAnchorType
+import com.oppositrack.domain.model.TestUnit
+import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
+import com.oppositrack.domain.usecase.opposition.GetOppositionByIdUseCase
+import com.oppositrack.domain.usecase.training.CompleteTrainingUseCase
+import com.oppositrack.domain.usecase.training.GetMyTrainingsUseCase
+import com.oppositrack.domain.usecase.training.GetRecentTrainerFeedbackUseCase
+import com.oppositrack.domain.usecase.training.UpdateTrainingFeedbackUseCase
+import com.oppositrack.domain.usecase.weeklyreview.GetWeekReviewUseCase
+import com.oppositrack.domain.util.currentWeekStart
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
+
+/**
+ * P-05 · aviso de revisión semanal en el Inicio del cliente.
+ *
+ * Solo se comprueba lo que pinta la pantalla: si hay revisión de la semana en
+ * curso, Inicio la expone en el estado; si no, `weekReview` es null.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class HomeViewModelTest {
+
+    private val dispatcher = UnconfinedTestDispatcher()
+    private lateinit var reviewRepository: FakeWeeklyReviewRepository
+    private lateinit var userRepository: FakeUserRepository
+    private lateinit var trainingRepository: FakeTrainingRepository
+    private lateinit var oppositionRepository: FakeOppositionRepository
+    private lateinit var commentRepository: FakeCommentRepository
+
+    @BeforeTest
+    fun setup() {
+        Dispatchers.setMain(dispatcher)
+        reviewRepository = FakeWeeklyReviewRepository()
+        userRepository = FakeUserRepository()
+        trainingRepository = FakeTrainingRepository()
+        oppositionRepository = FakeOppositionRepository()
+        commentRepository = FakeCommentRepository()
+    }
+
+    @AfterTest
+    fun tearDown() = runBlocking {
+        // Las cargas y los observadores del ViewModel corren fuera del runTest.
+        // Se les da un margen para que terminen antes de quitar Dispatchers.Main;
+        // si no, una continuación tardía intenta despachar sobre Main ya
+        // reseteado y hace fallar el test de forma intermitente.
+        withContext(Dispatchers.Default) { delay(30) }
+        dispatcher.scheduler.advanceUntilIdle()
+        Dispatchers.resetMain()
+        reviewRepository.clear()
+        userRepository.clear()
+        commentRepository.clear()
+    }
+
+    @Test
+    fun `shows the review when the trainer already reviewed this week`() = runTest(dispatcher) {
+        val seeded = seedReview()
+
+        val viewModel = createViewModel()
+        // Se espera también a que termine la carga inicial completa: así no
+        // queda ninguna corrutina viva al resetear el dispatcher del test.
+        val state = awaitState(viewModel) { !it.isLoading && it.weekReview != null }
+
+        assertEquals(currentWeekStart(), state.weekReview?.weekStart)
+        assertEquals(seeded.reviewedAt, state.weekReview?.reviewedAt)
+    }
+
+    @Test
+    fun `keeps the banner hidden when the week is not reviewed`() = runTest(dispatcher) {
+        val viewModel = createViewModel()
+        val state = awaitState(viewModel) { !it.isLoading }
+
+        assertNull(state.weekReview)
+    }
+
+    @Test
+    fun `refreshing on return to home picks up a new review`() = runTest(dispatcher) {
+        val viewModel = createViewModel()
+        awaitState(viewModel) { !it.isLoading }
+        assertNull(viewModel.state.value.weekReview)
+
+        seedReview()
+        viewModel.onEvent(HomeEvent.RefreshWeekReview)
+
+        val state = awaitState(viewModel) { it.weekReview != null }
+        assertNotNull(state.weekReview)
+    }
+
+    // =========================================================================
+    // P-06 · FEED DE FEEDBACK DEL ENTRENADOR
+    // =========================================================================
+
+    @Test
+    fun `shows the trainer feedback with the anchor resolved`() = runTest(dispatcher) {
+        seedFeedback()
+
+        val viewModel = createViewModel()
+        val state = awaitState(viewModel) { !it.isLoading && it.recentFeedback.size == 2 }
+
+        val latest = state.recentFeedback.first()
+        assertEquals(FeedbackAnchorType.TEST_RESULT, latest.anchorType)
+        assertEquals("Press banca · 45 reps", latest.anchorLabel)
+
+        val previous = state.recentFeedback.last()
+        assertEquals(FeedbackAnchorType.TRAINING, previous.anchorType)
+        assertEquals("Fuerza de piernas", previous.anchorLabel)
+        assertEquals("fake-training-1", previous.anchorId)
+    }
+
+    @Test
+    fun `does not show feedback when there is none`() = runTest(dispatcher) {
+        val viewModel = createViewModel()
+        val state = awaitState(viewModel) { !it.isLoading }
+
+        assertTrue(state.recentFeedback.isEmpty())
+    }
+
+    @Test
+    fun `refreshing on return to home picks up new feedback`() = runTest(dispatcher) {
+        val viewModel = createViewModel()
+        awaitState(viewModel) { !it.isLoading }
+        assertTrue(viewModel.state.value.recentFeedback.isEmpty())
+
+        seedFeedback()
+        viewModel.onEvent(HomeEvent.RefreshFeedback)
+
+        val state = awaitState(viewModel) { it.recentFeedback.isNotEmpty() }
+        assertEquals(2, state.recentFeedback.size)
+    }
+
+    @Test
+    fun `a failing feedback request does not break home`() = runTest(dispatcher) {
+        commentRepository.failRecentFeedback = true
+
+        val viewModel = createViewModel()
+        awaitState(viewModel) { !it.isLoading }
+        // El feed corre fuera del reloj virtual: se le da un margen real.
+        withContext(Dispatchers.Default) { delay(50) }
+
+        val state = viewModel.state.value
+        assertTrue(state.recentFeedback.isEmpty())
+        assertNull(state.error)
+    }
+
+    /** Feedback de entrenador anclado a una sesión y a una marca. */
+    private fun seedFeedback() {
+        val now = Clock.System.now()
+        commentRepository.seedTraining("fake-training-1", "Fuerza de piernas")
+        commentRepository.seedResult(
+            id = "fake-result-3",
+            testName = "Press banca",
+            value = 45.0,
+            unit = TestUnit.REPETITIONS
+        )
+        commentRepository.seedComment(
+            authorId = TRAINER_ID,
+            content = "Cuida la técnica en la última serie",
+            createdAt = now - 2.days,
+            trainingId = "fake-training-1"
+        )
+        commentRepository.seedComment(
+            authorId = TRAINER_ID,
+            content = "Marca sólida, sigue así",
+            createdAt = now - 1.days,
+            testResultId = "fake-result-3"
+        )
+    }
+
+    private fun seedReview() = runBlocking {
+        reviewRepository.markReviewed(
+            clientId = CLIENT_ID,
+            trainerId = TRAINER_ID,
+            weekStart = currentWeekStart(),
+            notes = null
+        ).getOrNull()!!
+    }
+
+    private fun createViewModel() = HomeViewModel(
+        getCurrentUserUseCase = GetCurrentUserUseCase(
+            authRepository = FakeAuthRepository(CLIENT_ID),
+            userRepository = userRepository
+        ),
+        getMyTrainingsUseCase = GetMyTrainingsUseCase(trainingRepository),
+        getOppositionByIdUseCase = GetOppositionByIdUseCase(oppositionRepository),
+        completeTrainingUseCase = CompleteTrainingUseCase(
+            trainingRepository = trainingRepository,
+            testResultRepository = FakeTestResultRepository()
+        ),
+        updateTrainingFeedbackUseCase = UpdateTrainingFeedbackUseCase(trainingRepository),
+        userRepository = userRepository,
+        trainingRepository = trainingRepository,
+        oppositionRepository = oppositionRepository,
+        getWeekReviewUseCase = GetWeekReviewUseCase(reviewRepository),
+        getRecentTrainerFeedbackUseCase = GetRecentTrainerFeedbackUseCase(commentRepository)
+    )
+
+    private suspend fun awaitState(
+        viewModel: HomeViewModel,
+        predicate: (HomeState) -> Boolean
+    ): HomeState {
+        val deadline = TimeSource.Monotonic.markNow() + 5.seconds
+        while (TimeSource.Monotonic.markNow() < deadline) {
+            val state = viewModel.state.value
+            if (predicate(state)) return state
+            withContext(Dispatchers.Default) { delay(2) }
+        }
+        throw AssertionError("Timeout esperando el estado del ViewModel: ${viewModel.state.value}")
+    }
+
+    private companion object {
+        const val CLIENT_ID = "fake-client-1"
+        const val TRAINER_ID = "fake-trainer-1"
+    }
+}

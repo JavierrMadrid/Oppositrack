@@ -18,7 +18,9 @@ class RegisterUseCase(
         val password: String,
         val confirmPassword: String,
         val name: String,
-        val role: UserRole
+        val role: UserRole,
+        val acceptedLegal: Boolean,
+        val invitationCode: String? = null
     )
 
     override suspend fun execute(params: Params): Result<User?> {
@@ -54,11 +56,37 @@ class RegisterUseCase(
             )
         }
 
+        if (!params.acceptedLegal) {
+            return Result.error(
+                IllegalArgumentException("Legal no aceptado"),
+                "Debes aceptar los términos y la política de privacidad para crear la cuenta"
+            )
+        }
+
+        val invitationCode = params.invitationCode?.trim()?.uppercase()?.takeIf { it.isNotBlank() }
+
+        if (invitationCode != null) {
+            if (params.role != UserRole.CLIENT) {
+                return Result.error(
+                    IllegalArgumentException("Solo los clientes pueden usar invitaciones"),
+                    "Solo los clientes pueden usar un código de invitación"
+                )
+            }
+            if (invitationCode.length != 6 && invitationCode.length != 8) {
+                return Result.error(
+                    IllegalArgumentException("Código de invitación no válido"),
+                    "El código debe tener 6 caracteres (grupo) u 8 (entrenador)"
+                )
+            }
+        }
+
         return authRepository.register(
             email = params.email,
             password = params.password,
             name = params.name,
-            role = params.role
+            role = params.role,
+            acceptedLegal = params.acceptedLegal,
+            invitationCode = invitationCode
         )
     }
 }

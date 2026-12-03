@@ -11,6 +11,9 @@ Mapa único de dónde se configura cada credencial. **Ningún secreto va al repo
 | Token de Supabase para MCP/CLI | `~/.config/opencode/supabase-*.token` (chmod 600) o OAuth | `opencode.json` con el valor literal, repo |
 | Web Client ID de Google | `local.properties` | repo |
 | Client Secret de Google | Supabase Dashboard / Google Cloud | repo |
+| `google-services.json` de Firebase | `androidApp/` (gitignored) | repo |
+| Service account de FCM | `~/.config/oppositrack/*firebase-adminsdk*.json` (chmod 600) + secretos de Supabase | repo, chat |
+| Secreto del webhook de push | `~/.config/oppositrack/webhook-secret` (chmod 600) + cabecera del Database Webhook | repo |
 
 ## Git
 
@@ -140,6 +143,24 @@ chmod 600 ~/.config/opencode/supabase-oppositrack-token
 
 4. `opencode mcp list`.
 
+## Firebase / FCM
+
+- Proyecto Firebase: `oppositrack-f95ba`.
+- Configuración Android: `androidApp/google-services.json` (en `.gitignore`).
+- Service account: `~/.config/oppositrack/*firebase-adminsdk*.json` con permisos
+  `600`. Su contenido se sube a Supabase como `FCM_SERVICE_ACCOUNT_JSON`.
+- Secretos de la Edge Function (Supabase → Edge Functions → Secrets):
+  `FCM_PROJECT_ID`, `FCM_SERVICE_ACCOUNT_JSON` y `WEBHOOK_SECRET`.
+- Archivo local listo para desplegar: `~/.config/oppositrack/push.env` (chmod 600).
+- Secreto del Database Webhook: `~/.config/oppositrack/webhook-secret` (chmod
+  600). Se usa en la cabecera `x-webhook-secret` del webhook
+  `push-on-notification`.
+
+Para rotar el service account: genera una clave nueva en Firebase, actualiza
+`FCM_SERVICE_ACCOUNT_JSON` con `supabase secrets set` y vuelve a desplegar la
+función si hace falta. Para rotar el secreto del webhook, cámbialo en Supabase y
+en la cabecera del Database Webhook a la vez.
+
 ## Supabase: esquema y migraciones
 
 - Scripts: `docs/sql/`, en el orden de `docs/sql/README.md`.
@@ -177,5 +198,5 @@ grep -E '^(supabase|google)' local.properties
 - `local.properties`: configurado con el proyecto `akdxazcgujwvmgbrlqzh`, su publishable key y el Web Client ID de Google.
 - Supabase MCP: conectado (modo `read_only`) tras corregir el `project_ref`. El MCP temporal de escritura se usó solo para aplicar el esquema y se eliminó.
 - Token antiguo `~/.config/opencode/supabase-token` (scoped a DivvyUp): eliminado.
-- Base de datos: esquema aplicado a 2026-12-03 (17 tablas, incluidas `test_goals`, `messages` y `opposition_calls`, RLS en todas, bucket `profile-images`, trigger de perfil, 20 oposiciones y 92 pruebas físicas). Las migraciones se aplicaron desde el SQL Editor porque el MCP está en `read_only`.
+- Base de datos: esquema aplicado a 2026-12-03 (18 tablas, incluidas `test_goals`, `messages`, `opposition_calls` y `push_tokens`, RLS en todas, buckets `profile-images` y `legal`, trigger de perfil, 20 oposiciones y 92 pruebas físicas). Las migraciones se aplicaron desde el SQL Editor porque el MCP está en `read_only`.
 - Pendiente: ejecutar la app en dispositivo/emulador y validar login, Google y flujos reales.

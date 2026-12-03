@@ -313,7 +313,10 @@ class DuplicateTrainingUseCaseTest {
             UpdateTrainingFeedbackUseCase.Params(
                 trainingId = "fake-training-1",
                 rpe = 9,
-                sessionNotes = "Muy duro"
+                sessionNotes = "Muy duro",
+                sleepQuality = 2,
+                painLevel = 4,
+                energyLevel = 1
             )
         )
         trainingRepository.addComment(
@@ -334,6 +337,9 @@ class DuplicateTrainingUseCaseTest {
         val copy = result.getOrNull()!!
         assertNull(copy.rpe)
         assertNull(copy.sessionNotes)
+        assertNull(copy.sleepQuality)
+        assertNull(copy.painLevel)
+        assertNull(copy.energyLevel)
         assertTrue(copy.comments.isEmpty())
     }
 }

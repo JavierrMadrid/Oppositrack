@@ -57,6 +57,10 @@ class UserRepositoryImp : UserRepository {
     private val clientsCache = mutableMapOf<String, List<User>>()
     private val clientsCacheTime = mutableMapOf<String, Instant>()
 
+    // Caché en memoria de nombres de oposición (id -> nombre). Los nombres
+    // cambian rarísimo, así que no necesita TTL; se limpia con [clearCache].
+    private val oppositionNameCache = mutableMapOf<String, String>()
+
     // Cache metrics
     val cacheMetrics = CacheMetrics()
 
@@ -88,24 +92,8 @@ class UserRepositoryImp : UserRepository {
                 }
                 .decodeSingle<ProfileData>()
 
-            // Load opposition name if user has one
-            val oppositionName = if (profileData.oppositionId != null) {
-                try {
-                    val opposition = postgrest
-                        .from("opposition_types")
-                        .select {
-                            filter {
-                                eq("id", profileData.oppositionId)
-                            }
-                        }
-                        .decodeSingle<OppositionNameData>()
-                    opposition.name
-                } catch (_: Exception) {
-                    null
-                }
-            } else {
-                null
-            }
+            // Load opposition name if user has one (cached by id)
+            val oppositionName = loadOppositionName(profileData.oppositionId)
 
             val user = profileData.toDomain(oppositionName)
 
@@ -187,6 +175,9 @@ class UserRepositoryImp : UserRepository {
             } else {
                 emptyMap()
             }
+
+            // Alimenta la caché de nombres para futuras lecturas de perfil.
+            oppositionNames.forEach { (id, name) -> oppositionNameCache[id] = name }
 
             val users = profilesData.map { profile ->
                 profile.toDomain(oppositionNames[profile.oppositionId])
@@ -526,14 +517,29 @@ class UserRepositoryImp : UserRepository {
      */
     private suspend fun loadOppositionName(oppositionId: String?): String? {
         if (oppositionId == null) return null
+        return getOppositionName(oppositionId)
+    }
+
+    /**
+     * Nombre de la oposición por id, con caché en memoria.
+     *
+     * Solo consulta `opposition_types` cuando el id no está cacheado. Ante
+     * cualquier error devuelve null (el perfil se mantiene) y no cachea el
+     * fallo, para reintentar en la próxima lectura.
+     */
+    @Suppress("SwallowedException")
+    private suspend fun getOppositionName(oppositionId: String): String? {
+        oppositionNameCache[oppositionId]?.let { return it }
         return try {
-            postgrest
+            val name = postgrest
                 .from("opposition_types")
                 .select {
                     filter { eq("id", oppositionId) }
                 }
                 .decodeSingle<OppositionNameData>()
                 .name
+            oppositionNameCache[oppositionId] = name
+            name
         } catch (_: Exception) {
             null
         }
@@ -544,6 +550,7 @@ class UserRepositoryImp : UserRepository {
         userCacheTime.clear()
         clientsCache.clear()
         clientsCacheTime.clear()
+        oppositionNameCache.clear()
     }
 
     @Serializable

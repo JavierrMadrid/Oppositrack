@@ -460,7 +460,10 @@ fun StatsContent(
             }
         }
 
-        if (hasMoreResults) {
+        // P-06: el historial completo también es la entrada a los comentarios
+        // anclados a una marca, así que debe ser accesible aunque quepan todas
+        // en la vista previa.
+        if (filteredResults.isNotEmpty()) {
             item {
                 OutlinedButton(
                     onClick = { onNavigateToResultHistory?.invoke(state.clientId) },

@@ -44,13 +44,20 @@ data class FullSimulationGroup(
  * [testName] sale del título del entrenamiento (se creó con el nombre de la prueba
  * física); [resultValue] va en la unidad base de la prueba (segundos, repeticiones,
  * metros, puntos o centímetros).
+ *
+ * [trainingId] y [measurementUnit] son opcionales para no romper llamadas
+ * existentes; [GetFullSimulationSummaryUseCase] los rellena en una sola carga
+ * batch para que la presentación pueda enlazar cada prueba con su entrenamiento
+ * y formatear el valor sin consultas adicionales.
  */
 data class FullSimulationTestSummary(
     val testId: String?,
     val testName: String,
     val resultValue: Double? = null,
     val passed: Boolean? = null,
-    val hasResult: Boolean = false
+    val hasResult: Boolean = false,
+    val trainingId: String? = null,
+    val measurementUnit: TestUnit? = null
 )
 
 /**

@@ -15,7 +15,8 @@ import com.oppositrack.presentation.components.ModernCard
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TermsScreen(
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    onNavigateToPrivacy: (() -> Unit)? = null
 ) {
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -45,7 +46,7 @@ fun TermsScreen(
             )
 
             Text(
-                text = "Última actualización: Marzo 2026",
+                text = "Última actualización: 3 de diciembre de 2026",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -103,10 +104,15 @@ fun TermsScreen(
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        "Tus datos personales son tratados de acuerdo con la legislación vigente en materia de protección de datos (RGPD y LOPDGDD). Solo recopilamos los datos necesarios para el funcionamiento del servicio y no los compartimos con terceros sin tu consentimiento.",
+                        "Tus datos personales son tratados de acuerdo con la legislación vigente en materia de protección de datos (RGPD y LOPDGDD). Solo recopilamos los datos necesarios para el funcionamiento del servicio y no los compartimos con terceros sin tu consentimiento. Los datos físicos y de entrenamiento pueden revelar información sobre tu salud, por lo que los tratamos con tu consentimiento explícito y únicamente para hacer seguimiento de tu preparación.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (onNavigateToPrivacy != null) {
+                        TextButton(onClick = onNavigateToPrivacy) {
+                            Text("Ver política de privacidad completa")
+                        }
+                    }
                 }
             }
 
@@ -128,12 +134,57 @@ fun TermsScreen(
             ModernCard {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "6. Contacto",
+                        "6. Cuenta, datos y supresión",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        "Para cualquier consulta sobre estos términos, puedes contactar con nosotros en: oppositrack.soporte@gmail.com",
+                        "Puedes exportar todos tus datos en formato JSON desde Ajustes → Privacidad y datos. También puedes eliminar tu cuenta desde esa misma pantalla; la eliminación borra tu perfil, entrenamientos, resultados, mensajes, grupos y notificaciones, y no se puede deshacer. Las copias de seguridad pueden conservarse durante el plazo técnico necesario y se eliminan después.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            ModernCard {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "7. Edad y uso responsable",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "Oppositrack está dirigida a personas mayores de 18 años. Si eres menor, necesitas la autorización de tu padre, madre o tutor legal. La app no ofrece consejo médico ni sustituye a un profesional sanitario o deportivo.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            ModernCard {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "8. Modificaciones",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "Podemos actualizar estos términos para reflejar cambios en el servicio o en la normativa. La versión vigente estará disponible en la app y en la web. Si el cambio es relevante, lo comunicaremos dentro de la aplicación.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            ModernCard {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "9. Contacto",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "Para cualquier consulta sobre estos términos o sobre privacidad, puedes contactar con nosotros en: oppositrack.soporte@gmail.com",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

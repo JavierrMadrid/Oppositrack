@@ -6,6 +6,7 @@ import com.oppositrack.domain.model.Notification
 import com.oppositrack.domain.model.NotificationType
 import com.oppositrack.domain.repository.NotificationRepository
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Count
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -56,7 +57,10 @@ class NotificationRepositoryImp : NotificationRepository {
         return try {
             val cutoffDate = Clock.System.now().minus(30.days).toString()
 
-            val data = postgrest
+            // HEAD + count=exact: PostgREST devuelve el total en Content-Range
+            // sin enviar las filas. Antes se descargaban todas las no leídas
+            // solo para contarlas.
+            val result = postgrest
                 .from("notifications")
                 .select {
                     filter {
@@ -64,10 +68,11 @@ class NotificationRepositoryImp : NotificationRepository {
                         eq("read", false)          // columna real: "read"
                         gte("created_at", cutoffDate)
                     }
+                    count(Count.EXACT)
+                    head = true
                 }
-                .decodeList<NotificationDto>()
 
-            Result.success(data.size)
+            Result.success((result.countOrNull() ?: 0L).toInt())
         } catch (e: Exception) {
             Result.error(e, "Error al obtener conteo de notificaciones")
         }

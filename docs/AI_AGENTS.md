@@ -33,6 +33,9 @@ El orquestador puede lanzar `backend` y `ux`, y ningún otro subagente. Los suba
 
 ### Flujo de una tarea
 
+> El estado de producto, la fase actual y el siguiente paso viven en
+> [ROADMAP.md](ROADMAP.md). Antes de retomar, lee su sección 0 y la bitácora.
+
 1. El orquestador lee el contexto mínimo.
 2. Si la tarea es larga, la divide por contrato y la delega con criterios de aceptación y comandos de verificación.
 3. El subagente implementa y reporta archivos, decisiones, PASS/FAIL y riesgos.

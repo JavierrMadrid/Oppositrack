@@ -19,7 +19,8 @@ import kotlin.time.Instant
  *   trainer = user.
  *
  * NOTE entries cannot be duplicated. Comments, attachments, results and the
- * F-09 feedback (rpe / sessionNotes) are never copied.
+ * F-09/P-04 feedback (rpe, sessionNotes, sleepQuality, painLevel, energyLevel)
+ * are never copied.
  */
 class DuplicateTrainingUseCase(
     private val getTrainingDetailUseCase: GetTrainingDetailUseCase,

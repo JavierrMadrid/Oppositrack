@@ -13,7 +13,7 @@ actual fun rememberShareLauncher(): (String) -> Unit {
             putExtra(Intent.EXTRA_TEXT, text)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(Intent.createChooser(intent, "Compartir invitación").apply {
+        context.startActivity(Intent.createChooser(intent, "Compartir").apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         })
     }

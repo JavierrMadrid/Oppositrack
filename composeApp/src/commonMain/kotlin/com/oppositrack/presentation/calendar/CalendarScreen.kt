@@ -77,7 +77,8 @@ private const val AgendaSkeletonCards = 3
  *
  * @param isClient True if user is CLIENT, false if TRAINER
  * @param onNavigateToTrainingDetail Optional callback to navigate to training detail
- * @param onNavigateToCreateTraining Optional callback to navigate to create training (CLIENT only)
+ * @param onNavigateToCreateTraining Optional callback to navigate to create training on the
+ *   selected day (CLIENT only). Recibe el día elegido para que el formulario arranque en esa fecha.
  * @param onNavigateToCreateTrainingForClient Optional callback to navigate to create training for a specific client (TRAINER only)
  * @param onNavigateToSelectTemplate Optional callback to navigate to template selection for client (TRAINER only)
  */
@@ -85,7 +86,7 @@ private const val AgendaSkeletonCards = 3
 fun CalendarScreen(
     isClient: Boolean,
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
-    onNavigateToCreateTraining: (() -> Unit)? = null,
+    onNavigateToCreateTraining: ((LocalDate) -> Unit)? = null,
     onNavigateToCreateTrainingForClient: ((String, String, LocalDateTime) -> Unit)? = null,
     onNavigateToSelectTemplate: ((String?, String?, LocalDateTime) -> Unit)? = null,
     onNavigateToMonthlyCalendar: ((year: Int, month: Int) -> Unit)? = null,
@@ -118,7 +119,7 @@ fun CalendarScreen(
 private fun CalendarScreenClient(
     viewModel: CalendarViewModel = koinViewModel(),
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?,
-    onNavigateToCreateTraining: (() -> Unit)?,
+    onNavigateToCreateTraining: ((LocalDate) -> Unit)?,
     onNavigateToMonthlyCalendar: ((year: Int, month: Int) -> Unit)? = null,
     onNavigateToNoteDetail: ((String) -> Unit)? = null
 ) {
@@ -130,8 +131,8 @@ private fun CalendarScreenClient(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
-                    viewModel.onEvent(CalendarEvent.CreateTraining(state.selectedDate))
-                    onNavigateToCreateTraining?.invoke()
+                    // Se abre la creación con el día que está viendo el usuario.
+                    onNavigateToCreateTraining?.invoke(state.selectedDate)
                 },
                 containerColor = MaterialTheme.colorScheme.primary,
                 shape = ButtonShape
@@ -276,8 +277,8 @@ private fun CalendarScreenClient(
                             Spacer(modifier = Modifier.height(Spacing.sm))
                             FilledTonalButton(
                                 onClick = {
-                                    viewModel.onEvent(CalendarEvent.CreateTraining(state.selectedDate))
-                                    onNavigateToCreateTraining?.invoke()
+                                    // Se abre la creación con el día que está viendo el usuario.
+                                    onNavigateToCreateTraining?.invoke(state.selectedDate)
                                 },
                                 shape = ButtonShape
                             ) {

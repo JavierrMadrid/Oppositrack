@@ -30,10 +30,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.oppositrack.presentation.components.CheckInScale
 import com.oppositrack.presentation.components.ModernCard
+import com.oppositrack.presentation.components.energyLevelLabel
+import com.oppositrack.presentation.components.hasCheckIn
+import com.oppositrack.presentation.components.isHighPain
+import com.oppositrack.presentation.components.painLevelLabel
+import com.oppositrack.presentation.components.sleepQualityLabel
 import com.oppositrack.presentation.theme.ButtonShape
 import com.oppositrack.presentation.theme.ChipShape
 import com.oppositrack.presentation.theme.Sizes
@@ -43,9 +51,10 @@ import com.oppositrack.presentation.theme.Spacing
 const val MAX_SESSION_NOTES_LENGTH = 500
 
 /**
- * F-09 · Feedback card shown once the training is completed.
+ * F-09 / P-04 · Feedback card shown once the training is completed.
  *
- * - With RPE/notes: shows the effort, its label and the notes.
+ * - With RPE/notes/check-in: shows the effort, the sleep/pain/energy check-in
+ *   and the notes.
  * - Without feedback: invites the client to register how it felt.
  * - The trainer can read the feedback but never edit it.
  */
@@ -55,9 +64,13 @@ fun SessionFeedbackCard(
     notes: String?,
     canEdit: Boolean,
     onEdit: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    sleepQuality: Int? = null,
+    painLevel: Int? = null,
+    energyLevel: Int? = null
 ) {
-    val hasFeedback = rpe != null || !notes.isNullOrBlank()
+    val hasCheckInValues = hasCheckIn(sleepQuality, painLevel, energyLevel)
+    val hasFeedback = rpe != null || !notes.isNullOrBlank() || hasCheckInValues
 
     ModernCard(modifier = modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -119,6 +132,33 @@ fun SessionFeedbackCard(
                     }
                 }
 
+                if (hasCheckInValues) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        Text(
+                            text = "Check-in",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        CheckInValueRow(
+                            label = "Sueño",
+                            value = sleepQuality,
+                            description = sleepQualityLabel(sleepQuality)
+                        )
+                        CheckInValueRow(
+                            label = "Dolor",
+                            value = painLevel,
+                            description = painLevelLabel(painLevel),
+                            alert = isHighPain(painLevel)
+                        )
+                        CheckInValueRow(
+                            label = "Energía",
+                            value = energyLevel,
+                            description = energyLevelLabel(energyLevel)
+                        )
+                    }
+                }
+
                 if (!notes.isNullOrBlank()) {
                     Text(
                         text = notes,
@@ -146,7 +186,7 @@ fun SessionFeedbackCard(
                     }
                     Text(
                         text = if (canEdit) {
-                            "¿Cómo te has sentido? Cuéntanoslo para seguir mejorando."
+                            "¿Cómo te has sentido? Registra tu esfuerzo y un check-in rápido."
                         } else {
                             "Sin sensaciones registradas"
                         },
@@ -172,7 +212,73 @@ fun SessionFeedbackCard(
 }
 
 /**
- * F-09 · Dialog to register the RPE (1-10) and optional notes of a session.
+ * One read-only row of the check-in summary: "Sueño — Bueno — 4/5".
+ * Renders nothing when the value was not registered.
+ */
+@Composable
+private fun CheckInValueRow(
+    label: String,
+    value: Int?,
+    description: String?,
+    modifier: Modifier = Modifier,
+    alert: Boolean = false
+) {
+    if (value == null) return
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (description != null) {
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Surface(
+                color = if (alert) {
+                    MaterialTheme.colorScheme.errorContainer
+                } else {
+                    MaterialTheme.colorScheme.secondaryContainer
+                },
+                shape = ChipShape
+            ) {
+                Text(
+                    text = "$value/${CheckInScale.MAX}",
+                    modifier = Modifier.padding(
+                        horizontal = Spacing.md,
+                        vertical = Spacing.xs
+                    ),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Medium,
+                    color = if (alert) {
+                        MaterialTheme.colorScheme.onErrorContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                    }
+                )
+            }
+        }
+    }
+}
+
+/**
+ * F-09 / P-04 · Dialog to register the RPE (1-10), the optional 3-tap check-in
+ * (sleep, pain, energy; 1-5) and optional notes of a session.
+ *
+ * The three check-in values are always sent back to the caller (null = not
+ * registered), so editing only the RPE never wipes a previous check-in.
  *
  * Also used after completing a training: the screen navigates back only when
  * the dialog is closed (save or skip), never while it is open.
@@ -181,14 +287,26 @@ fun SessionFeedbackCard(
 fun SessionFeedbackDialog(
     initialRpe: Int?,
     initialNotes: String,
+    initialSleepQuality: Int?,
+    initialPainLevel: Int?,
+    initialEnergyLevel: Int?,
     isSaving: Boolean,
     isPostCompletion: Boolean,
     error: String?,
-    onSave: (Int?, String?) -> Unit,
+    onSave: (
+        rpe: Int?,
+        notes: String?,
+        sleepQuality: Int?,
+        painLevel: Int?,
+        energyLevel: Int?
+    ) -> Unit,
     onSkip: () -> Unit
 ) {
     var rpe by remember { mutableStateOf(initialRpe) }
     var notes by remember { mutableStateOf(initialNotes) }
+    var sleepQuality by remember { mutableStateOf(initialSleepQuality) }
+    var painLevel by remember { mutableStateOf(initialPainLevel) }
+    var energyLevel by remember { mutableStateOf(initialEnergyLevel) }
 
     AlertDialog(
         onDismissRequest = { if (!isSaving) onSkip() },
@@ -206,7 +324,7 @@ fun SessionFeedbackDialog(
             ) {
                 Text(
                     text = if (isPostCompletion) {
-                        "¿Qué tal ha ido? Tu esfuerzo percibido ayuda a ajustar las próximas sesiones."
+                        "¿Qué tal ha ido? Tu esfuerzo y cómo te has sentido ayudan a ajustar las próximas sesiones."
                     } else {
                         "Registra cómo ha ido la sesión para ver tu evolución."
                     },
@@ -238,7 +356,9 @@ fun SessionFeedbackDialog(
                                         )
                                     },
                                     shape = ChipShape,
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = Sizes.touchTarget)
                                 )
                             }
                         }
@@ -256,6 +376,49 @@ fun SessionFeedbackDialog(
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     }
+                )
+
+                HorizontalDivider()
+
+                // P-04 · check-in de 3 toques (opcional)
+                Text(
+                    text = "Check-in de 3 toques (opcional)",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = "Puedes dejarlo sin marcar. Cada escala tiene su propia dirección.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                CheckInScaleSelector(
+                    label = "Sueño",
+                    lowLabel = "Muy malo",
+                    highLabel = "Muy bueno",
+                    value = sleepQuality,
+                    description = sleepQualityLabel(sleepQuality),
+                    enabled = !isSaving,
+                    onValueChange = { sleepQuality = it }
+                )
+                CheckInScaleSelector(
+                    label = "Dolor",
+                    lowLabel = "Sin dolor",
+                    highLabel = "Mucho dolor",
+                    value = painLevel,
+                    description = painLevelLabel(painLevel),
+                    enabled = !isSaving,
+                    alert = isHighPain(painLevel),
+                    onValueChange = { painLevel = it }
+                )
+                CheckInScaleSelector(
+                    label = "Energía",
+                    lowLabel = "Agotado",
+                    highLabel = "Con mucha energía",
+                    value = energyLevel,
+                    description = energyLevelLabel(energyLevel),
+                    enabled = !isSaving,
+                    onValueChange = { energyLevel = it }
                 )
 
                 OutlinedTextField(
@@ -289,7 +452,15 @@ fun SessionFeedbackDialog(
         },
         confirmButton = {
             Button(
-                onClick = { onSave(rpe, notes.trim().ifEmpty { null }) },
+                onClick = {
+                    onSave(
+                        rpe,
+                        notes.trim().ifEmpty { null },
+                        sleepQuality,
+                        painLevel,
+                        energyLevel
+                    )
+                },
                 enabled = !isSaving,
                 shape = ButtonShape
             ) {
@@ -310,4 +481,97 @@ fun SessionFeedbackDialog(
             }
         }
     )
+}
+
+/**
+ * P-04 · Selector 1-5 for one check-in question.
+ *
+ * Shows the question, its current value in words, five toggle chips and the
+ * direction of the scale under the row. Tapping the selected chip clears it,
+ * because the whole check-in is optional.
+ */
+@Composable
+private fun CheckInScaleSelector(
+    label: String,
+    lowLabel: String,
+    highLabel: String,
+    value: Int?,
+    description: String?,
+    enabled: Boolean,
+    onValueChange: (Int?) -> Unit,
+    modifier: Modifier = Modifier,
+    alert: Boolean = false
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                text = if (value == null) {
+                    "Sin marcar"
+                } else {
+                    "${description ?: ""} · $value/${CheckInScale.MAX}"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = when {
+                    value == null -> MaterialTheme.colorScheme.onSurfaceVariant
+                    alert -> MaterialTheme.colorScheme.error
+                    else -> MaterialTheme.colorScheme.primary
+                }
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+        ) {
+            CheckInScale.VALUES.forEach { option ->
+                FilterChip(
+                    selected = value == option,
+                    onClick = { onValueChange(if (value == option) null else option) },
+                    enabled = enabled,
+                    label = {
+                        Text(
+                            text = "$option",
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Center
+                        )
+                    },
+                    shape = ChipShape,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = Sizes.touchTarget)
+                        .semantics {
+                            contentDescription = "$label: $option de ${CheckInScale.MAX}"
+                        }
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "1 · $lowLabel",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = "${CheckInScale.MAX} · $highLabel",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
 }

@@ -16,12 +16,18 @@ import com.oppositrack.presentation.auth.login.LoginViewModel
 import com.oppositrack.presentation.auth.register.RegisterScreen
 import com.oppositrack.presentation.auth.register.RegisterViewModel
 import com.oppositrack.presentation.notifications.NotificationsScreen
+import com.oppositrack.presentation.notifications.toNavigationScreen
+import com.oppositrack.presentation.onboarding.JoinInvitationScreen
 import com.oppositrack.presentation.onboarding.OnboardingScreen
 import com.oppositrack.presentation.profile.edit.EditProfileScreen
 import com.oppositrack.presentation.settings.ChangePasswordScreen
 import com.oppositrack.presentation.settings.ContactScreen
+import com.oppositrack.presentation.settings.PrivacyScreen
 import com.oppositrack.presentation.settings.SettingsScreen
 import com.oppositrack.presentation.settings.TermsScreen
+import com.oppositrack.presentation.splash.SplashDestination
+import com.oppositrack.presentation.splash.SplashScreen
+import com.oppositrack.presentation.splash.SplashViewModel
 import com.oppositrack.presentation.dashboard.ClientDashboardScreen
 import com.oppositrack.presentation.dashboard.ClientDashboardViewModel
 import com.oppositrack.presentation.main.MainScreen
@@ -76,12 +82,32 @@ import kotlin.time.Instant
 @Composable
 fun NavGraph(
     navController: NavHostController,
-    startDestination: Screen = Screen.Login
+    startDestination: Screen = Screen.Splash
 ) {
     NavHost(
         navController = navController,
         startDestination = startDestination
     ) {
+        // Splash / gate de sesión: decide si hay sesión persistida (Main) o no (Login)
+        composable<Screen.Splash> {
+            val viewModel = koinViewModel<SplashViewModel>()
+            val state by viewModel.state.collectAsStateWithLifecycle()
+
+            SplashScreen()
+
+            LaunchedEffect(state.destination) {
+                when (state.destination) {
+                    SplashDestination.MAIN -> navController.navigate(Screen.Main) {
+                        popUpTo(Screen.Splash) { inclusive = true }
+                    }
+                    SplashDestination.LOGIN -> navController.navigate(Screen.Login) {
+                        popUpTo(Screen.Splash) { inclusive = true }
+                    }
+                    null -> Unit
+                }
+            }
+        }
+
         // Login Screen
         composable<Screen.Login> {
             val viewModel = koinViewModel<LoginViewModel>()
@@ -111,8 +137,13 @@ fun NavGraph(
 
             LaunchedEffect(state.registerSuccess) {
                 if (state.registerSuccess) {
-                    // F-22 · el onboarding es solo para cuentas recién creadas
-                    navController.navigate(Screen.Onboarding) {
+                    // P-01 · si hay código, primero se aplica la invitación.
+                    val next = if (state.registeredWithInvitation) {
+                        Screen.JoinInvitation
+                    } else {
+                        Screen.Onboarding
+                    }
+                    navController.navigate(next) {
                         popUpTo(Screen.Login) { inclusive = true }
                     }
                 }
@@ -123,6 +154,23 @@ fun NavGraph(
                 onEvent = viewModel::onEvent,
                 onNavigateBack = {
                     navController.popBackStack()
+                },
+                onNavigateToTerms = {
+                    navController.navigate(Screen.TermsAndConditions)
+                },
+                onNavigateToPrivacy = {
+                    navController.navigate(Screen.Privacy)
+                }
+            )
+        }
+
+        // P-01 · invitación post-registro
+        composable<Screen.JoinInvitation> {
+            JoinInvitationScreen(
+                onFinish = {
+                    navController.navigate(Screen.Onboarding) {
+                        popUpTo(navController.graph.id) { inclusive = true }
+                    }
                 }
             )
         }
@@ -178,8 +226,17 @@ fun NavGraph(
                 onNavigateToSelectOpposition = {
                     navController.navigate(Screen.SelectOpposition)
                 },
+                // Sin fecha: desde Inicio se abre el formulario en el día de hoy.
                 onNavigateToCreateTraining = {
-                    navController.navigate(Screen.SelectTrainingType)
+                    navController.navigate(Screen.SelectTrainingType())
+                },
+                // Con fecha: desde el calendario del cliente se conserva el día elegido.
+                onNavigateToCreateTrainingForDate = { selectedDate ->
+                    val instant = selectedDate
+                        .atTime(12, 0)
+                        .toInstant(TimeZone.currentSystemDefault())
+                        .toString()
+                    navController.navigate(Screen.SelectTrainingType(selectedDate = instant))
                 },
                 onNavigateToCreateTrainingForClient = { clientId, _, selectedDateTime ->
                     // Convert LocalDateTime to Instant with selected time
@@ -255,6 +312,12 @@ fun NavGraph(
                 onNavigateToCreateTrainerNote = { localDate: LocalDate ->
                     navController.navigate(Screen.CreateNote(localDate.toString()))
                 },
+                onNavigateToTerms = {
+                    navController.navigate(Screen.TermsAndConditions)
+                },
+                onNavigateToPrivacy = {
+                    navController.navigate(Screen.Privacy)
+                },
                 onNavigateToRecordResult = { physicalTestId, testName, testUnit, trainingId ->
                     navController.navigate(
                         Screen.RecordResult(
@@ -305,7 +368,7 @@ fun NavGraph(
                     navController.navigate(Screen.TrainingDetail(trainingId, isEditMode))
                 },
                 onNavigateToCreateTraining = {
-                    navController.navigate(Screen.SelectTrainingType)
+                    navController.navigate(Screen.SelectTrainingType())
                 },
                 viewModel = viewModel
             )
@@ -397,34 +460,36 @@ fun NavGraph(
         // Create Training Screen (Legacy - redirects to SelectTrainingType)
         composable<Screen.CreateTraining> {
             LaunchedEffect(Unit) {
-                navController.navigate(Screen.SelectTrainingType) {
+                navController.navigate(Screen.SelectTrainingType()) {
                     popUpTo(Screen.CreateTraining) { inclusive = true }
                 }
             }
         }
 
         // Select Training Type Screen
-        composable<Screen.SelectTrainingType> {
+        composable<Screen.SelectTrainingType> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.SelectTrainingType>()
             val viewModel = koinViewModel<SelectTrainingTypeViewModel>()
             SelectTrainingTypeScreen(
                 viewModel = viewModel,
                 onNavigateBack = {
                     navController.popBackStack()
                 },
+                // La fecha elegida en el calendario se propaga a cada formulario.
                 onNavigateToCreateFree = {
-                    navController.navigate(Screen.CreateFreeTraining())
+                    navController.navigate(Screen.CreateFreeTraining(selectedDate = args.selectedDate))
                 },
                 onNavigateToCreateTestSimulation = {
-                    navController.navigate(Screen.CreateTestSimulation())
+                    navController.navigate(Screen.CreateTestSimulation(selectedDate = args.selectedDate))
                 },
                 onNavigateToCreateFullSimulation = {
-                    navController.navigate(Screen.CreateFullSimulation)
+                    navController.navigate(Screen.CreateFullSimulation(selectedDate = args.selectedDate))
                 },
                 onNavigateToSelectOpposition = {
                     navController.navigate(Screen.SelectOpposition)
                 },
                 onNavigateToCreateNote = {
-                    navController.navigate(Screen.CreateNote())
+                    navController.navigate(Screen.CreateNote(selectedDate = args.selectedDate))
                 }
             )
         }
@@ -466,8 +531,11 @@ fun NavGraph(
         }
 
         // Create Full Simulation Screen (F-03)
-        composable<Screen.CreateFullSimulation> {
-            val viewModel = koinViewModel<CreateFullSimulationViewModel>()
+        composable<Screen.CreateFullSimulation> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.CreateFullSimulation>()
+            val viewModel = koinViewModel<CreateFullSimulationViewModel>(
+                parameters = { org.koin.core.parameter.parametersOf(args.selectedDate) }
+            )
             CreateFullSimulationScreen(
                 viewModel = viewModel,
                 onNavigateBack = {
@@ -480,7 +548,9 @@ fun NavGraph(
                     // El formulario y el selector de tipo ya no aportan: al resumen se va
                     // directamente y "atrás" devuelve al calendario/inicio.
                     navController.navigate(Screen.FullSimulationSummary(groupId, clientId)) {
-                        popUpTo(Screen.SelectTrainingType) { inclusive = true }
+                        // Con argumentos la ruta ya no es un object: hay que
+                        // referirse a la clase para limpiar el back stack.
+                        popUpTo<Screen.SelectTrainingType> { inclusive = true }
                     }
                 }
             )
@@ -858,7 +928,12 @@ fun NavGraph(
         // Notifications Screen
         composable<Screen.Notifications> {
             NotificationsScreen(
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                onNotificationClick = { notification ->
+                    notification.toNavigationScreen()?.let { destination ->
+                        navController.navigate(destination)
+                    }
+                }
             )
         }
 
@@ -875,7 +950,13 @@ fun NavGraph(
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToChangePassword = { navController.navigate(Screen.ChangePassword) },
                 onNavigateToTerms = { navController.navigate(Screen.TermsAndConditions) },
-                onNavigateToContact = { navController.navigate(Screen.Contact) }
+                onNavigateToPrivacy = { navController.navigate(Screen.Privacy) },
+                onNavigateToContact = { navController.navigate(Screen.Contact) },
+                onAccountDeleted = {
+                    navController.navigate(Screen.Login) {
+                        popUpTo(navController.graph.id) { inclusive = true }
+                    }
+                }
             )
         }
 
@@ -889,6 +970,14 @@ fun NavGraph(
         // Terms and Conditions Screen
         composable<Screen.TermsAndConditions> {
             TermsScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onNavigateToPrivacy = { navController.navigate(Screen.Privacy) }
+            )
+        }
+
+        // Política de privacidad (RGPD)
+        composable<Screen.Privacy> {
+            PrivacyScreen(
                 onNavigateBack = { navController.popBackStack() }
             )
         }

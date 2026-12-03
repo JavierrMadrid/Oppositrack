@@ -11,7 +11,7 @@ import com.oppositrack.domain.model.User
 import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.repository.TrainingRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
-import com.oppositrack.domain.usecase.group.GetGroupMembersUseCase
+import com.oppositrack.domain.usecase.group.GetGroupMemberCountsUseCase
 import com.oppositrack.domain.usecase.group.GetMyGroupsUseCase
 import com.oppositrack.domain.usecase.trainer.GetTrainerClientsUseCase
 import kotlinx.coroutines.async
@@ -46,7 +46,7 @@ class TrainerCalendarViewModel(
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val getTrainerClientsUseCase: GetTrainerClientsUseCase,
     private val getMyGroupsUseCase: GetMyGroupsUseCase,
-    private val getGroupMembersUseCase: GetGroupMembersUseCase,
+    private val getGroupMemberCountsUseCase: GetGroupMemberCountsUseCase,
     private val trainingRepository: TrainingRepository,
     private val oppositionRepository: OppositionRepository
 ) : BaseViewModel<TrainerCalendarState, TrainerCalendarEvent>() {
@@ -232,17 +232,19 @@ class TrainerCalendarViewModel(
                                     is com.oppositrack.core.util.Result.Error -> emptyList()
                                 }
 
-                                // Determine which groups have no active members
-                                val emptyGroupIds = groups
-                                    .filter { group ->
-                                        val membersResult = getGroupMembersUseCase(group.id)
-                                        when (membersResult) {
-                                            is com.oppositrack.core.util.Result.Success -> membersResult.data.isEmpty()
-                                            is com.oppositrack.core.util.Result.Error -> false
-                                        }
-                                    }
-                                    .map { it.id }
-                                    .toSet()
+                                // Grupos sin miembros activos, con un único conteo
+                                // batch en lugar de una consulta por grupo. Si el
+                                // conteo falla, no marcamos ningún grupo como vacío
+                                // (mismo comportamiento que antes ante un error).
+                                val memberCountsResult = getGroupMemberCountsUseCase(groups.map { it.id })
+                                val emptyGroupIds = if (memberCountsResult is com.oppositrack.core.util.Result.Success) {
+                                    groups
+                                        .filter { group -> (memberCountsResult.data[group.id] ?: 0) == 0 }
+                                        .map { it.id }
+                                        .toSet()
+                                } else {
+                                    emptySet()
+                                }
 
                                 val oppositions = when (oppositionsResult) {
                                     is com.oppositrack.core.util.Result.Success -> oppositionsResult.data

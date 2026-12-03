@@ -3,21 +3,16 @@ package com.oppositrack.presentation.stats
 import com.oppositrack.domain.model.TestGoal
 import com.oppositrack.domain.model.TestProgress
 import com.oppositrack.domain.model.TestResult
-import com.oppositrack.domain.model.TestUnit
 import com.oppositrack.domain.model.ProgressTrend
 import com.oppositrack.domain.usecase.goal.DeleteTestGoalUseCase
 import com.oppositrack.domain.usecase.goal.GetTestGoalsUseCase
 import com.oppositrack.domain.usecase.goal.SetTestGoalUseCase
-import com.oppositrack.domain.usecase.progress.GetHistoricalResultsUseCase
-import com.oppositrack.domain.usecase.progress.GetAllTestsProgressUseCase
+import com.oppositrack.domain.usecase.progress.GetStatsOverviewUseCase
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.user.GetUserByIdUseCase
 import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
@@ -34,17 +29,15 @@ import kotlin.time.Clock
  * - Test filtering
  *
  * Uses:
- * - GetAllTestsProgressUseCase: Progress for all tests
- * - GetProgressForTestUseCase: Detailed progress for specific test
- * - GetHistoricalResultsUseCase: Historical test results
+ * - GetStatsOverviewUseCase: progreso y resultados históricos de todas las
+ *   pruebas en una sola carga (sin N+1)
  *
  * @param clientId Optional client ID to show stats for a specific user (used by trainers)
  *                 If null, shows stats for the current logged-in user
  */
 class StatsViewModel(
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
-    private val getAllTestsProgressUseCase: GetAllTestsProgressUseCase,
-    private val getHistoricalResultsUseCase: GetHistoricalResultsUseCase,
+    private val getStatsOverviewUseCase: GetStatsOverviewUseCase,
     private val getUserByIdUseCase: GetUserByIdUseCase,
     private val getTestGoalsUseCase: GetTestGoalsUseCase,
     private val setTestGoalUseCase: SetTestGoalUseCase,
@@ -163,17 +156,28 @@ class StatsViewModel(
             return
         }
 
-        // Get progress for all tests in user's opposition
-        val params = GetAllTestsProgressUseCase.Params(
+        // Progreso y resultados históricos de todas las pruebas en una sola
+        // carga batch: el caso de uso agrupa los resultados por prueba.
+        val params = GetStatsOverviewUseCase.Params(
             clientId = userId,
             oppositionId = oppositionId
         )
-        val progressResult = getAllTestsProgressUseCase(params)
 
-        progressResult.handleResult(
-            onSuccess = { progressList ->
-                // Load historical results for each test
-                loadHistoricalResultsForAll(userId, progressList)
+        getStatsOverviewUseCase(params).handleResult(
+            onSuccess = { overview ->
+                // Los objetivos personales son opcionales: se cargan aparte y un
+                // fallo (por ejemplo, si la tabla aún no está aplicada) no bloquea
+                // ni rompe las estadísticas.
+                launch { loadGoals(userId) }
+
+                updateState {
+                    copy(
+                        allProgress = overview.progress,
+                        resultsByTestId = overview.resultsByTestId,
+                        isLoading = false,
+                        error = null
+                    )
+                }
             },
             onError = { _, errorMessage ->
                 updateState {
@@ -184,45 +188,6 @@ class StatsViewModel(
                 }
             }
         )
-    }
-
-    /**
-     * Load historical results for all tests in parallel
-     */
-    private fun loadHistoricalResultsForAll(clientId: String, progressList: List<TestProgress>) {
-        // Los objetivos personales son opcionales: se cargan en paralelo y un
-        // fallo (por ejemplo, si la tabla aún no está aplicada) no bloquea ni
-        // rompe las estadísticas.
-        launch { loadGoals(clientId) }
-
-        launch {
-            // Use coroutineScope to run all fetches in parallel
-            val resultsByTest = coroutineScope {
-                progressList.map { progress ->
-                    // Launch async task for each test
-                    async {
-                        val params = GetHistoricalResultsUseCase.Params(
-                            clientId = clientId,
-                            physicalTestId = progress.testId
-                        )
-                        val result = getHistoricalResultsUseCase(params)
-
-                        // Return pair of testId to results
-                        progress.testId to result.getOrNull().orEmpty()
-                    }
-                }.awaitAll().toMap()
-            }
-
-            // Update state with all data
-            updateState {
-                copy(
-                    allProgress = progressList,
-                    resultsByTestId = resultsByTest,
-                    isLoading = false,
-                    error = null
-                )
-            }
-        }
     }
 
     /**

@@ -4,9 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.oppositrack.core.util.Result
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -22,13 +24,17 @@ abstract class BaseViewModel<State : UiState, Event : UiEvent> : ViewModel() {
     protected abstract fun initialState(): State
 
     protected fun updateState(update: State.() -> State) {
-        _state.value = _state.value.update()
+        // Actualización atómica: varias corrutinas (cargas en paralelo,
+        // observadores y acciones del usuario) pueden escribir a la vez desde
+        // hilos distintos. Con `value = value.update()` una escritura podía
+        // pisar el campo que acababa de escribir otra.
+        _state.update { it.update() }
     }
 
     abstract fun onEvent(event: Event)
 
-    protected fun launch(block: suspend CoroutineScope.() -> Unit) {
-        viewModelScope.launch(block = block)
+    protected fun launch(block: suspend CoroutineScope.() -> Unit): Job {
+        return viewModelScope.launch(block = block)
     }
 
     protected suspend fun <T> Result<T>.handleResult(

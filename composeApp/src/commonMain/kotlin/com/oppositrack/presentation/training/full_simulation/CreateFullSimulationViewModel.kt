@@ -7,6 +7,10 @@ import com.oppositrack.domain.model.PhysicalTest
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.opposition.GetPhysicalTestsForOppositionUseCase
 import com.oppositrack.domain.usecase.simulation.CreateFullSimulationUseCase
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atTime
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
 /**
@@ -15,14 +19,20 @@ import kotlin.time.Instant
  * Solo trabaja para el cliente autenticado: carga su oposición y las pruebas
  * físicas para previsualizarlas. La creación de un TEST_SIMULATION por prueba
  * vive en [CreateFullSimulationUseCase]; aquí no se duplica esa lógica.
+ *
+ * @param preselectedDate Día elegido en el calendario (ISO Instant). Si llega,
+ *   el formulario arranca en ese día; si no, en el día de hoy.
  */
 class CreateFullSimulationViewModel(
+    private val preselectedDate: String? = null,
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val getPhysicalTestsForOppositionUseCase: GetPhysicalTestsForOppositionUseCase,
     private val createFullSimulationUseCase: CreateFullSimulationUseCase
 ) : BaseViewModel<CreateFullSimulationState, CreateFullSimulationEvent>() {
 
-    override fun initialState() = CreateFullSimulationState()
+    override fun initialState() = CreateFullSimulationState(
+        scheduledDate = initialScheduledDate(preselectedDate)
+    )
 
     init {
         loadData()
@@ -190,6 +200,25 @@ class CreateFullSimulationViewModel(
             )
         }
     }
+}
+
+/**
+ * Fecha inicial del formulario.
+ *
+ * Si viene del calendario se conserva el día elegido, ajustando la hora a la
+ * hora fija del simulacro ([FULL_SIMULATION_HOUR]) para que el resto del
+ * formulario siga mostrando la misma hora de siempre. Si el valor no es un
+ * Instant válido se cae a la fecha por defecto.
+ */
+private fun initialScheduledDate(preselectedDate: String?): Instant {
+    val parsed = preselectedDate?.let { raw ->
+        runCatching { Instant.parse(raw) }.getOrNull()
+    } ?: return defaultFullSimulationDate()
+
+    val zone = TimeZone.currentSystemDefault()
+    return parsed.toLocalDateTime(zone).date
+        .atTime(FULL_SIMULATION_HOUR, 0)
+        .toInstant(zone)
 }
 
 /**

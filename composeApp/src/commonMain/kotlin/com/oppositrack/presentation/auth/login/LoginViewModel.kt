@@ -9,7 +9,11 @@ import com.oppositrack.domain.usecase.auth.LoginUseCase
 import kotlinx.coroutines.delay
 
 /**
- * ViewModel for Login screen following MVI pattern
+ * ViewModel for Login screen following MVI pattern.
+ *
+ * La comprobación de sesión al arrancar vive en SplashViewModel; aquí
+ * [getCurrentUserUseCase] solo se usa para recuperar el perfil tras el
+ * inicio de sesión con Google.
  */
 class LoginViewModel(
     private val loginUseCase: LoginUseCase,
@@ -17,43 +21,6 @@ class LoginViewModel(
 ) : BaseViewModel<LoginState, LoginEvent>() {
 
     override fun initialState() = LoginState()
-
-    init {
-        restoreSession()
-    }
-
-    /**
-     * Supabase restores the persisted session on startup. If it is valid,
-     * skip the login screen and continue into the app.
-     */
-    private fun restoreSession() {
-        launch {
-            repeat(3) { attempt ->
-                if (attempt > 0) delay(400L * attempt)
-
-                var sessionFound = false
-                getCurrentUserUseCase().handleResult(
-                    onSuccess = { user ->
-                        if (user != null) {
-                            sessionFound = true
-                            updateState {
-                                copy(
-                                    loginSuccess = true,
-                                    user = user,
-                                    isLoading = false
-                                )
-                            }
-                        }
-                    },
-                    onError = { _, _ -> }
-                )
-
-                if (sessionFound) {
-                    return@launch
-                }
-            }
-        }
-    }
 
     override fun onEvent(event: LoginEvent) {
         when (event) {

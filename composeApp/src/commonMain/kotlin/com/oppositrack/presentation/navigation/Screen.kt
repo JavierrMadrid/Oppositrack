@@ -6,6 +6,10 @@ import kotlinx.serialization.Serializable
  * Type-safe navigation screens using kotlinx.serialization
  */
 sealed interface Screen {
+    // Gate de sesión: comprueba la sesión persistida antes de decidir Login/Main
+    @Serializable
+    data object Splash : Screen
+
     @Serializable
     data object Login : Screen
 
@@ -15,6 +19,10 @@ sealed interface Screen {
     // F-22 · onboarding de primer registro (3 páginas, no se persiste)
     @Serializable
     data object Onboarding : Screen
+
+    // P-01 · pantalla post-registro para aplicar un código de invitación
+    @Serializable
+    data object JoinInvitation : Screen
 
     @Serializable
     data object ClientDashboard : Screen
@@ -52,8 +60,13 @@ sealed interface Screen {
         val trainingId: String
     ) : Screen
 
+    // Selector de tipo de entrenamiento. Lleva la fecha del día elegido en el
+    // calendario (ISO Instant a las 12:00 locales) para que el formulario que
+    // se abra después arranque en ese día y no en el de hoy.
     @Serializable
-    data object SelectTrainingType : Screen
+    data class SelectTrainingType(
+        val selectedDate: String? = null
+    ) : Screen
 
     @Serializable
     data class CreateFreeTraining(
@@ -69,7 +82,9 @@ sealed interface Screen {
 
     // F-03 · simulacro completo: un TEST_SIMULATION por prueba de la oposición
     @Serializable
-    data object CreateFullSimulation : Screen
+    data class CreateFullSimulation(
+        val selectedDate: String? = null
+    ) : Screen
 
     // F-04 · resumen global del simulacro
     @Serializable
@@ -200,6 +215,9 @@ sealed interface Screen {
 
     @Serializable
     data object TermsAndConditions : Screen
+
+    @Serializable
+    data object Privacy : Screen
 
     @Serializable
     data object Contact : Screen

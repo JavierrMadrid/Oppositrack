@@ -1,10 +1,11 @@
 package com.oppositrack.data.repository.fake
 
+import com.oppositrack.core.util.PagedResult
 import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.*
 import com.oppositrack.domain.repository.TrainingRepository
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
@@ -26,6 +27,9 @@ class FakeTrainingRepository : TrainingRepository {
     private var nextExerciseId = 1
     private var nextCommentId = 1
     private var nextAttachmentId = 1
+
+    /** P-06 · fuerza un error al publicar comentarios en los tests de UI. */
+    var failAddComment: Boolean = false
 
     init {
         setupSampleData()
@@ -69,6 +73,41 @@ class FakeTrainingRepository : TrainingRepository {
             .filter { it.clientId in clientIds }
             .sortedByDescending { it.scheduledDate }
         return Result.success(filtered)
+    }
+
+    override suspend fun getTrainingsForClientHistoryPage(
+        clientId: String,
+        groupId: String?,
+        trainingType: TrainingType?,
+        searchQuery: String?,
+        limit: Int,
+        offset: Int
+    ): Result<PagedResult<Training>> {
+        val query = searchQuery?.trim().orEmpty()
+        val filtered = trainings
+            .filter { it.clientId == clientId }
+            .filter { groupId == null || it.groupId == groupId }
+            .filter {
+                if (trainingType != null) it.trainingType == trainingType
+                else it.trainingType != TrainingType.NOTE
+            }
+            .filter { query.isBlank() || it.title.contains(query, ignoreCase = true) }
+            .sortedByDescending { it.scheduledDate }
+
+        val safeLimit = limit.coerceAtLeast(1)
+        val safeOffset = offset.coerceAtLeast(0)
+
+        val page = filtered
+            .drop(safeOffset)
+            .take(safeLimit)
+            .map { training ->
+                training.copy(
+                    exercises = emptyList(),
+                    exerciseCount = exercises.count { it.trainingId == training.id }
+                )
+            }
+
+        return Result.success(PagedResult(items = page, total = filtered.size))
     }
 
     override suspend fun getTrainingById(trainingId: String): Result<Training> {
@@ -198,7 +237,10 @@ class FakeTrainingRepository : TrainingRepository {
     override suspend fun updateTrainingFeedback(
         trainingId: String,
         rpe: Int?,
-        sessionNotes: String?
+        sessionNotes: String?,
+        sleepQuality: Int?,
+        painLevel: Int?,
+        energyLevel: Int?
     ): Result<Training> {
         val index = trainings.indexOfFirst { it.id == trainingId }
         if (index == -1) {
@@ -208,6 +250,9 @@ class FakeTrainingRepository : TrainingRepository {
         trainings[index] = trainings[index].copy(
             rpe = rpe,
             sessionNotes = sessionNotes,
+            sleepQuality = sleepQuality,
+            painLevel = painLevel,
+            energyLevel = energyLevel,
             updatedAt = Clock.System.now()
         )
 
@@ -290,6 +335,13 @@ class FakeTrainingRepository : TrainingRepository {
         trainings.find { it.id == trainingId }
             ?: return Result.error(Exception("Training not found"), "Entrenamiento no encontrado")
 
+        if (failAddComment) {
+            return Result.error(
+                Exception("Comment not saved"),
+                "No se pudo publicar el comentario"
+            )
+        }
+
         val newComment = Comment(
             id = generateCommentId(),
             trainingId = trainingId,
@@ -336,13 +388,11 @@ class FakeTrainingRepository : TrainingRepository {
     // REALTIME
     // =========================================================================
 
-    override fun observeTrainings(clientId: String): Flow<Result<List<Training>>> = flow {
-        emit(getTrainingsForClient(clientId))
-    }
+    // Coherente con el repositorio real: no emite valor inicial, solo cambios.
+    // El fake no simula escrituras reactivas, así que no emite nada.
+    override fun observeTrainings(clientId: String): Flow<Result<List<Training>>> = emptyFlow()
 
-    override fun observeTrainingsForTrainer(trainerId: String): Flow<Result<List<Training>>> = flow {
-        emit(getTrainingsForTrainer(trainerId))
-    }
+    override fun observeTrainingsForTrainer(trainerId: String): Flow<Result<List<Training>>> = emptyFlow()
 
     // =========================================================================
     // TRAINER UNLINK
@@ -367,10 +417,12 @@ class FakeTrainingRepository : TrainingRepository {
 
     private fun loadTrainingWithDetails(trainingId: String): Training {
         val training = trainings.find { it.id == trainingId }!!
+        val trainingExercises = exercises.filter { it.trainingId == trainingId }
         return training.copy(
-            exercises = exercises.filter { it.trainingId == trainingId },
+            exercises = trainingExercises,
             comments = comments.filter { it.trainingId == trainingId },
-            attachments = attachments.filter { it.trainingId == trainingId }
+            attachments = attachments.filter { it.trainingId == trainingId },
+            exerciseCount = trainingExercises.size
         )
     }
 

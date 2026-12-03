@@ -20,6 +20,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainingType
+import com.oppositrack.presentation.components.TrainerSeal
+import com.oppositrack.presentation.components.trainerSealText
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
@@ -313,6 +315,13 @@ private fun TrainingListItem(training: Training, onClick: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                // P-02 · sello del entrenador (dashboard del cliente)
+                trainerSealText(training, isTrainerView = false)?.let { sealText ->
+                    TrainerSeal(
+                        text = sealText,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
             }
 
             Icon(

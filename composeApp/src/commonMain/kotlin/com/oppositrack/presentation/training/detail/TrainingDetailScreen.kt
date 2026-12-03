@@ -7,6 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Comment
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingFlat
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.oppositrack.domain.model.Comment
 import com.oppositrack.domain.model.Gender
 import com.oppositrack.domain.model.PassingCriteria
 import com.oppositrack.domain.model.PhysicalTest
@@ -53,8 +55,12 @@ import com.oppositrack.domain.model.TrainingExercise
 import com.oppositrack.domain.model.TrainingStatus
 import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.domain.model.displayName
+import com.oppositrack.presentation.components.CommentComposer
+import com.oppositrack.presentation.components.CommentItem
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.components.ResultInputDialog
+import com.oppositrack.presentation.components.TrainerSeal
+import com.oppositrack.presentation.components.trainerSealText
 import com.oppositrack.presentation.theme.ButtonShape
 import com.oppositrack.presentation.theme.Sizes
 import com.oppositrack.presentation.theme.Spacing
@@ -291,11 +297,22 @@ fun TrainingDetailScreen(
         SessionFeedbackDialog(
             initialRpe = state.feedbackRpe,
             initialNotes = state.feedbackNotes,
+            initialSleepQuality = state.feedbackSleepQuality,
+            initialPainLevel = state.feedbackPainLevel,
+            initialEnergyLevel = state.feedbackEnergyLevel,
             isSaving = state.isSavingFeedback,
             isPostCompletion = state.trainingCompleted && !state.trainingDeleted,
             error = state.feedbackError,
-            onSave = { rpe, notes ->
-                viewModel.onEvent(TrainingDetailEvent.SaveFeedback(rpe, notes))
+            onSave = { rpe, notes, sleepQuality, painLevel, energyLevel ->
+                viewModel.onEvent(
+                    TrainingDetailEvent.SaveFeedback(
+                        rpe = rpe,
+                        notes = notes,
+                        sleepQuality = sleepQuality,
+                        painLevel = painLevel,
+                        energyLevel = energyLevel
+                    )
+                )
             },
             onSkip = {
                 viewModel.onEvent(TrainingDetailEvent.SkipFeedback)
@@ -377,6 +394,11 @@ private fun TrainingDetailContent(
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
+
+                // P-02 · sello del entrenador (solo cuando lo ve el cliente)
+                trainerSealText(training, isTrainerView = !state.isClient)?.let { sealText ->
+                    TrainerSeal(text = sealText)
+                }
 
                 // Description
                 if (!training.description.isNullOrBlank()) {
@@ -505,9 +527,23 @@ private fun TrainingDetailContent(
                 rpe = training.rpe,
                 notes = training.sessionNotes,
                 canEdit = state.isClient,
-                onEdit = { onEvent(TrainingDetailEvent.OpenFeedbackDialog) }
+                onEdit = { onEvent(TrainingDetailEvent.OpenFeedbackDialog) },
+                sleepQuality = training.sleepQuality,
+                painLevel = training.painLevel,
+                energyLevel = training.energyLevel
             )
         }
+
+        // P-06 · comentarios anclados a la sesión (cliente y entrenador)
+        CommentsCard(
+            comments = state.comments,
+            commentText = state.commentText,
+            isSending = state.isSendingComment,
+            error = state.commentError,
+            canComment = state.canComment,
+            onTextChange = { onEvent(TrainingDetailEvent.UpdateCommentText(it)) },
+            onSend = { onEvent(TrainingDetailEvent.SendComment) }
+        )
 
         // Exercises Card (if any)
         if (training.exercises.isNotEmpty()) {
@@ -644,6 +680,87 @@ private fun TrainingDetailContent(
 
         // Bottom spacer for action buttons
         Spacer(modifier = Modifier.height(80.dp))
+    }
+}
+
+/**
+ * P-06 · tarjeta "Comentarios" de la sesión.
+ *
+ * Lista los comentarios con autor, fecha y contenido. Cliente y entrenador
+ * tienen el campo de alta; si el usuario no participa en la sesión, la tarjeta
+ * solo muestra lo que ya haya y el campo desaparece.
+ */
+@Composable
+private fun CommentsCard(
+    comments: List<Comment>,
+    commentText: String,
+    isSending: Boolean,
+    error: String?,
+    canComment: Boolean,
+    onTextChange: (String) -> Unit,
+    onSend: () -> Unit
+) {
+    ModernCard {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.Comment,
+                    contentDescription = null,
+                    modifier = Modifier.size(Sizes.iconMedium),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = "Comentarios",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
+                )
+                if (comments.isNotEmpty()) {
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            text = comments.size.toString(),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider()
+
+            if (comments.isEmpty()) {
+                Text(
+                    text = "Todavía no hay comentarios en esta sesión.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                comments.forEachIndexed { index, comment ->
+                    CommentItem(comment = comment)
+                    if (index < comments.lastIndex) HorizontalDivider()
+                }
+            }
+
+            if (canComment) {
+                HorizontalDivider()
+                CommentComposer(
+                    text = commentText,
+                    onTextChange = onTextChange,
+                    onSend = onSend,
+                    isSending = isSending,
+                    error = error,
+                    placeholder = "Comenta la sesión con tu entrenador…"
+                )
+            }
+        }
     }
 }
 

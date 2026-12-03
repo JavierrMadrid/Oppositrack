@@ -1,5 +1,6 @@
 package com.oppositrack.domain.repository
 
+import com.oppositrack.core.util.PagedResult
 import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.*
 import kotlinx.coroutines.flow.Flow
@@ -11,7 +12,10 @@ import kotlin.time.Instant
 interface TrainingRepository {
 
     /**
-     * Get trainings for a specific client (with exercises, comments, attachments)
+     * Get trainings for a specific client with lightweight summaries.
+     *
+     * Los items traen [Training.exerciseCount] pero no [Training.exercises],
+     * comentarios ni adjuntos. Usa [getTrainingById] para el detalle completo.
      */
     suspend fun getTrainingsForClient(
         clientId: String,
@@ -28,16 +32,36 @@ interface TrainingRepository {
     ): Result<List<Training>>
 
     /**
-     * Get trainings created by a trainer
+     * Get trainings created by a trainer (metadatos + exerciseCount, sin detalle).
      */
     suspend fun getTrainingsForTrainer(trainerId: String): Result<List<Training>>
 
     /**
      * Lightweight: get all trainings for a list of clients in a single batch query.
-     * Includes self-created trainings (trainer_id IS NULL).
+     * Includes self-created trainings (trainer_id IS NULL) and returns
+     * [Training.exerciseCount] without full exercise/comment/attachment data.
      * Used by trainer calendar to show client self-assigned trainings.
      */
     suspend fun getTrainingsForClients(clientIds: List<String>): Result<List<Training>>
+
+    /**
+     * Página del historial de entrenamientos de un cliente.
+     *
+     * Ordena por fecha descendente y devuelve el total de filas que cumplen el
+     * filtro. Cuando [trainingType] es null se excluyen las notas (NOTE).
+     * [searchQuery] filtra por título (contiene, sin distinguir mayúsculas).
+     *
+     * Los items no traen [Training.exercises]; el contador viene en
+     * [Training.exerciseCount].
+     */
+    suspend fun getTrainingsForClientHistoryPage(
+        clientId: String,
+        groupId: String? = null,
+        trainingType: TrainingType? = null,
+        searchQuery: String? = null,
+        limit: Int = 10,
+        offset: Int = 0
+    ): Result<PagedResult<Training>>
 
     /**
      * Get training by ID
@@ -85,16 +109,25 @@ interface TrainingRepository {
     ): Result<Training>
 
     /**
-     * Update the post-session feedback of a training (F-09).
+     * Update the post-session feedback of a training (F-09, P-04).
      *
-     * Both fields are written explicitly, so passing null clears them:
+     * All fields are written explicitly, so passing null clears them:
      * - [rpe]: effort 1-10, or null to clear.
      * - [sessionNotes]: wellness notes, or null to clear.
+     * - [sleepQuality]: sleep 1-5 (1 = muy malo, 5 = muy bueno), or null.
+     * - [painLevel]: pain 1-5 (1 = sin dolor, 5 = mucho dolor), or null.
+     * - [energyLevel]: energy 1-5 (1 = agotado, 5 = con mucha energía), or null.
+     *
+     * The three check-in values default to null so existing callers keep
+     * compiling.
      */
     suspend fun updateTrainingFeedback(
         trainingId: String,
         rpe: Int?,
-        sessionNotes: String?
+        sessionNotes: String?,
+        sleepQuality: Int? = null,
+        painLevel: Int? = null,
+        energyLevel: Int? = null
     ): Result<Training>
 
     /**
@@ -145,12 +178,19 @@ interface TrainingRepository {
     ): Result<Attachment>
 
     /**
-     * Observe trainings for real-time updates (for clients)
+     * Observe trainings for real-time updates (for clients).
+     *
+     * **No emite un valor inicial**: solo actualizaciones posteriores a
+     * crear/editar/eliminar. Las pantallas que lo consumen deben hacer su carga
+     * inicial con [getTrainingsForClient] o [getTrainingsForClientBasic].
      */
     fun observeTrainings(clientId: String): Flow<Result<List<Training>>>
 
     /**
-     * Observe trainings for real-time updates (for trainers)
+     * Observe trainings for real-time updates (for trainers).
+     *
+     * **No emite un valor inicial**: solo actualizaciones posteriores. La carga
+     * inicial corresponde a [getTrainingsForTrainer].
      */
     fun observeTrainingsForTrainer(trainerId: String): Flow<Result<List<Training>>>
 

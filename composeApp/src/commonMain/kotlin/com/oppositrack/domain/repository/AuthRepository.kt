@@ -28,7 +28,9 @@ interface AuthRepository {
         email: String,
         password: String,
         name: String,
-        role: com.oppositrack.domain.model.UserRole
+        role: com.oppositrack.domain.model.UserRole,
+        acceptedLegal: Boolean,
+        invitationCode: String? = null
     ): Result<User?>
 
     /**
@@ -50,6 +52,16 @@ interface AuthRepository {
      * Check if user is authenticated
      */
     suspend fun isAuthenticated(): Boolean
+
+    /**
+     * Indica si el usuario actual ya aceptó términos y privacidad.
+     */
+    suspend fun hasAcceptedLegalConsent(): Boolean
+
+    /**
+     * Guarda el consentimiento legal en los metadatos de Auth.
+     */
+    suspend fun acceptLegalConsent(): Result<Unit>
 
     /**
      * Send password reset email

@@ -139,6 +139,146 @@ class TrainingFeedbackUseCaseTest {
         assertNull(cleared.getOrNull()!!.sessionNotes)
     }
 
+    // =========================================================================
+    // P-04 · check-in de 3 toques (sueño, dolor, energía)
+    // =========================================================================
+
+    @Test
+    fun `saves a valid sleep, pain and energy check-in`() = runBlocking {
+        val result = useCase(
+            UpdateTrainingFeedbackUseCase.Params(
+                trainingId = "fake-training-1",
+                sleepQuality = 3,
+                painLevel = 2,
+                energyLevel = 4
+            )
+        )
+
+        assertTrue(result.isSuccess)
+        val training = result.getOrNull()!!
+        assertEquals(3, training.sleepQuality)
+        assertEquals(2, training.painLevel)
+        assertEquals(4, training.energyLevel)
+
+        val stored = repository.getTrainingById("fake-training-1").getOrNull()!!
+        assertEquals(3, stored.sleepQuality)
+        assertEquals(2, stored.painLevel)
+        assertEquals(4, stored.energyLevel)
+    }
+
+    @Test
+    fun `accepts the check-in boundaries 1 and 5`() = runBlocking {
+        val low = useCase(
+            UpdateTrainingFeedbackUseCase.Params(
+                trainingId = "fake-training-1",
+                sleepQuality = 1,
+                painLevel = 1,
+                energyLevel = 1
+            )
+        )
+        assertTrue(low.isSuccess)
+        assertEquals(1, low.getOrNull()!!.sleepQuality)
+        assertEquals(1, low.getOrNull()!!.painLevel)
+        assertEquals(1, low.getOrNull()!!.energyLevel)
+
+        val high = useCase(
+            UpdateTrainingFeedbackUseCase.Params(
+                trainingId = "fake-training-1",
+                sleepQuality = 5,
+                painLevel = 5,
+                energyLevel = 5
+            )
+        )
+        assertTrue(high.isSuccess)
+        assertEquals(5, high.getOrNull()!!.sleepQuality)
+        assertEquals(5, high.getOrNull()!!.painLevel)
+        assertEquals(5, high.getOrNull()!!.energyLevel)
+    }
+
+    @Test
+    fun `rejects sleep outside 1 to 5`() = runBlocking {
+        val zero = useCase(
+            UpdateTrainingFeedbackUseCase.Params("fake-training-1", sleepQuality = 0)
+        )
+        assertTrue(zero.isError)
+        assertEquals("El sueño debe estar entre 1 y 5", (zero as Result.Error).message)
+
+        val six = useCase(
+            UpdateTrainingFeedbackUseCase.Params("fake-training-1", sleepQuality = 6)
+        )
+        assertTrue(six.isError)
+        assertEquals("El sueño debe estar entre 1 y 5", (six as Result.Error).message)
+
+        assertNull(repository.getTrainingById("fake-training-1").getOrNull()!!.sleepQuality)
+    }
+
+    @Test
+    fun `rejects pain outside 1 to 5`() = runBlocking {
+        val zero = useCase(
+            UpdateTrainingFeedbackUseCase.Params("fake-training-1", painLevel = 0)
+        )
+        assertTrue(zero.isError)
+        assertEquals("El dolor debe estar entre 1 y 5", (zero as Result.Error).message)
+
+        val six = useCase(
+            UpdateTrainingFeedbackUseCase.Params("fake-training-1", painLevel = 6)
+        )
+        assertTrue(six.isError)
+        assertEquals("El dolor debe estar entre 1 y 5", (six as Result.Error).message)
+
+        assertNull(repository.getTrainingById("fake-training-1").getOrNull()!!.painLevel)
+    }
+
+    @Test
+    fun `rejects energy outside 1 to 5`() = runBlocking {
+        val zero = useCase(
+            UpdateTrainingFeedbackUseCase.Params("fake-training-1", energyLevel = 0)
+        )
+        assertTrue(zero.isError)
+        assertEquals("La energía debe estar entre 1 y 5", (zero as Result.Error).message)
+
+        val six = useCase(
+            UpdateTrainingFeedbackUseCase.Params("fake-training-1", energyLevel = 6)
+        )
+        assertTrue(six.isError)
+        assertEquals("La energía debe estar entre 1 y 5", (six as Result.Error).message)
+
+        assertNull(repository.getTrainingById("fake-training-1").getOrNull()!!.energyLevel)
+    }
+
+    @Test
+    fun `clears the check-in with nulls keeping RPE and notes`() = runBlocking {
+        useCase(
+            UpdateTrainingFeedbackUseCase.Params(
+                trainingId = "fake-training-1",
+                rpe = 6,
+                sessionNotes = "Sesión completa",
+                sleepQuality = 4,
+                painLevel = 1,
+                energyLevel = 5
+            )
+        )
+
+        val cleared = useCase(
+            UpdateTrainingFeedbackUseCase.Params(
+                trainingId = "fake-training-1",
+                rpe = 6,
+                sessionNotes = "Sesión completa",
+                sleepQuality = null,
+                painLevel = null,
+                energyLevel = null
+            )
+        )
+
+        assertTrue(cleared.isSuccess)
+        val stored = cleared.getOrNull()!!
+        assertNull(stored.sleepQuality)
+        assertNull(stored.painLevel)
+        assertNull(stored.energyLevel)
+        assertEquals(6, stored.rpe)
+        assertEquals("Sesión completa", stored.sessionNotes)
+    }
+
     @Test
     fun `rejects a blank training id`() = runBlocking {
         val result = useCase(

@@ -5,6 +5,8 @@
 xcuserdata
 !src/**/build/
 local.properties
+# Firebase (descargar desde Firebase Console; no se versiona)
+androidApp/google-services.json
 .idea
 .DS_Store
 captures
@@ -20,3 +22,6 @@ node_modules/
 
 # Claude Code configuration (local MCP settings, etc.)
 .claude/
+
+# Supabase CLI local state
+supabase/.temp/

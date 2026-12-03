@@ -14,7 +14,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -24,6 +26,7 @@ import com.oppositrack.domain.model.TrainerGroup
 import com.oppositrack.domain.model.User
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
+import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
 /**
@@ -58,6 +61,16 @@ fun TrainerInfoScreen(
     LaunchedEffect(state.unlinkError) {
         state.unlinkError?.let {
             snackbarHostState.showSnackbar(it)
+        }
+    }
+
+    // P-03 · compartir el código del grupo desde la ficha del cliente
+    val clipboardManager = LocalClipboardManager.current
+    val coroutineScope = rememberCoroutineScope()
+    val onCopyGroupCode: (String) -> Unit = { code ->
+        clipboardManager.setText(AnnotatedString(code))
+        coroutineScope.launch {
+            snackbarHostState.showSnackbar("Código copiado")
         }
     }
 
@@ -152,7 +165,8 @@ fun TrainerInfoScreen(
                     TrainerInfoContent(
                         trainer = state.trainer!!,
                         groups = state.groups,
-                        onJoinGroup = { showJoinGroupDialog = true }
+                        onJoinGroup = { showJoinGroupDialog = true },
+                        onCopyGroupCode = onCopyGroupCode
                     )
                 }
             }
@@ -208,7 +222,8 @@ private fun UnlinkTrainerDialog(
 private fun TrainerInfoContent(
     trainer: User,
     groups: List<TrainerGroup>,
-    onJoinGroup: () -> Unit
+    onJoinGroup: () -> Unit,
+    onCopyGroupCode: (String) -> Unit
 ) {
     val uriHandler = LocalUriHandler.current
 
@@ -287,7 +302,8 @@ private fun TrainerInfoContent(
         // Groups Section
         GroupsSection(
             groups = groups,
-            onJoinGroup = onJoinGroup
+            onJoinGroup = onJoinGroup,
+            onCopyGroupCode = onCopyGroupCode
         )
     }
 }
@@ -295,7 +311,8 @@ private fun TrainerInfoContent(
 @Composable
 private fun GroupsSection(
     groups: List<TrainerGroup>,
-    onJoinGroup: () -> Unit
+    onJoinGroup: () -> Unit,
+    onCopyGroupCode: (String) -> Unit
 ) {
     ModernCard {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -351,7 +368,10 @@ private fun GroupsSection(
                 }
             } else {
                 groups.forEach { group ->
-                    GroupItem(group = group)
+                    GroupItem(
+                        group = group,
+                        onCopyCode = { onCopyGroupCode(group.invitationCode) }
+                    )
                     if (group != groups.last()) {
                         HorizontalDivider()
                     }
@@ -362,7 +382,10 @@ private fun GroupsSection(
 }
 
 @Composable
-private fun GroupItem(group: TrainerGroup) {
+private fun GroupItem(
+    group: TrainerGroup,
+    onCopyCode: () -> Unit
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -389,6 +412,44 @@ private fun GroupItem(group: TrainerGroup) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2
                 )
+            }
+
+            // P-03 · código visible y acción de copiar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = ButtonShape
+                ) {
+                    Text(
+                        text = group.invitationCode,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                TextButton(
+                    onClick = onCopyCode,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ContentCopy,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = "Copiar código",
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
             }
         }
     }

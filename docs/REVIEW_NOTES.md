@@ -1,0 +1,149 @@
+# Notas de revisión · decisiones y preguntas abiertas
+
+> Documento de trabajo para la revisión posterior con el responsable del
+> producto. **No bloquea la ejecución del roadmap**: las decisiones marcadas
+> como "recomendada" se han aplicado ya y aquí queda el porqué y la
+> alternativa. Última actualización: 2026-12-03.
+
+## 1. Decisiones de diseño e implementación ya aplicadas
+
+| Fecha | Tema | Decisión aplicada | Alternativa / por qué revisarla |
+|---|---|---|---|
+| 2026-12-03 | RGPD: exportar y borrar cuenta | Edge Functions `export-account-data` y `delete-account` con `service_role`; el consentimiento se guarda en `auth.users.user_metadata`. | Podría hacerse con RPC y borrado lógico. La función permite auditar y centralizar el borrado en cascada. |
+| 2026-12-03 | RGPD: páginas legales | Función pública `legal` que sirve HTML desde el bucket público `legal`. | GitHub Pages está activado, pero requiere publicar `/docs/legal`. La función evita depender de un dominio propio. |
+| 2026-12-03 | P-01: enrutado del código | 8 caracteres = entrenador; 6 = grupo. Se guarda en `user_metadata.pending_invite_code` y se aplica tras confirmar el email/login. | Podría validarse contra la BD antes de crear la cuenta. Se dejó así para no bloquear el registro si el código caduca. |
+| 2026-12-03 | P-01: join de grupo | RPC `join_group_by_code` (SECURITY DEFINER): valida código, aforo y duplicados en servidor. | Abrir un `SELECT` público de `trainer_groups` habría expuesto todos los códigos. La RPC es la opción segura. |
+| 2026-12-03 | P-01: fallo al aplicar el código | El código se descarta y se muestra un aviso para no repetir el error en cada arranque. | La pantalla `JoinInvitationScreen` sí permite reintentar u omitir, pero hoy solo se usa en el flujo de registro con sesión inmediata. Ver pregunta 3.4. |
+| 2026-12-03 | Chat Realtime | Cliente OkHttp (`ktor-client-okhttp`) porque `ktor-client-android` no soporta WebSocket. | Añade una dependencia Android; en iOS se usa Darwin. |
+| 2026-12-03 | Push Android | FCM + `push_tokens` + Database Webhook + Edge Function `send-push-notification`. | APNs/iOS queda pendiente de cuenta Apple. |
+| 2026-12-03 | Onboarding de invitación | Si el registro devuelve sesión inmediata, se navega a `JoinInvitation`; si exige confirmar email, el código se aplica al entrar en `Main` y se avisa con snackbar. | Ver pregunta 3.4. |
+| 2026-12-03 | P-04: check-in | Tres columnas `smallint` 1-5 nullable en `trainings`; se capturan en el diálogo de sensaciones, también tras el "Finalizar" de Inicio. El entrenador lo ve resumido en la ficha del cliente. | El dolor va en dirección inversa (1 = sin dolor, 5 = mucho) y hoy solo se resalta en color; ver pregunta 2.9. |
+| 2026-12-03 | P-05: revisión semanal | Tabla `weekly_reviews` por cliente y lunes ISO en Europe/Madrid; el entrenador marca/desmarca y el cliente ve un banner en Inicio. Sin notas ni puntuación. | Ver preguntas 2.10: notas, push, historial y automatización. |
+| 2026-12-03 | P-06: feedback anclado | `comments` admite ancla a sesión o marca; el entrenador comenta desde el detalle de sesión o el historial de marcas, y el cliente ve el feed en Inicio. | Fix de RLS: `test_results_select` ahora incluye al entrenador personal/de grupo. El botón "Consultar historial completo" aparece siempre que haya marcas para poder comentarlas. Ver pregunta 2.11. |
+
+## 2. Preguntas abiertas para la revisión
+
+### 2.1 Email transaccional (bloqueante para producción)
+
+- Supabase rechaza registros con `over_email_send_rate_limit` al usar su SMTP
+  integrado. Ya ha ocurrido durante la validación de P-01.
+- **Pregunta:** ¿contratamos SMTP propio (Resend, SendGrid, Amazon SES…) y con
+  qué dominio? Sin esto, los registros reales pueden fallar en horas punta.
+- Mientras tanto, los usuarios de prueba se crean por Admin API/SQL con
+  `email_confirm_at`; no es un flujo de producción.
+
+### 2.2 Dominio y páginas legales
+
+- **Pregunta:** ¿compramos dominio (p. ej. `oppositrack.es`) antes del
+  lanzamiento? Hoy las URLs públicas son las de Supabase:
+  `/functions/v1/legal?doc=privacy` y `?doc=terms`.
+- GitHub Pages está activado, pero `/docs/legal` aún no se ha publicado.
+  **Pregunta:** ¿preferimos páginas estáticas en el dominio propio o manter la
+  función? Afecta a la imagen de marca y al RGPD (responsable del tratamiento).
+
+### 2.3 Pagos y precios
+
+- No hay pasarela. `BUSINESS_MODEL.md` define Coach (B2B) y Solo (B2C).
+- **Pregunta:** ¿RevenueCat (móvil) o Stripe (web/checkout)? ¿Se lanza primero
+  Solo o Coach? ¿Precio de lanzamiento y prueba gratuita?
+- P-24/P-25/P-26 están bloqueadas por productos y credenciales de tienda.
+
+### 2.4 iOS y tiendas
+
+- **Pregunta:** ¿hay cuenta de Apple Developer y Mac disponible? Sin ello no
+  se puede validar Google Sign-In iOS, APNs, ni publicar en App Store.
+- Push iOS, Google iOS y release P-28 quedan bloqueados por esto.
+
+### 2.5 Modelo de entrenador y grupos
+
+- Hoy `profiles.trainer_id` se rellena con el código de entrenador. Un cliente
+  puede pertenecer a varios grupos, incluso de entrenadores distintos.
+- **Pregunta:** ¿el grupo debe fijar también un "entrenador principal"? ¿Qué
+  manda si hay conflicto entre el código de entrenador y el grupo?
+- Los códigos de grupo son de 6 caracteres (32^6 ≈ 1.000 millones). **Pregunta:**
+  ¿caducan o se rotan? Hoy no caducan.
+
+### 2.6 Navegación post-login de la invitación
+
+- Si el código llega por registro con confirmación de email, hoy se aplica en
+  `MainViewModel` y se muestra un snackbar; no se abre la pantalla
+  `JoinInvitation` con reintento/omitir.
+- **Pregunta:** ¿preferimos llevar siempre a `JoinInvitation` tras el login
+  cuando hay código pendiente? Requiere decidir si al terminar va a `Main` o a
+  `Onboarding` para usuarios que ya tienen oposición.
+
+### 2.7 Onboarding
+
+- El onboarding de 3 páginas no se persiste: solo aparece en el registro nuevo.
+- **Pregunta:** ¿queremos un flag por usuario para no repetirlo y poder
+  enseñarlo también a usuarios invitados que llegan por login?
+
+### 2.8 RGPD y datos de salud
+
+- El consentimiento cubre el tratamiento de datos físicos. **Pregunta:** ¿hace
+  falta revisión legal externa, registro de actividades de tratamiento y
+  política de conservación? La exportación y el borrado ya están resueltos.
+
+### 2.9 Check-in de 3 toques
+
+- Sueño (1 malo → 5 bueno), dolor (1 sin dolor → 5 mucho) y energía
+  (1 agotado → 5 mucha). El dolor alto se resalta en rojo en la ficha, pero no
+  genera aviso ni notificación al entrenador.
+- **Pregunta:** ¿queremos una alerta cuando el dolor sea 4-5 o cuando el sueño
+  caiga varios días? ¿El entrenador debería poder comentar el check-in?
+- **Pregunta:** ¿la escala 1-5 es suficiente o queremos caras/emoji para el
+  cliente?
+- El check-in se guarda en `trainings`; si se registra desde Inicio, se abre
+  el mismo diálogo de sensaciones tras completar. Validar si ese paso extra
+  frena a los clientes que usan el atajo "Finalizar".
+
+### 2.10 Revisión semanal
+
+- Hoy la revisión es un acuse binario (revisada / no revisada) de la semana en
+  curso. No tiene notas, puntuación ni historial navegable.
+- **Pregunta:** ¿queremos que el entrenador deje un comentario o un resumen de
+  la semana al marcarla? ¿Y que el cliente reciba push al ser revisado?
+- **Pregunta:** ¿debe poder revisarse una semana pasada o solo la actual?
+  `weekly_reviews` ya guarda `week_start`, así que el historial es barato.
+- **Pregunta:** ¿la marca debe automatizarse al completar X sesiones o quedar
+  siempre en manos del entrenador?
+
+### 2.11 Feedback anclado
+
+- El feed de Inicio muestra los 3 últimos comentarios del entrenador, pero
+  las anclas de marca no navegan a un detalle (no existe ruta de detalle de
+  resultado); solo las de sesión abren el entrenamiento.
+- **Pregunta:** ¿añadimos una pantalla de detalle de marca con sus comentarios
+  o basta con el historial y la hoja de comentarios?
+- **Pregunta:** ¿el cliente debe poder responder al comentario del entrenador
+  (hilo) o el feedback es solo de lectura?
+- **Pregunta:** ¿queremos notificar al cliente cuando el entrenador comenta,
+  igual que ya se notifica el chat?
+
+## 3. Bloqueos externos (no se pueden resolver desde el código)
+
+| Bloqueo | Qué falta | Tarea afectada |
+|---|---|---|
+| SMTP | Proveedor y dominio verificado | Registro real, P-01 en producción |
+| Apple Developer | Cuenta, certificados, APNs, Mac | Push iOS, Google iOS, P-28 |
+| Tiendas | Fichas, firma, credenciales, CI | P-28 |
+| Pagos | RevenueCat/Stripe, productos y precios | P-24, P-25, P-26 |
+| Dominio | Compra y DNS | Legal público, marketing |
+| Revisión legal | Texto definitivo y base jurídica | RGPD |
+
+## 4. Verificaciones E2E ya realizadas (evidencia)
+
+- **P-01 entrenador:** usuario creado con `pending_invite_code=P01TEST8`;
+  tras login, `profiles.trainer_id` = entrenador, invitación en `ACCEPTED` y
+  código limpiado. Verificado en AVD `divvyup`.
+- **P-01 grupo:** usuario con `pending_invite_code=EJER26`; la primera prueba
+  destapó que la RLS ocultaba `trainer_groups` y el join fallaba. Se añadió la
+  RPC `join_group_by_code` y se validó de nuevo: membresía `ACTIVE` en el
+  grupo `EJER26`.
+- **RGPD:** exportación JSON y borrado de cuenta probados contra Supabase con
+  usuarios reales; el borrado devolvió `{"success":true}` y las filas
+  relacionadas desaparecieron.
+- **Push Android:** notificación real recibida en AVD.
+- **Chat Realtime:** mensaje recibido sin refrescar en AVD.
+- **Suite:** 443 tests, 0 fallos; `assembleDebug` y
+  `compileKotlinIosSimulatorArm64` OK.

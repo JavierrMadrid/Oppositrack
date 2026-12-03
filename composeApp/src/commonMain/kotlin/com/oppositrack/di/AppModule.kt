@@ -1,33 +1,48 @@
 package com.oppositrack.di
 
 import com.oppositrack.core.data.SupabaseClientProvider
+import com.oppositrack.core.platform.createPushTokenProvider
+import com.oppositrack.data.repository.AccountDataRepositoryImp
 import com.oppositrack.data.repository.ChatRepositoryImp
+import com.oppositrack.data.repository.CommentRepositoryImp
 import com.oppositrack.data.repository.GroupRepositoryImp
 import com.oppositrack.data.repository.NotificationRepositoryImp
 import com.oppositrack.data.repository.OppositionRepositoryImp
+import com.oppositrack.data.repository.PendingInvitationRepositoryImp
+import com.oppositrack.data.repository.PushTokenRepositoryImp
 import com.oppositrack.data.repository.SupabaseAuthRepositoryImp
 import com.oppositrack.data.repository.TestGoalRepositoryImp
+import com.oppositrack.data.repository.WeeklyReviewRepositoryImp
 import com.oppositrack.data.repository.TestResultRepositoryImp
 import com.oppositrack.data.repository.TrainerInvitationRepositoryImp
 import com.oppositrack.data.repository.TrainingRepositoryImp
 import com.oppositrack.data.repository.TrainingTemplateRepositoryImp
 import com.oppositrack.data.repository.UserRepositoryImp
+import com.oppositrack.domain.repository.AccountDataRepository
 import com.oppositrack.domain.repository.AuthRepository
 import com.oppositrack.domain.repository.ChatRepository
+import com.oppositrack.domain.repository.CommentRepository
 import com.oppositrack.domain.repository.GroupRepository
 import com.oppositrack.domain.repository.NotificationRepository
 import com.oppositrack.domain.repository.OppositionRepository
+import com.oppositrack.domain.repository.PendingInvitationRepository
+import com.oppositrack.domain.repository.PushTokenRepository
 import com.oppositrack.domain.repository.TestGoalRepository
+import com.oppositrack.domain.repository.WeeklyReviewRepository
 import com.oppositrack.domain.repository.TestResultRepository
 import com.oppositrack.domain.repository.TrainerInvitationRepository
 import com.oppositrack.domain.repository.TrainingRepository
 import com.oppositrack.domain.repository.TrainingTemplateRepository
 import com.oppositrack.domain.repository.UserRepository
+import com.oppositrack.domain.usecase.auth.AcceptLegalConsentUseCase
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
+import com.oppositrack.domain.usecase.auth.GetLegalConsentStatusUseCase
 import com.oppositrack.domain.usecase.auth.LoginUseCase
 import com.oppositrack.domain.usecase.auth.LogoutUseCase
 import com.oppositrack.domain.usecase.auth.RegisterUseCase
 import com.oppositrack.domain.usecase.auth.SignInWithGoogleUseCase
+import com.oppositrack.domain.usecase.account.DeleteAccountUseCase
+import com.oppositrack.domain.usecase.account.ExportAccountDataUseCase
 import com.oppositrack.domain.usecase.opposition.GetAllOppositionsUseCase
 import com.oppositrack.domain.usecase.opposition.GetOppositionByIdUseCase
 import com.oppositrack.domain.usecase.opposition.GetPhysicalTestByIdUseCase
@@ -39,6 +54,9 @@ import com.oppositrack.domain.usecase.training.GetMyTrainingsBasicUseCase
 import com.oppositrack.domain.usecase.training.GetTrainingDetailUseCase
 import com.oppositrack.domain.usecase.training.CompleteTrainingUseCase
 import com.oppositrack.domain.usecase.training.AddCommentUseCase
+import com.oppositrack.domain.usecase.training.AddResultCommentUseCase
+import com.oppositrack.domain.usecase.training.GetCommentsForResultUseCase
+import com.oppositrack.domain.usecase.training.GetRecentTrainerFeedbackUseCase
 import com.oppositrack.domain.usecase.training.UpdateTrainingUseCase
 import com.oppositrack.domain.usecase.training.DeleteTrainingUseCase
 import com.oppositrack.domain.usecase.training.UpdateTrainingFeedbackUseCase
@@ -49,7 +67,7 @@ import com.oppositrack.domain.usecase.progress.RecordTestResultUseCase
 import com.oppositrack.domain.usecase.progress.GetMyProgressUseCase
 import com.oppositrack.domain.usecase.progress.GetProgressForTestUseCase
 import com.oppositrack.domain.usecase.progress.GetHistoricalResultsUseCase
-import com.oppositrack.domain.usecase.progress.GetAllTestsProgressUseCase
+import com.oppositrack.domain.usecase.progress.GetStatsOverviewUseCase
 import com.oppositrack.domain.usecase.group.JoinGroupByCodeUseCase
 import com.oppositrack.domain.usecase.group.GetMyGroupsUseCase
 import com.oppositrack.domain.usecase.group.CreateGroupUseCase
@@ -60,6 +78,7 @@ import com.oppositrack.domain.usecase.group.GetGroupByIdUseCase
 import com.oppositrack.domain.usecase.group.AddClientToGroupUseCase
 import com.oppositrack.domain.usecase.group.RemoveClientFromGroupUseCase
 import com.oppositrack.domain.usecase.group.GetGroupByInvitationCodeUseCase
+import com.oppositrack.domain.usecase.group.GetGroupMemberCountsUseCase
 import com.oppositrack.domain.usecase.trainer.CreateTrainerInvitationUseCase
 import com.oppositrack.domain.usecase.trainer.GetTrainerClientsUseCase
 import com.oppositrack.domain.usecase.trainer.GetClientDetailUseCase
@@ -67,13 +86,18 @@ import com.oppositrack.domain.usecase.trainer.JoinTrainerByCodeUseCase
 import com.oppositrack.domain.usecase.trainer.UnlinkFromTrainerUseCase
 import com.oppositrack.domain.usecase.trainer.RemoveClientUseCase
 import com.oppositrack.domain.usecase.notification.GetMyNotificationsUseCase
+import com.oppositrack.domain.usecase.invitation.DefaultPendingInvitationHandler
+import com.oppositrack.domain.usecase.invitation.PendingInvitationHandler
 import com.oppositrack.domain.usecase.notification.GetUnreadNotificationCountUseCase
+import com.oppositrack.domain.usecase.notification.RegisterPushTokenUseCase
+import com.oppositrack.domain.usecase.notification.UnregisterPushTokenUseCase
 import com.oppositrack.domain.usecase.notification.DeleteAllNotificationsUseCase
 import com.oppositrack.domain.usecase.notification.MarkAllNotificationsReadUseCase
 import com.oppositrack.domain.usecase.notification.MarkNotificationReadUseCase
 import com.oppositrack.domain.usecase.chat.GetChatMessagesUseCase
 import com.oppositrack.domain.usecase.chat.GetChatUnreadCountUseCase
 import com.oppositrack.domain.usecase.chat.MarkChatReadUseCase
+import com.oppositrack.domain.usecase.chat.ObserveChatMessagesUseCase
 import com.oppositrack.domain.usecase.chat.SendChatMessageUseCase
 import com.oppositrack.domain.usecase.user.UpdateUserOppositionUseCase
 import com.oppositrack.domain.usecase.user.GetUserByIdUseCase
@@ -82,11 +106,16 @@ import com.oppositrack.domain.usecase.user.UpdateProfileUseCase
 import com.oppositrack.domain.usecase.goal.GetTestGoalsUseCase
 import com.oppositrack.domain.usecase.goal.SetTestGoalUseCase
 import com.oppositrack.domain.usecase.goal.DeleteTestGoalUseCase
+import com.oppositrack.domain.usecase.weeklyreview.GetWeekReviewUseCase
+import com.oppositrack.domain.usecase.weeklyreview.MarkWeekReviewedUseCase
+import com.oppositrack.domain.usecase.weeklyreview.UnmarkWeekReviewedUseCase
 import com.oppositrack.domain.usecase.template.*
 import com.oppositrack.presentation.achievements.AchievementsViewModel
 import com.oppositrack.presentation.calls.OppositionCallsViewModel
 import com.oppositrack.presentation.auth.login.LoginViewModel
 import com.oppositrack.presentation.auth.register.RegisterViewModel
+import com.oppositrack.presentation.onboarding.JoinInvitationViewModel
+import com.oppositrack.presentation.splash.SplashViewModel
 import com.oppositrack.presentation.calendar.CalendarViewModel
 import com.oppositrack.presentation.calendar.MonthlyCalendarViewModel
 import com.oppositrack.presentation.trainer.calendar.TrainerMonthlyCalendarViewModel
@@ -119,7 +148,6 @@ import com.oppositrack.presentation.trainer.clients.TrainerClientsViewModel
 import com.oppositrack.presentation.trainer.calendar.TrainerCalendarViewModel
 import com.oppositrack.presentation.chat.ChatViewModel
 import com.oppositrack.presentation.trainer.clientdetail.ClientDetailViewModel
-import com.oppositrack.presentation.trainer.clientdetail.ClientStatsViewModel
 import com.oppositrack.presentation.trainer.templates.TrainingTemplatesViewModel
 import com.oppositrack.presentation.trainer.templates.detail.TemplateDetailViewModel
 import com.oppositrack.presentation.template.list.TemplateListViewModel
@@ -127,8 +155,10 @@ import com.oppositrack.presentation.template.assign.AssignTemplateViewModel
 import com.oppositrack.presentation.result.RecordResultViewModel
 import com.oppositrack.presentation.trainings.TrainingsListViewModel
 import com.oppositrack.presentation.settings.ChangePasswordViewModel
+import com.oppositrack.presentation.settings.SettingsViewModel
 import com.oppositrack.domain.model.TestUnit
 import org.koin.core.module.dsl.singleOf
+import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.bind
 import org.koin.dsl.module
@@ -153,8 +183,19 @@ val dataModule = module {
     singleOf(::NotificationRepositoryImp) bind NotificationRepository::class
     singleOf(::TrainingTemplateRepositoryImp) bind TrainingTemplateRepository::class
     singleOf(::TestGoalRepositoryImp) bind TestGoalRepository::class
+    // P-05 · estado de revisión semanal
+    singleOf(::WeeklyReviewRepositoryImp) bind WeeklyReviewRepository::class
     // F-16 · chat entrenador-cliente
     singleOf(::ChatRepositoryImp) bind ChatRepository::class
+    // P-06 · comentarios anclados a sesion o marca
+    singleOf(::CommentRepositoryImp) bind CommentRepository::class
+    // Push (FCM Android; iOS pendiente de APNs)
+    single { createPushTokenProvider() }
+    singleOf(::PushTokenRepositoryImp) bind PushTokenRepository::class
+    // RGPD: exportación y borrado de cuenta vía Edge Functions
+    singleOf(::AccountDataRepositoryImp) bind AccountDataRepository::class
+    // P-01: código de invitación pendiente en auth.user_metadata
+    singleOf(::PendingInvitationRepositoryImp) bind PendingInvitationRepository::class
 }
 
 val domainModule = module {
@@ -164,6 +205,15 @@ val domainModule = module {
     singleOf(::RegisterUseCase)
     singleOf(::GetCurrentUserUseCase)
     singleOf(::SignInWithGoogleUseCase)
+    singleOf(::GetLegalConsentStatusUseCase)
+    singleOf(::AcceptLegalConsentUseCase)
+
+    // Account / RGPD
+    singleOf(::ExportAccountDataUseCase)
+    singleOf(::DeleteAccountUseCase)
+
+    // P-01: procesa la invitación después del registro o de confirmar el email
+    singleOf(::DefaultPendingInvitationHandler) bind PendingInvitationHandler::class
 
     // Opposition Use Cases
     singleOf(::GetAllOppositionsUseCase)
@@ -179,6 +229,10 @@ val domainModule = module {
     singleOf(::GetTrainingDetailUseCase)
     singleOf(::CompleteTrainingUseCase)
     singleOf(::AddCommentUseCase)
+    // P-06 · feedback anclado a una marca y feed de Inicio
+    singleOf(::AddResultCommentUseCase)
+    singleOf(::GetCommentsForResultUseCase)
+    singleOf(::GetRecentTrainerFeedbackUseCase)
     singleOf(::UpdateTrainingUseCase)
     singleOf(::DeleteTrainingUseCase)
     // F-09 · feedback de sesión
@@ -194,7 +248,8 @@ val domainModule = module {
     singleOf(::GetMyProgressUseCase)
     singleOf(::GetProgressForTestUseCase)
     singleOf(::GetHistoricalResultsUseCase)
-    singleOf(::GetAllTestsProgressUseCase)
+    // P0 rendimiento · estadísticas en una sola carga (batch)
+    singleOf(::GetStatsOverviewUseCase)
 
     // Group Use Cases
     singleOf(::JoinGroupByCodeUseCase)
@@ -207,6 +262,8 @@ val domainModule = module {
     singleOf(::AddClientToGroupUseCase)
     singleOf(::RemoveClientFromGroupUseCase)
     singleOf(::GetGroupByInvitationCodeUseCase)
+    // P0 rendimiento · conteo de miembros en batch
+    singleOf(::GetGroupMemberCountsUseCase)
 
     // Trainer Use Cases
     singleOf(::CreateTrainerInvitationUseCase)
@@ -227,15 +284,24 @@ val domainModule = module {
     singleOf(::SetTestGoalUseCase)
     singleOf(::DeleteTestGoalUseCase)
 
+    // Weekly review Use Cases (P-05)
+    singleOf(::MarkWeekReviewedUseCase)
+    singleOf(::GetWeekReviewUseCase)
+    singleOf(::UnmarkWeekReviewedUseCase)
+
     // Chat Use Cases (F-16)
     singleOf(::GetChatMessagesUseCase)
     singleOf(::SendChatMessageUseCase)
     singleOf(::MarkChatReadUseCase)
     singleOf(::GetChatUnreadCountUseCase)
+    singleOf(::ObserveChatMessagesUseCase)
 
     // Notification Use Cases
     singleOf(::GetMyNotificationsUseCase)
     singleOf(::GetUnreadNotificationCountUseCase)
+    // Push tokens
+    singleOf(::RegisterPushTokenUseCase)
+    singleOf(::UnregisterPushTokenUseCase)
     singleOf(::MarkNotificationReadUseCase)
     singleOf(::MarkAllNotificationsReadUseCase)
     singleOf(::DeleteAllNotificationsUseCase)
@@ -253,7 +319,9 @@ val domainModule = module {
 val presentationModule = module {
     // ViewModels
     viewModelOf(::LoginViewModel)
+    viewModelOf(::SplashViewModel)
     viewModelOf(::RegisterViewModel)
+    viewModelOf(::JoinInvitationViewModel)
     viewModelOf(::CalendarViewModel)
     viewModelOf(::ClientDashboardViewModel)
     viewModelOf(::HomeViewModel)
@@ -264,6 +332,7 @@ val presentationModule = module {
     viewModelOf(::SelectOppositionViewModel)
     viewModelOf(::SelectTrainingTypeViewModel)
     viewModelOf(::ChangePasswordViewModel)
+    viewModelOf(::SettingsViewModel)
     // F-23 · logros del cliente
     viewModelOf(::AchievementsViewModel)
     // F-05 · calendario de convocatorias
@@ -303,17 +372,23 @@ val presentationModule = module {
         )
     }
 
-    // F-03 · simulacro completo (solo cliente, sin parámetros)
-    viewModelOf(::CreateFullSimulationViewModel)
+    // F-03 · simulacro completo (solo cliente). Recibe el día elegido en el
+    // calendario, o null cuando se abre desde Inicio/Estadísticas.
+    viewModel { (selectedDate: String?) ->
+        CreateFullSimulationViewModel(
+            preselectedDate = selectedDate,
+            getCurrentUserUseCase = get(),
+            getPhysicalTestsForOppositionUseCase = get(),
+            createFullSimulationUseCase = get()
+        )
+    }
 
     // F-04 · resumen global del simulacro (grupo + cliente)
     factory { (clientId: String, groupId: String) ->
         FullSimulationSummaryViewModel(
             clientId = clientId,
             groupId = groupId,
-            getFullSimulationSummaryUseCase = get(),
-            getMyTrainingsUseCase = get(),
-            getPhysicalTestByIdUseCase = get()
+            getFullSimulationSummaryUseCase = get()
         )
     }
 
@@ -333,6 +408,7 @@ val presentationModule = module {
             getChatMessagesUseCase = get(),
             sendChatMessageUseCase = get(),
             markChatReadUseCase = get(),
+            observeChatMessagesUseCase = get(),
             otherUserId = otherUserId,
             otherUserName = otherUserName
         )
@@ -382,6 +458,7 @@ val presentationModule = module {
             setExerciseCompletedUseCase = get(),
             updateTrainingFeedbackUseCase = get(),
             duplicateTrainingUseCase = get(),
+            addCommentUseCase = get(),
             oppositionRepository = get(),
             testResultRepository = get(),
             trainingId = trainingId,
@@ -416,15 +493,11 @@ val presentationModule = module {
         ClientDetailViewModel(
             clientId = clientId,
             getClientDetailUseCase = get(),
-            removeClientUseCase = get()
-        )
-    }
-
-    // ClientStatsViewModel — donut charts in InfoTab of ClientDetailScreen
-    factory<ClientStatsViewModel> { (clientId: String) ->
-        ClientStatsViewModel(
-            clientId = clientId,
-            getMyTrainingsUseCase = get()
+            removeClientUseCase = get(),
+            // P-05 · revisión semanal
+            getWeekReviewUseCase = get(),
+            markWeekReviewedUseCase = get(),
+            unmarkWeekReviewedUseCase = get()
         )
     }
 
@@ -449,8 +522,7 @@ val presentationModule = module {
         val clientId = params.values.getOrNull(0) as? String
         StatsViewModel(
             getCurrentUserUseCase = get(),
-            getAllTestsProgressUseCase = get(),
-            getHistoricalResultsUseCase = get(),
+            getStatsOverviewUseCase = get(),
             getUserByIdUseCase = get(),
             getTestGoalsUseCase = get(),
             setTestGoalUseCase = get(),
@@ -503,7 +575,9 @@ val presentationModule = module {
             clientId = clientId,
             getCurrentUserUseCase = get(),
             testResultRepository = get(),
-            oppositionRepository = get()
+            oppositionRepository = get(),
+            getCommentsForResultUseCase = get(),
+            addResultCommentUseCase = get()
         )
     }
 

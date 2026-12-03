@@ -1,8 +1,10 @@
 package com.oppositrack.data.repository.fake
 
+import com.oppositrack.core.util.PagedResult
 import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.*
 import com.oppositrack.domain.repository.TestResultRepository
+import com.oppositrack.domain.util.ProgressCalculator
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
@@ -59,6 +61,63 @@ class FakeTestResultRepository : TestResultRepository {
         val results = testResults
             .filter { it.clientId == clientId }
             .sortedByDescending { it.recordedDate }
+        return Result.success(results)
+    }
+
+    override suspend fun getTestResultsForClientPage(
+        clientId: String,
+        physicalTestId: String?,
+        limit: Int,
+        offset: Int
+    ): Result<PagedResult<TestResult>> {
+        val filtered = testResults
+            .filter { it.clientId == clientId }
+            .filter { physicalTestId == null || it.physicalTestId == physicalTestId }
+            .sortedByDescending { it.recordedDate }
+
+        val safeLimit = limit.coerceAtLeast(1)
+        val safeOffset = offset.coerceAtLeast(0)
+
+        return Result.success(
+            PagedResult(
+                items = filtered.drop(safeOffset).take(safeLimit),
+                total = filtered.size
+            )
+        )
+    }
+
+    override suspend fun getPhysicalTestIdsForClientResults(
+        clientId: String
+    ): Result<List<String>> {
+        val ids = testResults
+            .filter { it.clientId == clientId }
+            .map { it.physicalTestId }
+            .distinct()
+        return Result.success(ids)
+    }
+
+    override suspend fun getTestResultsForClients(
+        clientIds: List<String>
+    ): Result<Map<String, List<TestResult>>> {
+        if (clientIds.isEmpty()) return Result.success(emptyMap())
+
+        val grouped = testResults
+            .filter { it.clientId in clientIds }
+            .sortedByDescending { it.recordedDate }
+            .groupBy { it.clientId }
+
+        return Result.success(grouped)
+    }
+
+    override suspend fun getTestResultsByTrainingIds(
+        trainingIds: List<String>
+    ): Result<List<TestResult>> {
+        if (trainingIds.isEmpty()) return Result.success(emptyList())
+
+        val results = testResults
+            .filter { it.trainingId in trainingIds }
+            .sortedBy { it.recordedDate }
+
         return Result.success(results)
     }
 
@@ -186,98 +245,14 @@ class FakeTestResultRepository : TestResultRepository {
     // HELPERS
     // =========================================================================
 
-    /**
-     * Same semantics as `TestResultRepositoryImp.calculateStatistics`:
-     * "best"/"worst" and trend direction depend on the measurement unit
-     * (lower is better for time-based tests, higher for reps/distance/points/cm).
-     */
     private fun calculateStatistics(
         results: List<TestResult>,
         measurementUnit: TestUnit
-    ): ProgressStatistics {
-        val totalTests = results.size
-        val passedTests = results.count { it.passed }
-        val failedTests = totalTests - passedTests
-
-        val values = results.map { it.value }
-        val averageValue = values.average()
-        val lowerIsBetter = isLowerBetter(measurementUnit)
-
-        val bestValue = if (lowerIsBetter) {
-            values.minOrNull() ?: 0.0
-        } else {
-            values.maxOrNull() ?: 0.0
-        }
-        val worstValue = if (lowerIsBetter) {
-            values.maxOrNull() ?: 0.0
-        } else {
-            values.minOrNull() ?: 0.0
-        }
-
-        val trend = if (results.size < 3) {
-            ProgressTrend.INSUFFICIENT_DATA
-        } else {
-            calculateTrendWithRegression(values, lowerIsBetter)
-        }
-
-        return ProgressStatistics(
-            totalTests = totalTests,
-            passedTests = passedTests,
-            failedTests = failedTests,
-            averageValue = averageValue,
-            bestValue = bestValue,
-            worstValue = worstValue,
-            trend = trend,
-            lastUpdated = Clock.System.now()
-        )
-    }
-
-    private fun isLowerBetter(measurementUnit: TestUnit): Boolean = when (measurementUnit) {
-        TestUnit.TIME -> true
-        TestUnit.REPETITIONS,
-        TestUnit.DISTANCE,
-        TestUnit.CENTIMETERS,
-        TestUnit.POINTS -> false
-    }
-
-    /**
-     * Linear regression over the result values (x = index, y = value).
-     * A trend is significant when the slope is more than 2% of the mean per result.
-     */
-    private fun calculateTrendWithRegression(
-        values: List<Double>,
-        lowerIsBetter: Boolean
-    ): ProgressTrend {
-        val n = values.size
-        val xMean = List(n) { it.toDouble() }.average()
-        val yMean = values.average()
-
-        var numerator = 0.0
-        var denominator = 0.0
-        for (i in 0 until n) {
-            val dx = i - xMean
-            numerator += dx * (values[i] - yMean)
-            denominator += dx * dx
-        }
-
-        val slope = if (denominator != 0.0) numerator / denominator else 0.0
-        val percentageChangePerResult = if (yMean != 0.0) (slope / yMean) * 100 else 0.0
-        val threshold = 2.0
-
-        return if (lowerIsBetter) {
-            when {
-                percentageChangePerResult < -threshold -> ProgressTrend.IMPROVING
-                percentageChangePerResult > threshold -> ProgressTrend.DECLINING
-                else -> ProgressTrend.STABLE
-            }
-        } else {
-            when {
-                percentageChangePerResult > threshold -> ProgressTrend.IMPROVING
-                percentageChangePerResult < -threshold -> ProgressTrend.DECLINING
-                else -> ProgressTrend.STABLE
-            }
-        }
-    }
+    ): ProgressStatistics = ProgressCalculator.calculateStatistics(
+        results = results,
+        measurementUnit = measurementUnit,
+        lastUpdated = Clock.System.now()
+    )
 
     private fun generateId(): String = "fake-test-result-${nextId++}"
 

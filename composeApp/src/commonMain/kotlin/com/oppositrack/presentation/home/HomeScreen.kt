@@ -12,9 +12,11 @@ import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,10 +38,13 @@ import com.oppositrack.presentation.components.SkeletonCircle
 import com.oppositrack.presentation.components.SkeletonText
 import com.oppositrack.presentation.components.StreakWidget
 import com.oppositrack.presentation.components.TrainingHeroCard
+import com.oppositrack.presentation.training.detail.SessionFeedbackDialog
 import com.oppositrack.presentation.theme.Sizes
 import com.oppositrack.presentation.theme.Spacing
 import com.oppositrack.presentation.theme.tabular
+import com.oppositrack.presentation.util.formatReviewDate
 import org.koin.compose.viewmodel.koinViewModel
+import kotlin.time.Instant
 
 /** Alto del saludo simulado en el esqueleto de carga. */
 private val SkeletonHeadingHeight = 28.dp
@@ -107,6 +112,14 @@ private fun HomeScreenClient(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
 
+    // P-05 · al volver a Inicio se comprueba si el entrenador revisó la semana
+    // mientras el cliente estaba en otra pestaña o pantalla. El ViewModel no
+    // repite la petición en la primera carga, que ya la hace loadHomeData().
+    LaunchedEffect(Unit) {
+        viewModel.onEvent(HomeEvent.RefreshWeekReview)
+        // P-06 · y el feedback reciente del entrenador, sin recargar Inicio.
+        viewModel.onEvent(HomeEvent.RefreshFeedback)
+    }
 
     Column(
         modifier = Modifier
@@ -264,6 +277,11 @@ private fun HomeScreenClient(
                 onChangeExamDate = onNavigateToEditProfile
             )
 
+            // P-05 · aviso de revisión semanal: solo si el entrenador ya la marcó
+            state.weekReview?.let { review ->
+                WeekReviewBanner(reviewedAt = review.reviewedAt)
+            }
+
             // Hero Section: Today's Training
             TrainingHeroCard(
                 training = state.entrenamientoHoy,
@@ -281,6 +299,15 @@ private fun HomeScreenClient(
                     }
                 },
                 hasCompletedTrainings = state.hasCompletedTrainingsToday
+            )
+
+            // P-06 · feedback reciente del entrenador (sesiones y marcas).
+            // Va después del entrenamiento de hoy para no taparlo.
+            TrainerFeedbackSection(
+                feedback = state.recentFeedback,
+                onOpenTraining = { trainingId ->
+                    onNavigateToTrainingDetail?.invoke(trainingId, false)
+                }
             )
 
             // Streak Widget
@@ -357,6 +384,74 @@ private fun HomeScreenClient(
                     viewModel.onEvent(HomeEvent.CompleteWithResult(result, notes))
                 }
             )
+        }
+    }
+
+    // P-04 · check-in de 3 toques al completar el entrenamiento de hoy.
+    // Reutiliza el mismo diálogo del detalle: RPE + sueño/dolor/energía + notas.
+    if (state.showFeedbackDialog) {
+        SessionFeedbackDialog(
+            initialRpe = state.feedbackRpe,
+            initialNotes = state.feedbackNotes,
+            initialSleepQuality = state.feedbackSleepQuality,
+            initialPainLevel = state.feedbackPainLevel,
+            initialEnergyLevel = state.feedbackEnergyLevel,
+            isSaving = state.isSavingFeedback,
+            isPostCompletion = true,
+            error = state.feedbackError,
+            onSave = { rpe, notes, sleepQuality, painLevel, energyLevel ->
+                viewModel.onEvent(
+                    HomeEvent.SaveFeedback(
+                        rpe = rpe,
+                        notes = notes,
+                        sleepQuality = sleepQuality,
+                        painLevel = painLevel,
+                        energyLevel = energyLevel
+                    )
+                )
+            },
+            onSkip = { viewModel.onEvent(HomeEvent.SkipFeedback) }
+        )
+    }
+}
+
+/**
+ * P-05 · aviso discreto de que el entrenador ya revisó la semana en curso.
+ *
+ * Solo se pinta cuando existe revisión: sin ella, Inicio no añade nada. El
+ * mensaje se anuncia como un único bloque con lector de pantalla y no depende
+ * del color (texto e icono lo dicen todo, en claro y en oscuro).
+ */
+@Composable
+private fun WeekReviewBanner(reviewedAt: Instant) {
+    ModernCard(
+        modifier = Modifier.semantics(mergeDescendants = true) {},
+        containerColor = MaterialTheme.colorScheme.primaryContainer
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Default.Verified,
+                contentDescription = null,
+                modifier = Modifier.size(Sizes.iconLarge),
+                tint = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Text(
+                    text = "Tu entrenador ha revisado tu semana",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                Text(
+                    text = "Revisado el ${formatReviewDate(reviewedAt)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
         }
     }
 }

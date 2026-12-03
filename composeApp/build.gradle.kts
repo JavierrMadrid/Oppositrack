@@ -162,13 +162,16 @@ kotlin {
                 // Koin Android
                 implementation(libs.koin.android)
 
-                // Ktor Android
-                implementation(libs.ktor.client.android)
+                // Ktor Android (OkHttp: necesario para WebSockets de Realtime)
+                implementation(libs.ktor.client.okhttp)
 
                 // Google Sign-In (Android native via Credential Manager)
                 implementation(libs.credentials)
                 implementation(libs.credentials.play.services)
                 implementation(libs.google.identity)
+
+                // Firebase Cloud Messaging (push Android)
+                implementation(libs.firebase.messaging)
             }
         }
 
@@ -200,6 +203,12 @@ kotlin {
             implementation(libs.koin.compose)
             implementation(libs.koin.compose.viewmodel)
 
+            // Supabase Realtime (chat en vivo)
+            implementation(libs.supabase.realtime)
+
+            // Supabase Edge Functions (exportar/borrar cuenta)
+            implementation(libs.supabase.functions)
+
             // Ktor
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.content.negotiation)
@@ -226,6 +235,7 @@ kotlin {
 
         commonTest.dependencies {
             implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
         }
     }
 }

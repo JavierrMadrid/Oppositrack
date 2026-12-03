@@ -30,7 +30,9 @@ import com.oppositrack.domain.model.UserRole
 fun RegisterScreen(
     state: RegisterState,
     onEvent: (RegisterEvent) -> Unit,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    onNavigateToTerms: () -> Unit = {},
+    onNavigateToPrivacy: () -> Unit = {}
 ) {
     var passwordVisible by remember { mutableStateOf(false) }
     var confirmPasswordVisible by remember { mutableStateOf(false) }
@@ -238,7 +240,74 @@ fun RegisterScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            if (state.selectedRole == UserRole.CLIENT) {
+                Spacer(modifier = Modifier.height(16.dp))
+
+                OutlinedTextField(
+                    value = state.invitationCode,
+                    onValueChange = {
+                        onEvent(RegisterEvent.InvitationCodeChanged(it))
+                    },
+                    label = { Text("Código de invitación (opcional)") },
+                    placeholder = { Text("8 para entrenador · 6 para grupo") },
+                    singleLine = true,
+                    enabled = !state.isLoading,
+                    isError = state.invitationCodeError != null,
+                    supportingText = {
+                        Text(
+                            state.invitationCodeError
+                                ?: "Si tu entrenador te ha dado un código, pégalo aquí."
+                        )
+                    },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Ascii,
+                        imeAction = ImeAction.Done
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top
+            ) {
+                Checkbox(
+                    checked = state.acceptedLegal,
+                    onCheckedChange = {
+                        onEvent(RegisterEvent.LegalAcceptedChanged(it))
+                    },
+                    enabled = !state.isLoading
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "He leído y acepto los términos y la política de privacidad, " +
+                            "incluido el tratamiento de mis datos físicos para el seguimiento " +
+                            "de mi entrenamiento.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row {
+                        TextButton(
+                            onClick = onNavigateToTerms,
+                            enabled = !state.isLoading,
+                            contentPadding = PaddingValues(horizontal = 4.dp)
+                        ) {
+                            Text("Términos", style = MaterialTheme.typography.labelMedium)
+                        }
+                        TextButton(
+                            onClick = onNavigateToPrivacy,
+                            enabled = !state.isLoading,
+                            contentPadding = PaddingValues(horizontal = 4.dp)
+                        ) {
+                            Text("Privacidad", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
 
             // Register button
             Button(

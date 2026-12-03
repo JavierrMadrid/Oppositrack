@@ -58,6 +58,16 @@ data class Training(
     val exercises: List<TrainingExercise> = emptyList(),
     val comments: List<Comment> = emptyList(),
     val attachments: List<Attachment> = emptyList(),
+
+    /**
+     * Número de ejercicios del entrenamiento.
+     *
+     * Permite pintar el contador de las tarjetas sin cargar los
+     * [exercises] completos. Vale 0 cuando la lista no se ha cargado
+     * (listados ligeros, consultas batch o un entrenamiento sin ejercicios).
+     */
+    val exerciseCount: Int = 0,
+
     val createdAt: Instant,
     val updatedAt: Instant,
     val completedAt: Instant? = null,
@@ -68,6 +78,14 @@ data class Training(
     // F-09 · feedback al terminar: RPE 1-10 y notas de bienestar
     val rpe: Int? = null,
     val sessionNotes: String? = null,
+
+    // P-04 · check-in de 3 toques (1-5). Null = no registrado.
+    // sleepQuality: 1 = muy malo, 5 = muy bueno.
+    // painLevel: 1 = sin dolor, 5 = mucho dolor.
+    // energyLevel: 1 = agotado, 5 = con mucha energía.
+    val sleepQuality: Int? = null,
+    val painLevel: Int? = null,
+    val energyLevel: Int? = null,
 
     // F-03 · simulacro completo: agrupa los TEST_SIMULATION de un mismo simulacro
     val simulationGroupId: String? = null
@@ -137,12 +155,16 @@ data class TrainingExercise(
 )
 
 /**
- * Comment on a training session
+ * Comentario anclado a una sesion o a una marca (P-06).
+ *
+ * Exactamente uno de [trainingId] y [testResultId] es no nulo; la base lo
+ * garantiza con el CHECK comments_exactly_one_anchor.
  */
 @Serializable
 data class Comment(
     val id: String,
-    val trainingId: String,
+    val trainingId: String? = null,
+    val testResultId: String? = null,
     val authorId: String,
     val authorName: String,
     val content: String,

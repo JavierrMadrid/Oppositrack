@@ -75,6 +75,22 @@ interface GroupRepository {
     suspend fun getGroupMembers(groupId: String): Result<List<User>>
 
     /**
+     * Carga en lote los miembros de varios grupos.
+     *
+     * Hace 1 consulta de membresías ACTIVE (`group_id IN (...)`) y 1 consulta
+     * batch de perfiles (`id IN (...)`), reconstruyendo cada grupo en el orden
+     * de `joined_at`. Lista vacía → mapa vacío.
+     */
+    suspend fun getGroupMembersForGroups(groupIds: List<String>): Result<Map<String, List<User>>>
+
+    /**
+     * Cuenta los miembros ACTIVE de varios grupos con una sola consulta ligera
+     * (solo `group_id`). Lista vacía → mapa vacío. Los grupos sin miembros
+     * aparecen con 0.
+     */
+    suspend fun getGroupMemberCounts(groupIds: List<String>): Result<Map<String, Int>>
+
+    /**
      * Remove member from group
      */
     suspend fun removeMember(groupId: String, clientId: String): Result<Unit>

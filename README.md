@@ -55,10 +55,12 @@ La configuración completa (Supabase, Google OAuth, iOS y troubleshooting) está
 |---|---|
 | **[ARCHITECTURE.md](docs/ARCHITECTURE.md)** | Capas, módulos, MVI, DI, auth, caché y plataforma. |
 | **[FEATURES.md](docs/FEATURES.md)** | Roles, flujos, pantallas, tipos de entrenamiento y limitaciones. |
-| **[IDEAS.md](docs/IDEAS.md)** | Ideación priorizada de producto y diseño; no es roadmap comprometido. |
+| **[ROADMAP.md](docs/ROADMAP.md)** | Fuente única de verdad de producto y ejecución: fases, pendientes, servicios por conectar y progreso. |
+| **[BUSINESS_MODEL.md](docs/BUSINESS_MODEL.md)** | Productos Coach y Solo, precios, reglas, métricas y secuencia de monetización. |
 | **[DATA_MODEL.md](docs/DATA_MODEL.md)** | Tablas, relaciones, RLS, Storage y deuda del esquema. |
 | **[DEVELOPMENT.md](docs/DEVELOPMENT.md)** | Setup, build, comandos, convenciones, release y troubleshooting. |
 | **[TESTING.md](docs/TESTING.md)** | Estrategia de tests, fakes, comandos y cómo escribir tests. |
+| **[REVIEW_NOTES.md](docs/REVIEW_NOTES.md)** | Decisiones tomadas y preguntas abiertas para la revisión de producto. |
 | **[AI_AGENTS.md](docs/AI_AGENTS.md)** | Orquestador, subagentes y skills de IA del proyecto. |
 | **[CREDENTIALS.md](docs/CREDENTIALS.md)** | Dónde va cada token: Git, GitHub MCP, Supabase y Google. |
 | **[docs/sql/README.md](docs/sql/README.md)** | Orden de migraciones, seeds y verificación de Supabase. |
@@ -78,7 +80,9 @@ La configuración completa (Supabase, Google OAuth, iOS y troubleshooting) está
 | Grupos e invitaciones | Completo |
 | Plantillas | Completo |
 | Notificaciones in-app | Completo |
-| Push FCM | Esbozado, no conectado |
+| Push FCM | Android conectado y probado; iOS pendiente de APNs |
+| Chat en tiempo real | Completo (Realtime, mensajes nuevos sin refrescar) |
+| RGPD | Política pública, exportación JSON y borrado de cuenta in-app |
 | Pagos | Placeholder |
 | Offline | No implementado |
 | Tests de UI | No implementado |
@@ -89,7 +93,7 @@ La configuración completa (Supabase, Google OAuth, iOS y troubleshooting) está
 ./gradlew :composeApp:testAndroidHostTest
 ```
 
-125 tests rápidos con fakes in-memory, sin Supabase ni red. Ver **[TESTING.md](docs/TESTING.md)**.
+532 tests rápidos con fakes in-memory, sin Supabase ni red. Ver **[TESTING.md](docs/TESTING.md)**.
 
 ## Agentes de IA
 

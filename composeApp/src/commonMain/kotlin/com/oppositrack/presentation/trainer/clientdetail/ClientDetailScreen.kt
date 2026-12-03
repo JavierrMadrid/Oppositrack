@@ -6,12 +6,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -21,13 +24,22 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.components.TrainingCard
 import com.oppositrack.presentation.components.TrainingStatsSection
-import com.oppositrack.presentation.theme.ButtonShape
-import com.oppositrack.presentation.stats.StatsViewModel
+import com.oppositrack.presentation.home.TrainingStatsFilter
+import com.oppositrack.presentation.stats.EmptyStateContent
 import com.oppositrack.presentation.stats.StatsContent
 import com.oppositrack.presentation.stats.StatsErrorContent
-import com.oppositrack.presentation.stats.EmptyStateContent
+import com.oppositrack.presentation.stats.StatsViewModel
+import com.oppositrack.presentation.theme.ButtonShape
+import com.oppositrack.presentation.theme.Sizes
+import com.oppositrack.presentation.theme.Spacing
+import com.oppositrack.presentation.util.formatReviewDate
+import com.oppositrack.presentation.util.formatReviewWeekLabel
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.number
+import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
+import kotlin.time.Clock
 
 /**
  * Client Detail screen for TRAINER role
@@ -71,6 +83,15 @@ fun ClientDetailScreen(
             clientName = state.client?.name ?: "este cliente",
             onConfirm = { viewModel.onEvent(ClientDetailEvent.ConfirmUnlink) },
             onDismiss = { viewModel.onEvent(ClientDetailEvent.DismissUnlink) }
+        )
+    }
+
+    // P-05 · desmarcar la semana pide confirmación: el cliente deja de verla
+    // como revisada y el entrenador tendría que volver a marcarla.
+    if (state.showUnmarkReviewDialog) {
+        UnmarkWeekReviewDialog(
+            onConfirm = { viewModel.onEvent(ClientDetailEvent.ConfirmUnmarkReview) },
+            onDismiss = { viewModel.onEvent(ClientDetailEvent.DismissUnmarkReview) }
         )
     }
 
@@ -163,6 +184,15 @@ fun ClientDetailScreen(
                         onTabSelected = { index ->
                             viewModel.onEvent(ClientDetailEvent.SelectTab(index))
                         },
+                        onMarkWeekReviewed = {
+                            viewModel.onEvent(ClientDetailEvent.MarkWeekReviewed)
+                        },
+                        onRequestUnmarkReview = {
+                            viewModel.onEvent(ClientDetailEvent.RequestUnmarkReview)
+                        },
+                        onRetryWeekReview = {
+                            viewModel.onEvent(ClientDetailEvent.RefreshWeekReview)
+                        },
                         onNavigateToTrainingDetail = onNavigateToTrainingDetail,
                         onNavigateToTrainingHistory = onNavigateToTrainingHistory,
                         onNavigateToResultHistory = onNavigateToResultHistory
@@ -180,6 +210,9 @@ fun ClientDetailScreen(
 private fun ClientDetailContent(
     state: ClientDetailState,
     onTabSelected: (Int) -> Unit,
+    onMarkWeekReviewed: () -> Unit,
+    onRequestUnmarkReview: () -> Unit,
+    onRetryWeekReview: () -> Unit,
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?,
     onNavigateToTrainingHistory: ((clientId: String) -> Unit)? = null,
     onNavigateToResultHistory: ((clientId: String?) -> Unit)? = null
@@ -216,6 +249,9 @@ private fun ClientDetailContent(
         when (state.selectedTab) {
             0 -> InfoTab(
                 state = state,
+                onMarkWeekReviewed = onMarkWeekReviewed,
+                onRequestUnmarkReview = onRequestUnmarkReview,
+                onRetryWeekReview = onRetryWeekReview,
                 onNavigateToTrainingDetail = onNavigateToTrainingDetail,
                 onNavigateToTrainingHistory = onNavigateToTrainingHistory
             )
@@ -234,13 +270,37 @@ private fun ClientDetailContent(
 @Composable
 private fun InfoTab(
     state: ClientDetailState,
+    onMarkWeekReviewed: () -> Unit,
+    onRequestUnmarkReview: () -> Unit,
+    onRetryWeekReview: () -> Unit,
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?,
     onNavigateToTrainingHistory: ((clientId: String) -> Unit)? = null
 ) {
-    val statsViewModel = koinViewModel<ClientStatsViewModel> {
-        parametersOf(state.clientId)
+    // Filtro y rango de las gráficas: estado local de la pantalla, porque los
+    // entrenamientos ya vienen cargados en [ClientDetailState.allTrainings].
+    val today = remember {
+        Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
     }
-    val statsState by statsViewModel.state.collectAsStateWithLifecycle()
+    var selectedFilter by remember { mutableStateOf(TrainingStatsFilter.LAST_7_DAYS) }
+    var selectedMonth by remember { mutableStateOf(today.month.number) }
+    var selectedYear by remember { mutableStateOf(today.year) }
+
+    val typeCounts = remember(state.allTrainings, selectedFilter, selectedMonth, selectedYear) {
+        calculateTrainingTypeStats(
+            trainings = state.allTrainings,
+            filter = selectedFilter,
+            selectedMonth = selectedMonth,
+            selectedYear = selectedYear
+        )
+    }
+    val testCounts = remember(state.allTrainings, selectedFilter, selectedMonth, selectedYear) {
+        calculateTestTypeStats(
+            trainings = state.allTrainings,
+            filter = selectedFilter,
+            selectedMonth = selectedMonth,
+            selectedYear = selectedYear
+        )
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -380,20 +440,30 @@ private fun InfoTab(
             }
         }
 
+        // P-05 · revisión semanal de la semana en curso
+        item {
+            WeeklyReviewCard(
+                state = state,
+                onMarkReviewed = onMarkWeekReviewed,
+                onRequestUnmark = onRequestUnmarkReview,
+                onRetry = onRetryWeekReview
+            )
+        }
+
         // Training stats charts
         item {
             TrainingStatsSection(
-                typeCounts = statsState.trainingTypeCounts,
-                totalTrainingCount = statsState.totalTrainingCount,
-                testCounts = statsState.testTypeCounts,
-                totalTestCount = statsState.totalTestCount,
-                selectedFilter = statsState.selectedFilter,
-                selectedMonth = statsState.selectedMonth,
-                selectedYear = statsState.selectedYear,
-                isStatsLoading = statsState.isLoading,
-                onFilterChange = { filter -> statsViewModel.onEvent(ClientStatsEvent.ChangeFilter(filter)) },
-                onMonthChange = { month -> statsViewModel.onEvent(ClientStatsEvent.ChangeMonth(month)) },
-                onYearChange = { year -> statsViewModel.onEvent(ClientStatsEvent.ChangeYear(year)) }
+                typeCounts = typeCounts,
+                totalTrainingCount = typeCounts.values.sum(),
+                testCounts = testCounts,
+                totalTestCount = testCounts.values.sum(),
+                selectedFilter = selectedFilter,
+                selectedMonth = selectedMonth,
+                selectedYear = selectedYear,
+                isStatsLoading = false,
+                onFilterChange = { filter -> selectedFilter = filter },
+                onMonthChange = { month -> selectedMonth = month },
+                onYearChange = { year -> selectedYear = year }
             )
         }
 
@@ -421,6 +491,7 @@ private fun InfoTab(
             items(state.upcomingTrainings) { training ->
                 TrainingCard(
                     training = training,
+                    isTrainerView = true,
                     onClick = {
                         onNavigateToTrainingDetail?.invoke(training.id, false)
                     }
@@ -452,7 +523,11 @@ private fun InfoTab(
             items(state.recentAssignedTrainings.take(5)) { training ->
                 TrainingCard(
                     training = training,
+                    isTrainerView = true,
                     showDate = true,
+                    // P-04 · el entrenador ve el check-in del cliente en sus
+                    // entrenamientos recientes (solo si hay valores).
+                    showCheckIn = true,
                     onClick = {
                         onNavigateToTrainingDetail?.invoke(training.id, false)
                     }
@@ -582,6 +657,202 @@ private fun StatsTab(
             }
         }
     }
+}
+
+/**
+ * P-05 · tarjeta "Revisión semanal" de la ficha del cliente.
+ *
+ * Muestra la semana en curso y si el entrenador ya la dio por revisada. Cubre
+ * los cuatro estados (comprobando, error, revisada y pendiente). El estado se
+ * comunica con texto e icono, no solo con color, y los botones conservan 48 dp
+ * de alto para que sean cómodos con lector de pantalla y en tableta.
+ */
+@Composable
+private fun WeeklyReviewCard(
+    state: ClientDetailState,
+    onMarkReviewed: () -> Unit,
+    onRequestUnmark: () -> Unit,
+    onRetry: () -> Unit
+) {
+    val review = state.weekReview
+    val reviewError = state.reviewError
+
+    ModernCard {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Verified,
+                    contentDescription = null,
+                    modifier = Modifier.size(Sizes.iconMedium),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = "Revisión semanal",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            state.weekStart?.let { weekStart ->
+                Text(
+                    text = formatReviewWeekLabel(weekStart),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            when {
+                state.isLoadingReview -> {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(Sizes.iconMedium),
+                            strokeWidth = 2.dp
+                        )
+                        Text(
+                            text = "Comprobando la revisión de la semana…",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                reviewError != null -> {
+                    Text(
+                        text = reviewError,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    OutlinedButton(
+                        onClick = onRetry,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = Sizes.touchTarget),
+                        shape = ButtonShape
+                    ) {
+                        Text("Reintentar")
+                    }
+                }
+
+                review != null -> {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            modifier = Modifier.size(Sizes.iconLarge),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs / 2)) {
+                            Text(
+                                text = "Revisado el ${formatReviewDate(review.reviewedAt)}",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = "Tu cliente ya ve que has revisado esta semana",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = onRequestUnmark,
+                        enabled = !state.isSavingReview,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = Sizes.touchTarget),
+                        shape = ButtonShape
+                    ) {
+                        Text("Desmarcar semana")
+                    }
+                }
+
+                else -> {
+                    Text(
+                        text = "Aún no has revisado esta semana. Márcala cuando la des por " +
+                            "cerrada: tu cliente lo verá en Inicio.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(
+                        onClick = onMarkReviewed,
+                        enabled = !state.isSavingReview,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = Sizes.touchTarget),
+                        shape = ButtonShape
+                    ) {
+                        if (state.isSavingReview) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(Sizes.iconSmall),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                            Spacer(modifier = Modifier.width(Spacing.sm))
+                        }
+                        Text(
+                            if (state.isSavingReview) "Guardando…" else "Marcar semana revisada"
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Confirmación antes de desmarcar la semana: el cliente deja de ver el aviso de
+ * "Revisado el ..." en su Inicio.
+ */
+@Composable
+private fun UnmarkWeekReviewDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.Undo,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error
+            )
+        },
+        title = { Text("Desmarcar la semana") },
+        text = {
+            Text(
+                text = "Tu cliente dejará de ver que has revisado esta semana. " +
+                    "Podrás volver a marcarla cuando quieras.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                shape = ButtonShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error
+                )
+            ) {
+                Text("Desmarcar")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar")
+            }
+        }
+    )
 }
 
 /**

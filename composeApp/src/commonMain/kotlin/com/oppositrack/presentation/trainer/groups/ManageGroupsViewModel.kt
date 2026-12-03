@@ -8,7 +8,7 @@ import com.oppositrack.domain.model.TrainerGroup
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.group.CreateGroupUseCase
 import com.oppositrack.domain.usecase.group.DeleteGroupUseCase
-import com.oppositrack.domain.usecase.group.GetGroupMembersUseCase
+import com.oppositrack.domain.usecase.group.GetGroupMemberCountsUseCase
 import com.oppositrack.domain.usecase.group.GetMyGroupsUseCase
 import com.oppositrack.domain.usecase.opposition.GetAllOppositionsUseCase
 
@@ -26,7 +26,7 @@ class ManageGroupsViewModel(
     private val getMyGroupsUseCase: GetMyGroupsUseCase,
     private val createGroupUseCase: CreateGroupUseCase,
     private val deleteGroupUseCase: DeleteGroupUseCase,
-    private val getGroupMembersUseCase: GetGroupMembersUseCase,
+    private val getGroupMemberCountsUseCase: GetGroupMemberCountsUseCase,
     private val getAllOppositionsUseCase: GetAllOppositionsUseCase
 ) : BaseViewModel<ManageGroupsState, ManageGroupsEvent>() {
 
@@ -99,14 +99,12 @@ class ManageGroupsViewModel(
                         val groupsResult = getMyGroupsUseCase(params)
                         groupsResult.handleResult(
                             onSuccess = { groups ->
-                                // Load member counts for each group
+                                // Conteo de miembros en una sola consulta batch
+                                val counts = getGroupMemberCountsUseCase(groups.map { it.id })
+                                    .getOrNull()
+                                    .orEmpty()
                                 val groupsWithCounts = groups.map { group ->
-                                    val membersResult = getGroupMembersUseCase(group.id)
-                                    val memberCount = when (membersResult) {
-                                        is com.oppositrack.core.util.Result.Success -> membersResult.data.size
-                                        is com.oppositrack.core.util.Result.Error -> 0
-                                    }
-                                    group to memberCount
+                                    group to (counts[group.id] ?: 0)
                                 }
 
                                 updateState {

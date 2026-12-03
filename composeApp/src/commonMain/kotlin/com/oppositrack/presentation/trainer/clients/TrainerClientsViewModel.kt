@@ -4,7 +4,6 @@ import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.Opposition
-import com.oppositrack.domain.model.TestResult
 import com.oppositrack.domain.model.TrainerGroup
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.User
@@ -16,7 +15,6 @@ import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.group.GetMyGroupsUseCase
 import com.oppositrack.domain.usecase.trainer.GetTrainerClientsUseCase
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlin.time.Clock
 
@@ -38,9 +36,6 @@ class TrainerClientsViewModel(
     private val trainingRepository: TrainingRepository,
     private val testResultRepository: TestResultRepository
 ) : BaseViewModel<TrainerClientsState, TrainerClientsEvent>() {
-
-    /** Llamadas simultáneas al cargar resultados: suficiente para ir rápido sin saturar. */
-    private val resultsConcurrency = 5
 
     override fun initialState() = TrainerClientsState()
 
@@ -186,11 +181,10 @@ class TrainerClientsViewModel(
     /**
      * Calcula las alertas del panel (F-15) sin bloquear la lista de clientes.
      *
-     * Carga en paralelo los entrenamientos (una sola query en batch) y los
-     * resultados de cada cliente (por bloques para no lanzar N peticiones a la
-     * vez). Si una de las dos partes falla se generan igualmente las alertas
-     * que se puedan con la otra, y el fallo se guarda en `alertsError` sin
-     * sustituir la lista de clientes por una pantalla de error.
+     * Carga los entrenamientos y los resultados de todos los clientes con una
+     * sola consulta batch cada uno. Si una de las dos partes falla se generan
+     * igualmente las alertas que se puedan con la otra, y el fallo se guarda en
+     * `alertsError` sin sustituir la lista de clientes por una pantalla de error.
      */
     private fun loadAlerts(clients: List<User>) {
         if (clients.isEmpty()) {
@@ -209,21 +203,11 @@ class TrainerClientsViewModel(
             if (trainingsResult is com.oppositrack.core.util.Result.Error) trainingsFailed = true
             val trainings: List<Training> = trainingsResult.getOrNull().orEmpty()
 
-            val resultsByClient = mutableMapOf<String, List<TestResult>>()
-            clientIds.chunked(resultsConcurrency).forEach { chunk ->
-                coroutineScope {
-                    chunk
-                        .map { clientId ->
-                            async { clientId to testResultRepository.getTestResultsForClient(clientId) }
-                        }
-                        .awaitAll()
-                        .forEach { (clientId, result) ->
-                            when (result) {
-                                is com.oppositrack.core.util.Result.Success ->
-                                    resultsByClient[clientId] = result.data
-                                is com.oppositrack.core.util.Result.Error -> resultsFailed = true
-                            }
-                        }
+            val resultsByClient = when (val res = testResultRepository.getTestResultsForClients(clientIds)) {
+                is com.oppositrack.core.util.Result.Success -> res.data
+                is com.oppositrack.core.util.Result.Error -> {
+                    resultsFailed = true
+                    emptyMap()
                 }
             }
 

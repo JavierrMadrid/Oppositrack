@@ -14,6 +14,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -21,7 +23,6 @@ import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.presentation.components.TrainingCard
 import com.oppositrack.presentation.theme.ButtonShape
-import com.oppositrack.presentation.util.buildTrainingsCsv
 import com.oppositrack.presentation.util.rememberShareLauncher
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
@@ -31,13 +32,14 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 /**
- * Paginated training history screen (trainer view of a specific client).
+ * Historial de entrenamientos de un cliente (vista del entrenador).
  *
- * Shows all trainings for the client with filters:
- * - Group filter chips
- * - Search box by title
+ * Muestra los entrenamientos con filtros de grupo, tipo y búsqueda por título.
+ * La paginación es de servidor: se piden 10 por página con scroll infinito y el
+ * contador usa el total que devuelve el servidor.
  *
- * Loads 10 at a time with infinite scroll. Results cached for 5 minutes.
+ * La exportación CSV se solicita al ViewModel, que deja el texto en
+ * [TrainingHistoryState.shareText] y aquí se abre la hoja de compartir.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,11 +56,23 @@ fun TrainingHistoryScreen(
     val shouldLoadMore by remember {
         derivedStateOf {
             val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            lastVisible >= state.displayedTrainings.size - 3 && state.hasMorePages && !state.isLoading
+            lastVisible >= state.displayedTrainings.size - 3 &&
+                state.hasMorePages &&
+                !state.isLoading &&
+                !state.isLoadingMore
         }
     }
     LaunchedEffect(shouldLoadMore) {
         if (shouldLoadMore) viewModel.onEvent(TrainingHistoryEvent.LoadMore)
+    }
+
+    // El ViewModel prepara el CSV; aquí solo se abre la hoja de compartir.
+    LaunchedEffect(state.shareText) {
+        val text = state.shareText
+        if (text != null) {
+            share(text)
+            viewModel.onEvent(TrainingHistoryEvent.ShareConsumed)
+        }
     }
 
     Scaffold(
@@ -72,29 +86,22 @@ fun TrainingHistoryScreen(
                 },
                 actions = {
                     IconButton(
-                        onClick = {
-                            val csv = buildTrainingsCsv(
-                                trainings = state.filteredTrainings,
-                                groupNames = state.groups.associate { it.id to it.name }
-                            )
-                            val count = state.filteredTrainings.size
-                            val countLabel = if (count == 1) {
-                                "1 entrenamiento"
-                            } else {
-                                "$count entrenamientos"
-                            }
-                            share(
-                                "CSV de entrenamientos — Oppositrack\n" +
-                                    "$countLabel\n\n" +
-                                    csv
-                            )
-                        },
-                        enabled = state.filteredTrainings.isNotEmpty()
+                        onClick = { viewModel.onEvent(TrainingHistoryEvent.ExportRequested) },
+                        enabled = state.displayedTrainings.isNotEmpty() && !state.isExporting
                     ) {
-                        Icon(
-                            Icons.Default.Share,
-                            contentDescription = "Exportar historial de entrenamientos en CSV"
-                        )
+                        if (state.isExporting) {
+                            CircularProgressIndicator(
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .semantics { contentDescription = "Preparando la exportación" },
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Icon(
+                                Icons.Default.Share,
+                                contentDescription = "Exportar historial de entrenamientos en CSV"
+                            )
+                        }
                     }
                 }
             )
@@ -192,11 +199,24 @@ fun TrainingHistoryScreen(
             // Results count
             item {
                 Text(
-                    text = "${state.filteredTrainings.size} entrenamientos",
+                    text = "${state.totalCount ?: state.displayedTrainings.size} entrenamientos",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 4.dp)
                 )
+            }
+
+            // Error al cargar otra página o al exportar, sin ocultar lo ya cargado
+            val inlineError = state.error
+            if (inlineError != null && state.displayedTrainings.isNotEmpty()) {
+                item {
+                    Text(
+                        text = inlineError,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(vertical = 4.dp)
+                    )
+                }
             }
 
             // Training list
@@ -245,7 +265,7 @@ fun TrainingHistoryScreen(
             }
 
             // Loading more indicator
-            if (state.isLoading && state.displayedTrainings.isNotEmpty()) {
+            if (state.isLoadingMore) {
                 item {
                     Box(
                         Modifier.fillMaxWidth().padding(16.dp),
@@ -279,7 +299,8 @@ private fun TrainingHistoryCard(
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(bottom = 4.dp)
         )
-        TrainingCard(training = training, onClick = onClick)
+        // Pantalla de historial: vista del entrenador, nunca sello de cliente.
+        TrainingCard(training = training, isTrainerView = true, onClick = onClick)
     }
 }
 

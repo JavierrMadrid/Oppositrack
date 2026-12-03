@@ -19,6 +19,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainingStatus
 import com.oppositrack.presentation.components.ModernCard
+import com.oppositrack.presentation.components.TrainerSeal
+import com.oppositrack.presentation.components.trainerSealText
 import com.oppositrack.presentation.theme.ButtonShape
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -361,6 +363,11 @@ private fun TrainingCard(
                 StatusChip(status = training.status)
             }
 
+            // P-02 · sello del entrenador (esta lista es la vista del cliente)
+            trainerSealText(training, isTrainerView = false)?.let { sealText ->
+                TrainerSeal(text = sealText)
+            }
+
             // Date and time
             Row(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -391,7 +398,7 @@ private fun TrainingCard(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "${training.exercises.size} ejercicios",
+                    text = "${training.exerciseCount} ejercicios",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

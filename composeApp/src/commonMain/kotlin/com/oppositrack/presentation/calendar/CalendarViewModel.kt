@@ -67,9 +67,6 @@ class CalendarViewModel(
             CalendarEvent.CloseMonthPicker -> {
                 updateState { copy(showMonthPicker = false) }
             }
-            is CalendarEvent.CreateTraining -> {
-                // Navigation handled by screen
-            }
             is CalendarEvent.NavigateToTrainingDetail -> {
                 // Navigation handled by screen
             }
@@ -212,7 +209,6 @@ sealed class CalendarEvent : UiEvent {
     data class SelectDate(val date: LocalDate) : CalendarEvent()
     data object OpenMonthPicker : CalendarEvent()
     data object CloseMonthPicker : CalendarEvent()
-    data class CreateTraining(val date: LocalDate) : CalendarEvent()
     data class NavigateToTrainingDetail(val trainingId: String) : CalendarEvent()
     data object Refresh : CalendarEvent()
 }

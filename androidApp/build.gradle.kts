@@ -4,15 +4,16 @@ plugins {
     alias(libs.plugins.androidApplication)
     // Built-in Kotlin is provided by AGP 9; applying kotlin("android") is no longer allowed.
     alias(libs.plugins.composeCompiler)
+    alias(libs.plugins.googleServices)
 }
 
 android {
-    namespace = "com.example.oppositrack"
+    namespace = "com.oppositrack.app"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
     compileSdkMinor = 1
 
     defaultConfig {
-        applicationId = "com.example.oppositrack"
+        applicationId = "com.oppositrack.app"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1

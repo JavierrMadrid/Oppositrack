@@ -64,15 +64,15 @@ class GetTrainerClientsUseCase(
 
                 val groups = (groupsResult as Result.Success).data
 
-                // Get all members from all groups (in parallel)
-                val groupMembersResults = groups.map { group ->
-                    async { groupRepository.getGroupMembers(group.id) }
-                }.map { it.await() }
-
-                // Collect all members from successful group queries
-                val groupMembers = groupMembersResults.mapNotNull { result ->
-                    if (result is Result.Success) result.data else null
-                }.flatten()
+                // Una sola consulta batch para los miembros de todos los grupos
+                // (antes: una consulta por grupo). Igual que antes, un fallo al
+                // leer miembros no invalida los clientes directos.
+                val groupMembers = groupRepository
+                    .getGroupMembersForGroups(groups.map { it.id })
+                    .getOrNull()
+                    ?.values
+                    ?.flatten()
+                    .orEmpty()
 
                 // Combine and deduplicate by user ID
                 val allClients = (directClients + groupMembers)

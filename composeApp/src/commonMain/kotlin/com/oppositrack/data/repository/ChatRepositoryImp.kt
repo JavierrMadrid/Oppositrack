@@ -8,6 +8,13 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Count
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.query.filter.FilterOperator
+import io.github.jan.supabase.realtime.PostgresAction
+import io.github.jan.supabase.realtime.channel
+import io.github.jan.supabase.realtime.decodeRecordOrNull
+import io.github.jan.supabase.realtime.postgresChangeFlow
+import io.github.jan.supabase.realtime.realtime
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
@@ -27,7 +34,8 @@ import kotlin.time.Instant
  */
 class ChatRepositoryImp : ChatRepository {
 
-    private val postgrest = SupabaseClientProvider.client.postgrest
+    private val supabase = SupabaseClientProvider.client
+    private val postgrest = supabase.postgrest
 
     override suspend fun getMessages(
         trainerId: String,
@@ -53,6 +61,36 @@ class ChatRepositoryImp : ChatRepository {
             Result.success(rows.map { it.toDomain() }.reversed())
         } catch (e: Exception) {
             Result.error(e, "Error al cargar los mensajes")
+        }
+    }
+
+    override fun observeMessages(
+        trainerId: String,
+        clientId: String
+    ): Flow<ChatMessage> = channelFlow {
+        val channel = supabase.channel("chat:$trainerId:$clientId")
+
+        // Un cliente solo tiene un entrenador, así que client_id identifica
+        // el hilo completo. Se filtra por una sola columna en el servidor y se
+        // comprueba trainer_id en el cliente para no depender de filtros
+        // compuestos de Realtime.
+        val changes = channel.postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
+            table = "messages"
+            filter {
+                eq("client_id", clientId)
+            }
+        }
+
+        channel.subscribe()
+        try {
+            changes.collect { action ->
+                action.decodeRecordOrNull<ChatMessageDto>()
+                    ?.toDomain()
+                    ?.takeIf { it.trainerId == trainerId }
+                    ?.let { send(it) }
+            }
+        } finally {
+            runCatching { channel.unsubscribe() }
         }
     }
 

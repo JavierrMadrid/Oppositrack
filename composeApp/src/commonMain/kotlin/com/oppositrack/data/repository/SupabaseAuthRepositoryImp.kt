@@ -74,16 +74,32 @@ class SupabaseAuthRepositoryImp : AuthRepository {
         email: String,
         password: String,
         name: String,
-        role: UserRole
+        role: UserRole,
+        acceptedLegal: Boolean,
+        invitationCode: String?
     ): Result<User?> {
+        if (!acceptedLegal) {
+            return Result.error(
+                IllegalArgumentException("Legal no aceptado"),
+                "Debes aceptar los términos y la política de privacidad para crear la cuenta"
+            )
+        }
+
         return try {
-            // Pass name and role as user metadata so the DB trigger can create the profile
+            val acceptedAt = Clock.System.now().toString()
+            // Pass name, role and consent timestamps as metadata. The trigger
+            // creates the profile; auth.users conserva la prueba de consentimiento.
             auth.signUpWith(Email) {
                 this.email = email
                 this.password = password
                 this.data = buildJsonObject {
                     put("name", name)
                     put("role", role.name)
+                    put("terms_accepted_at", acceptedAt)
+                    put("privacy_accepted_at", acceptedAt)
+                    if (!invitationCode.isNullOrBlank() && role == UserRole.CLIENT) {
+                        put("pending_invite_code", invitationCode)
+                    }
                 }
             }
 
@@ -123,6 +139,10 @@ class SupabaseAuthRepositoryImp : AuthRepository {
             invalidateUserCache()
             Result.success(Unit)
         } catch (e: Exception) {
+            // Si el usuario ya no existe en el servidor (por ejemplo, tras
+            // borrar la cuenta), la sesión local debe limpiarse igualmente.
+            runCatching { auth.clearSession() }
+            invalidateUserCache()
             Result.error(e, "Error al cerrar sesión")
         }
     }
@@ -251,6 +271,30 @@ class SupabaseAuthRepositoryImp : AuthRepository {
             }
         } catch (e: Exception) {
             Result.error(e, "Error al iniciar sesión con Google: ${e.message}")
+        }
+    }
+
+    override suspend fun hasAcceptedLegalConsent(): Boolean {
+        return try {
+            val metadata = auth.currentSessionOrNull()?.user?.userMetadata ?: return false
+            metadata["terms_accepted_at"] != null && metadata["privacy_accepted_at"] != null
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    override suspend fun acceptLegalConsent(): Result<Unit> {
+        return try {
+            val acceptedAt = Clock.System.now().toString()
+            auth.updateUser {
+                data = buildJsonObject {
+                    put("terms_accepted_at", acceptedAt)
+                    put("privacy_accepted_at", acceptedAt)
+                }
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.error(e, "No se pudo guardar el consentimiento legal")
         }
     }
 

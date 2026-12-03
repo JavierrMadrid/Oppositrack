@@ -60,7 +60,7 @@ La verificación de email es opcional. Si está activada, el registro no devuelv
 1. Crea un proyecto en Google Cloud Console.
 2. Habilita Google Identity Services.
 3. Crea un **Web Client ID** y un **Android Client ID**.
-4. Registra el package `com.example.oppositrack` y el SHA-1 de tu keystore de debug/release.
+4. Registra el package `com.oppositrack.app` y el SHA-1 de tu keystore de debug/release.
 5. Copia el **Web Client ID** a `local.properties` y configúralo en Supabase → Auth → Google.
 6. Añade el Client Secret y el redirect URI en Google Cloud Console.
 
@@ -74,6 +74,125 @@ La implementación iOS es un stub. Para activarla:
 2. Configura el `REVERSED_CLIENT_ID` como URL scheme en `iosApp/iosApp/Info.plist`.
 3. Implementa el flujo nativo en `composeApp/src/iosMain/.../GoogleSignIn.ios.kt` y entrega el ID token a Supabase Auth.
 4. Prueba el login en un dispositivo real.
+
+### Deep links de Auth
+
+La confirmación de email y la recuperación de contraseña vuelven a la app
+mediante `com.oppositrack.app://auth-callback`:
+
+- Android: intent filter en `AndroidManifest.xml`, `launchMode="singleTop"` y
+  `MainActivity.onNewIntent` → `handleAuthDeepLinkIntent`.
+- iOS: `CFBundleURLTypes` en `Info.plist` y `onOpenURL` en `ContentView` →
+  `DeepLinkHandlerKt.handleAuthDeepLink`.
+- Cliente Supabase: `scheme` y `host` en `install(Auth)`
+  (`core/data/SupabaseClient.kt`).
+- Supabase Dashboard → Auth → URL Configuration → Additional Redirect URLs:
+  añade `com.oppositrack.app://auth-callback`.
+
+El scheme coincide con el `applicationId`/bundle ID. Si cambia la identidad hay
+que actualizar `AuthDeepLink.kt`, el manifest, el `Info.plist` y la redirect URL
+de Supabase.
+
+### Realtime del chat
+
+- La tabla `messages` debe estar en la publicación `supabase_realtime`:
+
+  ```sql
+  alter publication supabase_realtime add table public.messages;
+  ```
+
+- El cliente instala el plugin `Realtime` en `core/data/SupabaseClient.kt`.
+- En Android se usa **OkHttp** (`ktor-client-okhttp`). El motor
+  `ktor-client-android` no soporta WebSockets y el canal falla con
+  `Engine doesn't support WebSocketCapability`.
+- `ChatRepositoryImp.observeMessages` crea un canal por conversación
+  (`chat:<trainerId>:<clientId>`) y escucha los INSERT de `messages`.
+
+### Push Android (FCM)
+
+Requisitos locales:
+
+1. Crear el proyecto `oppositrack-f95ba` en Firebase y la app Android
+   `com.oppositrack.app`.
+2. Descargar `google-services.json` en `androidApp/google-services.json`
+   (gitignored).
+3. Guardar el JSON de la service account fuera del repo, por ejemplo
+   `~/.config/oppositrack/*-firebase-adminsdk-*.json` con permisos 600.
+
+La app registra el token FCM en `public.push_tokens` al iniciar sesión y lo
+borra al cerrar sesión. La tabla se crea con
+`docs/sql/migration-2026-12-03-add-push-tokens.sql`.
+
+Los Database Webhooks requieren la extensión `pg_net`; en este proyecto ya está
+habilitada.
+
+### Desplegar la Edge Function de push
+
+Autentica la CLI una vez:
+
+```bash
+npx supabase login
+```
+
+Prepara el archivo local de secretos (nunca en el repo):
+
+```bash
+# ~/.config/oppositrack/push.env
+FCM_PROJECT_ID=oppositrack-f95ba
+FCM_SERVICE_ACCOUNT_JSON='{"type":"service_account",...}'
+WEBHOOK_SECRET=<secreto-aleatorio>
+```
+
+Despliega y sube los secretos:
+
+```bash
+npx supabase secrets set --env-file ~/.config/oppositrack/push.env \
+  --project-ref akdxazcgujwvmgbrlqzh
+npx supabase functions deploy send-push-notification \
+  --project-ref akdxazcgujwvmgbrlqzh
+```
+
+En Supabase → Database → Webhooks crea uno sobre `notifications` (evento
+`INSERT`) que haga POST a:
+
+```text
+https://akdxazcgujwvmgbrlqzh.supabase.co/functions/v1/send-push-notification
+```
+
+con la cabecera:
+
+```text
+x-webhook-secret: <valor de ~/.config/oppositrack/webhook-secret>
+```
+
+La función se despliega con `verify_jwt = false` (ver `supabase/config.toml`)
+porque la autenticación se hace con ese secreto compartido.
+
+### RGPD: exportar y borrar cuenta
+
+Tres Edge Functions:
+
+- `export-account-data`: devuelve un JSON con todos los datos personales del
+  usuario autenticado.
+- `delete-account`: borra el avatar y `auth.users` con `service_role`; las FKs
+  en cascada limpian el resto. La app limpia la sesión local después.
+- `legal`: sirve la política de privacidad y los términos desde el bucket
+  público `legal` con `Content-Type: text/html`.
+
+Despliegue:
+
+```bash
+npx supabase functions deploy delete-account export-account-data legal \
+  --remote=akdxazcgujwvmgbrlqzh --use-api --yes
+```
+
+El bucket se crea con
+`docs/sql/migration-2026-12-03-add-legal-bucket.sql`. Las páginas fuente están
+en `docs/legal/`; después de editarlas, vuelve a subirlas al bucket (Storage →
+`legal`). URLs públicas actuales:
+
+- `https://akdxazcgujwvmgbrlqzh.supabase.co/functions/v1/legal?doc=privacy`
+- `https://akdxazcgujwvmgbrlqzh.supabase.co/functions/v1/legal?doc=terms`
 
 ### 4. Compilar y ejecutar
 
@@ -244,7 +363,7 @@ Comprueba que `local.properties` existe y tiene `supabase.url` y `supabase.key`.
 ### Google Sign-In falla en Android
 
 - SHA-1 registrado en Google Cloud Console.
-- Package name correcto (`com.example.oppositrack`).
+- Package name correcto (`com.oppositrack.app`).
 - Web Client ID en `local.properties` y en Supabase.
 - Client Secret y redirect URI en Google Cloud Console.
 - Si Supabase devuelve error de reauth, cierra sesión y reintenta.
@@ -270,8 +389,8 @@ El proyecto tiene `org.gradle.configuration-cache=true`. Las tareas personalizad
 
 ## Checklist de release
 
-- [ ] Cambiar `applicationId` y namespace de `com.example.oppositrack` a un identificador propio.
-- [ ] Cambiar el bundle ID de iOS en `iosApp/Configuration/Config.xcconfig`.
+- [x] Identidad de código: `com.oppositrack.app` en Android (namespace y applicationId) e iOS (bundle ID).
+- [ ] Registrar el package/bundle en Google Cloud, Firebase y las tiendas.
 - [ ] Configurar keystore de release y signing.
 - [ ] Activar minify/R8 y probar la release.
 - [ ] Revisar ProGuard/R8 keep rules.

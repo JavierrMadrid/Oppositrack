@@ -41,7 +41,13 @@ class GetClientDetailUseCase(
         val upcomingTrainings: List<Training>,
         val recentAssignedTrainings: List<Training>, // Last 10 assigned trainings
         val recentResults: List<TestResult>,
-        val groups: List<TrainerGroup>
+        val groups: List<TrainerGroup>,
+        /**
+         * Todos los entrenamientos del cliente, sin recortar. Se reutiliza la
+         * misma lista que ya carga el caso de uso para calcular estadísticas y
+         * listados, sin consultas extra.
+         */
+        val allTrainings: List<Training> = emptyList()
     )
 
     override suspend fun execute(params: String): Result<ClientDetail> {
@@ -153,7 +159,8 @@ class GetClientDetailUseCase(
                     upcomingTrainings = upcomingTrainings,
                     recentAssignedTrainings = recentAssignedTrainings,
                     recentResults = recentResults,
-                    groups = groups
+                    groups = groups,
+                    allTrainings = allTrainings
                 )
 
                 Result.success(clientDetail)

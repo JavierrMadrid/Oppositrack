@@ -9,11 +9,17 @@ import com.oppositrack.domain.model.PhysicalTest
 import com.oppositrack.domain.model.TestResultInput
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainingStatus
+import com.oppositrack.domain.model.TrainerFeedback
 import com.oppositrack.domain.model.TrainingType
+import com.oppositrack.domain.model.WeeklyReview
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.training.CompleteTrainingUseCase
 import com.oppositrack.domain.usecase.training.GetMyTrainingsUseCase
+import com.oppositrack.domain.usecase.training.GetRecentTrainerFeedbackUseCase
+import com.oppositrack.domain.usecase.training.UpdateTrainingFeedbackUseCase
 import com.oppositrack.domain.usecase.opposition.GetOppositionByIdUseCase
+import com.oppositrack.domain.usecase.weeklyreview.GetWeekReviewUseCase
+import com.oppositrack.domain.util.currentWeekStart
 import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.repository.UserRepository
 import com.oppositrack.domain.repository.TrainingRepository
@@ -37,10 +43,18 @@ class HomeViewModel(
     private val getMyTrainingsUseCase: GetMyTrainingsUseCase,
     private val getOppositionByIdUseCase: GetOppositionByIdUseCase,
     private val completeTrainingUseCase: CompleteTrainingUseCase,
+    private val updateTrainingFeedbackUseCase: UpdateTrainingFeedbackUseCase,
     private val userRepository: UserRepository,
     private val trainingRepository: TrainingRepository,
-    private val oppositionRepository: OppositionRepository
+    private val oppositionRepository: OppositionRepository,
+    // P-05 · aviso de revisión semanal del entrenador
+    private val getWeekReviewUseCase: GetWeekReviewUseCase,
+    // P-06 · feedback reciente del entrenador anclado a sesiones y marcas
+    private val getRecentTrainerFeedbackUseCase: GetRecentTrainerFeedbackUseCase
 ) : BaseViewModel<HomeState, HomeEvent>() {
+
+    /** Token del último feed pedido; descarta respuestas antiguas (P-06). */
+    private var feedbackRequestToken = 0
 
     override fun initialState() = HomeState()
 
@@ -89,6 +103,10 @@ class HomeViewModel(
             }
             is HomeEvent.StartTraining -> { /* navigation handled by screen */ }
             is HomeEvent.CompleteTraining -> completeTraining(event.trainingId)
+            // P-05 · al volver a Inicio se refresca solo el aviso de revisión
+            HomeEvent.RefreshWeekReview -> refreshWeekReview()
+            // P-06 · y el feedback reciente del entrenador
+            HomeEvent.RefreshFeedback -> refreshTrainerFeedback()
             HomeEvent.NavigateToCalendar -> { /* navigation handled by screen */ }
             HomeEvent.NavigateToStats -> { /* navigation handled by screen */ }
             HomeEvent.NavigateToRecordResult -> { /* navigation handled by screen */ }
@@ -107,6 +125,18 @@ class HomeViewModel(
                 updateState { copy(selectedYear = event.year, isStatsLoading = true) }
                 launchRecalculate(state.value.trainingStatsFilter)
             }
+
+            // P-04 · check-in de 3 toques tras completar
+            HomeEvent.SkipFeedback -> updateState {
+                copy(showFeedbackDialog = false, feedbackError = null)
+            }
+            is HomeEvent.SaveFeedback -> saveFeedback(
+                rpe = event.rpe,
+                notes = event.notes,
+                sleepQuality = event.sleepQuality,
+                painLevel = event.painLevel,
+                energyLevel = event.energyLevel
+            )
         }
     }
 
@@ -256,15 +286,29 @@ class HomeViewModel(
                 )
             }
 
-            // Load opposition and trainings in parallel for better performance
-            coroutineScope {
-                val oppositionDeferred = user.oppositionId?.let { oppId ->
-                    async { loadOpposition(oppId) }
-                }
-                val trainingsDeferred = async { loadTrainings(user.id) }
+            // P-06 · el feedback va en su propia corrutina: es secundario y no
+            // debe retrasar el esqueleto ni el entrenamiento de hoy. Aparecerá
+            // cuando llegue, sin recargar la pantalla.
+            launch { loadTrainerFeedback(user.id) }
 
-                oppositionDeferred?.await()
-                trainingsDeferred.await()
+            // El resto se carga en paralelo. El esqueleto se retira cuando
+            // terminan entrenamientos y revisión semanal: así el aviso no
+            // aparece a destiempo ni lo pisa una respuesta antigua.
+            try {
+                coroutineScope {
+                    val oppositionDeferred = user.oppositionId?.let { oppId ->
+                        async { loadOpposition(oppId) }
+                    }
+                    val trainingsDeferred = async { loadTrainings(user.id) }
+                    // P-05 · el aviso de revisión no bloquea el resto de Inicio.
+                    val weekReviewDeferred = async { loadWeekReview(user.id) }
+
+                    oppositionDeferred?.await()
+                    trainingsDeferred.await()
+                    weekReviewDeferred.await()
+                }
+            } finally {
+                updateState { copy(isLoading = false) }
             }
         }
     }
@@ -322,20 +366,89 @@ class HomeViewModel(
                         racha = streak,
                         hasCompletedTrainingsToday = hasCompletedToday,
                         trainingTypeCounts = typeStats,
-                        testTypeCounts = testStats,
-                        isLoading = false
+                        testTypeCounts = testStats
                     )
                 }
             },
             onError = { _, message ->
                 updateState {
                     copy(
-                        isLoading = false,
                         error = message ?: "Error al cargar entrenamientos"
                     )
                 }
             }
         )
+    }
+
+    // =========================================================================
+    // P-05 · REVISIÓN SEMANAL
+    // =========================================================================
+
+    /**
+     * Lee si el entrenador ya revisó la semana en curso. El lunes lo resuelve
+     * el dominio (`currentWeekStart`) en Europe/Madrid: Inicio no calcula
+     * semanas ni zonas horarias.
+     *
+     * Si falla no se muestra nada: es un aviso secundario y no debe tapar el
+     * error principal de la pantalla ni romper el resto de Inicio.
+     */
+    private suspend fun loadWeekReview(userId: String) {
+        getWeekReviewUseCase(
+            GetWeekReviewUseCase.Params(clientId = userId, weekStart = currentWeekStart())
+        ).handleResult(
+            onSuccess = { review ->
+                updateState { copy(weekReview = review) }
+            },
+            onError = { _, _ -> /* Aviso secundario: se omite en silencio */ }
+        )
+    }
+
+    /**
+     * Refresca solo el aviso al volver a Inicio (cambio de pestaña o vuelta
+     * desde otra pantalla), sin volver a mostrar el esqueleto de carga.
+     */
+    private fun refreshWeekReview() {
+        val userId = state.value.userId
+        // En la primera composición el usuario aún no está cargado: lo resuelve
+        // loadHomeData y así se evita una segunda petición duplicada.
+        if (userId.isEmpty()) return
+
+        launch { loadWeekReview(userId) }
+    }
+
+    // =========================================================================
+    // P-06 · FEED DE FEEDBACK DEL ENTRENADOR
+    // =========================================================================
+
+    /**
+     * Carga los últimos comentarios del entrenador sobre sesiones y marcas.
+     *
+     * Es información secundaria: si falla se omite en silencio para no tapar
+     * el entrenamiento de hoy ni la revisión semanal.
+     */
+    private suspend fun loadTrainerFeedback(userId: String) {
+        val token = ++feedbackRequestToken
+        getRecentTrainerFeedbackUseCase(
+            GetRecentTrainerFeedbackUseCase.Params(
+                clientId = userId,
+                limit = FEEDBACK_LIMIT
+            )
+        ).handleResult(
+            onSuccess = { feedback ->
+                // Una respuesta antigua no pisa a una más reciente.
+                if (token == feedbackRequestToken) {
+                    updateState { copy(recentFeedback = feedback) }
+                }
+            },
+            onError = { _, _ -> /* Feedback secundario: se omite en silencio */ }
+        )
+    }
+
+    /** Refresca solo el feedback al volver a Inicio, sin recargar la pantalla. */
+    private fun refreshTrainerFeedback() {
+        val userId = state.value.userId
+        if (userId.isEmpty()) return
+        launch { loadTrainerFeedback(userId) }
     }
 
     /**
@@ -463,12 +576,10 @@ class HomeViewModel(
             val useCaseResult = completeTrainingUseCase(params)
 
             useCaseResult.handleResult(
-                onSuccess = {
-                    val userResult = getCurrentUserUseCase()
-                    userResult.handleResult(
-                        onSuccess = { user -> if (user != null) loadHomeData(user) },
-                        onError = { _, _ -> updateState { copy(isLoading = false) } }
-                    )
+                onSuccess = { completed ->
+                    // P-04 · el check-in se pide después de guardar el resultado
+                    openPostCompletionFeedback(completed)
+                    reloadHomeData()
                 },
                 onError = { _, message ->
                     updateState {
@@ -490,17 +601,11 @@ class HomeViewModel(
             val result = completeTrainingUseCase(params)
 
             result.handleResult(
-                onSuccess = {
+                onSuccess = { completed ->
+                    // P-04 · check-in de 3 toques antes de recargar Inicio
+                    openPostCompletionFeedback(completed)
                     // Reload home data to update streak and today's training
-                    val userResult = getCurrentUserUseCase()
-                    userResult.handleResult(
-                        onSuccess = { user ->
-                            if (user != null) {
-                                loadHomeData(user)
-                            }
-                        },
-                        onError = { _, _ -> }
-                    )
+                    reloadHomeData()
                 },
                 onError = { _, message ->
                     updateState {
@@ -512,6 +617,95 @@ class HomeViewModel(
                 }
             )
         }
+    }
+
+    // =========================================================================
+    // P-04 · CHECK-IN DE 3 TOQUES
+    // =========================================================================
+
+    /**
+     * Keeps the freshly completed training and its current feedback so the
+     * check-in dialog opens initialized with what is already stored (editing
+     * only the RPE must not wipe a previous check-in).
+     */
+    private fun openPostCompletionFeedback(training: Training) {
+        updateState {
+            copy(
+                showFeedbackDialog = true,
+                feedbackTrainingId = training.id,
+                feedbackRpe = training.rpe,
+                feedbackNotes = training.sessionNotes.orEmpty(),
+                feedbackSleepQuality = training.sleepQuality,
+                feedbackPainLevel = training.painLevel,
+                feedbackEnergyLevel = training.energyLevel,
+                feedbackError = null
+            )
+        }
+    }
+
+    private fun saveFeedback(
+        rpe: Int?,
+        notes: String?,
+        sleepQuality: Int?,
+        painLevel: Int?,
+        energyLevel: Int?
+    ) {
+        val trainingId = state.value.feedbackTrainingId ?: return
+        if (state.value.isSavingFeedback) return
+
+        updateState { copy(isSavingFeedback = true, feedbackError = null) }
+        launch {
+            val result = updateTrainingFeedbackUseCase(
+                UpdateTrainingFeedbackUseCase.Params(
+                    trainingId = trainingId,
+                    rpe = rpe,
+                    sessionNotes = notes,
+                    sleepQuality = sleepQuality,
+                    painLevel = painLevel,
+                    energyLevel = energyLevel
+                )
+            )
+            result.handleResult(
+                onSuccess = { updated ->
+                    updateState {
+                        copy(
+                            isSavingFeedback = false,
+                            showFeedbackDialog = false,
+                            feedbackTrainingId = updated.id,
+                            feedbackRpe = updated.rpe,
+                            feedbackNotes = updated.sessionNotes.orEmpty(),
+                            feedbackSleepQuality = updated.sleepQuality,
+                            feedbackPainLevel = updated.painLevel,
+                            feedbackEnergyLevel = updated.energyLevel,
+                            feedbackError = null
+                        )
+                    }
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isSavingFeedback = false,
+                            feedbackError = message
+                                ?: "No se pudieron guardar tus sensaciones. Inténtalo de nuevo."
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    /** Loads the current user and refreshes Inicio without losing the dialog. */
+    private suspend fun reloadHomeData() {
+        getCurrentUserUseCase().handleResult(
+            onSuccess = { user ->
+                if (user != null) {
+                    loadHomeData(user)
+                } else {
+                    updateState { copy(isLoading = false) }
+                }
+            },
+            onError = { _, _ -> updateState { copy(isLoading = false) } }
+        )
     }
 }
 
@@ -531,8 +725,22 @@ data class HomeState(
     val userGender: Gender? = null,
     val examDate: LocalDate? = null,                // F-01: fecha del examen
     val showResultDialog: Boolean = false,
+    // P-04 · check-in de 3 toques tras completar desde Inicio
+    val showFeedbackDialog: Boolean = false,
+    val feedbackTrainingId: String? = null,
+    val feedbackRpe: Int? = null,
+    val feedbackNotes: String = "",
+    val feedbackSleepQuality: Int? = null,
+    val feedbackPainLevel: Int? = null,
+    val feedbackEnergyLevel: Int? = null,
+    val isSavingFeedback: Boolean = false,
+    val feedbackError: String? = null,
     val racha: List<DayStreak> = emptyList(),
     val hasCompletedTrainingsToday: Boolean = false,
+    /** P-05 · revisión de la semana en curso; null = sin revisar (o sin cargar). */
+    val weekReview: WeeklyReview? = null,
+    /** P-06 · últimos comentarios del entrenador (máx. 3). Vacío = sin feedback. */
+    val recentFeedback: List<TrainerFeedback> = emptyList(),
     val isLoading: Boolean = true,
     val error: String? = null,
     // Training type stats
@@ -554,11 +762,18 @@ data class HomeState(
 
 enum class TrainingStatsFilter { LAST_7_DAYS, MONTHLY, YEARLY }
 
+/** P-06 · máximo de comentarios que pinta el feed de Inicio. */
+private const val FEEDBACK_LIMIT = 3
+
 /**
  * Events for Home screen
  */
 sealed class HomeEvent : UiEvent {
     data object Refresh : HomeEvent()
+    /** P-05 · recarga solo el aviso de revisión semanal al volver a Inicio. */
+    data object RefreshWeekReview : HomeEvent()
+    /** P-06 · recarga solo el feedback del entrenador al volver a Inicio. */
+    data object RefreshFeedback : HomeEvent()
     data class StartTraining(val trainingId: String) : HomeEvent()
     data class CompleteTraining(val trainingId: String) : HomeEvent()
     data object NavigateToCalendar : HomeEvent()
@@ -567,6 +782,15 @@ sealed class HomeEvent : UiEvent {
     data object ShowResultDialog : HomeEvent()
     data object DismissResultDialog : HomeEvent()
     data class CompleteWithResult(val result: TestResultInput, val notes: String?) : HomeEvent()
+    // P-04 · check-in de 3 toques
+    data object SkipFeedback : HomeEvent()
+    data class SaveFeedback(
+        val rpe: Int?,
+        val notes: String?,
+        val sleepQuality: Int? = null,
+        val painLevel: Int? = null,
+        val energyLevel: Int? = null
+    ) : HomeEvent()
     data class ChangeStatsFilter(val filter: TrainingStatsFilter) : HomeEvent()
     data class ChangeStatsMonth(val month: Int) : HomeEvent()
     data class ChangeStatsYear(val year: Int) : HomeEvent()

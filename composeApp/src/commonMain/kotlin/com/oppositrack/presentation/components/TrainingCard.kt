@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -44,6 +45,9 @@ private fun TrainingType.visual(): TrainingTypeVisual = when (this) {
  * @param training Training to display
  * @param onClick Callback when card is clicked
  * @param modifier Modifier for the card
+ * @param isTrainerView Trainer view: shows the client/group badges
+ * @param showCheckIn P-04: show the compact sleep/pain/energy check-in line
+ *   (only in trainer views, and only when the client registered some value)
  */
 @Composable
 fun TrainingCard(
@@ -54,7 +58,9 @@ fun TrainingCard(
     groupName: String? = null,
     clientName: String? = null,
     clientOpposition: String? = null,
-    showDate: Boolean = false
+    trainerName: String? = null,
+    showDate: Boolean = false,
+    showCheckIn: Boolean = false
 ) {
     ModernCard(
         onClick = onClick,
@@ -100,6 +106,14 @@ fun TrainingCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+
+                // P-02 · sello del entrenador (solo para el cliente)
+                trainerSealText(training, isTrainerView, trainerName)?.let { sealText ->
+                    TrainerSeal(
+                        text = sealText,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
 
                 // Badge for group trainings (visible to trainer)
                 if (isTrainerView && groupName != null) {
@@ -186,10 +200,45 @@ fun TrainingCard(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = "${training.exercises.size}",
+                            text = "${training.exerciseCount}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                }
+
+                // P-04 · check-in del cliente (solo en la vista del entrenador)
+                if (isTrainerView && showCheckIn) {
+                    training.checkInSummary()?.let { checkInLine ->
+                        val alert = isHighPain(training.painLevel)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(top = 2.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.SelfImprovement,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                                tint = if (alert) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                }
+                            )
+                            Text(
+                                text = checkInLine,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (alert) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
 

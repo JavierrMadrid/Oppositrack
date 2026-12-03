@@ -1,10 +1,14 @@
 package com.oppositrack.data.repository
 
 import com.oppositrack.core.data.SupabaseClientProvider
+import com.oppositrack.core.util.PagedResult
 import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.*
 import com.oppositrack.domain.repository.TestResultRepository
+import com.oppositrack.domain.util.ProgressCalculator
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.postgrest.query.Count
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -82,6 +86,105 @@ class TestResultRepositoryImp : TestResultRepository {
             Result.success(results)
         } catch (e: Exception) {
             Result.error(e, "Error al cargar resultados del cliente")
+        }
+    }
+
+    override suspend fun getTestResultsForClientPage(
+        clientId: String,
+        physicalTestId: String?,
+        limit: Int,
+        offset: Int
+    ): Result<PagedResult<TestResult>> {
+        return try {
+            val safeLimit = limit.coerceAtLeast(1)
+            val safeOffset = offset.coerceAtLeast(0)
+
+            val response = postgrest
+                .from("test_results")
+                .select {
+                    filter {
+                        eq("client_id", clientId)
+                        if (physicalTestId != null) eq("physical_test_id", physicalTestId)
+                    }
+                    order(column = "recorded_date", order = Order.DESCENDING)
+                    range(safeOffset.toLong(), (safeOffset + safeLimit - 1).toLong())
+                    count(Count.EXACT)
+                }
+
+            Result.success(
+                PagedResult(
+                    items = response.decodeList<TestResultData>().map { it.toDomain() },
+                    total = response.countOrNull()?.toInt()
+                )
+            )
+        } catch (e: Exception) {
+            Result.error(e, "Error al cargar los resultados del cliente")
+        }
+    }
+
+    override suspend fun getPhysicalTestIdsForClientResults(
+        clientId: String
+    ): Result<List<String>> {
+        return try {
+            val rows = postgrest
+                .from("test_results")
+                .select(columns = Columns.list("physical_test_id")) {
+                    filter { eq("client_id", clientId) }
+                    // Mantiene el orden de los chips: pruebas con resultados más
+                    // recientes primero, como hacía el historial completo.
+                    order(column = "recorded_date", order = Order.DESCENDING)
+                }
+                .decodeList<TestResultPhysicalTestIdData>()
+
+            Result.success(rows.map { it.physicalTestId }.distinct())
+        } catch (e: Exception) {
+            Result.error(e, "Error al cargar las pruebas con resultados")
+        }
+    }
+
+    override suspend fun getTestResultsForClients(
+        clientIds: List<String>
+    ): Result<Map<String, List<TestResult>>> {
+        if (clientIds.isEmpty()) return Result.success(emptyMap())
+        return try {
+            val resultsData = postgrest
+                .from("test_results")
+                .select {
+                    filter {
+                        isIn("client_id", clientIds)
+                    }
+                    order(column = "recorded_date", order = Order.DESCENDING)
+                }
+                .decodeList<TestResultData>()
+
+            val resultsByClient = resultsData
+                .map { it.toDomain() }
+                .groupBy { it.clientId }
+
+            Result.success(resultsByClient)
+        } catch (e: Exception) {
+            Result.error(e, "Error al cargar resultados de los clientes")
+        }
+    }
+
+    override suspend fun getTestResultsByTrainingIds(
+        trainingIds: List<String>
+    ): Result<List<TestResult>> {
+        if (trainingIds.isEmpty()) return Result.success(emptyList())
+        return try {
+            val resultsData = postgrest
+                .from("test_results")
+                .select {
+                    filter {
+                        isIn("training_id", trainingIds)
+                    }
+                    order(column = "recorded_date", order = Order.ASCENDING)
+                }
+                .decodeList<TestResultData>()
+
+            Result.success(resultsData.map { it.toDomain() })
+        } catch (e: Exception) {
+            Result.error(e, "Error al cargar resultados de los entrenamientos")
         }
     }
 
@@ -325,7 +428,11 @@ class TestResultRepositoryImp : TestResultRepository {
                     lastUpdated = Clock.System.now()
                 )
             } else {
-                calculateStatistics(testResults, measurementUnit)
+                ProgressCalculator.calculateStatistics(
+                    results = testResults,
+                    measurementUnit = measurementUnit,
+                    lastUpdated = Clock.System.now()
+                )
             }
 
             val progress = ClientProgress(
@@ -425,119 +532,6 @@ class TestResultRepositoryImp : TestResultRepository {
         return result
     }
 
-    /**
-     * Determine if a test is "lower is better" (time-based) or "higher is better" (reps/distance)
-     * Based on the measurement unit from the database
-     */
-    private fun isLowerBetter(measurementUnit: TestUnit): Boolean {
-        return when (measurementUnit) {
-            TestUnit.TIME -> true              // Lower time is better
-            TestUnit.REPETITIONS -> false      // More reps is better
-            TestUnit.DISTANCE -> false         // More distance is better (salto, lanzamiento)
-            TestUnit.CENTIMETERS -> false      // More centimeters is better (salto, flexibilidad)
-            TestUnit.POINTS -> false           // More points is better
-        }
-    }
-
-    /**
-     * Calculate progress statistics from test results with improved trend algorithm
-     */
-    private fun calculateStatistics(testResults: List<TestResult>, measurementUnit: TestUnit): ProgressStatistics {
-        val totalTests = testResults.size
-        val passedTests = testResults.count { it.passed }
-        val failedTests = totalTests - passedTests
-
-        val values = testResults.map { it.value }
-        val averageValue = values.average()
-
-        val lowerIsBetter = isLowerBetter(measurementUnit)
-
-        val bestValue = if (lowerIsBetter) {
-            values.minOrNull() ?: 0.0
-        } else {
-            values.maxOrNull() ?: 0.0
-        }
-
-        val worstValue = if (lowerIsBetter) {
-            values.maxOrNull() ?: 0.0
-        } else {
-            values.minOrNull() ?: 0.0
-        }
-
-        // Calculate trend using linear regression for more accurate trend detection
-        val trend = if (testResults.size < 3) {
-            ProgressTrend.INSUFFICIENT_DATA
-        } else {
-            calculateTrendWithRegression(values, lowerIsBetter)
-        }
-
-        return ProgressStatistics(
-            totalTests = totalTests,
-            passedTests = passedTests,
-            failedTests = failedTests,
-            averageValue = averageValue,
-            bestValue = bestValue,
-            worstValue = worstValue,
-            trend = trend,
-            lastUpdated = Clock.System.now()
-        )
-    }
-
-    /**
-     * Calculate trend using linear regression for more accurate trend detection
-     * Returns IMPROVING/STABLE/DECLINING based on the slope of the trend line
-     */
-    private fun calculateTrendWithRegression(values: List<Double>, lowerIsBetter: Boolean): ProgressTrend {
-        val n = values.size
-
-        // Calculate linear regression: y = mx + b
-        // where x is the index (0, 1, 2, ...) and y is the value
-        val xValues = List(n) { it.toDouble() }
-        val yValues = values
-
-        val xMean = xValues.average()
-        val yMean = yValues.average()
-
-        var numerator = 0.0
-        var denominator = 0.0
-
-        for (i in 0 until n) {
-            numerator += (xValues[i] - xMean) * (yValues[i] - yMean)
-            denominator += (xValues[i] - xMean) * (xValues[i] - xMean)
-        }
-
-        val slope = if (denominator != 0.0) numerator / denominator else 0.0
-
-        // Calculate the percentage change per result
-        val percentageChangePerResult = if (yMean != 0.0) {
-            (slope / yMean) * 100
-        } else {
-            0.0
-        }
-
-        // Threshold: 2% change per result is considered significant
-        val threshold = 2.0
-
-        return when {
-            lowerIsBetter -> {
-                // For time-based tests, negative slope is improvement
-                when {
-                    percentageChangePerResult < -threshold -> ProgressTrend.IMPROVING
-                    percentageChangePerResult > threshold -> ProgressTrend.DECLINING
-                    else -> ProgressTrend.STABLE
-                }
-            }
-            else -> {
-                // For reps/distance tests, positive slope is improvement
-                when {
-                    percentageChangePerResult > threshold -> ProgressTrend.IMPROVING
-                    percentageChangePerResult < -threshold -> ProgressTrend.DECLINING
-                    else -> ProgressTrend.STABLE
-                }
-            }
-        }
-    }
-
     // =========================================================================
     // PRIVATE DATA CLASSES (Supabase DTOs)
     // =========================================================================
@@ -568,6 +562,12 @@ class TestResultRepositoryImp : TestResultRepository {
             )
         }
     }
+
+    /** DTO mínimo: solo la prueba asociada a un resultado. */
+    @Serializable
+    private data class TestResultPhysicalTestIdData(
+        @SerialName("physical_test_id") val physicalTestId: String
+    )
 
     @Serializable
     private data class TestResultInsert(

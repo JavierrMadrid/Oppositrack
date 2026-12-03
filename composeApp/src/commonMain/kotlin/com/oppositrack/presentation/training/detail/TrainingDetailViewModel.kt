@@ -3,6 +3,7 @@ package com.oppositrack.presentation.training.detail
 import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
+import com.oppositrack.domain.model.Comment
 import com.oppositrack.domain.model.Gender
 import com.oppositrack.domain.model.PassingCriteria
 import com.oppositrack.domain.model.PhysicalTest
@@ -15,6 +16,7 @@ import com.oppositrack.domain.model.UserRole
 import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.repository.TestResultRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
+import com.oppositrack.domain.usecase.training.AddCommentUseCase
 import com.oppositrack.domain.usecase.training.CompleteTrainingUseCase
 import com.oppositrack.domain.usecase.training.DeleteTrainingUseCase
 import com.oppositrack.domain.usecase.training.DuplicateTrainingUseCase
@@ -50,6 +52,7 @@ class TrainingDetailViewModel(
     private val setExerciseCompletedUseCase: SetExerciseCompletedUseCase,
     private val updateTrainingFeedbackUseCase: UpdateTrainingFeedbackUseCase,
     private val duplicateTrainingUseCase: DuplicateTrainingUseCase,
+    private val addCommentUseCase: AddCommentUseCase,
     private val oppositionRepository: OppositionRepository,
     private val testResultRepository: TestResultRepository,
     private val trainingId: String,
@@ -117,7 +120,13 @@ class TrainingDetailViewModel(
             TrainingDetailEvent.SkipFeedback -> updateState {
                 copy(showFeedbackDialog = false, feedbackError = null)
             }
-            is TrainingDetailEvent.SaveFeedback -> saveFeedback(event.rpe, event.notes)
+            is TrainingDetailEvent.SaveFeedback -> saveFeedback(
+                rpe = event.rpe,
+                notes = event.notes,
+                sleepQuality = event.sleepQuality,
+                painLevel = event.painLevel,
+                energyLevel = event.energyLevel
+            )
 
             // ── F-14 · duplicar entrenamiento ────────────────────────────────
             TrainingDetailEvent.OpenDuplicateDatePicker -> updateState {
@@ -130,6 +139,12 @@ class TrainingDetailViewModel(
             TrainingDetailEvent.DuplicatedTrainingHandled -> updateState {
                 copy(duplicatedTrainingId = null)
             }
+
+            // ── P-06 · comentarios anclados ─────────────────────────────────
+            is TrainingDetailEvent.UpdateCommentText -> updateState {
+                copy(commentText = event.text, commentError = null)
+            }
+            TrainingDetailEvent.SendComment -> sendComment()
         }
     }
 
@@ -236,22 +251,19 @@ class TrainingDetailViewModel(
     }
 
     private fun loadExercisePhysicalTests(physicalTestIds: List<String>) {
+        // Una sola consulta IN en lugar de N consultas por ejercicio.
+        val ids = physicalTestIds.distinct()
+        if (ids.isEmpty()) return
+
         launch {
-            val testsMap = mutableMapOf<String, PhysicalTest>()
-
-            physicalTestIds.forEach { testId ->
-                val result = oppositionRepository.getPhysicalTestById(testId)
-                result.handleResult(
-                    onSuccess = { physicalTest ->
-                        testsMap[testId] = physicalTest
-                    },
-                    onError = { _, _ ->
-                        // Non-critical error, continue loading others
-                    }
-                )
-            }
-
-            updateState { copy(exerciseTests = testsMap) }
+            oppositionRepository.getPhysicalTestsByIds(ids).handleResult(
+                onSuccess = { testsMap ->
+                    updateState { copy(exerciseTests = testsMap) }
+                },
+                onError = { _, _ ->
+                    // Non-critical error, continue without exercise test details
+                }
+            )
         }
     }
 
@@ -570,6 +582,9 @@ class TrainingDetailViewModel(
                 showFeedbackDialog = true,
                 feedbackRpe = previous?.rpe,
                 feedbackNotes = previous?.sessionNotes.orEmpty(),
+                feedbackSleepQuality = previous?.sleepQuality,
+                feedbackPainLevel = previous?.painLevel,
+                feedbackEnergyLevel = previous?.energyLevel,
                 feedbackError = null
             )
         }
@@ -621,12 +636,26 @@ class TrainingDetailViewModel(
                 showFeedbackDialog = true,
                 feedbackRpe = previous.rpe,
                 feedbackNotes = previous.sessionNotes.orEmpty(),
+                feedbackSleepQuality = previous.sleepQuality,
+                feedbackPainLevel = previous.painLevel,
+                feedbackEnergyLevel = previous.energyLevel,
                 feedbackError = null
             )
         }
     }
 
-    private fun saveFeedback(rpe: Int?, notes: String?) {
+    /**
+     * Saves the whole feedback block. The three check-in values are always sent
+     * (null = not registered) so editing only the RPE never clears a previous
+     * check-in.
+     */
+    private fun saveFeedback(
+        rpe: Int?,
+        notes: String?,
+        sleepQuality: Int?,
+        painLevel: Int?,
+        energyLevel: Int?
+    ) {
         val current = state.value.training ?: return
         if (state.value.isSavingFeedback) return
 
@@ -636,7 +665,10 @@ class TrainingDetailViewModel(
                 UpdateTrainingFeedbackUseCase.Params(
                     trainingId = current.id,
                     rpe = rpe,
-                    sessionNotes = notes
+                    sessionNotes = notes,
+                    sleepQuality = sleepQuality,
+                    painLevel = painLevel,
+                    energyLevel = energyLevel
                 )
             )
             result.handleResult(
@@ -648,6 +680,9 @@ class TrainingDetailViewModel(
                             showFeedbackDialog = false,
                             feedbackRpe = updated.rpe,
                             feedbackNotes = updated.sessionNotes.orEmpty(),
+                            feedbackSleepQuality = updated.sleepQuality,
+                            feedbackPainLevel = updated.painLevel,
+                            feedbackEnergyLevel = updated.energyLevel,
                             feedbackError = null
                         )
                     }
@@ -716,6 +751,77 @@ class TrainingDetailViewModel(
             )
         }
     }
+
+    // =========================================================================
+    // P-06 · COMENTARIOS ANCLADOS
+    // =========================================================================
+
+    /**
+     * Publica un comentario en la sesión abierta y lo añade a la lista local.
+     *
+     * No recarga la pantalla: el comentario que devuelve el backend se añade a
+     * [Training.comments], que es lo que pinta la tarjeta. Cliente y entrenador
+     * pueden comentar; el backend/RLS decide si el usuario puede ver la sesión.
+     */
+    private fun sendComment() {
+        val training = state.value.training ?: return
+        if (state.value.isSendingComment) return
+
+        val authorId = state.value.currentUserId
+        if (authorId.isNullOrBlank()) {
+            updateState {
+                copy(commentError = "No se pudo identificar tu usuario. Vuelve a iniciar sesión.")
+            }
+            return
+        }
+
+        val content = state.value.commentText.trim()
+        if (content.isEmpty()) {
+            updateState { copy(commentError = "Escribe un comentario antes de enviarlo") }
+            return
+        }
+        if (content.length > AddCommentUseCase.MAX_LENGTH) {
+            updateState {
+                copy(
+                    commentError = "El comentario no puede superar los " +
+                        "${AddCommentUseCase.MAX_LENGTH} caracteres"
+                )
+            }
+            return
+        }
+
+        updateState { copy(isSendingComment = true, commentError = null) }
+        launch {
+            addCommentUseCase(
+                AddCommentUseCase.Params(
+                    trainingId = training.id,
+                    authorId = authorId,
+                    content = content
+                )
+            ).handleResult(
+                onSuccess = { comment ->
+                    updateState {
+                        val latest = this.training ?: return@updateState this
+                        copy(
+                            training = latest.copy(comments = latest.comments + comment),
+                            isSendingComment = false,
+                            commentText = "",
+                            commentError = null
+                        )
+                    }
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isSendingComment = false,
+                            commentError = message
+                                ?: "No se pudo publicar el comentario. Inténtalo de nuevo."
+                        )
+                    }
+                }
+            )
+        }
+    }
 }
 
 /**
@@ -751,6 +857,10 @@ data class TrainingDetailState(
     val showFeedbackDialog: Boolean = false,
     val feedbackRpe: Int? = null,
     val feedbackNotes: String = "",
+    // P-04 · check-in de 3 toques (1-5); null = sin registrar
+    val feedbackSleepQuality: Int? = null,
+    val feedbackPainLevel: Int? = null,
+    val feedbackEnergyLevel: Int? = null,
     val isSavingFeedback: Boolean = false,
     val feedbackError: String? = null,
 
@@ -758,8 +868,36 @@ data class TrainingDetailState(
     val showDuplicateDatePicker: Boolean = false,
     val isDuplicating: Boolean = false,
     val duplicateError: String? = null,
-    val duplicatedTrainingId: String? = null
+    val duplicatedTrainingId: String? = null,
+
+    // ── P-06 · comentarios anclados ──────────────────────────────────────
+    val commentText: String = "",
+    val isSendingComment: Boolean = false,
+    val commentError: String? = null
 ) : UiState {
+
+    /** Comentarios anclados a esta sesión, del más antiguo al más reciente. */
+    val comments: List<Comment>
+        get() = training?.comments.orEmpty()
+
+    /** Cliente o entrenador participantes pueden comentar la sesión. */
+    val canComment: Boolean
+        get() {
+            val training = training ?: return false
+            val userId = currentUserId ?: return false
+            if (userId == training.clientId || userId == training.trainerId) return true
+            // El entrenador actual del cliente también puede comentar; RLS valida
+            // la relación exacta y devuelve error si no aplica.
+            return currentUserRole == UserRole.TRAINER
+        }
+
+    /** Texto por encima del máximo del dominio: se avisa en el formulario. */
+    val isCommentTooLong: Boolean
+        get() = commentText.length > AddCommentUseCase.MAX_LENGTH
+
+    /** Habilita "Enviar" solo con un comentario válido y sin envío en curso. */
+    val canSendComment: Boolean
+        get() = canComment && !isSendingComment && commentText.isNotBlank() && !isCommentTooLong
 
     /** True while the user is the owner (client) of this training. */
     val isClient: Boolean
@@ -872,11 +1010,22 @@ sealed class TrainingDetailEvent : UiEvent {
     data object OpenFeedbackDialog : TrainingDetailEvent()
     data object DismissFeedbackDialog : TrainingDetailEvent()
     data object SkipFeedback : TrainingDetailEvent()
-    data class SaveFeedback(val rpe: Int?, val notes: String?) : TrainingDetailEvent()
+    data class SaveFeedback(
+        val rpe: Int?,
+        val notes: String?,
+        // P-04 · se envían siempre los 3 valores actuales del check-in
+        val sleepQuality: Int? = null,
+        val painLevel: Int? = null,
+        val energyLevel: Int? = null
+    ) : TrainingDetailEvent()
 
     // F-14 · duplicar entrenamiento
     data object OpenDuplicateDatePicker : TrainingDetailEvent()
     data object CloseDuplicateDatePicker : TrainingDetailEvent()
     data class ConfirmDuplicate(val date: LocalDate) : TrainingDetailEvent()
     data object DuplicatedTrainingHandled : TrainingDetailEvent()
+
+    // P-06 · comentarios anclados
+    data class UpdateCommentText(val text: String) : TrainingDetailEvent()
+    data object SendComment : TrainingDetailEvent()
 }

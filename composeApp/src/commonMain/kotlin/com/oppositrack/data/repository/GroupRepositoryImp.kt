@@ -5,9 +5,12 @@ import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.*
 import com.oppositrack.domain.repository.GroupRepository
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlin.random.Random
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -60,82 +63,30 @@ class GroupRepositoryImp : GroupRepository {
     }
 
     override suspend fun joinGroup(
-        clientId: String,
+        @Suppress("UNUSED_PARAMETER") clientId: String,
         invitationCode: String
     ): Result<GroupMembership> {
         return try {
-            // Find group by invitation code
-            val groupData = postgrest
-                .from("trainer_groups")
-                .select {
-                    filter {
-                        eq("invitation_code", invitationCode)
-                        eq("is_active", true)
-                    }
+            // La lectura directa de trainer_groups está bloqueada por RLS para
+            // quien todavía no es miembro. La RPC valida el código, el aforo y
+            // los duplicados en el servidor y devuelve solo la membresía creada.
+            val membershipData = postgrest.rpc(
+                function = "join_group_by_code",
+                parameters = buildJsonObject {
+                    put("p_invitation_code", invitationCode.uppercase())
                 }
-                .decodeSingle<TrainerGroupData>()
-
-            // Check if group has space
-            val currentMembers = postgrest
-                .from("group_memberships")
-                .select {
-                    filter {
-                        eq("group_id", groupData.id)
-                        eq("status", "ACTIVE")
-                    }
-                }
-                .decodeList<GroupMembershipData>()
-
-            groupData.maxMembers?.let { max ->
-                if (currentMembers.size >= max) {
-                    return Result.error(
-                        IllegalStateException("Group is full"),
-                        "El grupo está completo"
-                    )
-                }
-            }
-
-            // Check if already a member
-            val existingMembership = try {
-                postgrest
-                    .from("group_memberships")
-                    .select {
-                        filter {
-                            eq("group_id", groupData.id)
-                            eq("client_id", clientId)
-                        }
-                    }
-                    .decodeSingle<GroupMembershipData>()
-            } catch (_: Exception) {
-                null
-            }
-
-            if (existingMembership != null) {
-                return Result.error(
-                    IllegalStateException("Already a member"),
-                    "Ya eres miembro de este grupo"
-                )
-            }
-
-            // Create membership
-            val newMembership = GroupMembershipInsert(
-                groupId = groupData.id,
-                clientId = clientId,
-                oppositionTypeId = groupData.oppositionTypeId,
-                role = GroupRole.MEMBER.name,
-                status = MembershipStatus.ACTIVE.name
-            )
-
-            val membershipData = postgrest
-                .from("group_memberships")
-                .insert(newMembership) {
-                    select()
-                }
-                .decodeSingle<GroupMembershipData>()
+            ).decodeAs<GroupMembershipData>()
 
             Result.success(membershipData.toDomain())
         } catch (e: Exception) {
-            Result.error(e, "Error al unirse al grupo")
+            val raw = e.message.orEmpty()
+            val message = when {
+                raw.contains("Ya eres miembro de este grupo") -> "Ya eres miembro de este grupo"
+                raw.contains("El grupo está completo") -> "El grupo está completo"
+                raw.contains("Código de invitación no válido") -> "Código de invitación no válido"
+                else -> "Error al unirse al grupo"
+            }
+            Result.error(e, message)
         }
     }
 
@@ -277,6 +228,87 @@ class GroupRepositoryImp : GroupRepository {
             Result.success(members)
         } catch (e: Exception) {
             Result.error(e, "Error al cargar miembros del grupo")
+        }
+    }
+
+    override suspend fun getGroupMembersForGroups(
+        groupIds: List<String>
+    ): Result<Map<String, List<User>>> {
+        if (groupIds.isEmpty()) return Result.success(emptyMap())
+        return try {
+            // 1 consulta: todas las membresías ACTIVE de los grupos pedidos.
+            val membershipsData = postgrest
+                .from("group_memberships")
+                .select {
+                    filter {
+                        isIn("group_id", groupIds)
+                        eq("status", "ACTIVE")
+                    }
+                    order(column = "joined_at", order = Order.ASCENDING)
+                }
+                .decodeList<GroupMembershipData>()
+
+            // Partimos de todos los grupos pedidos para que los vacíos también
+            // aparezcan en el mapa.
+            val membersByGroup = groupIds
+                .associateWith { emptyList<User>() }
+                .toMutableMap()
+
+            val clientIds = membershipsData.map { it.clientId }.distinct()
+            if (clientIds.isNotEmpty()) {
+                // 2 consulta: todos los perfiles implicados.
+                val profilesById = try {
+                    postgrest
+                        .from("profiles")
+                        .select {
+                            filter {
+                                isIn("id", clientIds)
+                            }
+                        }
+                        .decodeList<ProfileData>()
+                        .associateBy { it.id }
+                } catch (_: Exception) {
+                    emptyMap()
+                }
+
+                membershipsData.groupBy { it.groupId }.forEach { (groupId, memberships) ->
+                    // membershipsData ya viene ordenado por joined_at.
+                    membersByGroup[groupId] = memberships.mapNotNull { membership ->
+                        profilesById[membership.clientId]?.toDomain()
+                    }
+                }
+            }
+
+            Result.success(membersByGroup)
+        } catch (e: Exception) {
+            Result.error(e, "Error al cargar miembros de los grupos")
+        }
+    }
+
+    override suspend fun getGroupMemberCounts(
+        groupIds: List<String>
+    ): Result<Map<String, Int>> {
+        if (groupIds.isEmpty()) return Result.success(emptyMap())
+        return try {
+            // Consulta ligera: solo la columna group_id de las membresías ACTIVE.
+            val rows = postgrest
+                .from("group_memberships")
+                .select(columns = Columns.list("group_id")) {
+                    filter {
+                        isIn("group_id", groupIds)
+                        eq("status", "ACTIVE")
+                    }
+                }
+                .decodeList<GroupMembershipCountData>()
+
+            val counts = groupIds.associateWith { 0 }.toMutableMap()
+            rows.forEach { row ->
+                counts[row.groupId] = (counts[row.groupId] ?: 0) + 1
+            }
+
+            Result.success(counts)
+        } catch (e: Exception) {
+            Result.error(e, "Error al contar miembros de los grupos")
         }
     }
 
@@ -571,6 +603,14 @@ class GroupRepositoryImp : GroupRepository {
             )
         }
     }
+
+    /**
+     * DTO mínimo para el conteo batch: solo trae `group_id`.
+     */
+    @Serializable
+    private data class GroupMembershipCountData(
+        @SerialName("group_id") val groupId: String
+    )
 
     @Serializable
     private data class GroupMembershipInsert(

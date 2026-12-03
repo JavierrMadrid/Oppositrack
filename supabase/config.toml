@@ -1,0 +1,19 @@
+# Configuración mínima del proyecto Supabase para la CLI.
+# El project_id no es un secreto.
+project_id = "akdxazcgujwvmgbrlqzh"
+
+[functions.send-push-notification]
+# La función se autentica con x-webhook-secret, no con JWT.
+verify_jwt = false
+
+[functions.delete-account]
+# Solo usuarios autenticados; la función valida el JWT y usa service_role.
+verify_jwt = true
+
+[functions.export-account-data]
+# Solo usuarios autenticados; la función valida el JWT y usa service_role.
+verify_jwt = true
+
+[functions.legal]
+# Documentos legales públicos.
+verify_jwt = false

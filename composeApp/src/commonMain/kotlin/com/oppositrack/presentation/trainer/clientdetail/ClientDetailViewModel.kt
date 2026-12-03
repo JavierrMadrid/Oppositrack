@@ -7,8 +7,14 @@ import com.oppositrack.domain.model.TestResult
 import com.oppositrack.domain.model.TrainerGroup
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.User
+import com.oppositrack.domain.model.WeeklyReview
 import com.oppositrack.domain.usecase.trainer.GetClientDetailUseCase
 import com.oppositrack.domain.usecase.trainer.RemoveClientUseCase
+import com.oppositrack.domain.usecase.weeklyreview.GetWeekReviewUseCase
+import com.oppositrack.domain.usecase.weeklyreview.MarkWeekReviewedUseCase
+import com.oppositrack.domain.usecase.weeklyreview.UnmarkWeekReviewedUseCase
+import com.oppositrack.domain.util.currentWeekStart
+import kotlinx.datetime.LocalDate
 
 /**
  * ViewModel for Client Detail screen (TRAINER view)
@@ -17,11 +23,18 @@ import com.oppositrack.domain.usecase.trainer.RemoveClientUseCase
  * - Tab 1: Personal info, groups, opposition, recent trainings
  * - Tab 2: Payments (placeholder for Post-MVP)
  * - Tab 3: Statistics (reuse StatsScreen)
+ *
+ * P-05: la pestaña Información incluye el estado de revisión semanal. El lunes
+ * de la semana lo resuelve el dominio (`currentWeekStart`); la UI no calcula
+ * fechas ni zonas horarias.
  */
 class ClientDetailViewModel(
     private val clientId: String,
     private val getClientDetailUseCase: GetClientDetailUseCase,
-    private val removeClientUseCase: RemoveClientUseCase
+    private val removeClientUseCase: RemoveClientUseCase,
+    private val getWeekReviewUseCase: GetWeekReviewUseCase,
+    private val markWeekReviewedUseCase: MarkWeekReviewedUseCase,
+    private val unmarkWeekReviewedUseCase: UnmarkWeekReviewedUseCase
 ) : BaseViewModel<ClientDetailState, ClientDetailEvent>() {
 
     override fun initialState() = ClientDetailState(clientId = clientId)
@@ -31,6 +44,7 @@ class ClientDetailViewModel(
 
     init {
         loadClientDetail()
+        loadWeekReview()
     }
 
     override fun onEvent(event: ClientDetailEvent) {
@@ -40,10 +54,22 @@ class ClientDetailViewModel(
             }
             ClientDetailEvent.Refresh -> {
                 loadClientDetail()
+                loadWeekReview()
             }
             ClientDetailEvent.RequestUnlink -> updateState { copy(showUnlinkDialog = true) }
             ClientDetailEvent.DismissUnlink -> updateState { copy(showUnlinkDialog = false) }
             ClientDetailEvent.ConfirmUnlink -> removeClient()
+
+            // P-05 · revisión semanal
+            ClientDetailEvent.RefreshWeekReview -> loadWeekReview()
+            ClientDetailEvent.MarkWeekReviewed -> markWeekReviewed()
+            ClientDetailEvent.RequestUnmarkReview -> updateState {
+                copy(showUnmarkReviewDialog = true)
+            }
+            ClientDetailEvent.DismissUnmarkReview -> updateState {
+                copy(showUnmarkReviewDialog = false)
+            }
+            ClientDetailEvent.ConfirmUnmarkReview -> unmarkWeekReviewed()
         }
     }
 
@@ -64,6 +90,7 @@ class ClientDetailViewModel(
                             upcomingTrainings = clientDetail.upcomingTrainings,
                             recentAssignedTrainings = clientDetail.recentAssignedTrainings,
                             recentResults = clientDetail.recentResults,
+                            allTrainings = clientDetail.allTrainings,
                             isLoading = false
                         )
                     }
@@ -73,6 +100,105 @@ class ClientDetailViewModel(
                         copy(
                             isLoading = false,
                             error = message ?: "Error al cargar información del cliente"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    // =========================================================================
+    // P-05 · REVISIÓN SEMANAL
+    // =========================================================================
+
+    /**
+     * Carga el estado de la semana en curso. `weekStart` se resuelve una vez y
+     * se guarda en el estado para que leer, marcar y desmarcar hablen siempre
+     * de la misma semana aunque el reloj cambie a mitad de la pantalla.
+     */
+    private fun loadWeekReview() {
+        val weekStart = currentWeekStart()
+        updateState {
+            copy(weekStart = weekStart, isLoadingReview = true, reviewError = null)
+        }
+
+        launch {
+            getWeekReviewUseCase(
+                GetWeekReviewUseCase.Params(clientId = clientId, weekStart = weekStart)
+            ).handleResult(
+                onSuccess = { review ->
+                    updateState {
+                        copy(weekReview = review, isLoadingReview = false)
+                    }
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isLoadingReview = false,
+                            reviewError = message
+                                ?: "No se pudo cargar la revisión de la semana"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    private fun markWeekReviewed() {
+        if (state.value.isSavingReview) return
+        val weekStart = state.value.weekStart ?: currentWeekStart()
+
+        updateState { copy(isSavingReview = true, reviewError = null) }
+
+        launch {
+            markWeekReviewedUseCase(
+                MarkWeekReviewedUseCase.Params(clientId = clientId, weekStart = weekStart)
+            ).handleResult(
+                onSuccess = { review ->
+                    updateState {
+                        copy(
+                            weekReview = review,
+                            isSavingReview = false,
+                            reviewError = null
+                        )
+                    }
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isSavingReview = false,
+                            reviewError = message
+                                ?: "No se pudo marcar la semana como revisada"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    private fun unmarkWeekReviewed() {
+        if (state.value.isSavingReview) return
+        val weekStart = state.value.weekStart ?: currentWeekStart()
+
+        updateState {
+            copy(showUnmarkReviewDialog = false, isSavingReview = true, reviewError = null)
+        }
+
+        launch {
+            unmarkWeekReviewedUseCase(
+                UnmarkWeekReviewedUseCase.Params(clientId = clientId, weekStart = weekStart)
+            ).handleResult(
+                onSuccess = {
+                    updateState {
+                        copy(weekReview = null, isSavingReview = false, reviewError = null)
+                    }
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isSavingReview = false,
+                            reviewError = message
+                                ?: "No se pudo desmarcar la semana como revisada"
                         )
                     }
                 }
@@ -123,13 +249,22 @@ data class ClientDetailState(
     val upcomingTrainings: List<Training> = emptyList(),
     val recentAssignedTrainings: List<Training> = emptyList(),
     val recentResults: List<TestResult> = emptyList(),
+    /** Todos los entrenamientos del cliente; alimentan las gráficas de la pestaña Información. */
+    val allTrainings: List<Training> = emptyList(),
     val selectedTab: Int = 0,
     val isLoading: Boolean = true,
     val error: String? = null,
     val showUnlinkDialog: Boolean = false,
     val isUnlinking: Boolean = false,
     val unlinkSuccess: Boolean = false,
-    val unlinkError: String? = null
+    val unlinkError: String? = null,
+    // P-05 · revisión semanal (lunes de la semana en curso, resuelto en dominio)
+    val weekStart: LocalDate? = null,
+    val weekReview: WeeklyReview? = null,
+    val isLoadingReview: Boolean = true,
+    val isSavingReview: Boolean = false,
+    val reviewError: String? = null,
+    val showUnmarkReviewDialog: Boolean = false
 ) : UiState {
     val progressPercentage: Int
         get() = if (totalTrainings > 0) {
@@ -137,6 +272,10 @@ data class ClientDetailState(
         } else {
             0
         }
+
+    /** La semana en curso ya está marcada como revisada. */
+    val isWeekReviewed: Boolean
+        get() = weekReview != null
 }
 
 /**
@@ -148,4 +287,12 @@ sealed class ClientDetailEvent : UiEvent {
     data object RequestUnlink : ClientDetailEvent()
     data object DismissUnlink : ClientDetailEvent()
     data object ConfirmUnlink : ClientDetailEvent()
+
+    // P-05 · revisión semanal
+    /** Reintenta solo la tarjeta de revisión, sin recargar toda la ficha. */
+    data object RefreshWeekReview : ClientDetailEvent()
+    data object MarkWeekReviewed : ClientDetailEvent()
+    data object RequestUnmarkReview : ClientDetailEvent()
+    data object DismissUnmarkReview : ClientDetailEvent()
+    data object ConfirmUnmarkReview : ClientDetailEvent()
 }
