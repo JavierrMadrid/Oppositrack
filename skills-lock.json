@@ -1,0 +1,533 @@
+{
+  "skills": {
+    "accessibility-compliance": {
+      "commit": "c96b5f6552dba32e4492307493ee613581430715",
+      "computedHash": "c8ad5b5f83e413bb69e7a7ad251662c91e27cdf7db7d104df68b11aab6d3c534",
+      "installMode": "copy",
+      "skillPath": "plugins/ui-design/skills/accessibility-compliance/SKILL.md",
+      "source": "wshobson/agents",
+      "sourceType": "github"
+    },
+    "adaptive": {
+      "commit": "7f7b21730a605d112ca9f79b6e40105ce7b670ee",
+      "computedHash": "b0fc3ff25b9a3e05fab585a6c62418c3cb79ab1e91c4573b88f7944de46f2ee2",
+      "installMode": "copy",
+      "skillPath": "jetpack-compose/adaptive/SKILL.md",
+      "source": "android/skills",
+      "sourceType": "github"
+    },
+    "agp-9-upgrade": {
+      "commit": "7f7b21730a605d112ca9f79b6e40105ce7b670ee",
+      "computedHash": "213ff412cbed96d77469c370320d1e7f873c3dec11e6520eb902057f41f23efe",
+      "installMode": "copy",
+      "skillPath": "build-system/agp/agp-9-upgrade/SKILL.md",
+      "source": "android/skills",
+      "sourceType": "github"
+    },
+    "android-clean-architecture": {
+      "commit": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+      "computedHash": "b5513d6cf5102d341e1aa93337752a4bcf4862d67cf4570dc1ae746df366c6ba",
+      "installMode": "copy",
+      "skillPath": "skills/android-clean-architecture/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    },
+    "android-cli": {
+      "commit": "7f7b21730a605d112ca9f79b6e40105ce7b670ee",
+      "computedHash": "8a982e9380aaa40ae06c955308c156942f4937071cd1e12c3d1cf2310d7c00c2",
+      "installMode": "copy",
+      "skillPath": "devtools/android-cli/SKILL.md",
+      "source": "android/skills",
+      "sourceType": "github"
+    },
+    "android-jetpack-compose": {
+      "commit": "162b86b81857c0acca9fdccfcf499120e9c6d85c",
+      "computedHash": "ad4cec5dbd21c34b89994e0b578bb6d491efaca94e097d59af9d959feb64bf04",
+      "installMode": "copy",
+      "skillPath": "plugins/specialized/android/skills/jetpack-compose/SKILL.md",
+      "source": "TheBushidoCollective/han",
+      "sourceType": "github"
+    },
+    "android-kotlin": {
+      "commit": "cba90c4cc94e40a21102a95ef1a2121f5845868e",
+      "computedHash": "17c9b684f47c1ca1da691564f87586e100bac0a3e4758012b460d22c69689a40",
+      "installMode": "copy",
+      "skillPath": "skills/android-kotlin/SKILL.md",
+      "source": "alinaqi/maggy",
+      "sourceType": "github"
+    },
+    "android-permissions-security": {
+      "commit": "7f7b21730a605d112ca9f79b6e40105ce7b670ee",
+      "computedHash": "eb407bbe35d8afe518f7d20d396f097f483657be22f836618169e24edd0712ed",
+      "installMode": "copy",
+      "skillPath": "security/android-permissions-security/SKILL.md",
+      "source": "android/skills",
+      "sourceType": "github"
+    },
+    "android-profiler": {
+      "commit": "7f7b21730a605d112ca9f79b6e40105ce7b670ee",
+      "computedHash": "8dfcfca81310cb187fe61381d3c6f7933f5eb1915ce06a67707fbbb23f318fe1",
+      "installMode": "copy",
+      "skillPath": "profilers/android-profiler/SKILL.md",
+      "source": "android/skills",
+      "sourceType": "github"
+    },
+    "android-to-kmp-migration": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "9ba8957b9a6ea9341fc62df1eabb94d1bbd4591eba29cff2143b8c7e9a2b0524",
+      "installMode": "copy",
+      "skillPath": "skills/android-to-kmp-migration/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "anr-audit-and-fix": {
+      "commit": "7f7b21730a605d112ca9f79b6e40105ce7b670ee",
+      "computedHash": "ab13efcb3b7816b3a0bcbe54245383c85973c87173cb60f3087ee31f2619a54e",
+      "installMode": "copy",
+      "skillPath": "performance/anr-audit-and-fix/SKILL.md",
+      "source": "android/skills",
+      "sourceType": "github"
+    },
+    "compose-animations": {
+      "commit": "63dd2e568204b717005cfbf6d71a9826db33e53d",
+      "computedHash": "68acb77046efe5c8f1006e0466963a694b026ba16086a0ef54f87266b9f81f30",
+      "installMode": "copy",
+      "skillPath": "skills/compose-animations/SKILL.md",
+      "source": "chrisbanes/skills",
+      "sourceType": "github"
+    },
+    "compose-component-design": {
+      "commit": "63dd2e568204b717005cfbf6d71a9826db33e53d",
+      "computedHash": "834339beb676fb17e6c99ce69418314b9bbb7bc6f071c5bd8293fb414431747a",
+      "installMode": "copy",
+      "skillPath": "skills/compose-component-design/SKILL.md",
+      "source": "chrisbanes/skills",
+      "sourceType": "github"
+    },
+    "compose-design-system-component": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "663a835f5dbbeb13df519037c2546eb9b1187abf606f61ebeee5da4c40d77f6a",
+      "installMode": "copy",
+      "skillPath": "skills/compose-design-system-component/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "compose-focus-navigation": {
+      "commit": "63dd2e568204b717005cfbf6d71a9826db33e53d",
+      "computedHash": "31141e38ee9db34b03bae13ab9f24f54ae617002559b2ce5b150ef2a3433a681",
+      "installMode": "copy",
+      "skillPath": "skills/compose-focus-navigation/SKILL.md",
+      "source": "chrisbanes/skills",
+      "sourceType": "github"
+    },
+    "compose-multiplatform-localization": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "1f967ade39183bdffab697d955e6372fabe2c4670ced9d9f7c72eadbbbd25838",
+      "installMode": "copy",
+      "skillPath": "skills/compose-multiplatform-localization/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "compose-multiplatform-navigation": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "681dcdb4163dfea1de9407e271da52ccc2a4a2fa023ed79ce2d0e5c2eab148ed",
+      "installMode": "copy",
+      "skillPath": "skills/compose-multiplatform-navigation/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "compose-multiplatform-patterns": {
+      "commit": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+      "computedHash": "daccc6ffb3398e0d656fd9fb69032c7c5c1d546df9832e43799733d54321cb75",
+      "installMode": "copy",
+      "skillPath": "skills/compose-multiplatform-patterns/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    },
+    "compose-multiplatform-screen": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "2ae64f7f246b1db153e2beb8a4f8eba6d2615d6f99bcdf06bd5671b2ee94366c",
+      "installMode": "copy",
+      "skillPath": "skills/compose-multiplatform-screen/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "compose-performance": {
+      "commit": "63dd2e568204b717005cfbf6d71a9826db33e53d",
+      "computedHash": "53a13cc44aa7f053e18527c4a0a4ff735fcd2206e788cc57bbfc477d88d4feda",
+      "installMode": "copy",
+      "skillPath": "skills/compose-performance/SKILL.md",
+      "source": "chrisbanes/skills",
+      "sourceType": "github"
+    },
+    "compose-state-and-effects": {
+      "commit": "63dd2e568204b717005cfbf6d71a9826db33e53d",
+      "computedHash": "014876335d01bf3f04966a1d9e1e955cfb0eeb76985a6e0821f416aa405d674b",
+      "installMode": "copy",
+      "skillPath": "skills/compose-state-and-effects/SKILL.md",
+      "source": "chrisbanes/skills",
+      "sourceType": "github"
+    },
+    "compose-ui-testing-patterns": {
+      "commit": "63dd2e568204b717005cfbf6d71a9826db33e53d",
+      "computedHash": "d911498e40a69ad9eed2d16d53efba5ae6ccc73b972de6dc2bd181403cd1f998",
+      "installMode": "copy",
+      "skillPath": "skills/compose-ui-testing-patterns/SKILL.md",
+      "source": "chrisbanes/skills",
+      "sourceType": "github"
+    },
+    "edge-to-edge": {
+      "commit": "7f7b21730a605d112ca9f79b6e40105ce7b670ee",
+      "computedHash": "954c391ab845f97ce160c04c3944d6c6da3c7ad0385970353b314ee2a3aabea2",
+      "installMode": "copy",
+      "skillPath": "system/edge-to-edge/SKILL.md",
+      "source": "android/skills",
+      "sourceType": "github"
+    },
+    "figma-to-mobile-ui": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "53dae8877c3e5392ddf4c8626b03809d7df5380e3c8e3806581ebefc5815f442",
+      "installMode": "copy",
+      "skillPath": "skills/figma-to-mobile-ui/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "jetpack-compose-performance": {
+      "commit": "7f7b21730a605d112ca9f79b6e40105ce7b670ee",
+      "computedHash": "67cc0dad9d1684821c87d3f41535ef60e54bfebd019714c94374af2dc75c0104",
+      "installMode": "copy",
+      "skillPath": "jetpack-compose/jetpack-compose-performance/SKILL.md",
+      "source": "android/skills",
+      "sourceType": "github"
+    },
+    "kmp-api-endpoint": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "51c11c0eb10d960bc0946de9cac440dc48003578ea579ef4fcdd87708264a2a7",
+      "installMode": "copy",
+      "skillPath": "skills/kmp-api-endpoint/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "kmp-build-check": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "f1cc6a86799ebbd212fadbe1cda2819c34e65e00e76d9acda2783bdbf0a8f629",
+      "installMode": "copy",
+      "skillPath": "skills/kmp-build-check/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "kmp-build-failure-triage": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "55214b9ceb3efcbfc7995387ea2c35820c0f3da78dc5ff272cd862a1c9f8fafb",
+      "installMode": "copy",
+      "skillPath": "skills/kmp-build-failure-triage/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "kmp-ci-github-actions": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "e8c547a92b0766bc660ca8087bc37f36bc4fc249f2f485e4dde52d3374ebdd66",
+      "installMode": "copy",
+      "skillPath": "skills/kmp-ci-github-actions/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "kmp-code-review": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "ca3c9d2e50257da7eb7c4feb61786db734bcb394d054aca5ccb61e689143a939",
+      "installMode": "copy",
+      "skillPath": "skills/kmp-code-review/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "kmp-crash-triage": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "347333c16a8028804040cafb6785719668c3118ba42eb15c6331f9683bf6ae8b",
+      "installMode": "copy",
+      "skillPath": "skills/kmp-crash-triage/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "kmp-data-layer": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "8c985382becf9e9a32176c632c2c7ca863cb823ae869df265ed4dfc4504cbbad",
+      "installMode": "copy",
+      "skillPath": "skills/kmp-data-layer/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "kmp-dev-machine-cleanup": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "1f234dbd09ba067e7b07681af5f0b617785215ce85d38b488dda6cb0c6f5358f",
+      "installMode": "copy",
+      "skillPath": "skills/kmp-dev-machine-cleanup/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "kmp-expect-actual": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "2697f6afff6ea065e7159994e7fadc159166354a9abd8d953bb047ead4a96e32",
+      "installMode": "copy",
+      "skillPath": "skills/kmp-expect-actual/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "kmp-feature-module": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "9f75bf56777327b31c1195e42e279dd36e3d5be853887851e63e35e764a87a19",
+      "installMode": "copy",
+      "skillPath": "skills/kmp-feature-module/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "kmp-flaky-test-triage": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "4fdf6e24ee970f28324a431c7035a8ff998a3517b20746c198d1c978f889750d",
+      "installMode": "copy",
+      "skillPath": "skills/kmp-flaky-test-triage/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "kmp-gradle-version-catalog": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "07731cda721e254797fb39276ded7711114c8bb379df7f9b61af7c206bbfefb0",
+      "installMode": "copy",
+      "skillPath": "skills/kmp-gradle-version-catalog/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "kmp-koin-di": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "0a63b6952ae4c314a3312c600bf6de23fc71c6c5e53f8bc8773c16ef095b7904",
+      "installMode": "copy",
+      "skillPath": "skills/kmp-koin-di/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "kmp-module-health": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "6a423b43cc03f26712e82dbd57f94fd39c691ba2ef79282c590845e79cd03333",
+      "installMode": "copy",
+      "skillPath": "skills/kmp-module-health/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "kmp-room-database": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "0d9d7f2b5196435043ef9cbc89665a580000842a7229105a17f6f62a50684fd1",
+      "installMode": "copy",
+      "skillPath": "skills/kmp-room-database/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "kmp-secure-storage": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "35288860cac41fdf26128ec34a38536a0926377d797c77f7fe90408f7bbcbb56",
+      "installMode": "copy",
+      "skillPath": "skills/kmp-secure-storage/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "kmp-swiftui-interop": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "8a0324ce5f9181f19d0e03900d3e609fbfbceffa0178d20267ffcc5593d8f2c4",
+      "installMode": "copy",
+      "skillPath": "skills/kmp-swiftui-interop/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "kmp-test-coverage-backfill": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "f41d0ba2078cb4b8bee4859bac4ad556d2c5746e5a2b4166f4653dea001326d2",
+      "installMode": "copy",
+      "skillPath": "skills/kmp-test-coverage-backfill/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "kmp-testing-patterns": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "1792044442ffc48ae310145cd4b1b1f9947de701f56710d7b2c35baae7630abd",
+      "installMode": "copy",
+      "skillPath": "skills/kmp-testing-patterns/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "kmp-xcframework-distribution": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "5a5910218bd9e747f9f9e70d3792be22b886e7186107b6864ff028c78800c40a",
+      "installMode": "copy",
+      "skillPath": "skills/kmp-xcframework-distribution/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "kotlin-api-design": {
+      "commit": "63dd2e568204b717005cfbf6d71a9826db33e53d",
+      "computedHash": "06b6e79a06851f2e7c20ac2a35b67cbc31759e3b1816fc4d477f8276feeef3bb",
+      "installMode": "copy",
+      "skillPath": "skills/kotlin-api-design/SKILL.md",
+      "source": "chrisbanes/skills",
+      "sourceType": "github"
+    },
+    "kotlin-concurrency-and-flow": {
+      "commit": "63dd2e568204b717005cfbf6d71a9826db33e53d",
+      "computedHash": "ed845c840aea54ba426ba324b168cb1e4b21d25fc3a8775b0eca202a7c8cccb8",
+      "installMode": "copy",
+      "skillPath": "skills/kotlin-concurrency-and-flow/SKILL.md",
+      "source": "chrisbanes/skills",
+      "sourceType": "github"
+    },
+    "kotlin-control-flow": {
+      "commit": "63dd2e568204b717005cfbf6d71a9826db33e53d",
+      "computedHash": "54ee8df050c7b522d9993388b3e6857f31551b5253e2754304e780f3d915d911",
+      "installMode": "copy",
+      "skillPath": "skills/kotlin-control-flow/SKILL.md",
+      "source": "chrisbanes/skills",
+      "sourceType": "github"
+    },
+    "kotlin-coroutines-flows": {
+      "commit": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+      "computedHash": "d4a613f11c658c9505add74de43d1c720fa15742dfa81df8a54e12f9bed3f9fd",
+      "installMode": "copy",
+      "skillPath": "skills/kotlin-coroutines-flows/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    },
+    "kotlin-patterns": {
+      "commit": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+      "computedHash": "440a4d922cbffb97e99f9de1668acf5b50ab4bc838a1c951c562bf08acd43235",
+      "installMode": "copy",
+      "skillPath": "skills/kotlin-patterns/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    },
+    "kotlin-testing": {
+      "commit": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+      "computedHash": "c894346ba381187c2ad004ff0acd621c19f58bfb4afbddd299f674a601f29b02",
+      "installMode": "copy",
+      "skillPath": "skills/kotlin-testing/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    },
+    "kotlin-tooling-agp9-migration": {
+      "commit": "087f5689c1934135ed58718cdf524525e452b7e9",
+      "computedHash": "c5f205c9d223b1711e81e2dd3b56d02d24894507466582f987ded45ffd9a3d19",
+      "installMode": "copy",
+      "skillPath": "skills/kotlin-tooling-agp9-migration/SKILL.md",
+      "source": "Kotlin/kotlin-agent-skills",
+      "sourceType": "github"
+    },
+    "mobile-accessibility-test-ids": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "599af60c62a109b8576ff6ea3772d62876d488a4772b3ad83962440baeb6065e",
+      "installMode": "copy",
+      "skillPath": "skills/mobile-accessibility-test-ids/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "mobile-android-design": {
+      "commit": "c96b5f6552dba32e4492307493ee613581430715",
+      "computedHash": "55efd53301a7dedb208b426587aa66672e3450449c59f4729340f5fa1b96f7ff",
+      "installMode": "copy",
+      "skillPath": "plugins/ui-design/skills/mobile-android-design/SKILL.md",
+      "source": "wshobson/agents",
+      "sourceType": "github"
+    },
+    "mobile-app-ui-design": {
+      "commit": "0ad61f025fc647417d4b8fb0ca786cb493c5156a",
+      "computedHash": "a7f5257845f24d24195d41dd2be378dc30843e5a50536ad0e96ebd2c65021341",
+      "installMode": "copy",
+      "skillPath": "SKILL.md",
+      "source": "ceorkm/mobile-app-ui-design",
+      "sourceType": "github"
+    },
+    "mobile-bug-fix": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "ae5a49b54f86ce5a3ec3ee3cbbb92a43ba78d744e839021cc28d103964b341da",
+      "installMode": "copy",
+      "skillPath": "skills/mobile-bug-fix/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "mobile-feature-implement": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "223ee8c5d978020936a89f67edf3516012fe4ba7d4ee2bb11270b8466163fbd9",
+      "installMode": "copy",
+      "skillPath": "skills/mobile-feature-implement/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "mobile-feature-plan": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "f9f36dbdc4eaeb4ed0f090fe79798d4fa84f55ec585faf2f6c445ddb4e723aa8",
+      "installMode": "copy",
+      "skillPath": "skills/mobile-feature-plan/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "mobile-performance-fix": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "0316ef144b072fa8775bf21c3a777d9db98b7adbd157bb110c8a65a03b11b542",
+      "installMode": "copy",
+      "skillPath": "skills/mobile-performance-fix/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "mobile-platform-parity": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "035627b491e82df5a49398b01234a388ed63b1c1a33f223680f818783b27e7b8",
+      "installMode": "copy",
+      "skillPath": "skills/mobile-platform-parity/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "mobile-release": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "da7f5f3c022a91477e8540b00d095f795ccf773d565f338543655d5ec82cdaae",
+      "installMode": "copy",
+      "skillPath": "skills/mobile-release/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "mobile-security-review": {
+      "commit": "e77576677007c5fc7642dd1e1608e5e7a73a7bb2",
+      "computedHash": "816563d54cb0476e0ccb61a1280fa53051ce565444dc6ceff8b399918cc2b4c6",
+      "installMode": "copy",
+      "skillPath": "skills/mobile-security-review/SKILL.md",
+      "source": "Kushpawan/kmp-mobile-skills",
+      "sourceType": "github"
+    },
+    "navigation-event": {
+      "commit": "7f7b21730a605d112ca9f79b6e40105ce7b670ee",
+      "computedHash": "40c0d24c4d12f9bd4303830e2f28a46c51ffaf4748ea2b6585e44aa0cd22eea9",
+      "installMode": "copy",
+      "skillPath": "navigation/navigation-event/SKILL.md",
+      "source": "android/skills",
+      "sourceType": "github"
+    },
+    "r8-analyzer": {
+      "commit": "7f7b21730a605d112ca9f79b6e40105ce7b670ee",
+      "computedHash": "fbd0f9f9e434b0732302d0de0ba69606ef3a5806478d35aa128e09fe4828f276",
+      "installMode": "copy",
+      "skillPath": "performance/r8-analyzer/SKILL.md",
+      "source": "android/skills",
+      "sourceType": "github"
+    },
+    "testing-setup": {
+      "commit": "7f7b21730a605d112ca9f79b6e40105ce7b670ee",
+      "computedHash": "26b14d5f03fe974fbc6d00c6965af531d4c65ce72c91a66ec6146d71fec425a7",
+      "installMode": "copy",
+      "skillPath": "testing/testing-setup/SKILL.md",
+      "source": "android/skills",
+      "sourceType": "github"
+    },
+    "ux-heuristics": {
+      "commit": "436074a61568d7805e94607bdedec4a73784a6da",
+      "computedHash": "42bf5673212445b63ec0db611cfef58429946b9038b8ba9a6d4397d6161ff93c",
+      "installMode": "copy",
+      "skillPath": "ux-heuristics/SKILL.md",
+      "source": "wondelai/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
