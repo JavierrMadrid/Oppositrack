@@ -36,6 +36,18 @@ interface NotificationRepository {
     suspend fun deleteAllNotifications(userId: String): Result<Unit>
 
     /**
+     * Create one notification for a user. Used when a client notifies their
+     * trainer (e.g. an adjustment request) or a trainer answers one client.
+     */
+    suspend fun createNotification(
+        userId: String,
+        type: NotificationType,
+        title: String,
+        message: String,
+        relatedEntityId: String? = null
+    ): Result<Unit>
+
+    /**
      * Create a batch of notifications for multiple clients at once.
      * Used when a trainer assigns a training to multiple clients/groups.
      */

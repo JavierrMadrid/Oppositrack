@@ -9,6 +9,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.oppositrack.presentation.achievements.AchievementsScreen
+import com.oppositrack.presentation.adjustment.AdjustmentRequestsScreen
 import com.oppositrack.presentation.auth.login.LoginScreen
 import com.oppositrack.presentation.calls.OppositionCallsScreen
 import com.oppositrack.presentation.chat.ChatScreen
@@ -305,6 +306,9 @@ fun NavGraph(
                 },
                 onNavigateToCalls = {
                     navController.navigate(Screen.OppositionCalls)
+                },
+                onNavigateToAdjustmentRequests = {
+                    navController.navigate(Screen.AdjustmentRequests)
                 },
                 onNavigateToCreateTrainerTraining = { localDate: LocalDate ->
                     navController.navigate(Screen.CreateTrainerTraining(localDate.toString()))
@@ -922,6 +926,13 @@ fun NavGraph(
                 onNavigateBack = {
                     navController.popBackStack()
                 }
+            )
+        }
+
+        // P-07 · solicitudes de ajuste (cola del entrenador o historial del cliente)
+        composable<Screen.AdjustmentRequests> {
+            AdjustmentRequestsScreen(
+                onNavigateBack = { navController.popBackStack() }
             )
         }
 

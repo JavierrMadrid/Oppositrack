@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.TrendingDown
 import androidx.compose.material.icons.filled.TrendingFlat
 import androidx.compose.material.icons.filled.TrendingUp
@@ -33,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +57,7 @@ import com.oppositrack.domain.model.TrainingExercise
 import com.oppositrack.domain.model.TrainingStatus
 import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.domain.model.displayName
+import com.oppositrack.presentation.adjustment.CreateAdjustmentRequestDialog
 import com.oppositrack.presentation.components.CommentComposer
 import com.oppositrack.presentation.components.CommentItem
 import com.oppositrack.presentation.components.ModernCard
@@ -65,6 +68,7 @@ import com.oppositrack.presentation.theme.ButtonShape
 import com.oppositrack.presentation.theme.Sizes
 import com.oppositrack.presentation.theme.Spacing
 import kotlinx.datetime.TimeZone
+import kotlinx.coroutines.launch
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
@@ -103,6 +107,11 @@ fun TrainingDetailScreen(
         parametersOf(trainingId, isEditMode)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    // P-07 · diálogo "Pedir ajuste" del cliente sobre esta sesión
+    var showAdjustmentRequest by remember { mutableStateOf(false) }
 
     // Refresh data when returning from EditTrainingScreen
     LaunchedEffect(Unit) {
@@ -128,6 +137,7 @@ fun TrainingDetailScreen(
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text("Detalle del Entrenamiento") },
@@ -228,6 +238,7 @@ fun TrainingDetailScreen(
                         onEvent = viewModel::onEvent,
                         onRecordResult = onNavigateToRecordResult,
                         onNavigateToFullSimulationSummary = onNavigateToFullSimulationSummary,
+                        onRequestAdjustment = { showAdjustmentRequest = true },
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -320,6 +331,20 @@ fun TrainingDetailScreen(
         )
     }
 
+    // P-07 · pedir un ajuste sobre esta sesión (solo cliente)
+    if (showAdjustmentRequest) {
+        CreateAdjustmentRequestDialog(
+            trainingId = trainingId,
+            onDismiss = { showAdjustmentRequest = false },
+            onSent = {
+                showAdjustmentRequest = false
+                scope.launch {
+                    snackbarHostState.showSnackbar("Solicitud enviada a tu entrenador")
+                }
+            }
+        )
+    }
+
     // F-14 · duplicate training date picker
     if (state.showDuplicateDatePicker && state.training != null) {
         DuplicateTrainingDatePickerDialog(
@@ -348,6 +373,7 @@ private fun TrainingDetailContent(
     onEvent: (TrainingDetailEvent) -> Unit,
     onRecordResult: ((String, String, String, String) -> Unit)?,
     onNavigateToFullSimulationSummary: ((String, String) -> Unit)?,
+    onRequestAdjustment: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val training = state.training ?: return
@@ -519,6 +545,11 @@ private fun TrainingDetailContent(
                     )
                 }
             }
+        }
+
+        // P-07 · el cliente puede avisar a su entrenador sobre esta sesión
+        if (state.isClient && !training.isCompleted && training.trainingType != TrainingType.NOTE) {
+            AdjustmentRequestCard(onRequestAdjustment = onRequestAdjustment)
         }
 
         // F-09 · Feedback of a completed training
@@ -944,6 +975,59 @@ private fun BottomActionBar(
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * P-07 · tarjeta desde la que el cliente pide un ajuste de esta sesión.
+ *
+ * Vive en el detalle del entrenamiento porque la solicitud se ancla a la
+ * sesión concreta ([trainingId] se pasa al caso de uso desde el diálogo).
+ */
+@Composable
+private fun AdjustmentRequestCard(
+    onRequestAdjustment: () -> Unit
+) {
+    ModernCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Tune,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(Sizes.iconLarge)
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+            ) {
+                Text(
+                    text = "¿Necesitas un ajuste?",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Si hoy no puedes, te duele algo o quieres cambiar la carga, avisa a tu entrenador.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(Spacing.md))
+
+        OutlinedButton(
+            onClick = onRequestAdjustment,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = Sizes.buttonMinHeight),
+            shape = ButtonShape
+        ) {
+            Text("Pedir ajuste")
         }
     }
 }

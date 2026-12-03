@@ -11,8 +11,9 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 /**
- * Tests puros del mapeo notificación -> pantalla. Cubren los 10 tipos, con y
+ * Tests puros del mapeo notificación -> pantalla. Cubren los 12 tipos, con y
  * sin entidad relacionada, sin depender del reloj ni de la base de datos.
+ * Las de ajuste (P-07) abren la pantalla de solicitudes, que es role-aware.
  */
 class NotificationNavigationTest {
 
@@ -103,6 +104,25 @@ class NotificationNavigationTest {
     // =========================================================================
 
     @Test
+    fun `adjustment notifications open the adjustment requests screen`() {
+        listOf(
+            NotificationType.ADJUSTMENT_REQUESTED,
+            NotificationType.ADJUSTMENT_RESOLVED
+        ).forEach { type ->
+            assertEquals(
+                Screen.AdjustmentRequests,
+                notification(type, relatedEntityId = "request-1").toNavigationScreen(),
+                "El tipo $type debe abrir las solicitudes de ajuste"
+            )
+            // La pantalla muestra la lista completa: el id no es obligatorio.
+            assertEquals(
+                Screen.AdjustmentRequests,
+                notification(type, relatedEntityId = null).toNavigationScreen()
+            )
+        }
+    }
+
+    @Test
     fun `subscription expiring notification has no destination`() {
         assertNull(
             notification(NotificationType.SUBSCRIPTION_EXPIRING, relatedEntityId = "subscription-1")
@@ -126,7 +146,7 @@ class NotificationNavigationTest {
 
     @Test
     fun `every notification type is covered by the mapping`() {
-        assertEquals(10, NotificationType.entries.size)
+        assertEquals(12, NotificationType.entries.size)
 
         NotificationType.entries.forEach { type ->
             val screen = notification(type, relatedEntityId = "entity-1").toNavigationScreen()

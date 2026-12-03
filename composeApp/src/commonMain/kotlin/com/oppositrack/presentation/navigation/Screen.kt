@@ -204,6 +204,11 @@ sealed interface Screen {
     @Serializable
     data object Notifications : Screen
 
+    // P-07 · solicitudes de ajuste. Una sola ruta con dos caras: la cola del
+    // entrenador o el historial del cliente, según el rol de la sesión.
+    @Serializable
+    data object AdjustmentRequests : Screen
+
     @Serializable
     data object EditProfile : Screen
 

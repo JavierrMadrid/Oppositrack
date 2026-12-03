@@ -3,6 +3,7 @@ package com.oppositrack.di
 import com.oppositrack.core.data.SupabaseClientProvider
 import com.oppositrack.core.platform.createPushTokenProvider
 import com.oppositrack.data.repository.AccountDataRepositoryImp
+import com.oppositrack.data.repository.AdjustmentRequestRepositoryImp
 import com.oppositrack.data.repository.ChatRepositoryImp
 import com.oppositrack.data.repository.CommentRepositoryImp
 import com.oppositrack.data.repository.GroupRepositoryImp
@@ -19,6 +20,7 @@ import com.oppositrack.data.repository.TrainingRepositoryImp
 import com.oppositrack.data.repository.TrainingTemplateRepositoryImp
 import com.oppositrack.data.repository.UserRepositoryImp
 import com.oppositrack.domain.repository.AccountDataRepository
+import com.oppositrack.domain.repository.AdjustmentRequestRepository
 import com.oppositrack.domain.repository.AuthRepository
 import com.oppositrack.domain.repository.ChatRepository
 import com.oppositrack.domain.repository.CommentRepository
@@ -109,8 +111,11 @@ import com.oppositrack.domain.usecase.goal.DeleteTestGoalUseCase
 import com.oppositrack.domain.usecase.weeklyreview.GetWeekReviewUseCase
 import com.oppositrack.domain.usecase.weeklyreview.MarkWeekReviewedUseCase
 import com.oppositrack.domain.usecase.weeklyreview.UnmarkWeekReviewedUseCase
+import com.oppositrack.domain.usecase.adjustment.*
 import com.oppositrack.domain.usecase.template.*
 import com.oppositrack.presentation.achievements.AchievementsViewModel
+import com.oppositrack.presentation.adjustment.AdjustmentRequestsViewModel
+import com.oppositrack.presentation.adjustment.CreateAdjustmentRequestViewModel
 import com.oppositrack.presentation.calls.OppositionCallsViewModel
 import com.oppositrack.presentation.auth.login.LoginViewModel
 import com.oppositrack.presentation.auth.register.RegisterViewModel
@@ -185,6 +190,8 @@ val dataModule = module {
     singleOf(::TestGoalRepositoryImp) bind TestGoalRepository::class
     // P-05 · estado de revisión semanal
     singleOf(::WeeklyReviewRepositoryImp) bind WeeklyReviewRepository::class
+    // P-07 · solicitudes de ajuste cliente -> entrenador
+    singleOf(::AdjustmentRequestRepositoryImp) bind AdjustmentRequestRepository::class
     // F-16 · chat entrenador-cliente
     singleOf(::ChatRepositoryImp) bind ChatRepository::class
     // P-06 · comentarios anclados a sesion o marca
@@ -289,6 +296,13 @@ val domainModule = module {
     singleOf(::GetWeekReviewUseCase)
     singleOf(::UnmarkWeekReviewedUseCase)
 
+    // Adjustment request Use Cases (P-07)
+    singleOf(::CreateAdjustmentRequestUseCase)
+    singleOf(::GetPendingAdjustmentsForTrainerUseCase)
+    singleOf(::GetAdjustmentsForClientUseCase)
+    singleOf(::ResolveAdjustmentRequestUseCase)
+    singleOf(::CancelAdjustmentRequestUseCase)
+
     // Chat Use Cases (F-16)
     singleOf(::GetChatMessagesUseCase)
     singleOf(::SendChatMessageUseCase)
@@ -328,6 +342,14 @@ val presentationModule = module {
     viewModelOf(::MainViewModel)
     viewModelOf(::ProfileViewModel)
     viewModelOf(::NotificationsViewModel)
+    // P-07 · solicitudes de ajuste (misma pantalla para cliente y entrenador)
+    viewModelOf(::AdjustmentRequestsViewModel)
+    viewModel { (trainingId: String?) ->
+        CreateAdjustmentRequestViewModel(
+            trainingId = trainingId,
+            createAdjustmentRequestUseCase = get()
+        )
+    }
     viewModelOf(::EditProfileViewModel)
     viewModelOf(::SelectOppositionViewModel)
     viewModelOf(::SelectTrainingTypeViewModel)

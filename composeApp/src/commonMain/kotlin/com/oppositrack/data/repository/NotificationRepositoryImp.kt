@@ -128,6 +128,32 @@ class NotificationRepositoryImp : NotificationRepository {
         }
     }
 
+    override suspend fun createNotification(
+        userId: String,
+        type: NotificationType,
+        title: String,
+        message: String,
+        relatedEntityId: String?
+    ): Result<Unit> {
+        return try {
+            postgrest
+                .from("notifications")
+                .insert(
+                    NotificationInsertDto(
+                        userId = userId,
+                        type = type.name,
+                        title = title,
+                        message = message,
+                        relatedEntityId = relatedEntityId
+                    )
+                )
+
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.error(e, "Error al crear la notificación")
+        }
+    }
+
     override suspend fun createNotificationsForClients(
         clientIds: List<String>,
         type: NotificationType,

@@ -40,6 +40,10 @@ profiles 1─N push_tokens
 profiles (TRAINER) 1─N opposition_calls (created_by)
 profiles (TRAINER) 1─N messages (trainer_id)
 profiles (CLIENT)  1─N messages (client_id)
+
+profiles (CLIENT)  1─N adjustment_requests (client_id)
+profiles (TRAINER) 1─N adjustment_requests (trainer_id)
+trainings          1─N adjustment_requests (training_id, nullable)
 ```
 
 ## Tablas
@@ -214,7 +218,7 @@ Los adjuntos siguen anclados solo a una sesión (`training_id`, `uploaded_by`,
 
 ### `notifications`
 
-`user_id`, `type`, `title`, `message`, `related_entity_id`, `read` (booleano), `read_at`, `created_at`. Tipos: `TRAINING_ASSIGNED`, `TRAINING_UPDATED`, `TRAINING_COMPLETED`, `TRAINING_REMINDER`, `COMMENT_ADDED`, `GROUP_INVITATION`, `PROGRESS_MILESTONE`, `SUBSCRIPTION_EXPIRING`, `TEST_RESULT_ADDED`, `GENERAL`.
+`user_id`, `type`, `title`, `message`, `related_entity_id`, `read` (booleano), `read_at`, `created_at`. Tipos: `TRAINING_ASSIGNED`, `TRAINING_UPDATED`, `TRAINING_COMPLETED`, `TRAINING_REMINDER`, `COMMENT_ADDED`, `GROUP_INVITATION`, `PROGRESS_MILESTONE`, `SUBSCRIPTION_EXPIRING`, `TEST_RESULT_ADDED`, `ADJUSTMENT_REQUESTED`, `ADJUSTMENT_RESOLVED`, `GENERAL`.
 
 La app filtra las de los últimos 30 días. El setup base actual usa `read`; la migración `migration-2026-12-02-fix-notifications-read-column.sql` normaliza bases antiguas que aún tengan `is_read`.
 
@@ -273,6 +277,37 @@ entrenador personal del cliente (`is_trainer_of_client`, equivalente a
 `profiles.trainer_id = auth.uid()`) o entrenador de alguno de sus grupos
 (`is_trainer_of_group_client`); `delete` solo si `trainer_id = auth.uid()`.
 
+### `adjustment_requests`
+
+Solicitud de ajuste del cliente a su entrenador (P-07). El cliente la crea con
+un motivo; el entrenador la ve en una cola, la resuelve o la descarta, y el
+cliente consulta el estado.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | `uuid` | PK, `extensions.uuid_generate_v4()`. |
+| `client_id` | `uuid` | FK a `profiles(id)`, `on delete cascade`. Cliente autor. |
+| `trainer_id` | `uuid` | FK a `profiles(id)`, `on delete cascade`. Entrenador destinatario. |
+| `training_id` | `uuid` nullable | FK a `trainings(id)`, `on delete set null`. Sesión concreta si aplica. |
+| `reason` | `text` | `CANT_TODAY`, `PAIN`, `TOO_HARD`, `INCREASE_LOAD` o `DATE_CHANGE`. |
+| `message` | `text` nullable | Detalle libre; máximo 500 caracteres (check y caso de uso). |
+| `status` | `text` | `PENDING` (por defecto), `RESOLVED`, `DISMISSED` o `CANCELLED`. |
+| `resolution_note` | `text` nullable | Respuesta del entrenador; máximo 500 caracteres. |
+| `created_at`, `updated_at` | `timestamptz` | `updated_at` lo refresca el trigger `update_adjustment_requests_updated_at`. |
+| `resolved_at` | `timestamptz` nullable | Momento en que deja de estar `PENDING`. |
+
+Índices: `(trainer_id, status, created_at desc)` para la cola,
+`(client_id, created_at desc)` para el historial y `(training_id)` para la FK.
+La migración `migration-2026-12-04-add-adjustment-requests.sql` crea la tabla y
+se aplicó en remoto el 2026-12-04.
+
+**RLS:** `select` si `client_id = auth.uid()` o `trainer_id = auth.uid()`;
+`insert` solo con `client_id = auth.uid()` y si `trainer_id` es su entrenador
+personal o de grupo (función `is_trainer_for_client(client_id, trainer_id)`);
+`update` para el entrenador destinatario (solo a `RESOLVED`/`DISMISSED`) o para
+el cliente dueño de una `PENDING` (solo a `CANCELLED`). No hay política de
+`delete`: las filas desaparecen con el perfil por `cascade`.
+
 ### `push_tokens`
 
 Tokens de notificaciones push por usuario y dispositivo. Se guardan fuera de
@@ -310,12 +345,13 @@ La autorización se basa en `auth.uid()`:
 - `trainer_groups` / `group_memberships`: el entrenador administra sus grupos; el cliente ve los grupos a los que pertenece.
 - `training_templates` / `template_exercises`: el entrenador gestiona sus plantillas.
 - `test_goals`: el cliente propietario gestiona sus objetivos; el entrenador del cliente (`profiles.trainer_id`) puede leerlos.
-- `notifications`: solo el propietario; el entrenador puede insertar para sus clientes.
+- `notifications`: solo el propietario; el entrenador puede insertar para sus clientes y el cliente para su entrenador personal o de grupo (`is_my_trainer`).
 - `push_tokens`: solo el propietario puede leer, insertar, actualizar y borrar sus tokens; la Edge Function de push usa `service_role`. Los entrenadores no tienen acceso.
 - `messages`: `select` para los dos participantes (`trainer_id = auth.uid() or client_id = auth.uid()`); `insert` solo con `sender_id = auth.uid()` y un par entrenador-cliente real (relación viva en `profiles`); `update` solo para el destinatario (`sender_id != auth.uid()`) y únicamente sobre `read_at`; sin política de `delete`.
 - `opposition_types` / `physical_tests`: lectura para autenticados.
 - `opposition_calls`: lectura para autenticados; alta solo de entrenadores y con `created_by = auth.uid()`; modificación y borrado solo del entrenador creador.
 - `weekly_reviews`: el cliente lee sus revisiones y el entrenador las que ha marcado; solo el entrenador del cliente (directo o de grupo) puede marcar, actualizar y borrar.
+- `adjustment_requests`: el cliente crea y cancela lo suyo; el entrenador destinatario lee la cola y resuelve o descarta. La relación cliente-entrenador se valida con `is_trainer_for_client` (personal o de grupo).
 
 Las políticas evolucionaron con migraciones; la fuente de verdad son los archivos de `docs/sql/`, no este resumen. La migración `migration-2026-12-02-security-hardening.sql` consolida las políticas duplicadas por tabla/acción y usa `(select auth.uid())` como InitPlan para evitar reevaluaciones por fila.
 
@@ -335,6 +371,7 @@ Las políticas evolucionaron con migraciones; la fuente de verdad son los archiv
 - Índices compuestos de rendimiento y política única de `test_goals`: `docs/sql/migration-2026-12-03-performance-indexes.sql` (aplicada en remoto el 2026-12-03).
 - Check-in de 3 toques en `trainings`: `docs/sql/migration-2026-12-03-add-session-checkin.sql` (aplicada en remoto el 2026-12-03).
 - Revisión semanal: `docs/sql/migration-2026-12-03-add-weekly-reviews.sql` (aplicada en remoto el 2026-12-03).
+- Solicitudes de ajuste: `docs/sql/migration-2026-12-04-add-adjustment-requests.sql` (aplicada en remoto el 2026-12-04; también amplía los tipos de `notifications` y su política de INSERT).
 - Orden completo y utilidades: `docs/sql/README.md`.
 
 ## Deuda y avisos

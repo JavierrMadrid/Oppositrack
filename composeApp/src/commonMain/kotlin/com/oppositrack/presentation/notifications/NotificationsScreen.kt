@@ -352,6 +352,8 @@ private fun notificationIcon(type: NotificationType): ImageVector = when (type) 
     NotificationType.PROGRESS_MILESTONE -> Icons.Default.EmojiEvents
     NotificationType.SUBSCRIPTION_EXPIRING -> Icons.Default.Warning
     NotificationType.TEST_RESULT_ADDED -> Icons.Default.Assessment
+    NotificationType.ADJUSTMENT_REQUESTED -> Icons.Default.Edit
+    NotificationType.ADJUSTMENT_RESOLVED -> Icons.Default.CheckCircle
     NotificationType.GENERAL -> Icons.Default.Info
 }
 
@@ -366,6 +368,8 @@ private fun notificationColor(type: NotificationType) = when (type) {
     NotificationType.PROGRESS_MILESTONE -> MaterialTheme.colorScheme.secondary
     NotificationType.SUBSCRIPTION_EXPIRING -> MaterialTheme.colorScheme.error
     NotificationType.TEST_RESULT_ADDED -> MaterialTheme.colorScheme.primary
+    NotificationType.ADJUSTMENT_REQUESTED -> MaterialTheme.colorScheme.tertiary
+    NotificationType.ADJUSTMENT_RESOLVED -> MaterialTheme.colorScheme.secondary
     NotificationType.GENERAL -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 

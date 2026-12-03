@@ -3,6 +3,7 @@ package com.oppositrack.presentation.trainer.clients
 import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
+import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.Opposition
 import com.oppositrack.domain.model.TrainerGroup
 import com.oppositrack.domain.model.Training
@@ -11,6 +12,7 @@ import com.oppositrack.domain.repository.GroupRepository
 import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.repository.TestResultRepository
 import com.oppositrack.domain.repository.TrainingRepository
+import com.oppositrack.domain.usecase.adjustment.GetPendingAdjustmentsForTrainerUseCase
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.group.GetMyGroupsUseCase
 import com.oppositrack.domain.usecase.trainer.GetTrainerClientsUseCase
@@ -34,18 +36,22 @@ class TrainerClientsViewModel(
     private val oppositionRepository: OppositionRepository,
     private val groupRepository: GroupRepository,
     private val trainingRepository: TrainingRepository,
-    private val testResultRepository: TestResultRepository
+    private val testResultRepository: TestResultRepository,
+    // P-07 · contador de solicitudes de ajuste sin responder
+    private val getPendingAdjustmentsForTrainerUseCase: GetPendingAdjustmentsForTrainerUseCase
 ) : BaseViewModel<TrainerClientsState, TrainerClientsEvent>() {
 
     override fun initialState() = TrainerClientsState()
 
     init {
         loadClients()
+        loadAdjustmentSummary()
     }
 
     override fun onEvent(event: TrainerClientsEvent) {
         when (event) {
             TrainerClientsEvent.Refresh -> loadClients()
+            TrainerClientsEvent.RefreshAdjustments -> loadAdjustmentSummary()
             is TrainerClientsEvent.SearchQueryChanged -> {
                 updateState {
                     copy(searchQuery = event.query)
@@ -250,6 +256,38 @@ class TrainerClientsViewModel(
     }
 
     /**
+     * P-07 · contador de solicitudes pendientes para la tarjeta del panel.
+     *
+     * Es una consulta ligera e independiente de la lista de clientes: si falla,
+     * la tarjeta ofrece reintentar y el resto de la pantalla sigue funcionando.
+     * El guard evita lanzar dos consultas a la vez (init + primer ON_RESUME).
+     */
+    private fun loadAdjustmentSummary() {
+        if (state.value.adjustmentsLoading) return
+        updateState { copy(adjustmentsLoading = true, adjustmentsError = null) }
+
+        launch {
+            when (val result = getPendingAdjustmentsForTrainerUseCase()) {
+                is Result.Success -> updateState {
+                    copy(
+                        adjustmentPendingCount = result.data.size,
+                        adjustmentsLoading = false,
+                        adjustmentsError = null
+                    )
+                }
+
+                is Result.Error -> updateState {
+                    copy(
+                        adjustmentsLoading = false,
+                        adjustmentsError = result.message
+                            ?: "No se pudieron comprobar las solicitudes"
+                    )
+                }
+            }
+        }
+    }
+
+    /**
      * Load members of a specific group for filtering
      */
     private fun loadGroupMembers(groupId: String) {
@@ -286,7 +324,12 @@ data class TrainerClientsState(
     // F-15 · panel de alertas del entrenador
     val alerts: List<TrainerAlert> = emptyList(),
     val alertsLoading: Boolean = false,
-    val alertsError: String? = null
+    val alertsError: String? = null,
+
+    // P-07 · solicitudes de ajuste pendientes (tarjeta del panel)
+    val adjustmentPendingCount: Int = 0,
+    val adjustmentsLoading: Boolean = false,
+    val adjustmentsError: String? = null
 ) : UiState {
     /**
      * Filtered clients based on search query, selected group, and selected opposition
@@ -339,6 +382,7 @@ data class TrainerClientsState(
  */
 sealed class TrainerClientsEvent : UiEvent {
     data object Refresh : TrainerClientsEvent()
+    data object RefreshAdjustments : TrainerClientsEvent()
     data class SearchQueryChanged(val query: String) : TrainerClientsEvent()
     data class FilterByGroup(val group: TrainerGroup?) : TrainerClientsEvent()
     data class FilterByOpposition(val opposition: Opposition?) : TrainerClientsEvent()

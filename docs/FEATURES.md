@@ -257,6 +257,78 @@ El entrenador puede comentar una sesión (`TRAINING`) o una marca
 - La etiqueta del ancla la resuelve el repositorio: título de la sesión o
   "nombre de prueba · marca" (p. ej. `Press banca · 45 reps`).
 
+### 17. Solicitudes de ajuste (flujo, contrato y persistencia)
+
+**Qué hace**
+
+- El cliente pide un ajuste desde el detalle de un entrenamiento con el botón
+  "Pedir ajuste": motivo obligatorio en chips (`AdjustmentReason.label`),
+  mensaje opcional de hasta 500 caracteres con contador y envío anclado a esa
+  sesión (`trainingId`). El diálogo muestra el error del caso de uso si el
+  cliente no tiene entrenador. Al enviar, snackbar "Solicitud enviada a tu
+  entrenador".
+- Entradas del cliente: tarjeta "¿Necesitas un ajuste?" en el detalle de la
+  sesión (solo si no está completada ni es una nota) e item "Mis solicitudes"
+  en Perfil, dentro de la zona del entrenador.
+- Entrada del entrenador: tarjeta "Solicitudes de ajuste" en el panel de
+  clientes, junto a las alertas, con contador de pendientes y botón "Ver
+  solicitudes". El contador se refresca al volver a la pestaña sin recargar la
+  lista de clientes.
+- Una sola pantalla `AdjustmentRequestsScreen` (ruta
+  `Screen.AdjustmentRequests`), con dos caras según el rol de la sesión:
+  - Título "Solicitudes de ajuste" (entrenador). Cola de PENDING con nombre
+    del cliente, motivo, mensaje, fecha y aviso de que se refiere a una sesión
+    concreta. "Resolver" y "Descartar" abren un diálogo con nota opcional
+    (máx. 500) y error inline; al responder, la solicitud sale de la cola y se
+    confirma con un snackbar.
+  - Título "Mis solicitudes" (cliente). Historial de las 20 últimas con estado
+    Pendiente/Resuelta/Descartada/Cancelada, nota y fecha de resolución.
+    "Cancelar solicitud" (con confirmación) solo en las pendientes.
+  - Estados de carga, vacío y error con reintento comunes.
+- Notificaciones: `ADJUSTMENT_REQUESTED` y `ADJUSTMENT_RESOLVED` abren
+  `Screen.AdjustmentRequests`; el rol de la sesión decide si se ve la cola o
+  el historial. El id de la solicitud no se usa como ancla porque la pantalla
+  muestra siempre la lista completa.
+- UI con tokens del tema (`Spacing`, `Sizes`, `ButtonShape`,
+  `MaterialTheme.colorScheme`), targets táctiles de al menos 48 dp,
+  `contentDescription` en las acciones y textos escalables.
+
+**Contrato**
+
+- `AdjustmentReason`: `CANT_TODAY` ("No puedo hoy"), `PAIN` ("Me duele"),
+  `TOO_HARD` ("Me ha costado"), `INCREASE_LOAD` ("Subir carga") y
+  `DATE_CHANGE` ("Cambio de fecha").
+- `AdjustmentStatus`: `PENDING`, `RESOLVED`, `DISMISSED` y `CANCELLED`.
+- `AdjustmentRequest` incluye cliente, entrenador, sesión opcional, nombre del
+  cliente resuelto, motivo, mensaje, estado, nota de resolución y fechas.
+- Casos de uso: `CreateAdjustmentRequestUseCase`,
+  `GetPendingAdjustmentsForTrainerUseCase`, `GetAdjustmentsForClientUseCase`,
+  `ResolveAdjustmentRequestUseCase` y `CancelAdjustmentRequestUseCase`.
+
+**Reglas**
+
+- El cliente se resuelve por sesión. El entrenador destinatario se resuelve, en
+  este orden, por el `trainerId` explícito del caso de uso, por el entrenador
+  personal del perfil o por el entrenador del primer grupo del cliente.
+- Mensaje y nota de resolución: máximo 500 caracteres. Resolver solo admite
+  `RESOLVED`/`DISMISSED`; cancelar solo una solicitud propia `PENDING`.
+- Crear notifica al entrenador (`ADJUSTMENT_REQUESTED`, título "Nueva solicitud
+  de ajuste"); resolver notifica al cliente (`ADJUSTMENT_RESOLVED`, título "Tu
+  entrenador ha respondido a tu solicitud"). El `relatedEntityId` es el id de
+  la solicitud. La notificación es best-effort: si falla, la solicitud ya
+  guardada sigue siendo válida. El push no se duplica: el webhook ya escucha
+  los INSERT de `notifications`.
+
+**Persistencia**
+
+- Tabla `adjustment_requests`; migración
+  `migration-2026-12-04-add-adjustment-requests.sql`, aplicada en remoto el
+  2026-12-04.
+- RLS: el cliente crea hacia su entrenador real y cancela lo suyo; el
+  entrenador destinatario lee, resuelve y descarta.
+- La migración amplía el CHECK de `notifications.type` y su política de INSERT
+  para que el cliente pueda notificar a su entrenador.
+
 ## Inventario de pantallas
 
 | Área | Pantalla | Propósito |
@@ -294,6 +366,7 @@ El entrenador puede comentar una sesión (`TRAINING`) o una marca
 | Entrenador | `GroupPreviewScreen` | Previsualizar grupo antes de unirse. |
 | Entrenador | `TrainerInfoScreen` | Datos del entrenador y desvinculación. |
 | Compartida | `NotificationsScreen` | Bandeja de notificaciones. |
+| Compartida | `AdjustmentRequestsScreen` | Cola de ajustes del entrenador o historial del cliente; resolver, descartar y cancelar (P-07). |
 | Compartida | `SettingsScreen` / `ChangePasswordScreen` / `TermsScreen` / `PrivacyScreen` / `ContactScreen` | Ajustes, legales, exportación y borrado de cuenta. |
 
 Hay rutas legacy (`CreateTraining`, `Profile`, `ClientDashboard`, `Progress`) que redirigen o están sin implementar; no forman parte del flujo actual.
@@ -320,6 +393,7 @@ Hay rutas legacy (`CreateTraining`, `Profile`, `ClientDashboard`, `Progress`) qu
 - Los entrenamientos completados no se pueden editar.
 - Un simulacro completo es un grupo de `TEST_SIMULATION` con el mismo `simulation_group_id`; el resumen cuenta aptos/suspendidos/pendientes, sin baremo.
 - El chat es 1:1 entre un entrenador y su cliente; los mensajes no se borran desde la app y el emisor no puede marcar sus propios mensajes como leídos.
+- Una solicitud de ajuste nace PENDING y solo el entrenador destinatario la resuelve o descarta; el cliente solo puede cancelar la suya mientras siga PENDING. Responderla la saca de la cola del entrenador.
 - El share de progreso es texto; el CSV se comparte como texto con separador `;` (no adjunto).
 - Las convocatorias no se editan: solo se crean y se borran. La RLS deja leer a cualquier autenticado y escribir solo al entrenador creador.
 - Los logros se calculan en cliente; no hay tabla de logros ni notificaciones al desbloquear.

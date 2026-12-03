@@ -109,6 +109,8 @@ fun MainScreen(
     onNavigateToSettings: (() -> Unit)? = null,
     onNavigateToAchievements: (() -> Unit)? = null,
     onNavigateToCalls: (() -> Unit)? = null,
+    // P-07 · solicitudes de ajuste (cliente y entrenador, misma pantalla)
+    onNavigateToAdjustmentRequests: (() -> Unit)? = null,
     onNavigateToCreateTrainerTraining: ((LocalDate) -> Unit)? = null,
     onNavigateToCreateTrainerNote: ((LocalDate) -> Unit)? = null,
     onNavigateToRecordResult: ((physicalTestId: String, testName: String, testUnit: String, trainingId: String) -> Unit)? = null,
@@ -261,7 +263,8 @@ fun MainScreen(
                                             onNavigateBack = null,
                                             onClientClick = { clientId ->
                                                 onNavigateToClientDetail?.invoke(clientId)
-                                            }
+                                            },
+                                            onNavigateToAdjustments = onNavigateToAdjustmentRequests
                                         )
                                         else -> PlaceholderContent("No disponible")
                                     }
@@ -298,6 +301,7 @@ fun MainScreen(
                                         onSettings = onNavigateToSettings,
                                         onAchievements = onNavigateToAchievements,
                                         onCalls = onNavigateToCalls,
+                                        onAdjustmentRequests = onNavigateToAdjustmentRequests,
                                         onNotifications = {
                                             viewModel.refreshUnreadCount()
                                             onNavigateToNotifications?.invoke()

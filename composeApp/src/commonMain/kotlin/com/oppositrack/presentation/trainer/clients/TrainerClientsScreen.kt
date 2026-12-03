@@ -19,8 +19,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.oppositrack.presentation.adjustment.AdjustmentRequestsSummaryCard
 import com.oppositrack.domain.model.Opposition
 import com.oppositrack.domain.model.TrainerGroup
 import com.oppositrack.domain.model.User
@@ -47,9 +50,16 @@ import org.koin.compose.viewmodel.koinViewModel
 fun TrainerClientsScreen(
     viewModel: TrainerClientsViewModel = koinViewModel(),
     onNavigateBack: (() -> Unit)? = null,
-    onClientClick: ((String) -> Unit)? = null
+    onClientClick: ((String) -> Unit)? = null,
+    onNavigateToAdjustments: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    // P-07 · al volver de la pantalla de solicitudes el contador puede haber
+    // cambiado; se refresca sin recargar la lista de clientes.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.onEvent(TrainerClientsEvent.RefreshAdjustments)
+    }
 
     // Filter dialog
     if (state.showFilterDialog) {
@@ -155,6 +165,7 @@ fun TrainerClientsScreen(
                             )
                         }
 
+
                         // Filter chips (if any filters active)
                         val hasFilters = state.selectedGroup != null || state.selectedOpposition != null
                         if (hasFilters) {
@@ -245,6 +256,23 @@ fun TrainerClientsScreen(
                             contentPadding = PaddingValues(16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
+                            // P-07 · solicitudes de ajuste pendientes. Va dentro
+                            // de la lista para que, con muchas alertas, el
+                            // contenido siga siendo desplazable en móviles.
+                            if (onNavigateToAdjustments != null) {
+                                item(key = "adjustment-summary") {
+                                    AdjustmentRequestsSummaryCard(
+                                        pendingCount = state.adjustmentPendingCount,
+                                        isLoading = state.adjustmentsLoading,
+                                        error = state.adjustmentsError,
+                                        onOpen = { onNavigateToAdjustments.invoke() },
+                                        onRetry = {
+                                            viewModel.onEvent(TrainerClientsEvent.RefreshAdjustments)
+                                        }
+                                    )
+                                }
+                            }
+
                             items(state.filteredClients) { client ->
                                 ClientCard(
                                     client = client,

@@ -65,6 +65,8 @@ fun ProfileScreen(
     onManageGroups: (() -> Unit)? = null,
     onSelectOpposition: (() -> Unit)? = null,
     onViewTrainer: (() -> Unit)? = null,
+    // P-07 · historial de solicitudes de ajuste del cliente
+    onAdjustmentRequests: (() -> Unit)? = null,
     onSettings: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -150,6 +152,7 @@ fun ProfileScreen(
                         } else null,
                         onSelectOpposition = onSelectOpposition,
                         onViewTrainer = onViewTrainer,
+                        onAdjustmentRequests = onAdjustmentRequests,
                         onEnterInvitationCode = { viewModel.onEvent(ProfileEvent.ShowInvitationDialog) },
                         onSettings = onSettings,
                         onLogout = onLogout
@@ -174,6 +177,7 @@ private fun ProfileContent(
     onInviteClient: (() -> Unit)?,
     onSelectOpposition: (() -> Unit)?,
     onViewTrainer: (() -> Unit)?,
+    onAdjustmentRequests: (() -> Unit)?,
     onEnterInvitationCode: (() -> Unit)?,
     onSettings: (() -> Unit)?,
     onLogout: (() -> Unit)?
@@ -269,6 +273,16 @@ private fun ProfileContent(
                     title = "Mi Entrenador",
                     subtitle = if (state.hasTrainerAssigned) state.trainerName else "Sin asignar",
                     onClick = if (state.hasTrainerAssigned) onViewTrainer else null
+                )
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = Spacing.sm))
+
+                // P-07 · historial de ajustes pedidos al entrenador
+                SettingItem(
+                    icon = Icons.Default.Tune,
+                    title = "Mis solicitudes",
+                    subtitle = "Ajustes que has pedido a tu entrenador",
+                    onClick = onAdjustmentRequests
                 )
 
                 if (!state.hasTrainerAssigned) {

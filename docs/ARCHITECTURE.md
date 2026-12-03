@@ -100,13 +100,15 @@ Modelos principales:
 - `ChatMessage` (mensaje directo entrenador-cliente, F-16).
 - `Comment` (anclado a sesión o marca) y `TrainerFeedback` (feed de Inicio),
   con `FeedbackAnchorType` (`TRAINING`/`TEST_RESULT`), P-06.
+- `AdjustmentRequest`, `AdjustmentReason` y `AdjustmentStatus` (solicitud
+  de ajuste cliente → entrenador, P-07).
 - `FullSimulationGroup`, `FullSimulationSummary`, `FullSimulationTestSummary`
   (simulacro completo y su resumen, F-03/F-04). El grupo no tiene tabla propia:
   se identifica por `Training.simulationGroupId`.
 
-Interfaces de repositorio (13):
+Interfaces de repositorio (14):
 
-`AuthRepository`, `UserRepository`, `TrainingRepository`, `TestResultRepository`, `TestGoalRepository`, `OppositionRepository`, `GroupRepository`, `TrainerInvitationRepository`, `NotificationRepository`, `TrainingTemplateRepository`, `ChatRepository`, `CommentRepository`, `AccountDataRepository`.
+`AuthRepository`, `UserRepository`, `TrainingRepository`, `TestResultRepository`, `TestGoalRepository`, `OppositionRepository`, `GroupRepository`, `TrainerInvitationRepository`, `NotificationRepository`, `TrainingTemplateRepository`, `ChatRepository`, `CommentRepository`, `AdjustmentRequestRepository`, `AccountDataRepository`.
 
 Casos de uso por feature:
 
@@ -122,6 +124,7 @@ Casos de uso por feature:
 | Trainer | `GetTrainerClientsUseCase`, `CreateTrainerInvitationUseCase`, `JoinTrainerByCodeUseCase`, `UnlinkFromTrainerUseCase`, `RemoveClientUseCase` |
 | Template | `GetTrainerTemplatesUseCase`, `CreateTemplateUseCase`, `AssignTemplateUseCase`, `CreateTrainingFromTemplateUseCase`, ... |
 | Notification | `GetMyNotificationsUseCase`, `MarkNotificationReadUseCase`, `DeleteAllNotificationsUseCase`, ... |
+| Adjustment (P-07) | `CreateAdjustmentRequestUseCase`, `GetPendingAdjustmentsForTrainerUseCase`, `GetAdjustmentsForClientUseCase`, `ResolveAdjustmentRequestUseCase`, `CancelAdjustmentRequestUseCase` |
 | Chat (F-16) | `GetChatMessagesUseCase`, `ObserveChatMessagesUseCase`, `SendChatMessageUseCase`, `MarkChatReadUseCase`, `GetChatUnreadCountUseCase` |
 | RGPD | `ExportAccountDataUseCase`, `DeleteAccountUseCase` (Edge Functions `export-account-data` y `delete-account`) |
 | Simulation (F-03/F-04) | `CreateFullSimulationUseCase`, `GetFullSimulationSummaryUseCase` (módulo Koin `simulationModule`) |

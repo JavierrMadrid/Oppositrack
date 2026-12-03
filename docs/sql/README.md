@@ -4,7 +4,7 @@ Todos los scripts se ejecutan en **Supabase → SQL Editor** (o con `psql`). El 
 
 ## Estado actual
 
-El proyecto `akdxazcgujwvmgbrlqzh` tiene aplicado el esquema completo a 2026-12-03: 19 tablas, incluidas `test_goals`, `messages`, `opposition_calls` y `weekly_reviews`, con RLS activo en todas, bucket `profile-images`, trigger `on_auth_user_created`, 20 oposiciones y 92 pruebas físicas. La migración `migration-2026-12-02-add-exam-date-and-test-goals.sql` añade `profiles.exam_date` y `test_goals`, y **se aplicó en remoto el 2026-12-02**.
+El proyecto `akdxazcgujwvmgbrlqzh` tiene aplicado el esquema completo a 2026-12-04: 20 tablas, incluidas `test_goals`, `messages`, `opposition_calls`, `weekly_reviews` y `adjustment_requests`, con RLS activo en todas, bucket `profile-images`, trigger `on_auth_user_created`, 20 oposiciones y 92 pruebas físicas. La migración `migration-2026-12-02-add-exam-date-and-test-goals.sql` añade `profiles.exam_date` y `test_goals`, y **se aplicó en remoto el 2026-12-02**.
 
 > `migration-2026-12-02-add-messages.sql` (chat entrenador-cliente, F-16) se aplicó en remoto el 2026-12-02 desde el SQL Editor.
 
@@ -23,6 +23,8 @@ El proyecto `akdxazcgujwvmgbrlqzh` tiene aplicado el esquema completo a 2026-12-
 > `migration-2026-12-03-anchored-comments.sql` (comentarios anclados a sesión o marca, P-06) se aplicó en remoto el 2026-12-03 con la CLI de Supabase. Mantiene 19 tablas: amplía `comments` con `test_result_id`, CHECK de ancla única y RLS para ambos anclas.
 
 > `migration-2026-12-03-fix-test-results-trainer-select.sql` (P-06) se aplicó en remoto el 2026-12-03. Alinea `test_results_select` con `trainings_select`: el entrenador personal (`profiles.trainer_id`) o de grupo puede ver las marcas de su cliente aunque no haya creado el entrenamiento.
+
+> `migration-2026-12-04-add-adjustment-requests.sql` (solicitudes de ajuste cliente → entrenador, P-07) se aplicó en remoto el 2026-12-04 con la CLI de Supabase. El proyecto pasa a 20 tablas. También amplía `notifications.type` con `ADJUSTMENT_REQUESTED`/`ADJUSTMENT_RESOLVED` y permite al cliente insertar notificaciones para su entrenador personal o de grupo.
 
 ## Base de datos nueva
 
@@ -68,6 +70,7 @@ migration-2026-12-03-add-session-checkin.sql
 migration-2026-12-03-add-weekly-reviews.sql
 migration-2026-12-03-anchored-comments.sql
 migration-2026-12-03-fix-test-results-trainer-select.sql
+migration-2026-12-04-add-adjustment-requests.sql
 seed-2026-03-01-pruebas-fisicas-oposiciones.sql
 ```
 
@@ -127,6 +130,7 @@ ORDER BY table_name, ordinal_position;
 | `migration-2026-12-03-add-weekly-reviews.sql` | Tabla `weekly_reviews` (una fila por cliente y semana ISO), con unicidad `(client_id, week_start)`, índices, trigger `updated_at` y RLS de cliente/entrenador para el estado de revisión semanal (P-05). Aplicada en remoto el 2026-12-03. |
 | `migration-2026-12-03-anchored-comments.sql` | `comments.training_id` nullable, nueva columna `test_result_id` (FK a `test_results`, cascade), CHECK `num_nonnulls(training_id, test_result_id) = 1`, índice `(test_result_id, created_at desc)` y RLS de SELECT/INSERT para ambos anclas con `is_training_visible` / `is_test_result_visible` (P-06). Aplicada en remoto el 2026-12-03. |
 | `migration-2026-12-03-fix-test-results-trainer-select.sql` | Corrige `test_results_select` para que el entrenador personal o de grupo del cliente vea sus marcas, igual que `trainings_select` (P-06). Aplicada en remoto el 2026-12-03. |
+| `migration-2026-12-04-add-adjustment-requests.sql` | Tabla `adjustment_requests` (solicitud de ajuste cliente → entrenador, P-07), índices de cola/historial, trigger `updated_at`, funciones `is_trainer_for_client`/`is_my_trainer`, RLS de participantes y ampliación de `notifications` para `ADJUSTMENT_REQUESTED`/`ADJUSTMENT_RESOLVED`. Aplicada en remoto el 2026-12-04. |
 | `seed-2026-03-01-pruebas-fisicas-oposiciones.sql` | Oposiciones y pruebas físicas adicionales. |
 
 ## Scripts de emergencia

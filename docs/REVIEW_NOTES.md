@@ -20,6 +20,7 @@
 | 2026-12-03 | P-04: check-in | Tres columnas `smallint` 1-5 nullable en `trainings`; se capturan en el diálogo de sensaciones, también tras el "Finalizar" de Inicio. El entrenador lo ve resumido en la ficha del cliente. | El dolor va en dirección inversa (1 = sin dolor, 5 = mucho) y hoy solo se resalta en color; ver pregunta 2.9. |
 | 2026-12-03 | P-05: revisión semanal | Tabla `weekly_reviews` por cliente y lunes ISO en Europe/Madrid; el entrenador marca/desmarca y el cliente ve un banner en Inicio. Sin notas ni puntuación. | Ver preguntas 2.10: notas, push, historial y automatización. |
 | 2026-12-03 | P-06: feedback anclado | `comments` admite ancla a sesión o marca; el entrenador comenta desde el detalle de sesión o el historial de marcas, y el cliente ve el feed en Inicio. | Fix de RLS: `test_results_select` ahora incluye al entrenador personal/de grupo. El botón "Consultar historial completo" aparece siempre que haya marcas para poder comentarlas. Ver pregunta 2.11. |
+| 2026-12-04 | P-07: pedir ajuste | Tabla `adjustment_requests` con 5 motivos; el cliente crea desde una sesión, el entrenador ve una cola y resuelve/descarta con nota; ambos reciben notificación. | Ver preguntas 2.12: límites de solicitudes, historial del entrenador y tono de la respuesta. |
 
 ## 2. Preguntas abiertas para la revisión
 
@@ -119,6 +120,19 @@
   (hilo) o el feedback es solo de lectura?
 - **Pregunta:** ¿queremos notificar al cliente cuando el entrenador comenta,
   igual que ya se notifica el chat?
+
+### 2.12 Pedir ajuste
+
+- El cliente puede crear varias solicitudes pendientes seguidas; no hay límite
+  ni agrupación por sesión.
+- El entrenador resuelve con una nota libre; no hay respuestas rápidas
+  predefinidas ni plantillas.
+- **Pregunta:** ¿limitamos a una solicitud pendiente por cliente/sesión para
+  no saturar la cola?
+- **Pregunta:** ¿el entrenador debe ver también el historial de solicitudes ya
+  resueltas de un cliente (hoy solo ve las pendientes)? P-11 lo necesitará.
+- **Pregunta:** ¿la resolución debe proponer un cambio concreto de
+  entrenamiento (reprogramar, bajar carga) y aplicarlo, o basta la nota?
 
 ## 3. Bloqueos externos (no se pueden resolver desde el código)
 

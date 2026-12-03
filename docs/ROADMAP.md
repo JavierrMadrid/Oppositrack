@@ -6,12 +6,12 @@
 > [BUSINESS_MODEL.md](BUSINESS_MODEL.md); el comportamiento ya implementado,
 > en [FEATURES.md](FEATURES.md).
 
-- **Última actualización:** 2026-12-03.
+- **Última actualización:** 2026-12-04.
 - **Fase actual:** Fase 1 · Presencia y bucle de ajuste (en curso).
-- **Siguiente tarea:** P-07 · Pedir ajuste.
+- **Siguiente tarea:** P-08 · Comentario fijado.
 - **Estado de código:** `androidApp:assembleDebug` OK el 2026-12-03. Hay
   cambios sin commitear en el working tree; no revertirlos sin revisar.
-- **Tests:** 532 tests, 0 fallos (2026-12-03).
+- **Tests:** 581 tests, 0 fallos (2026-12-04).
 
 ## 0. Cómo usar este documento (para agentes)
 
@@ -78,7 +78,7 @@ Detalle competitivo y modelo de negocio en
 | Notificaciones in-app + push Android | Completo en Android; iOS pendiente de APNs. |
 | Convocatorias | Completo; sin seed ni recordatorios. |
 | Onboarding de producto, logros locales | Completo; sin plan inicial ni retos. |
-| Tests de dominio/datos/ViewModel | 532 tests rápidos con fakes. |
+| Tests de dominio/datos/ViewModel | 581 tests rápidos con fakes. |
 | Build Android e iOS | Última verificación documentada: OK. |
 | RGPD | Política pública, exportación JSON, borrado de cuenta y consentimiento en el registro. |
 
@@ -147,7 +147,7 @@ entrenador pueda actuar sin salir de la app.
 |---|---|---|---|
 | P-05 | Estado de revisión semanal | El entrenador marca "semana revisada" en la ficha del cliente; el cliente ve "Revisado el [fecha]" en Inicio. Se guarda por cliente y semana. **Hecho 2026-12-03**: verificado en AVD; marcar, desmarcar y banner del cliente. | P-04, migración. |
 | P-06 | Feedback anclado | El entrenador comenta una sesión o una marca; el comentario aparece en el detalle y en Inicio, no solo en el chat. **Hecho 2026-12-03**: verificado en AVD con comentarios en sesión y marca, feed "Feedback de tu entrenador" en Inicio y navegación "Ver sesión". | Modelo de comentario anclado. |
-| P-07 | Pedir ajuste | El cliente envía una solicitud con motivo (no puedo hoy, me duele, me ha costado, subir carga, cambio de fecha). El entrenador la ve en una cola, la resuelve y el cliente ve el estado. | P-06, notificaciones. |
+| P-07 | Pedir ajuste | El cliente envía una solicitud con motivo (no puedo hoy, me duele, me ha costado, subir carga, cambio de fecha). El entrenador la ve en una cola, la resuelve y el cliente ve el estado. **Hecho 2026-12-04**: verificado en AVD; crear desde la sesión, cola con contador, resolver con nota y estado "Resuelta" en "Mis solicitudes". | P-06, notificaciones. |
 | P-08 | Comentario fijado | El entrenador fija un mensaje por cliente o grupo; el cliente lo ve destacado en Inicio. | Nada. |
 
 **Salida:** el chat deja de ser el único canal; la relación queda anclada a
@@ -330,6 +330,7 @@ negocio que cobrar; no antes.
 | 2026-12-03 | P-04 · check-in de 3 toques (sueño, dolor, energía 1-5) en el diálogo de sensaciones, desde detalle y desde "Finalizar" de Inicio; resumen en la ficha del cliente. | 465 tests, 0 fallos; Android e iOS OK; verificado en AVD: guardado 4/2/3, editar solo RPE conserva el check-in, segundo guardado desde Inicio 3/1/5 y línea compacta visible en la ficha del entrenador. | P-05. |
 | 2026-12-03 | P-05 · revisión semanal: tabla `weekly_reviews` (cliente/semana ISO), marcar/desmarcar en la ficha del entrenador y banner "Revisado el …" en Inicio del cliente. | 505 tests, 0 fallos; Android e iOS OK; verificado en AVD con `week_start=2026-11-30`: marcar, desmarcar, volver a marcar y banner del cliente. | P-06. |
 | 2026-12-03 | P-06 · feedback anclado: `comments` con ancla a sesión o marca, comentarios en el detalle, hoja de comentarios por marca en el historial y feed "Feedback de tu entrenador" en Inicio. | 532 tests, 0 fallos; Android e iOS OK; verificado en AVD con comentario de sesión y de marca, y feed del cliente. Incluye fix de RLS para que el entrenador vinculado vea las marcas de su cliente. | P-07. |
+| 2026-12-04 | P-07 · pedir ajuste: tabla `adjustment_requests`, 5 motivos, cola del entrenador con contador, resolución/descarte con nota, historial y cancelación del cliente, y notificaciones de solicitud/resolución. | 581 tests, 0 fallos; Android e iOS OK; verificado en AVD: solicitud desde una sesión, notificación al entrenador, cola con 1 pendiente, resolución con nota y estado "Resuelta" en el cliente. | P-08. |
 
 > Añade una fila por tarea cerrada. No borres las anteriores: el historial es
 > el handoff para el siguiente agente.
