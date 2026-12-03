@@ -14,11 +14,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.datetime.*
+import com.oppositrack.presentation.theme.tabular
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -91,6 +95,17 @@ private fun DayItem(
         DayOfWeek.SUNDAY -> "D"
     }
 
+    // Nombre completo para lectores de pantalla (el "L/M/X" visual es ambiguo).
+    val dayOfWeekFull = when (date.dayOfWeek) {
+        DayOfWeek.MONDAY -> "lunes"
+        DayOfWeek.TUESDAY -> "martes"
+        DayOfWeek.WEDNESDAY -> "miércoles"
+        DayOfWeek.THURSDAY -> "jueves"
+        DayOfWeek.FRIDAY -> "viernes"
+        DayOfWeek.SATURDAY -> "sábado"
+        DayOfWeek.SUNDAY -> "domingo"
+    }
+
     val monthAbbr = when (date.month) {
         Month.JANUARY -> "Ene"
         Month.FEBRUARY -> "Feb"
@@ -106,6 +121,15 @@ private fun DayItem(
         Month.DECEMBER -> "Dic"
     }
 
+    val a11yLabel = buildString {
+        append(dayOfWeekFull)
+        append(", ")
+        append(date.day)
+        append(" de ")
+        append(monthAbbr)
+        if (isToday) append(", hoy")
+    }
+
     Column(
         modifier = Modifier
             .width(64.dp)
@@ -117,6 +141,10 @@ private fun DayItem(
                 }
             )
             .clickable(onClick = onClick)
+            .semantics {
+                contentDescription = a11yLabel
+                selected = isSelected
+            }
             .padding(vertical = 12.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -135,7 +163,7 @@ private fun DayItem(
 
         Text(
             text = date.day.toString(),
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.titleLarge.tabular(),
             fontWeight = FontWeight.Bold,
             color = when {
                 isSelected -> MaterialTheme.colorScheme.onPrimary

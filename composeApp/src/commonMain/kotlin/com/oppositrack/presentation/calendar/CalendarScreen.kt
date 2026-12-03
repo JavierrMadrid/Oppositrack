@@ -1,4 +1,4 @@
-﻿package com.oppositrack.presentation.calendar
+package com.oppositrack.presentation.calendar
 
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
@@ -25,6 +25,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -33,9 +35,15 @@ import com.oppositrack.domain.model.Opposition
 import com.oppositrack.domain.model.TrainerGroup
 import com.oppositrack.domain.model.User
 import com.oppositrack.presentation.components.NoteCard
+import com.oppositrack.presentation.components.SkeletonBox
+import com.oppositrack.presentation.components.SkeletonCard
+import com.oppositrack.presentation.components.SkeletonText
 import com.oppositrack.presentation.components.TrainingCard
 import com.oppositrack.presentation.components.WeekStrip
 import com.oppositrack.presentation.theme.ButtonShape
+import com.oppositrack.presentation.theme.Sizes
+import com.oppositrack.presentation.theme.Spacing
+import com.oppositrack.presentation.theme.tabular
 import com.oppositrack.presentation.trainer.calendar.TrainerCalendarEvent
 import com.oppositrack.presentation.trainer.calendar.TrainerCalendarState
 import com.oppositrack.presentation.trainer.calendar.TrainerCalendarViewModel
@@ -45,6 +53,21 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.number
 import kotlin.time.Instant
 import org.koin.compose.viewmodel.koinViewModel
+
+/** Alto de los huecos de día simulados en el esqueleto de carga. */
+private val DaySkeletonHeight = 64.dp
+
+/** Alto del título de fecha simulado. */
+private val DateSkeletonHeight = 20.dp
+
+/** Número de días simulados que caben en una fila estrecha. */
+private const val DaySkeletonCount = 6
+
+/** Hueco inferior de las listas para que el FAB no tape la última tarjeta. */
+private val FabClearance = 80.dp
+
+/** Esqueleto de la agenda con la tira de semana y tres tarjetas. */
+private const val AgendaSkeletonCards = 3
 
 /**
  * Calendar screen - different content based on user role
@@ -147,7 +170,7 @@ private fun CalendarScreenClient(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = Spacing.lg, vertical = Spacing.md),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -170,51 +193,51 @@ private fun CalendarScreenClient(
                     Icon(
                         imageVector = Icons.Default.CalendarMonth,
                         contentDescription = "Seleccionar mes",
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(Sizes.iconMedium)
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(modifier = Modifier.width(Spacing.xs))
                     Text(
                         text = formatMonthYear(state.selectedDate),
-                        style = MaterialTheme.typography.labelLarge
+                        style = MaterialTheme.typography.labelLarge.tabular()
                     )
                 }
             }
 
-            // Week strip
-            WeekStrip(
-                selectedDate = state.selectedDate,
-                onDateSelected = { date ->
-                    viewModel.onEvent(CalendarEvent.SelectDate(date))
-                }
-            )
+            // Mientras carga no se dibuja la tira real: el esqueleto ocupa su
+            // sitio para que no haya dos tiras de días a la vez.
+            if (!state.isLoading) {
+                WeekStrip(
+                    selectedDate = state.selectedDate,
+                    onDateSelected = { date ->
+                        viewModel.onEvent(CalendarEvent.SelectDate(date))
+                    }
+                )
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                HorizontalDivider(modifier = Modifier.padding(vertical = Spacing.sm))
+            }
 
             // Content: trainings list
             when {
                 state.isLoading -> {
-                    Box(
+                    CalendarLoadingSkeleton(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator()
-                    }
+                            .weight(1f)
+                    )
                 }
 
                 state.error != null -> {
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
+                            .padding(Spacing.lg),
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.errorContainer
                         )
                     ) {
                         Text(
                             text = state.error!!,
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier.padding(Spacing.lg),
                             color = MaterialTheme.colorScheme.onErrorContainer
                         )
                     }
@@ -230,12 +253,12 @@ private fun CalendarScreenClient(
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                            verticalArrangement = Arrangement.spacedBy(Spacing.md)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.CalendarMonth,
                                 contentDescription = null,
-                                modifier = Modifier.size(64.dp),
+                                modifier = Modifier.size(Sizes.iconExtraLarge),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                             )
                             Text(
@@ -250,7 +273,7 @@ private fun CalendarScreenClient(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                 textAlign = TextAlign.Center
                             )
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(Spacing.sm))
                             FilledTonalButton(
                                 onClick = {
                                     viewModel.onEvent(CalendarEvent.CreateTraining(state.selectedDate))
@@ -261,9 +284,9 @@ private fun CalendarScreenClient(
                                 Icon(
                                     imageVector = Icons.Default.Add,
                                     contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(Sizes.iconMedium)
                                 )
-                                Spacer(modifier = Modifier.width(4.dp))
+                                Spacer(modifier = Modifier.width(Spacing.xs))
                                 Text("Crear entrenamiento")
                             }
                         }
@@ -276,15 +299,15 @@ private fun CalendarScreenClient(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        contentPadding = PaddingValues(Spacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.md)
                     ) {
                         item {
                             Text(
                                 text = formatDateLong(state.selectedDate),
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleMedium.tabular(),
                                 fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(bottom = 8.dp)
+                                modifier = Modifier.padding(bottom = Spacing.sm)
                             )
                         }
 
@@ -309,7 +332,7 @@ private fun CalendarScreenClient(
 
                         // Bottom spacer for FAB
                         item {
-                            Spacer(modifier = Modifier.height(80.dp))
+                            Spacer(modifier = Modifier.height(FabClearance))
                         }
                     }
                 }
@@ -422,7 +445,7 @@ private fun CalendarScreenTrainer(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = Spacing.lg, vertical = Spacing.md),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -433,7 +456,7 @@ private fun CalendarScreenTrainer(
                 )
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     // Filter button with badge if filters active
@@ -476,12 +499,12 @@ private fun CalendarScreenTrainer(
                         Icon(
                             imageVector = Icons.Default.CalendarMonth,
                             contentDescription = "Ver mes completo",
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(Sizes.iconMedium)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(Spacing.xs))
                         Text(
                             text = formatMonthYear(state.selectedDate),
-                            style = MaterialTheme.typography.labelLarge
+                            style = MaterialTheme.typography.labelLarge.tabular()
                         )
                     }
                 }
@@ -495,13 +518,13 @@ private fun CalendarScreenTrainer(
                 }
             )
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            HorizontalDivider(modifier = Modifier.padding(vertical = Spacing.sm))
 
             // Segmented button para filtrar por tipo
             SingleChoiceSegmentedButtonRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .padding(horizontal = Spacing.lg, vertical = Spacing.sm)
             ) {
                 // Opción: Todos
                 SegmentedButton(
@@ -552,9 +575,9 @@ private fun CalendarScreenTrainer(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .padding(horizontal = Spacing.lg, vertical = Spacing.sm)
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                 ) {
                     // Solo mostrar chip de grupo si tipo != INDIVIDUAL
                     if (state.trainingFilterType != TrainingFilterType.INDIVIDUAL) {
@@ -592,28 +615,28 @@ private fun CalendarScreenTrainer(
             // Content
             when {
                 state.isLoading -> {
-                    Box(
+                    // La tira de la semana y los filtros ya están en pantalla:
+                    // el esqueleto cubre solo la agenda.
+                    CalendarLoadingSkeleton(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator()
-                    }
+                        includeWeekStrip = false
+                    )
                 }
 
                 state.error != null -> {
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
+                            .padding(Spacing.lg),
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.errorContainer
                         )
                     ) {
                         Text(
                             text = state.error!!,
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier.padding(Spacing.lg),
                             color = MaterialTheme.colorScheme.onErrorContainer
                         )
                     }
@@ -629,12 +652,12 @@ private fun CalendarScreenTrainer(
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                            verticalArrangement = Arrangement.spacedBy(Spacing.md)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.CalendarMonth,
                                 contentDescription = null,
-                                modifier = Modifier.size(64.dp),
+                                modifier = Modifier.size(Sizes.iconExtraLarge),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                             )
                             Text(
@@ -659,15 +682,15 @@ private fun CalendarScreenTrainer(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        contentPadding = PaddingValues(Spacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                     ) {
                         item {
                             Text(
                                 text = formatDateLong(state.selectedDate),
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleMedium.tabular(),
                                 fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(bottom = 8.dp)
+                                modifier = Modifier.padding(bottom = Spacing.sm)
                             )
                         }
 
@@ -714,8 +737,8 @@ private fun CalendarScreenTrainer(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(
-                        start = 16.dp,
-                        bottom = paddingValues.calculateBottomPadding() + 16.dp
+                        start = Spacing.lg,
+                        bottom = paddingValues.calculateBottomPadding() + Spacing.lg
                     ),
                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -762,6 +785,51 @@ private fun CalendarScreenTrainer(
                 viewModel.onEvent(TrainerCalendarEvent.CloseFilterDialog)
             }
         )
+    }
+}
+
+/**
+ * Esqueleto de la agenda. La tira de la semana es opcional porque en el
+ * calendario del entrenador la tira real sigue visible junto a los filtros.
+ */
+@Composable
+private fun CalendarLoadingSkeleton(
+    modifier: Modifier = Modifier,
+    includeWeekStrip: Boolean = true
+) {
+    Column(
+        modifier = modifier.semantics { contentDescription = "Cargando" },
+        verticalArrangement = Arrangement.spacedBy(Spacing.md)
+    ) {
+        if (includeWeekStrip) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.lg, vertical = Spacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+            ) {
+                repeat(DaySkeletonCount) {
+                    SkeletonBox(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(DaySkeletonHeight),
+                        shape = MaterialTheme.shapes.medium
+                    )
+                }
+            }
+
+            HorizontalDivider()
+        }
+
+        Column(
+            modifier = Modifier.padding(horizontal = Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md)
+        ) {
+            SkeletonText(widthFraction = 0.4f, height = DateSkeletonHeight)
+            repeat(AgendaSkeletonCards) {
+                SkeletonCard(lines = 2)
+            }
+        }
     }
 }
 
@@ -838,7 +906,7 @@ private fun TrainerCalendarFilterDialog(
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
                 // Info sobre filtro de tipo activo
                 if (state.trainingFilterType != TrainingFilterType.ALL) {
@@ -848,14 +916,14 @@ private fun TrainerCalendarFilterDialog(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
-                            modifier = Modifier.padding(12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(Spacing.md),
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Info,
                                 contentDescription = null,
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier.size(Sizes.iconMedium),
                                 tint = MaterialTheme.colorScheme.onSecondaryContainer
                             )
                             Text(
@@ -889,7 +957,7 @@ private fun TrainerCalendarFilterDialog(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true),
                         supportingText = if (!groupFilterEnabled) {
                             { Text("No disponible con filtro 'Individuales'", style = MaterialTheme.typography.bodySmall) }
                         } else null
@@ -936,7 +1004,7 @@ private fun TrainerCalendarFilterDialog(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true),
                         supportingText = if (!clientFilterEnabled) {
                             { Text("No disponible con filtro 'Grupos'", style = MaterialTheme.typography.bodySmall) }
                         } else null
@@ -980,7 +1048,7 @@ private fun TrainerCalendarFilterDialog(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, true)
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
                     )
 
                     ExposedDropdownMenu(

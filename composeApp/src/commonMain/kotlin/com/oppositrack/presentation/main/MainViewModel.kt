@@ -5,6 +5,7 @@ import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.UserRole
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
+import com.oppositrack.domain.usecase.auth.LogoutUseCase
 import com.oppositrack.domain.usecase.notification.GetUnreadNotificationCountUseCase
 
 /**
@@ -17,7 +18,8 @@ import com.oppositrack.domain.usecase.notification.GetUnreadNotificationCountUse
  */
 class MainViewModel(
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
-    private val getUnreadNotificationCountUseCase: GetUnreadNotificationCountUseCase
+    private val getUnreadNotificationCountUseCase: GetUnreadNotificationCountUseCase,
+    private val logoutUseCase: LogoutUseCase
 ) : BaseViewModel<MainState, MainEvent>() {
 
     override fun initialState() = MainState()
@@ -34,6 +36,16 @@ class MainViewModel(
             MainEvent.Refresh -> {
                 loadCurrentUser()
             }
+            MainEvent.Logout -> logout()
+        }
+    }
+
+    private fun logout() {
+        launch {
+            logoutUseCase()
+            // Navigate to Login even if the network call failed: the local
+            // session is cleared and the user must be able to log in again.
+            updateState { copy(navigateToLogin = true) }
         }
     }
 
@@ -111,4 +123,5 @@ data class MainState(
 sealed class MainEvent : UiEvent {
     data class SelectTab(val tab: BottomNavTab) : MainEvent()
     data object Refresh : MainEvent()
+    data object Logout : MainEvent()
 }

@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oppositrack.presentation.home.DayStreak
+import com.oppositrack.presentation.theme.tabular
 
 /**
  * 7-day streak widget
@@ -60,7 +61,7 @@ fun StreakWidget(
                 val completedCount = streak.count { it.isCompleted }
                 Text(
                     text = "$completedCount/7",
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLarge.tabular(),
                     fontWeight = FontWeight.Bold,
                     color = if (completedCount >= 5) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface
                 )

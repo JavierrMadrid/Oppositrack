@@ -5,42 +5,71 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.LibraryBooks
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.rounded.LibraryBooks
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.People
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.UserRole
-import com.oppositrack.presentation.home.HomeScreen
 import com.oppositrack.presentation.calendar.CalendarScreen
-import com.oppositrack.presentation.stats.StatsScreen
+import com.oppositrack.presentation.components.SkeletonCard
+import com.oppositrack.presentation.components.SkeletonCircle
+import com.oppositrack.presentation.components.SkeletonText
+import com.oppositrack.presentation.home.HomeScreen
 import com.oppositrack.presentation.profile.ProfileScreen
+import com.oppositrack.presentation.stats.StatsScreen
+import com.oppositrack.presentation.theme.Sizes
+import com.oppositrack.presentation.theme.Spacing
 import com.oppositrack.presentation.trainer.clients.TrainerClientsScreen
 import com.oppositrack.presentation.trainer.templates.TrainingTemplatesScreen
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import org.koin.compose.koinInject
 
+/** A partir de este ancho se usa un rail de navegación lateral (tablet, foldable abierto). */
+private val RailWidthBreakpoint = 600.dp
+
+/** Ancho máximo de lectura del contenido en pantallas muy anchas. */
+private val MaxContentWidth = 900.dp
+
+/** Alto del saludo simulado en el esqueleto de carga. */
+private val SkeletonHeadingHeight = 28.dp
+
 /**
- * Main screen with bottom navigation bar
+ * Main screen with adaptive navigation
  * Shows different content based on user role (CLIENT/TRAINER) and selected tab
  *
  * Features:
  * - CLIENT: 4 tabs (Home, Calendar, Stats, Profile)
  * - TRAINER: 4 tabs (Calendar, Clients, Templates, Profile)
- * - Persistent BottomBar
+ * - NavigationBar en móvil y NavigationRail en tablet (>= 600 dp)
  * - Dynamic content based on user role
- * - Material3 NavigationBar
  *
  * @param viewModel MainViewModel
  * @param onNavigateToSelectOpposition Callback to navigate to opposition selection
@@ -53,7 +82,6 @@ import org.koin.compose.koinInject
  * @param onNavigateToGroupDetail Callback to navigate to group detail (TRAINER only)
  * @param onNavigateToTemplateDetail Callback to navigate to template detail (TRAINER only)
  * @param onNavigateToSelectTemplate Callback to navigate to template selection for client (TRAINER only)
- * @param onLogout Callback when user logs out
  */
 @Composable
 fun MainScreen(
@@ -74,12 +102,19 @@ fun MainScreen(
     onNavigateToNotifications: (() -> Unit)? = null,
     onNavigateToEditProfile: (() -> Unit)? = null,
     onNavigateToSettings: (() -> Unit)? = null,
+    onNavigateToAchievements: (() -> Unit)? = null,
+    onNavigateToCalls: (() -> Unit)? = null,
     onNavigateToCreateTrainerTraining: ((LocalDate) -> Unit)? = null,
     onNavigateToCreateTrainerNote: ((LocalDate) -> Unit)? = null,
-    onNavigateToRecordResult: ((physicalTestId: String, testName: String, testUnit: String, trainingId: String) -> Unit)? = null,
-    onLogout: (() -> Unit)? = null
+    onNavigateToRecordResult: ((physicalTestId: String, testName: String, testUnit: String, trainingId: String) -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    // Refresh the unread badge whenever this destination resumes, e.g. after
+    // returning from the notifications screen where they were marked read.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshUnreadCount()
+    }
 
     // Get tabs based on user role
     val availableTabs = when (state.userRole) {
@@ -97,195 +132,350 @@ fun MainScreen(
         )
     }
 
-    Scaffold(
-        bottomBar = {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface,
-                tonalElevation = 3.dp,
-                windowInsets = WindowInsets.navigationBars
-            ) {
-                availableTabs.forEach { tab ->
-                    NavigationBarItem(
-                        icon = {
-                            if (tab == BottomNavTab.PROFILE && state.unreadNotificationCount > 0) {
-                                BadgedBox(
-                                    badge = {
-                                        Badge {
-                                            Text(
-                                                text = if (state.unreadNotificationCount > 9) "9+" else state.unreadNotificationCount.toString()
-                                            )
-                                        }
-                                    }
-                                ) {
-                                    Icon(tab.icon, contentDescription = tab.title)
-                                }
-                            } else {
-                                Icon(tab.icon, contentDescription = tab.title)
-                            }
-                        },
-                        label = { Text(tab.title) },
-                        selected = state.selectedTab == tab,
-                        onClick = {
-                            viewModel.onEvent(MainEvent.SelectTab(tab))
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    )
-                }
-            }
-        }
-    ) { paddingValues ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-        ) {
-            when (state.isLoading) {
-                true -> {
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-                }
-                false -> {
-                    // Render tab content based on selected tab and user role
-                    when (state.selectedTab) {
-                        BottomNavTab.HOME -> {
-                            when (state.userRole) {
-                                UserRole.CLIENT -> HomeScreen(
-                                    isClient = true,
-                                    onNavigateToSelectOpposition = onNavigateToSelectOpposition,
-                                    onNavigateToCalendar = {
-                                        viewModel.onEvent(MainEvent.SelectTab(BottomNavTab.CALENDAR))
-                                    },
-                                    onNavigateToStats = {
-                                        viewModel.onEvent(MainEvent.SelectTab(BottomNavTab.STATS))
-                                    },
-                                    onNavigateToCreateTraining = onNavigateToCreateTraining,
-                                    onNavigateToTrainingDetail = onNavigateToTrainingDetail,
-                                    onNavigateToRecordResult = onNavigateToRecordResult
-                                )
-                                UserRole.TRAINER -> HomeScreen(isClient = false)
-                                else -> PlaceholderContent("Cargando...")
-                            }
-                        }
-                        BottomNavTab.CALENDAR -> {
-                            when (state.userRole) {
-                                UserRole.CLIENT -> CalendarScreen(
-                                    isClient = true,
-                                    onNavigateToTrainingDetail = onNavigateToTrainingDetail,
-                                    onNavigateToCreateTraining = onNavigateToCreateTraining,
-                                    onNavigateToMonthlyCalendar = onNavigateToMonthlyCalendar,
-                                    onNavigateToNoteDetail = onNavigateToNoteDetail
-                                )
-                                UserRole.TRAINER -> CalendarScreen(
-                                    isClient = false,
-                                    onNavigateToTrainingDetail = onNavigateToTrainingDetail,
-                                    onNavigateToCreateTrainingForClient = { clientId, trainingType, selectedDateTime ->
-                                        onNavigateToCreateTrainingForClient?.invoke(clientId, trainingType, selectedDateTime)
-                                    },
-                                    onNavigateToSelectTemplate = { clientId, groupId, selectedDateTime ->
-                                        onNavigateToSelectTemplate?.invoke(clientId, groupId, selectedDateTime)
-                                    },
-                                    onNavigateToMonthlyCalendar = onNavigateToMonthlyCalendar,
-                                    onNavigateToNoteDetail = onNavigateToNoteDetail,
-                                    onNavigateToCreateTrainerTraining = onNavigateToCreateTrainerTraining,
-                                    onNavigateToCreateTrainerNote = onNavigateToCreateTrainerNote
-                                )
-                                else -> PlaceholderContent("Cargando...")
-                            }
-                        }
-                        BottomNavTab.CLIENTS -> {
-                            // TRAINER only tab
-                            when (state.userRole) {
-                                UserRole.TRAINER -> TrainerClientsScreen(
-                                    onNavigateBack = null,
-                                    onClientClick = { clientId ->
-                                        onNavigateToClientDetail?.invoke(clientId)
-                                    }
-                                )
-                                else -> PlaceholderContent("No disponible")
-                            }
-                        }
-                        BottomNavTab.TEMPLATES -> {
-                            // TRAINER only tab - Training templates
-                            when (state.userRole) {
-                                UserRole.TRAINER -> TrainingTemplatesScreen(
-                                    onNavigateToDetail = { templateId ->
-                                        onNavigateToTemplateDetail?.invoke(templateId)
-                                    }
-                                )
-                                else -> PlaceholderContent("No disponible")
-                            }
-                        }
-                        BottomNavTab.STATS -> {
-                            when (state.userRole) {
-                                UserRole.CLIENT -> StatsScreen(
-                                    isClient = true,
-                                    onNavigateToCreateTraining = onNavigateToCreateTraining,
-                                    onNavigateToResultHistory = onNavigateToResultHistory
-                                )
-                                UserRole.TRAINER -> StatsScreen(isClient = false)
-                                else -> PlaceholderContent("Cargando...")
-                            }
-                        }
-                        BottomNavTab.PROFILE -> {
-                            ProfileScreen(
-                                onSelectOpposition = onNavigateToSelectOpposition,
-                                onLogout = onLogout,
-                                onViewTrainer = onNavigateToTrainerInfo,
-                                onManageGroups = onNavigateToManageGroups,
-                                onEditProfile = onNavigateToEditProfile,
-                                onSettings = onNavigateToSettings,
-                                onNotifications = {
-                                    viewModel.refreshUnreadCount()
-                                    onNavigateToNotifications?.invoke()
-                                }
-                            )
-                        }
-                    }
-                }
-            }
+    val onSelectTab: (BottomNavTab) -> Unit = { tab ->
+        viewModel.onEvent(MainEvent.SelectTab(tab))
+    }
 
-            // Floating notification button — visible only when there are unread notifications
-            AnimatedVisibility(
-                visible = state.unreadNotificationCount > 0,
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val useNavigationRail = maxWidth >= RailWidthBreakpoint
+
+        Scaffold(
+            bottomBar = {
+                if (!useNavigationRail) {
+                    MainNavigationBar(
+                        tabs = availableTabs,
+                        selectedTab = state.selectedTab,
+                        unreadNotificationCount = state.unreadNotificationCount,
+                        onSelectTab = onSelectTab
+                    )
+                }
+            }
+        ) { paddingValues ->
+            Row(
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 16.dp, end = 16.dp),
-                enter = scaleIn() + fadeIn(),
-                exit = scaleOut() + fadeOut()
+                    .fillMaxSize()
+                    .padding(paddingValues)
             ) {
-                BadgedBox(
-                    badge = {
-                        Badge {
-                            Text(
-                                text = if (state.unreadNotificationCount > 9) "9+"
-                                       else state.unreadNotificationCount.toString()
-                            )
-                        }
-                    }
+                if (useNavigationRail) {
+                    MainNavigationRail(
+                        tabs = availableTabs,
+                        selectedTab = state.selectedTab,
+                        unreadNotificationCount = state.unreadNotificationCount,
+                        onSelectTab = onSelectTab
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
                 ) {
-                    FloatingActionButton(
-                        onClick = {
-                            viewModel.refreshUnreadCount()
-                            onNavigateToNotifications?.invoke()
-                        },
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    // En pantallas muy anchas el contenido se centra y no pasa de
+                    // un ancho de lectura cómodo; en móvil ocupa todo el ancho.
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxHeight()
+                            .widthIn(max = MaxContentWidth)
+                            .fillMaxWidth()
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Notifications,
-                            contentDescription = "Ver notificaciones"
+                        if (state.isLoading) {
+                            MainLoadingSkeleton()
+                        } else {
+                            // Render tab content based on selected tab and user role
+                            when (state.selectedTab) {
+                                BottomNavTab.HOME -> {
+                                    when (state.userRole) {
+                                        UserRole.CLIENT -> HomeScreen(
+                                            isClient = true,
+                                            onNavigateToSelectOpposition = onNavigateToSelectOpposition,
+                                            onNavigateToCalendar = {
+                                                viewModel.onEvent(MainEvent.SelectTab(BottomNavTab.CALENDAR))
+                                            },
+                                            onNavigateToStats = {
+                                                viewModel.onEvent(MainEvent.SelectTab(BottomNavTab.STATS))
+                                            },
+                                            onNavigateToCreateTraining = onNavigateToCreateTraining,
+                                            onNavigateToTrainingDetail = onNavigateToTrainingDetail,
+                                            onNavigateToRecordResult = onNavigateToRecordResult,
+                                            onNavigateToEditProfile = onNavigateToEditProfile
+                                        )
+                                        UserRole.TRAINER -> HomeScreen(isClient = false)
+                                        else -> PlaceholderContent("Cargando...")
+                                    }
+                                }
+                                BottomNavTab.CALENDAR -> {
+                                    when (state.userRole) {
+                                        UserRole.CLIENT -> CalendarScreen(
+                                            isClient = true,
+                                            onNavigateToTrainingDetail = onNavigateToTrainingDetail,
+                                            onNavigateToCreateTraining = onNavigateToCreateTraining,
+                                            onNavigateToMonthlyCalendar = onNavigateToMonthlyCalendar,
+                                            onNavigateToNoteDetail = onNavigateToNoteDetail
+                                        )
+                                        UserRole.TRAINER -> CalendarScreen(
+                                            isClient = false,
+                                            onNavigateToTrainingDetail = onNavigateToTrainingDetail,
+                                            onNavigateToCreateTrainingForClient = { clientId, trainingType, selectedDateTime ->
+                                                onNavigateToCreateTrainingForClient?.invoke(clientId, trainingType, selectedDateTime)
+                                            },
+                                            onNavigateToSelectTemplate = { clientId, groupId, selectedDateTime ->
+                                                onNavigateToSelectTemplate?.invoke(clientId, groupId, selectedDateTime)
+                                            },
+                                            onNavigateToMonthlyCalendar = onNavigateToMonthlyCalendar,
+                                            onNavigateToNoteDetail = onNavigateToNoteDetail,
+                                            onNavigateToCreateTrainerTraining = onNavigateToCreateTrainerTraining,
+                                            onNavigateToCreateTrainerNote = onNavigateToCreateTrainerNote
+                                        )
+                                        else -> PlaceholderContent("Cargando...")
+                                    }
+                                }
+                                BottomNavTab.CLIENTS -> {
+                                    // TRAINER only tab
+                                    when (state.userRole) {
+                                        UserRole.TRAINER -> TrainerClientsScreen(
+                                            onNavigateBack = null,
+                                            onClientClick = { clientId ->
+                                                onNavigateToClientDetail?.invoke(clientId)
+                                            }
+                                        )
+                                        else -> PlaceholderContent("No disponible")
+                                    }
+                                }
+                                BottomNavTab.TEMPLATES -> {
+                                    // TRAINER only tab - Training templates
+                                    when (state.userRole) {
+                                        UserRole.TRAINER -> TrainingTemplatesScreen(
+                                            onNavigateToDetail = { templateId ->
+                                                onNavigateToTemplateDetail?.invoke(templateId)
+                                            }
+                                        )
+                                        else -> PlaceholderContent("No disponible")
+                                    }
+                                }
+                                BottomNavTab.STATS -> {
+                                    when (state.userRole) {
+                                        UserRole.CLIENT -> StatsScreen(
+                                            isClient = true,
+                                            onNavigateToCreateTraining = onNavigateToCreateTraining,
+                                            onNavigateToResultHistory = onNavigateToResultHistory
+                                        )
+                                        UserRole.TRAINER -> StatsScreen(isClient = false)
+                                        else -> PlaceholderContent("Cargando...")
+                                    }
+                                }
+                                BottomNavTab.PROFILE -> {
+                                    ProfileScreen(
+                                        onSelectOpposition = onNavigateToSelectOpposition,
+                                        onLogout = { viewModel.onEvent(MainEvent.Logout) },
+                                        onViewTrainer = onNavigateToTrainerInfo,
+                                        onManageGroups = onNavigateToManageGroups,
+                                        onEditProfile = onNavigateToEditProfile,
+                                        onSettings = onNavigateToSettings,
+                                        onAchievements = onNavigateToAchievements,
+                                        onCalls = onNavigateToCalls,
+                                        onNotifications = {
+                                            viewModel.refreshUnreadCount()
+                                            onNavigateToNotifications?.invoke()
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        // Floating notification button — visible only when there are unread notifications
+                        NotificationFab(
+                            unreadNotificationCount = state.unreadNotificationCount,
+                            onClick = {
+                                viewModel.refreshUnreadCount()
+                                onNavigateToNotifications?.invoke()
+                            },
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = Spacing.lg, end = Spacing.lg)
                         )
                     }
                 }
             }
         }
+    }
+}
+
+/**
+ * Barra inferior para móvil. Comparte el contenido de cada tab con el rail.
+ */
+@Composable
+private fun MainNavigationBar(
+    tabs: List<BottomNavTab>,
+    selectedTab: BottomNavTab,
+    unreadNotificationCount: Int,
+    onSelectTab: (BottomNavTab) -> Unit
+) {
+    NavigationBar(
+        containerColor = MaterialTheme.colorScheme.surface,
+        tonalElevation = 3.dp,
+        windowInsets = WindowInsets.navigationBars
+    ) {
+        tabs.forEach { tab ->
+            NavigationBarItem(
+                icon = {
+                    TabIcon(tab = tab, unreadNotificationCount = unreadNotificationCount)
+                },
+                label = { Text(tab.title) },
+                selected = selectedTab == tab,
+                onClick = { onSelectTab(tab) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            )
+        }
+    }
+}
+
+/**
+ * Rail lateral para tablet y foldables abiertos. Los insets los aplica el
+ * Scaffold, así que el rail no vuelve a consumirlos.
+ */
+@Composable
+private fun MainNavigationRail(
+    tabs: List<BottomNavTab>,
+    selectedTab: BottomNavTab,
+    unreadNotificationCount: Int,
+    onSelectTab: (BottomNavTab) -> Unit
+) {
+    Row(modifier = Modifier.fillMaxHeight()) {
+        NavigationRail(
+            modifier = Modifier.fillMaxHeight(),
+            containerColor = MaterialTheme.colorScheme.surface,
+            windowInsets = WindowInsets(0)
+        ) {
+            tabs.forEach { tab ->
+                NavigationRailItem(
+                    icon = {
+                        TabIcon(tab = tab, unreadNotificationCount = unreadNotificationCount)
+                    },
+                    label = { Text(tab.title) },
+                    selected = selectedTab == tab,
+                    onClick = { onSelectTab(tab) },
+                    alwaysShowLabel = true,
+                    colors = NavigationRailItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                )
+            }
+        }
+        VerticalDivider(
+            modifier = Modifier.fillMaxHeight(),
+            color = MaterialTheme.colorScheme.outlineVariant
+        )
+    }
+}
+
+/**
+ * Icono de un tab, con el badge de notificaciones en Perfil.
+ *
+ * La descripción del icono se deja a null porque el label del item ya anuncia
+ * el destino: repetirla haría que el lector de pantalla dijera el nombre dos
+ * veces.
+ */
+@Composable
+private fun TabIcon(
+    tab: BottomNavTab,
+    unreadNotificationCount: Int
+) {
+    val showBadge = tab == BottomNavTab.PROFILE && unreadNotificationCount > 0
+    if (showBadge) {
+        BadgedBox(
+            badge = {
+                Badge {
+                    Text(text = unreadBadgeText(unreadNotificationCount))
+                }
+            }
+        ) {
+            Icon(imageVector = tab.icon, contentDescription = null)
+        }
+    } else {
+        Icon(imageVector = tab.icon, contentDescription = null)
+    }
+}
+
+private fun unreadBadgeText(unreadCount: Int): String =
+    if (unreadCount > 9) "9+" else unreadCount.toString()
+
+/**
+ * Botón flotante de notificaciones. Vive en un composable propio para que
+ * `AnimatedVisibility` no herede el receptor de fila del layout que lo contiene.
+ */
+@Composable
+private fun NotificationFab(
+    unreadNotificationCount: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    AnimatedVisibility(
+        visible = unreadNotificationCount > 0,
+        modifier = modifier,
+        enter = scaleIn() + fadeIn(),
+        exit = scaleOut() + fadeOut()
+    ) {
+        BadgedBox(
+            badge = {
+                Badge {
+                    Text(text = unreadBadgeText(unreadNotificationCount))
+                }
+            }
+        ) {
+            FloatingActionButton(
+                onClick = onClick,
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Notifications,
+                    contentDescription = "Ver notificaciones"
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Esqueleto de carga de la pantalla principal: cabecera con avatar y un par de
+ * bloques, con el mismo ritmo vertical que el contenido real.
+ */
+@Composable
+private fun MainLoadingSkeleton() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = Spacing.lg, vertical = Spacing.lg)
+            .semantics { contentDescription = "Cargando" },
+        verticalArrangement = Arrangement.spacedBy(Spacing.lg)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+            ) {
+                SkeletonText(widthFraction = 0.5f, height = SkeletonHeadingHeight)
+                SkeletonText(widthFraction = 0.35f)
+            }
+            SkeletonCircle(size = Sizes.touchTarget)
+        }
+        SkeletonCard(lines = 3)
+        SkeletonCard(lines = 2, showHeader = false)
     }
 }
 
@@ -315,10 +505,10 @@ enum class BottomNavTab(
     val title: String,
     val icon: ImageVector
 ) {
-    HOME("Inicio", Icons.Default.Home),
-    CALENDAR("Calendario", Icons.Default.CalendarMonth),
-    CLIENTS("Clientes", Icons.Default.People),
-    TEMPLATES("Plantillas", Icons.AutoMirrored.Default.LibraryBooks),
-    STATS("Estadísticas", Icons.Default.BarChart),
-    PROFILE("Perfil", Icons.Default.Person)
+    HOME("Inicio", Icons.Rounded.Home),
+    CALENDAR("Calendario", Icons.Rounded.CalendarMonth),
+    CLIENTS("Clientes", Icons.Rounded.People),
+    TEMPLATES("Plantillas", Icons.AutoMirrored.Rounded.LibraryBooks),
+    STATS("Estadísticas", Icons.Rounded.BarChart),
+    PROFILE("Perfil", Icons.Rounded.Person)
 }
