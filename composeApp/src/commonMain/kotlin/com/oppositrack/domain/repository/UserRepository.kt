@@ -3,6 +3,7 @@ package com.oppositrack.domain.repository
 import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.User
 import kotlinx.coroutines.flow.Flow
+import kotlinx.datetime.LocalDate
 
 /**
  * Repository for user data operations
@@ -39,6 +40,15 @@ interface UserRepository {
         gender: com.oppositrack.domain.model.Gender? = null,
         age: Int? = null
     ): Result<User>
+
+    /**
+     * Update the client's exam/call date (F-01)
+     *
+     * @param userId Client user ID
+     * @param examDate Exam date, or null to clear it
+     * @return Result with updated user or error
+     */
+    suspend fun updateExamDate(userId: String, examDate: LocalDate?): Result<User>
 
     /**
      * Upload profile image
@@ -83,5 +93,11 @@ interface UserRepository {
      * @return Result with list of client users or error
      */
     suspend fun getClientsByTrainerId(trainerId: String): Result<List<User>>
+
+    /**
+     * Clears the in-memory user and client caches.
+     * Called on logout so data from one session is never shown to another.
+     */
+    fun clearCache()
 
 }

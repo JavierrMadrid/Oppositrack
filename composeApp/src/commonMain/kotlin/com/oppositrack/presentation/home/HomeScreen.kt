@@ -1,10 +1,10 @@
 package com.oppositrack.presentation.home
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarToday
@@ -20,17 +20,32 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.oppositrack.domain.model.TrainingType
+import com.oppositrack.presentation.components.ExamCountdownCard
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.components.ResultInputDialog
+import com.oppositrack.presentation.components.SkeletonCard
+import com.oppositrack.presentation.components.SkeletonCircle
+import com.oppositrack.presentation.components.SkeletonText
 import com.oppositrack.presentation.components.StreakWidget
 import com.oppositrack.presentation.components.TrainingHeroCard
+import com.oppositrack.presentation.theme.Sizes
+import com.oppositrack.presentation.theme.Spacing
+import com.oppositrack.presentation.theme.tabular
 import org.koin.compose.viewmodel.koinViewModel
+
+/** Alto del saludo simulado en el esqueleto de carga. */
+private val SkeletonHeadingHeight = 28.dp
+
+/** Lado del tile de acción rápida. */
+private val QuickActionMinHeight = 88.dp
 
 /**
  * Home screen - different content based on user role
@@ -44,6 +59,7 @@ import org.koin.compose.viewmodel.koinViewModel
  * @param onNavigateToStats Optional navigation to stats (for client quick actions)
  * @param onNavigateToCreateTraining Optional navigation to record result (for client quick actions)
  * @param onNavigateToTrainingDetail Optional navigation to training detail
+ * @param onNavigateToEditProfile Optional navigation to edit profile (exam date card, F-01)
  */
 @Composable
 fun HomeScreen(
@@ -53,7 +69,8 @@ fun HomeScreen(
     onNavigateToStats: (() -> Unit)? = null,
     onNavigateToCreateTraining: (() -> Unit)? = null,
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
-    onNavigateToRecordResult: ((physicalTestId: String, testName: String, testUnit: String, trainingId: String) -> Unit)? = null
+    onNavigateToRecordResult: ((physicalTestId: String, testName: String, testUnit: String, trainingId: String) -> Unit)? = null,
+    onNavigateToEditProfile: (() -> Unit)? = null
 ) {
     if (isClient) {
         HomeScreenClient(
@@ -62,7 +79,8 @@ fun HomeScreen(
             onNavigateToStats = onNavigateToStats,
             onNavigateToCreateTraining = onNavigateToCreateTraining,
             onNavigateToTrainingDetail = onNavigateToTrainingDetail,
-            onNavigateToRecordResult = onNavigateToRecordResult
+            onNavigateToRecordResult = onNavigateToRecordResult,
+            onNavigateToEditProfile = onNavigateToEditProfile
         )
     } else {
         HomeScreenTrainer()
@@ -83,7 +101,8 @@ private fun HomeScreenClient(
     onNavigateToStats: (() -> Unit)?,
     onNavigateToCreateTraining: (() -> Unit)?,
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?,
-    onNavigateToRecordResult: ((physicalTestId: String, testName: String, testUnit: String, trainingId: String) -> Unit)?
+    onNavigateToRecordResult: ((physicalTestId: String, testName: String, testUnit: String, trainingId: String) -> Unit)?,
+    onNavigateToEditProfile: (() -> Unit)?
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
@@ -93,8 +112,8 @@ private fun HomeScreenClient(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+            .padding(Spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(Spacing.lg)
     ) {
         // Greeting with profile avatar
         if (!state.isLoading && state.userName.isNotBlank()) {
@@ -105,7 +124,7 @@ private fun HomeScreenClient(
             ) {
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xs)
                 ) {
                     Text(
                         text = "¡Hola, ${state.userName.split(" ").firstOrNull() ?: state.userName}!",
@@ -113,7 +132,7 @@ private fun HomeScreenClient(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Listo para entrenar hoy?",
+                        text = "¿Listo para entrenar hoy?",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -122,7 +141,7 @@ private fun HomeScreenClient(
                 // Profile avatar (photo or initials)
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(Sizes.touchTarget)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center
@@ -167,7 +186,7 @@ private fun HomeScreenClient(
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -178,7 +197,7 @@ private fun HomeScreenClient(
                         )
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            verticalArrangement = Arrangement.spacedBy(Spacing.xs)
                         ) {
                             Text(
                                 text = "Configura tu oposición",
@@ -208,7 +227,7 @@ private fun HomeScreenClient(
                         Icon(
                             imageVector = Icons.Default.School,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(Sizes.iconSmall)
                         )
                     }
                 )
@@ -217,14 +236,7 @@ private fun HomeScreenClient(
 
         // Loading state
         if (state.isLoading) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(200.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator()
-            }
+            HomeLoadingSkeleton()
         }
 
         // Error state
@@ -237,7 +249,7 @@ private fun HomeScreenClient(
             ) {
                 Text(
                     text = error,
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(Spacing.lg),
                     color = MaterialTheme.colorScheme.onErrorContainer
                 )
             }
@@ -245,6 +257,13 @@ private fun HomeScreenClient(
 
         // Content (when not loading)
         if (!state.isLoading) {
+            // F-01: cuenta atrás hasta la fecha del examen
+            ExamCountdownCard(
+                examDate = state.examDate,
+                onSetExamDate = onNavigateToEditProfile,
+                onChangeExamDate = onNavigateToEditProfile
+            )
+
             // Hero Section: Today's Training
             TrainingHeroCard(
                 training = state.entrenamientoHoy,
@@ -287,13 +306,13 @@ private fun HomeScreenClient(
             // Quick Actions
             Text(
                 text = "Acciones Rápidas",
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold
             )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
                 // Calendar
                 QuickActionButton(
@@ -321,7 +340,7 @@ private fun HomeScreenClient(
             }
 
             // Spacer at bottom for scroll
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(Spacing.lg))
         }
     }
 
@@ -343,8 +362,64 @@ private fun HomeScreenClient(
 }
 
 /**
- * Quick action button — filled tonal tile with rounded corners.
- * Visible in both light and dark mode without needing an outline.
+ * Esqueleto de la primera carga: saludo, entrenamiento de hoy, racha y
+ * estadísticas. Mantiene el mismo ritmo vertical que el contenido real para que
+ * no haya saltos cuando llegan los datos.
+ */
+@Composable
+private fun HomeLoadingSkeleton() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { contentDescription = "Cargando" },
+        verticalArrangement = Arrangement.spacedBy(Spacing.lg)
+    ) {
+        // Saludo + avatar
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+            ) {
+                SkeletonText(widthFraction = 0.65f, height = SkeletonHeadingHeight)
+                SkeletonText(widthFraction = 0.45f)
+            }
+            SkeletonCircle(size = Sizes.touchTarget)
+        }
+
+        // Entrenamiento de hoy
+        SkeletonCard(lines = 3)
+
+        // Racha: título y siete días
+        ModernCard {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    SkeletonText(widthFraction = 0.3f, height = SkeletonHeadingHeight)
+                    SkeletonText(widthFraction = 0.2f)
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    repeat(7) {
+                        SkeletonCircle()
+                    }
+                }
+            }
+        }
+
+        // Estadísticas
+        SkeletonCard(lines = 2)
+    }
+}
+
+/**
+ * Quick action tile: a soft surface with a cobalt icon capsule.
+ * Keeps the three actions aligned and readable without competing with the
+ * primary content of the screen.
  */
 @Composable
 private fun QuickActionButton(
@@ -355,26 +430,40 @@ private fun QuickActionButton(
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.height(80.dp),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+        modifier = modifier.heightIn(min = QuickActionMinHeight),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = Spacing.sm, vertical = Spacing.md),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = text,
-                modifier = Modifier.size(24.dp)
-            )
-            Spacer(modifier = Modifier.height(6.dp))
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(Sizes.iconMedium),
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+            Spacer(modifier = Modifier.height(Spacing.sm))
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center,
+                maxLines = 1
             )
         }
     }

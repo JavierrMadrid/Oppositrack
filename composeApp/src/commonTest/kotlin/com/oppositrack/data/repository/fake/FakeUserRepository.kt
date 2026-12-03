@@ -5,6 +5,7 @@ import com.oppositrack.domain.model.*
 import com.oppositrack.domain.repository.UserRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.datetime.LocalDate
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 
@@ -137,6 +138,19 @@ class FakeUserRepository : UserRepository {
         return Result.success(updated)
     }
 
+    override suspend fun updateExamDate(userId: String, examDate: LocalDate?): Result<User> {
+        val existing = users[userId]
+            ?: return Result.error(Exception("Not found"), "Usuario no encontrado")
+
+        val updated = existing.copy(
+            examDate = examDate,
+            updatedAt = Clock.System.now()
+        )
+
+        users[userId] = updated
+        return Result.success(updated)
+    }
+
     override suspend fun updateTrainer(userId: String, trainerId: String?): Result<User> {
         val existing = users[userId]
             ?: return Result.error(Exception("Not found"), "Usuario no encontrado")
@@ -226,6 +240,10 @@ class FakeUserRepository : UserRepository {
             updatedAt = now - 15.days,
             subscriptionExpiresAt = null
         )
+    }
+
+    override fun clearCache() {
+        // No in-memory cache in the fake: data is the source of truth.
     }
 
     fun clear() {

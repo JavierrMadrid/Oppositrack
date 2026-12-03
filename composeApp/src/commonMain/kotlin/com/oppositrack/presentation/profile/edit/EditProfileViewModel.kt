@@ -7,11 +7,14 @@ import com.oppositrack.domain.model.User
 import com.oppositrack.domain.model.UserRole
 import com.oppositrack.domain.repository.UserRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
+import com.oppositrack.domain.usecase.user.UpdateExamDateUseCase
 import com.oppositrack.domain.usecase.user.UpdateProfileUseCase
+import kotlinx.datetime.LocalDate
 
 class EditProfileViewModel(
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val updateProfileUseCase: UpdateProfileUseCase,
+    private val updateExamDateUseCase: UpdateExamDateUseCase,
     private val userRepository: UserRepository
 ) : BaseViewModel<EditProfileState, EditProfileEvent>() {
 
@@ -39,6 +42,12 @@ class EditProfileViewModel(
                 updateState { copy(socialLinks = socialLinks.filter { it != event.url }) }
             }
             is EditProfileEvent.ImagePicked -> uploadImage(event.imageData)
+            EditProfileEvent.OpenExamDatePicker -> updateState { copy(showExamDatePicker = true) }
+            EditProfileEvent.CloseExamDatePicker -> updateState { copy(showExamDatePicker = false) }
+            is EditProfileEvent.ExamDateSelected -> updateState {
+                copy(examDate = event.date, showExamDatePicker = false)
+            }
+            EditProfileEvent.ClearExamDate -> updateState { copy(examDate = null) }
             EditProfileEvent.Save -> save()
             EditProfileEvent.DismissError -> updateState { copy(error = null) }
             EditProfileEvent.DismissSuccess -> updateState { copy(isSaved = false) }
@@ -67,7 +76,8 @@ class EditProfileViewModel(
                             description = user.description ?: "",
                             additionalInfo = user.additionalInfo ?: "",
                             socialLinks = user.socialLinks,
-                            userRole = user.role
+                            userRole = user.role,
+                            examDate = user.examDate
                         )
                     }
                 },
@@ -96,13 +106,17 @@ class EditProfileViewModel(
 
     private fun save() {
         val currentState = state.value
-        val userId = currentState.originalUser?.id ?: return
+        val originalUser = currentState.originalUser ?: return
+        val userId = originalUser.id
 
         // Validate required fields
         if (currentState.name.isBlank()) {
             updateState { copy(error = "El nombre es obligatorio") }
             return
         }
+
+        // F-01: la fecha de examen se persiste aparte, solo si cambió.
+        val examDateChanged = currentState.examDate != originalUser.examDate
 
         updateState { copy(isSaving = true, error = null) }
 
@@ -122,8 +136,47 @@ class EditProfileViewModel(
             )
 
             result.handleResult(
-                onSuccess = {
-                    updateState { copy(isSaving = false, isSaved = true, originalUser = it) }
+                onSuccess = { updatedUser ->
+                    if (!examDateChanged) {
+                        updateState {
+                            copy(isSaving = false, isSaved = true, originalUser = updatedUser)
+                        }
+                        return@handleResult
+                    }
+
+                    updateState { copy(isSavingExamDate = true) }
+                    val examDateResult = updateExamDateUseCase(
+                        UpdateExamDateUseCase.Params(
+                            userId = userId,
+                            examDate = currentState.examDate
+                        )
+                    )
+
+                    examDateResult.handleResult(
+                        onSuccess = { user ->
+                            updateState {
+                                copy(
+                                    isSaving = false,
+                                    isSavingExamDate = false,
+                                    isSaved = true,
+                                    originalUser = user,
+                                    examDate = user.examDate
+                                )
+                            }
+                        },
+                        onError = { _, message ->
+                            // El perfil sí se guardó: no navegamos y avisamos del fallo.
+                            updateState {
+                                copy(
+                                    isSaving = false,
+                                    isSavingExamDate = false,
+                                    originalUser = updatedUser,
+                                    error = message
+                                        ?: "No se pudo guardar la fecha de examen. Inténtalo de nuevo."
+                                )
+                            }
+                        }
+                    )
                 },
                 onError = { _, message ->
                     updateState { copy(isSaving = false, error = message) }
@@ -138,6 +191,7 @@ data class EditProfileState(
     val isSaving: Boolean = false,
     val isSaved: Boolean = false,
     val isUploadingImage: Boolean = false,
+    val isSavingExamDate: Boolean = false,
     val originalUser: User? = null,
     val userRole: UserRole = UserRole.CLIENT,
     // Editable fields
@@ -149,10 +203,14 @@ data class EditProfileState(
     val description: String = "",
     val additionalInfo: String = "",
     val socialLinks: List<String> = emptyList(),
+    // F-01: fecha del examen (solo CLIENT)
+    val examDate: LocalDate? = null,
+    val showExamDatePicker: Boolean = false,
     val error: String? = null
 ) : UiState {
     val isTrainer: Boolean get() = userRole == UserRole.TRAINER
-    val canSave: Boolean get() = name.isNotBlank() && !isSaving && !isUploadingImage
+    val canSave: Boolean get() = name.isNotBlank() && !isSaving && !isUploadingImage && !isSavingExamDate
+    val isExamDateDirty: Boolean get() = examDate != originalUser?.examDate
 }
 
 sealed class EditProfileEvent : UiEvent {
@@ -165,6 +223,10 @@ sealed class EditProfileEvent : UiEvent {
     data class AddSocialLink(val url: String) : EditProfileEvent()
     data class RemoveSocialLink(val url: String) : EditProfileEvent()
     data class ImagePicked(val imageData: ByteArray) : EditProfileEvent()
+    data object OpenExamDatePicker : EditProfileEvent()
+    data object CloseExamDatePicker : EditProfileEvent()
+    data class ExamDateSelected(val date: LocalDate) : EditProfileEvent()
+    data object ClearExamDate : EditProfileEvent()
     data object Save : EditProfileEvent()
     data object DismissError : EditProfileEvent()
     data object DismissSuccess : EditProfileEvent()

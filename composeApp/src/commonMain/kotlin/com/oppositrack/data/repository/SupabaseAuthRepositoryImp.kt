@@ -9,6 +9,7 @@ import com.oppositrack.domain.repository.AuthRepository
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.postgrest.postgrest
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -27,7 +28,7 @@ import kotlin.time.Instant
  * - Includes cache metrics for monitoring
  *
  * TODO (Production):
- * - Migrate to DataStore for persistence (see CACHE_MIGRATION_PLAN.md)
+ * - Migrar a una caché persistente (DataStore/Room) si se añade modo offline.
  */
 class SupabaseAuthRepositoryImp : AuthRepository {
 
@@ -312,6 +313,8 @@ class SupabaseAuthRepositoryImp : AuthRepository {
         val description: String? = null,
         @SerialName("social_links")
         val socialLinks: List<String>? = null,
+        @SerialName("exam_date")
+        val examDate: String? = null,
         @SerialName("created_at")
         val createdAt: String,
         @SerialName("updated_at")
@@ -333,6 +336,7 @@ class SupabaseAuthRepositoryImp : AuthRepository {
                 location = location,
                 description = description,
                 socialLinks = socialLinks ?: emptyList(),
+                examDate = examDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
                 createdAt = Instant.parse(createdAt),
                 updatedAt = Instant.parse(updatedAt),
                 subscriptionExpiresAt = subscriptionExpiresAt?.let { Instant.parse(it) }

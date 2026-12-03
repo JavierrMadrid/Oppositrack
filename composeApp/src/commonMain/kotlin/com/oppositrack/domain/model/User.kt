@@ -2,6 +2,7 @@ package com.oppositrack.domain.model
 
 import kotlin.time.Instant
 import kotlin.time.Clock
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 
 /**
@@ -18,6 +19,7 @@ data class User(
     val oppositionName: String? = null,  // Name of the opposition (loaded when needed)
     val gender: Gender? = null,  // Gender for physical test criteria (null if not configured)
     val age: Int? = null,          // Age in years for physical test criteria (null if not configured)
+    val examDate: LocalDate? = null,  // Fecha de examen/convocatoria (F-01, null si no configurada)
     val trainerId: String? = null,  // Assigned trainer for CLIENT (null if not assigned)
     val profileImageUrl: String? = null,
     val phoneNumber: String? = null,

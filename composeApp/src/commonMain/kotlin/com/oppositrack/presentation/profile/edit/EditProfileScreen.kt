@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -27,15 +29,24 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
+import com.oppositrack.presentation.theme.Sizes
+import com.oppositrack.presentation.theme.Spacing
+import com.oppositrack.presentation.util.formatExamDateShort
 import com.oppositrack.presentation.util.rememberImagePickerLauncher
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.toLocalDateTime
 import oppositrack.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.painterResource
-import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditProfileScreen(
-    viewModel: EditProfileViewModel = koinInject(),
+    viewModel: EditProfileViewModel = koinViewModel(),
     onBack: () -> Unit
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -85,6 +96,15 @@ fun EditProfileScreen(
                     state = state,
                     onEvent = viewModel::onEvent,
                     onPickImage = imagePicker
+                )
+            }
+
+            // F-01: selector de fecha de examen
+            if (state.showExamDatePicker) {
+                ExamDatePickerDialog(
+                    initialDate = state.examDate,
+                    onDateSelected = { viewModel.onEvent(EditProfileEvent.ExamDateSelected(it)) },
+                    onDismiss = { viewModel.onEvent(EditProfileEvent.CloseExamDatePicker) }
                 )
             }
 
@@ -150,6 +170,15 @@ private fun EditProfileContent(
                 supportingText = if (state.name.isBlank()) {
                     { Text("El nombre es obligatorio") }
                 } else null
+            )
+        }
+
+        // CLIENT: exam date (F-01)
+        if (!state.isTrainer) {
+            ExamDateSection(
+                examDate = state.examDate,
+                isDirty = state.isExamDateDirty,
+                onEvent = onEvent
             )
         }
 
@@ -309,6 +338,167 @@ private fun EditProfileContent(
     }
 }
 
+/**
+ * F-01: fecha del examen dentro de "Editar perfil".
+ *
+ * El cambio se aplica con "Guardar cambios" (una sola acción primaria); por eso
+ * se avisa con una pista cuando la fecha elegida aún no está guardada.
+ */
+@Composable
+private fun ExamDateSection(
+    examDate: LocalDate?,
+    isDirty: Boolean,
+    onEvent: (EditProfileEvent) -> Unit
+) {
+    ModernCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.CalendarMonth,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(Sizes.iconMedium)
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+            ) {
+                Text(
+                    text = "Tu examen",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = examDate?.let { formatExamDateShort(it) } ?: "Sin fecha de examen",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (examDate == null) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(Spacing.sm))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (examDate != null) {
+                TextButton(
+                    onClick = { onEvent(EditProfileEvent.ClearExamDate) },
+                    modifier = Modifier.semantics {
+                        contentDescription = "Quitar fecha de examen"
+                    }
+                ) {
+                    Text("Quitar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Spacer(modifier = Modifier.width(Spacing.xs))
+                TextButton(
+                    onClick = { onEvent(EditProfileEvent.OpenExamDatePicker) },
+                    modifier = Modifier.semantics {
+                        contentDescription = "Cambiar fecha de examen"
+                    }
+                ) {
+                    Text("Cambiar")
+                }
+            } else {
+                TextButton(
+                    onClick = { onEvent(EditProfileEvent.OpenExamDatePicker) }
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CalendarMonth,
+                        contentDescription = null,
+                        modifier = Modifier.size(Sizes.iconSmall)
+                    )
+                    Spacer(modifier = Modifier.width(Spacing.xs))
+                    Text("Elegir fecha")
+                }
+            }
+        }
+
+        if (isDirty) {
+            Text(
+                text = "Cambio sin guardar. Pulsa «Guardar» para aplicarlo.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+}
+
+/**
+ * Diálogo de Material 3 para elegir la fecha del examen.
+ *
+ * DatePicker trabaja en milisegundos UTC a medianoche; por eso la conversión
+ * usa [TimeZone.UTC] en ambos sentidos y así no se desplaza un día en husos
+ * con offset negativo.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ExamDatePickerDialog(
+    initialDate: LocalDate?,
+    onDateSelected: (LocalDate) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val today = remember {
+        Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+    }
+    val datePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = (initialDate ?: today)
+            .atStartOfDayIn(TimeZone.UTC)
+            .toEpochMilliseconds()
+    )
+
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    datePickerState.selectedDateMillis?.let { millis ->
+                        val date = Instant.fromEpochMilliseconds(millis)
+                            .toLocalDateTime(TimeZone.UTC)
+                            .date
+                        onDateSelected(date)
+                    }
+                },
+                enabled = datePickerState.selectedDateMillis != null
+            ) {
+                Text("Aceptar")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar")
+            }
+        }
+    ) {
+        DatePicker(
+            state = datePickerState,
+            title = {
+                Text(
+                    text = "Fecha de tu examen",
+                    modifier = Modifier.padding(start = Spacing.xxl, top = Spacing.lg)
+                )
+            }
+        )
+    }
+}
+
 @Composable
 private fun ProfileImageSection(
     imageUrl: String?,
@@ -447,7 +637,7 @@ private fun SocialLinkItem(url: String, onRemove: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-        IconButton(onClick = onRemove, modifier = Modifier.size(32.dp)) {
+        IconButton(onClick = onRemove) {
             Icon(
                 Icons.Default.Close,
                 contentDescription = "Eliminar enlace",

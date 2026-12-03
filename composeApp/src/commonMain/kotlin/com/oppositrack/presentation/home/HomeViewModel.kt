@@ -139,7 +139,8 @@ class HomeViewModel(
                                 userName = updatedUser.name,
                                 oppositionId = updatedUser.oppositionId,
                                 userGender = updatedUser.gender,
-                                profileImageUrl = updatedUser.profileImageUrl
+                                profileImageUrl = updatedUser.profileImageUrl,
+                                examDate = updatedUser.examDate
                             )
                         }
 
@@ -176,7 +177,9 @@ class HomeViewModel(
                             val trainingDate = training.scheduledDate
                                 .toLocalDateTime(TimeZone.currentSystemDefault()).date
                             trainingDate == todayDate &&
-                                training.status == TrainingStatus.SCHEDULED &&
+                                // F-08: a session in progress still shows up in Home
+                                (training.status == TrainingStatus.SCHEDULED ||
+                                    training.status == TrainingStatus.IN_PROGRESS) &&
                                 training.trainingType != TrainingType.NOTE
                         }
 
@@ -248,7 +251,8 @@ class HomeViewModel(
                     userName = user.name,
                     oppositionId = user.oppositionId,
                     userGender = user.gender,
-                    profileImageUrl = user.profileImageUrl
+                    profileImageUrl = user.profileImageUrl,
+                    examDate = user.examDate
                 )
             }
 
@@ -293,7 +297,9 @@ class HomeViewModel(
                     val trainingDate = training.scheduledDate
                         .toLocalDateTime(TimeZone.currentSystemDefault()).date
                     trainingDate == todayDate &&
-                        training.status == TrainingStatus.SCHEDULED &&
+                        // F-08: a session in progress still shows up in Home
+                        (training.status == TrainingStatus.SCHEDULED ||
+                            training.status == TrainingStatus.IN_PROGRESS) &&
                         training.trainingType != TrainingType.NOTE
                 }
 
@@ -523,6 +529,7 @@ data class HomeState(
     val entrenamientoHoyTestUnit: String? = null,   // TestUnit.name, only for TEST_SIMULATION
     val physicalTest: PhysicalTest? = null,         // Full PhysicalTest for dialog
     val userGender: Gender? = null,
+    val examDate: LocalDate? = null,                // F-01: fecha del examen
     val showResultDialog: Boolean = false,
     val racha: List<DayStreak> = emptyList(),
     val hasCompletedTrainingsToday: Boolean = false,

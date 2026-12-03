@@ -15,8 +15,12 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
@@ -238,7 +242,7 @@ class UserRepositoryImp : UserRepository {
                 }
                 .decodeSingle<ProfileData>()
 
-            val user = updatedProfile.toDomain()
+            val user = updatedProfile.toDomain(loadOppositionName(updatedProfile.oppositionId))
 
             // Update cache
             userCache[userId] = user
@@ -284,7 +288,7 @@ class UserRepositoryImp : UserRepository {
                 }
                 .decodeSingle<ProfileData>()
 
-            val user = updatedProfile.toDomain()
+            val user = updatedProfile.toDomain(loadOppositionName(updatedProfile.oppositionId))
 
             // Update cache
             userCache[userId] = user
@@ -306,8 +310,8 @@ class UserRepositoryImp : UserRepository {
         age: Int?
     ): Result<User> {
         return try {
-            val updates = buildMap<String, Any?> {
-                put("opposition_id", oppositionId)
+            val updates = buildJsonObject {
+                if (oppositionId != null) put("opposition_id", oppositionId) else put("opposition_id", JsonNull)
                 gender?.let { put("gender", it.name) }
                 age?.let { put("age", it) }
                 put("updated_at", Clock.System.now().toString())
@@ -323,7 +327,7 @@ class UserRepositoryImp : UserRepository {
                 }
                 .decodeSingle<ProfileData>()
 
-            val user = updatedProfile.toDomain()
+            val user = updatedProfile.toDomain(loadOppositionName(updatedProfile.oppositionId))
 
             // Update cache
             userCache[userId] = user
@@ -335,6 +339,47 @@ class UserRepositoryImp : UserRepository {
             Result.success(user)
         } catch (e: Exception) {
             Result.error(e, "Error al actualizar oposición: ${e.message}")
+        }
+    }
+
+    override suspend fun updateExamDate(
+        userId: String,
+        examDate: LocalDate?
+    ): Result<User> {
+        return try {
+            // JsonNull is required to clear the column: a null value would be
+            // stripped from the payload and leave the previous date in place.
+            val updates = buildJsonObject {
+                if (examDate != null) {
+                    put("exam_date", examDate.toString())
+                } else {
+                    put("exam_date", JsonNull)
+                }
+                put("updated_at", Clock.System.now().toString())
+            }
+
+            val updatedProfile = postgrest
+                .from("profiles")
+                .update(updates) {
+                    filter {
+                        eq("id", userId)
+                    }
+                    select()
+                }
+                .decodeSingle<ProfileData>()
+
+            val user = updatedProfile.toDomain(loadOppositionName(updatedProfile.oppositionId))
+
+            // Update cache
+            userCache[userId] = user
+            userCacheTime[userId] = Clock.System.now()
+
+            // Emitir evento de actualización para observadores
+            _userUpdates.emit(user)
+
+            Result.success(user)
+        } catch (e: Exception) {
+            Result.error(e, "Error al actualizar la fecha de examen")
         }
     }
 
@@ -358,7 +403,7 @@ class UserRepositoryImp : UserRepository {
                 }
                 .decodeSingle<ProfileData>()
 
-            val user = updatedProfile.toDomain()
+            val user = updatedProfile.toDomain(loadOppositionName(updatedProfile.oppositionId))
 
             // Update user cache
             userCache[userId] = user
@@ -418,7 +463,7 @@ class UserRepositoryImp : UserRepository {
                 }
                 .decodeSingle<ProfileData>()
 
-            val user = updatedProfile.toDomain()
+            val user = updatedProfile.toDomain(loadOppositionName(updatedProfile.oppositionId))
 
             // Update cache
             userCache[userId] = user
@@ -475,6 +520,32 @@ class UserRepositoryImp : UserRepository {
         @SerialName("updated_at") val updatedAt: String? = null
     )
 
+    /**
+     * Loads the display name of an opposition. Returns null when the user has
+     * no opposition or the lookup fails.
+     */
+    private suspend fun loadOppositionName(oppositionId: String?): String? {
+        if (oppositionId == null) return null
+        return try {
+            postgrest
+                .from("opposition_types")
+                .select {
+                    filter { eq("id", oppositionId) }
+                }
+                .decodeSingle<OppositionNameData>()
+                .name
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    override fun clearCache() {
+        userCache.clear()
+        userCacheTime.clear()
+        clientsCache.clear()
+        clientsCacheTime.clear()
+    }
+
     @Serializable
     private data class ProfileData(
         @SerialName("id") val id: String,
@@ -485,6 +556,7 @@ class UserRepositoryImp : UserRepository {
         @SerialName("opposition_id") val oppositionId: String? = null,
         @SerialName("gender") val gender: String? = null,
         @SerialName("age") val age: Int? = null,
+        @SerialName("exam_date") val examDate: String? = null,
         @SerialName("trainer_id") val trainerId: String? = null,
         @SerialName("profile_image_url") val profileImageUrl: String? = null,
         @SerialName("phone_number") val phoneNumber: String? = null,
@@ -509,6 +581,8 @@ class UserRepositoryImp : UserRepository {
                 oppositionName = oppositionName,
                 gender = gender?.let { com.oppositrack.domain.model.Gender.valueOf(it) },
                 age = age,
+                // A malformed date must not break the whole profile load.
+                examDate = examDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
                 trainerId = trainerId,
                 profileImageUrl = profileImageUrl,
                 phoneNumber = phoneNumber,
