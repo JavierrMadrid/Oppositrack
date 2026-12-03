@@ -1,4 +1,4 @@
-﻿package com.oppositrack.presentation.trainer.clients
+package com.oppositrack.presentation.trainer.clients
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -26,7 +26,8 @@ import com.oppositrack.domain.model.TrainerGroup
 import com.oppositrack.domain.model.User
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
-import org.koin.compose.koinInject
+import com.oppositrack.presentation.theme.Spacing
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Screen for trainers to view and manage their clients
@@ -44,7 +45,7 @@ import org.koin.compose.koinInject
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrainerClientsScreen(
-    viewModel: TrainerClientsViewModel = koinInject(),
+    viewModel: TrainerClientsViewModel = koinViewModel(),
     onNavigateBack: (() -> Unit)? = null,
     onClientClick: ((String) -> Unit)? = null
 ) {
@@ -139,6 +140,20 @@ fun TrainerClientsScreen(
                                 .fillMaxWidth()
                                 .padding(16.dp)
                         )
+
+                        // Attention panel (F-15): clientes que conviene revisar.
+                        // La lista de clientes de abajo no espera a este cálculo.
+                        if (state.alertsLoading || state.visibleAlerts.isNotEmpty()) {
+                            TrainerAlertsCard(
+                                alerts = state.visibleAlerts,
+                                isLoading = state.alertsLoading,
+                                onAlertClick = { alert -> onClientClick?.invoke(alert.clientId) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = Spacing.lg)
+                                    .padding(bottom = Spacing.sm)
+                            )
+                        }
 
                         // Filter chips (if any filters active)
                         val hasFilters = state.selectedGroup != null || state.selectedOpposition != null
@@ -533,7 +548,7 @@ private fun FilterDialog(
                         colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, true)
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
                     )
 
                     ExposedDropdownMenu(
@@ -605,7 +620,7 @@ private fun FilterDialog(
                         colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, true)
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
                     )
 
                     ExposedDropdownMenu(

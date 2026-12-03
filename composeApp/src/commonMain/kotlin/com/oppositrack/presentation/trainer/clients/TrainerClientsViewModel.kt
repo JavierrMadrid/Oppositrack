@@ -4,15 +4,21 @@ import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
 import com.oppositrack.domain.model.Opposition
+import com.oppositrack.domain.model.TestResult
 import com.oppositrack.domain.model.TrainerGroup
+import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.User
 import com.oppositrack.domain.repository.GroupRepository
 import com.oppositrack.domain.repository.OppositionRepository
+import com.oppositrack.domain.repository.TestResultRepository
+import com.oppositrack.domain.repository.TrainingRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.group.GetMyGroupsUseCase
 import com.oppositrack.domain.usecase.trainer.GetTrainerClientsUseCase
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlin.time.Clock
 
 /**
  * ViewModel for TrainerClients screen (TRAINER only)
@@ -28,8 +34,13 @@ class TrainerClientsViewModel(
     private val getTrainerClientsUseCase: GetTrainerClientsUseCase,
     private val getMyGroupsUseCase: GetMyGroupsUseCase,
     private val oppositionRepository: OppositionRepository,
-    private val groupRepository: GroupRepository
+    private val groupRepository: GroupRepository,
+    private val trainingRepository: TrainingRepository,
+    private val testResultRepository: TestResultRepository
 ) : BaseViewModel<TrainerClientsState, TrainerClientsEvent>() {
+
+    /** Llamadas simultáneas al cargar resultados: suficiente para ir rápido sin saturar. */
+    private val resultsConcurrency = 5
 
     override fun initialState() = TrainerClientsState()
 
@@ -140,6 +151,9 @@ class TrainerClientsViewModel(
                                         isLoading = false
                                     )
                                 }
+
+                                // No bloquea la lista: la tarjeta muestra su propio skeleton.
+                                loadAlerts(clients)
                             } else {
                                 val errorMsg = (clientsResult as com.oppositrack.core.util.Result.Error).message
                                     ?: "Error al cargar clientes"
@@ -166,6 +180,88 @@ class TrainerClientsViewModel(
                     }
                 }
             )
+        }
+    }
+
+    /**
+     * Calcula las alertas del panel (F-15) sin bloquear la lista de clientes.
+     *
+     * Carga en paralelo los entrenamientos (una sola query en batch) y los
+     * resultados de cada cliente (por bloques para no lanzar N peticiones a la
+     * vez). Si una de las dos partes falla se generan igualmente las alertas
+     * que se puedan con la otra, y el fallo se guarda en `alertsError` sin
+     * sustituir la lista de clientes por una pantalla de error.
+     */
+    private fun loadAlerts(clients: List<User>) {
+        if (clients.isEmpty()) {
+            updateState { copy(alerts = emptyList(), alertsLoading = false, alertsError = null) }
+            return
+        }
+
+        updateState { copy(alertsLoading = true, alertsError = null) }
+
+        launch {
+            val clientIds = clients.map { it.id }
+            var trainingsFailed = false
+            var resultsFailed = false
+
+            val trainingsResult = trainingRepository.getTrainingsForClients(clientIds)
+            if (trainingsResult is com.oppositrack.core.util.Result.Error) trainingsFailed = true
+            val trainings: List<Training> = trainingsResult.getOrNull().orEmpty()
+
+            val resultsByClient = mutableMapOf<String, List<TestResult>>()
+            clientIds.chunked(resultsConcurrency).forEach { chunk ->
+                coroutineScope {
+                    chunk
+                        .map { clientId ->
+                            async { clientId to testResultRepository.getTestResultsForClient(clientId) }
+                        }
+                        .awaitAll()
+                        .forEach { (clientId, result) ->
+                            when (result) {
+                                is com.oppositrack.core.util.Result.Success ->
+                                    resultsByClient[clientId] = result.data
+                                is com.oppositrack.core.util.Result.Error -> resultsFailed = true
+                            }
+                        }
+                }
+            }
+
+            // La unidad de cada prueba decide si bajar es mejorar; si no se
+            // puede resolver, las reglas que dependen de ella se omiten.
+            val testIds = resultsByClient.values
+                .flatten()
+                .map { it.physicalTestId }
+                .distinct()
+            val physicalTests = if (testIds.isEmpty()) {
+                emptyMap()
+            } else {
+                oppositionRepository.getPhysicalTestsByIds(testIds).getOrNull().orEmpty()
+            }
+
+            val alerts = TrainerAlertRules.buildAlerts(
+                clients = clients,
+                trainingsByClient = trainings.groupBy { it.clientId },
+                resultsByClient = resultsByClient,
+                physicalTests = physicalTests,
+                now = Clock.System.now()
+            )
+
+            val alertsError = when {
+                trainingsFailed && resultsFailed ->
+                    "No se pudieron revisar los entrenamientos ni los resultados"
+                trainingsFailed -> "No se pudieron revisar los entrenamientos recientes"
+                resultsFailed -> "No se pudieron revisar todos los resultados de pruebas"
+                else -> null
+            }
+
+            updateState {
+                copy(
+                    alerts = alerts,
+                    alertsLoading = false,
+                    alertsError = alertsError
+                )
+            }
         }
     }
 
@@ -201,7 +297,12 @@ data class TrainerClientsState(
     val availableOppositions: List<Opposition> = emptyList(),
     val showFilterDialog: Boolean = false,
     val isLoading: Boolean = false,
-    val error: String? = null
+    val error: String? = null,
+
+    // F-15 · panel de alertas del entrenador
+    val alerts: List<TrainerAlert> = emptyList(),
+    val alertsLoading: Boolean = false,
+    val alertsError: String? = null
 ) : UiState {
     /**
      * Filtered clients based on search query, selected group, and selected opposition
@@ -234,6 +335,18 @@ data class TrainerClientsState(
             }
 
             return result.sortedBy { it.name }
+        }
+
+    /**
+     * Alertas de los clientes que el entrenador está viendo con los filtros
+     * activos. Evita que la tarjeta señale a clientes que la lista de abajo
+     * está ocultando (por búsqueda, grupo u oposición).
+     */
+    val visibleAlerts: List<TrainerAlert>
+        get() {
+            if (alerts.isEmpty()) return emptyList()
+            val visibleIds = filteredClients.mapTo(mutableSetOf()) { it.id }
+            return alerts.filter { it.clientId in visibleIds }
         }
 }
 
