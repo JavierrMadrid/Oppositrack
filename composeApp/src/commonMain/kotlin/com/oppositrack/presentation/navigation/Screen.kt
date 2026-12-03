@@ -12,11 +12,23 @@ sealed interface Screen {
     @Serializable
     data object Register : Screen
 
+    // F-22 · onboarding de primer registro (3 páginas, no se persiste)
+    @Serializable
+    data object Onboarding : Screen
+
     @Serializable
     data object ClientDashboard : Screen
 
     @Serializable
     data object Profile : Screen
+
+    // F-23 · catálogo de logros del cliente
+    @Serializable
+    data object Achievements : Screen
+
+    // F-05 · calendario de convocatorias de la oposición
+    @Serializable
+    data object OppositionCalls : Screen
 
     @Serializable
     data object SelectOpposition : Screen
@@ -53,6 +65,17 @@ sealed interface Screen {
     data class CreateTestSimulation(
         val clientId: String? = null,
         val selectedDate: String? = null
+    ) : Screen
+
+    // F-03 · simulacro completo: un TEST_SIMULATION por prueba de la oposición
+    @Serializable
+    data object CreateFullSimulation : Screen
+
+    // F-04 · resumen global del simulacro
+    @Serializable
+    data class FullSimulationSummary(
+        val groupId: String,
+        val clientId: String
     ) : Screen
 
     @Serializable
@@ -185,6 +208,15 @@ sealed interface Screen {
     @Serializable
     data class GroupPreview(
         val invitationCode: String
+    ) : Screen
+
+    // Chat directo entrenador-cliente (F-16). otherUserId es el otro
+    // participante: el cliente si navega el entrenador, y el entrenador si
+    // navega el cliente.
+    @Serializable
+    data class Chat(
+        val otherUserId: String,
+        val otherUserName: String
     ) : Screen
 
     // Main navigation tabs (with BottomBar)

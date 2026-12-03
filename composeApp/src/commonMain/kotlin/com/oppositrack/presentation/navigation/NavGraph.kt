@@ -8,11 +8,15 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.oppositrack.presentation.achievements.AchievementsScreen
 import com.oppositrack.presentation.auth.login.LoginScreen
+import com.oppositrack.presentation.calls.OppositionCallsScreen
+import com.oppositrack.presentation.chat.ChatScreen
 import com.oppositrack.presentation.auth.login.LoginViewModel
 import com.oppositrack.presentation.auth.register.RegisterScreen
 import com.oppositrack.presentation.auth.register.RegisterViewModel
 import com.oppositrack.presentation.notifications.NotificationsScreen
+import com.oppositrack.presentation.onboarding.OnboardingScreen
 import com.oppositrack.presentation.profile.edit.EditProfileScreen
 import com.oppositrack.presentation.settings.ChangePasswordScreen
 import com.oppositrack.presentation.settings.ContactScreen
@@ -34,6 +38,10 @@ import com.oppositrack.presentation.training.create_test.CreateTestSimulationScr
 import com.oppositrack.presentation.training.create_test.CreateTestSimulationViewModel
 import com.oppositrack.presentation.training.create_test.EditTestSimulationScreen
 import com.oppositrack.presentation.training.create_test.EditTestSimulationViewModel
+import com.oppositrack.presentation.training.full_simulation.CreateFullSimulationScreen
+import com.oppositrack.presentation.training.full_simulation.CreateFullSimulationViewModel
+import com.oppositrack.presentation.training.full_simulation.FullSimulationSummaryScreen
+import com.oppositrack.presentation.training.full_simulation.FullSimulationSummaryViewModel
 import com.oppositrack.presentation.training.detail.TrainingDetailScreen
 import com.oppositrack.presentation.training.edit.EditTrainingScreen
 import com.oppositrack.presentation.group.preview.GroupPreviewScreen
@@ -103,7 +111,8 @@ fun NavGraph(
 
             LaunchedEffect(state.registerSuccess) {
                 if (state.registerSuccess) {
-                    navController.navigate(Screen.Main) {
+                    // F-22 · el onboarding es solo para cuentas recién creadas
+                    navController.navigate(Screen.Onboarding) {
                         popUpTo(Screen.Login) { inclusive = true }
                     }
                 }
@@ -114,6 +123,22 @@ fun NavGraph(
                 onEvent = viewModel::onEvent,
                 onNavigateBack = {
                     navController.popBackStack()
+                }
+            )
+        }
+
+        // Onboarding de primer registro (F-22)
+        composable<Screen.Onboarding> {
+            OnboardingScreen(
+                onFinish = {
+                    navController.navigate(Screen.Main) {
+                        popUpTo(Screen.Onboarding) { inclusive = true }
+                    }
+                },
+                onSkip = {
+                    navController.navigate(Screen.Main) {
+                        popUpTo(Screen.Onboarding) { inclusive = true }
+                    }
                 }
             )
         }
@@ -218,6 +243,12 @@ fun NavGraph(
                 onNavigateToSettings = {
                     navController.navigate(Screen.Settings)
                 },
+                onNavigateToAchievements = {
+                    navController.navigate(Screen.Achievements)
+                },
+                onNavigateToCalls = {
+                    navController.navigate(Screen.OppositionCalls)
+                },
                 onNavigateToCreateTrainerTraining = { localDate: LocalDate ->
                     navController.navigate(Screen.CreateTrainerTraining(localDate.toString()))
                 },
@@ -233,11 +264,6 @@ fun NavGraph(
                             trainingId = trainingId
                         )
                     )
-                },
-                onLogout = {
-                    navController.navigate(Screen.Login) {
-                        popUpTo(0) { inclusive = true }
-                    }
                 }
             )
         }
@@ -296,6 +322,20 @@ fun NavGraph(
             }
         }
 
+        // Logros del cliente (F-23)
+        composable<Screen.Achievements> {
+            AchievementsScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        // Calendario de convocatorias (F-05)
+        composable<Screen.OppositionCalls> {
+            OppositionCallsScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
         // Select Opposition Screen
         composable<Screen.SelectOpposition> {
             val viewModel = koinViewModel<SelectOppositionViewModel>()
@@ -331,6 +371,14 @@ fun NavGraph(
                             trainingId = trainingId
                         )
                     )
+                },
+                // F-14: open the detail of the duplicated training
+                onNavigateToTrainingDetail = { newTrainingId ->
+                    navController.navigate(Screen.TrainingDetail(newTrainingId, false))
+                },
+                // F-03/F-04: open the global summary of the simulation this test belongs to
+                onNavigateToFullSimulationSummary = { groupId, clientId ->
+                    navController.navigate(Screen.FullSimulationSummary(groupId, clientId))
                 }
             )
         }
@@ -368,6 +416,9 @@ fun NavGraph(
                 },
                 onNavigateToCreateTestSimulation = {
                     navController.navigate(Screen.CreateTestSimulation())
+                },
+                onNavigateToCreateFullSimulation = {
+                    navController.navigate(Screen.CreateFullSimulation)
                 },
                 onNavigateToSelectOpposition = {
                     navController.navigate(Screen.SelectOpposition)
@@ -410,6 +461,46 @@ fun NavGraph(
                 onTrainingCreated = { _ ->
                     // Pop back stack to main screen
                     navController.popBackStack(Screen.Main, inclusive = false)
+                }
+            )
+        }
+
+        // Create Full Simulation Screen (F-03)
+        composable<Screen.CreateFullSimulation> {
+            val viewModel = koinViewModel<CreateFullSimulationViewModel>()
+            CreateFullSimulationScreen(
+                viewModel = viewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onNavigateToSelectOpposition = {
+                    navController.navigate(Screen.SelectOpposition)
+                },
+                onSimulationCreated = { groupId, clientId ->
+                    // El formulario y el selector de tipo ya no aportan: al resumen se va
+                    // directamente y "atrás" devuelve al calendario/inicio.
+                    navController.navigate(Screen.FullSimulationSummary(groupId, clientId)) {
+                        popUpTo(Screen.SelectTrainingType) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        // Full Simulation Summary Screen (F-04)
+        composable<Screen.FullSimulationSummary> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.FullSimulationSummary>()
+            val viewModel = koinViewModel<FullSimulationSummaryViewModel>(
+                parameters = {
+                    org.koin.core.parameter.parametersOf(args.clientId, args.groupId)
+                }
+            )
+            FullSimulationSummaryScreen(
+                viewModel = viewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onNavigateToTrainingDetail = { trainingId ->
+                    navController.navigate(Screen.TrainingDetail(trainingId, false))
                 }
             )
         }
@@ -499,7 +590,20 @@ fun NavGraph(
                 },
                 onNavigateToGroupPreview = { invitationCode ->
                     navController.navigate(Screen.GroupPreview(invitationCode))
+                },
+                onNavigateToChat = { trainerId, trainerName ->
+                    navController.navigate(Screen.Chat(trainerId, trainerName))
                 }
+            )
+        }
+
+        // Chat entrenador-cliente (F-16)
+        composable<Screen.Chat> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.Chat>()
+            ChatScreen(
+                otherUserId = args.otherUserId,
+                otherUserName = args.otherUserName,
+                onNavigateBack = { navController.popBackStack() }
             )
         }
 
@@ -532,6 +636,9 @@ fun NavGraph(
                 },
                 onNavigateToResultHistory = { clientId ->
                     navController.navigate(Screen.ResultHistory(clientId))
+                },
+                onNavigateToChat = { chatClientId, clientName ->
+                    navController.navigate(Screen.Chat(chatClientId, clientName))
                 }
             )
         }

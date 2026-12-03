@@ -1,19 +1,23 @@
 package com.oppositrack.di
 
 import com.oppositrack.core.data.SupabaseClientProvider
+import com.oppositrack.data.repository.ChatRepositoryImp
 import com.oppositrack.data.repository.GroupRepositoryImp
 import com.oppositrack.data.repository.NotificationRepositoryImp
 import com.oppositrack.data.repository.OppositionRepositoryImp
 import com.oppositrack.data.repository.SupabaseAuthRepositoryImp
+import com.oppositrack.data.repository.TestGoalRepositoryImp
 import com.oppositrack.data.repository.TestResultRepositoryImp
 import com.oppositrack.data.repository.TrainerInvitationRepositoryImp
 import com.oppositrack.data.repository.TrainingRepositoryImp
 import com.oppositrack.data.repository.TrainingTemplateRepositoryImp
 import com.oppositrack.data.repository.UserRepositoryImp
 import com.oppositrack.domain.repository.AuthRepository
+import com.oppositrack.domain.repository.ChatRepository
 import com.oppositrack.domain.repository.GroupRepository
 import com.oppositrack.domain.repository.NotificationRepository
 import com.oppositrack.domain.repository.OppositionRepository
+import com.oppositrack.domain.repository.TestGoalRepository
 import com.oppositrack.domain.repository.TestResultRepository
 import com.oppositrack.domain.repository.TrainerInvitationRepository
 import com.oppositrack.domain.repository.TrainingRepository
@@ -21,6 +25,7 @@ import com.oppositrack.domain.repository.TrainingTemplateRepository
 import com.oppositrack.domain.repository.UserRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.auth.LoginUseCase
+import com.oppositrack.domain.usecase.auth.LogoutUseCase
 import com.oppositrack.domain.usecase.auth.RegisterUseCase
 import com.oppositrack.domain.usecase.auth.SignInWithGoogleUseCase
 import com.oppositrack.domain.usecase.opposition.GetAllOppositionsUseCase
@@ -36,6 +41,10 @@ import com.oppositrack.domain.usecase.training.CompleteTrainingUseCase
 import com.oppositrack.domain.usecase.training.AddCommentUseCase
 import com.oppositrack.domain.usecase.training.UpdateTrainingUseCase
 import com.oppositrack.domain.usecase.training.DeleteTrainingUseCase
+import com.oppositrack.domain.usecase.training.UpdateTrainingFeedbackUseCase
+import com.oppositrack.domain.usecase.training.DuplicateTrainingUseCase
+import com.oppositrack.domain.usecase.training.StartTrainingSessionUseCase
+import com.oppositrack.domain.usecase.training.SetExerciseCompletedUseCase
 import com.oppositrack.domain.usecase.progress.RecordTestResultUseCase
 import com.oppositrack.domain.usecase.progress.GetMyProgressUseCase
 import com.oppositrack.domain.usecase.progress.GetProgressForTestUseCase
@@ -62,10 +71,20 @@ import com.oppositrack.domain.usecase.notification.GetUnreadNotificationCountUse
 import com.oppositrack.domain.usecase.notification.DeleteAllNotificationsUseCase
 import com.oppositrack.domain.usecase.notification.MarkAllNotificationsReadUseCase
 import com.oppositrack.domain.usecase.notification.MarkNotificationReadUseCase
+import com.oppositrack.domain.usecase.chat.GetChatMessagesUseCase
+import com.oppositrack.domain.usecase.chat.GetChatUnreadCountUseCase
+import com.oppositrack.domain.usecase.chat.MarkChatReadUseCase
+import com.oppositrack.domain.usecase.chat.SendChatMessageUseCase
 import com.oppositrack.domain.usecase.user.UpdateUserOppositionUseCase
 import com.oppositrack.domain.usecase.user.GetUserByIdUseCase
+import com.oppositrack.domain.usecase.user.UpdateExamDateUseCase
 import com.oppositrack.domain.usecase.user.UpdateProfileUseCase
+import com.oppositrack.domain.usecase.goal.GetTestGoalsUseCase
+import com.oppositrack.domain.usecase.goal.SetTestGoalUseCase
+import com.oppositrack.domain.usecase.goal.DeleteTestGoalUseCase
 import com.oppositrack.domain.usecase.template.*
+import com.oppositrack.presentation.achievements.AchievementsViewModel
+import com.oppositrack.presentation.calls.OppositionCallsViewModel
 import com.oppositrack.presentation.auth.login.LoginViewModel
 import com.oppositrack.presentation.auth.register.RegisterViewModel
 import com.oppositrack.presentation.calendar.CalendarViewModel
@@ -88,6 +107,8 @@ import com.oppositrack.presentation.training.create_free.CreateFreeTrainingViewM
 import com.oppositrack.presentation.training.create_test.CreateTestSimulationViewModel
 import com.oppositrack.presentation.training.create_test.CreateGroupTestSimulationViewModel
 import com.oppositrack.presentation.training.create_test.EditTestSimulationViewModel
+import com.oppositrack.presentation.training.full_simulation.CreateFullSimulationViewModel
+import com.oppositrack.presentation.training.full_simulation.FullSimulationSummaryViewModel
 import com.oppositrack.presentation.training.detail.TrainingDetailViewModel
 import com.oppositrack.presentation.training.edit.EditTrainingViewModel
 import com.oppositrack.presentation.group.preview.GroupPreviewViewModel
@@ -96,6 +117,7 @@ import com.oppositrack.presentation.trainer.groups.ManageGroupsViewModel
 import com.oppositrack.presentation.trainer.groupdetail.GroupDetailViewModel
 import com.oppositrack.presentation.trainer.clients.TrainerClientsViewModel
 import com.oppositrack.presentation.trainer.calendar.TrainerCalendarViewModel
+import com.oppositrack.presentation.chat.ChatViewModel
 import com.oppositrack.presentation.trainer.clientdetail.ClientDetailViewModel
 import com.oppositrack.presentation.trainer.clientdetail.ClientStatsViewModel
 import com.oppositrack.presentation.trainer.templates.TrainingTemplatesViewModel
@@ -130,11 +152,15 @@ val dataModule = module {
     singleOf(::TrainerInvitationRepositoryImp) bind TrainerInvitationRepository::class
     singleOf(::NotificationRepositoryImp) bind NotificationRepository::class
     singleOf(::TrainingTemplateRepositoryImp) bind TrainingTemplateRepository::class
+    singleOf(::TestGoalRepositoryImp) bind TestGoalRepository::class
+    // F-16 · chat entrenador-cliente
+    singleOf(::ChatRepositoryImp) bind ChatRepository::class
 }
 
 val domainModule = module {
     // Auth Use Cases
     singleOf(::LoginUseCase)
+    singleOf(::LogoutUseCase)
     singleOf(::RegisterUseCase)
     singleOf(::GetCurrentUserUseCase)
     singleOf(::SignInWithGoogleUseCase)
@@ -155,6 +181,13 @@ val domainModule = module {
     singleOf(::AddCommentUseCase)
     singleOf(::UpdateTrainingUseCase)
     singleOf(::DeleteTrainingUseCase)
+    // F-09 · feedback de sesión
+    singleOf(::UpdateTrainingFeedbackUseCase)
+    // F-14 · duplicar entrenamiento
+    singleOf(::DuplicateTrainingUseCase)
+    // F-08 · soporte de modo sesión
+    singleOf(::StartTrainingSessionUseCase)
+    singleOf(::SetExerciseCompletedUseCase)
 
     // Progress Use Cases
     singleOf(::RecordTestResultUseCase)
@@ -187,6 +220,18 @@ val domainModule = module {
     singleOf(::UpdateUserOppositionUseCase)
     singleOf(::GetUserByIdUseCase)
     singleOf(::UpdateProfileUseCase)
+    singleOf(::UpdateExamDateUseCase)
+
+    // Goal Use Cases (F-02)
+    singleOf(::GetTestGoalsUseCase)
+    singleOf(::SetTestGoalUseCase)
+    singleOf(::DeleteTestGoalUseCase)
+
+    // Chat Use Cases (F-16)
+    singleOf(::GetChatMessagesUseCase)
+    singleOf(::SendChatMessageUseCase)
+    singleOf(::MarkChatReadUseCase)
+    singleOf(::GetChatUnreadCountUseCase)
 
     // Notification Use Cases
     singleOf(::GetMyNotificationsUseCase)
@@ -219,6 +264,10 @@ val presentationModule = module {
     viewModelOf(::SelectOppositionViewModel)
     viewModelOf(::SelectTrainingTypeViewModel)
     viewModelOf(::ChangePasswordViewModel)
+    // F-23 · logros del cliente
+    viewModelOf(::AchievementsViewModel)
+    // F-05 · calendario de convocatorias
+    viewModelOf(::OppositionCallsViewModel)
 
     // CreateFreeTrainingViewModel with optional parameters
     factory<CreateFreeTrainingViewModel> { (preselectedClientId: String?, preselectedDate: String?) ->
@@ -254,12 +303,38 @@ val presentationModule = module {
         )
     }
 
+    // F-03 · simulacro completo (solo cliente, sin parámetros)
+    viewModelOf(::CreateFullSimulationViewModel)
+
+    // F-04 · resumen global del simulacro (grupo + cliente)
+    factory { (clientId: String, groupId: String) ->
+        FullSimulationSummaryViewModel(
+            clientId = clientId,
+            groupId = groupId,
+            getFullSimulationSummaryUseCase = get(),
+            getMyTrainingsUseCase = get(),
+            getPhysicalTestByIdUseCase = get()
+        )
+    }
+
     factory {
         TrainerInfoViewModel(
             getCurrentUserUseCase = get(),
             getUserByIdUseCase = get(),
             getMyGroupsUseCase = get(),
             unlinkFromTrainerUseCase = get()
+        )
+    }
+
+    // ChatViewModel (F-16) — conversación con el otro participante
+    factory { (otherUserId: String, otherUserName: String) ->
+        ChatViewModel(
+            getCurrentUserUseCase = get(),
+            getChatMessagesUseCase = get(),
+            sendChatMessageUseCase = get(),
+            markChatReadUseCase = get(),
+            otherUserId = otherUserId,
+            otherUserName = otherUserName
         )
     }
 
@@ -303,6 +378,10 @@ val presentationModule = module {
             completeTrainingUseCase = get(),
             deleteTrainingUseCase = get(),
             getCurrentUserUseCase = get(),
+            startTrainingSessionUseCase = get(),
+            setExerciseCompletedUseCase = get(),
+            updateTrainingFeedbackUseCase = get(),
+            duplicateTrainingUseCase = get(),
             oppositionRepository = get(),
             testResultRepository = get(),
             trainingId = trainingId,
@@ -373,6 +452,9 @@ val presentationModule = module {
             getAllTestsProgressUseCase = get(),
             getHistoricalResultsUseCase = get(),
             getUserByIdUseCase = get(),
+            getTestGoalsUseCase = get(),
+            setTestGoalUseCase = get(),
+            deleteTestGoalUseCase = get(),
             clientId = clientId
         )
     }
@@ -395,6 +477,9 @@ val presentationModule = module {
     factory { (physicalTestId: String, testName: String, testUnit: TestUnit, trainingId: String?) ->
         RecordResultViewModel(
             recordTestResultUseCase = get(),
+            getCurrentUserUseCase = get(),
+            getHistoricalResultsUseCase = get(),
+            getTestGoalsUseCase = get(),
             physicalTestId = physicalTestId,
             testName = testName,
             testUnit = testUnit,
@@ -467,5 +552,7 @@ val presentationModule = module {
 val appModules = listOf(
     dataModule,
     domainModule,
-    presentationModule
+    presentationModule,
+    simulationModule,
+    callsModule
 )
