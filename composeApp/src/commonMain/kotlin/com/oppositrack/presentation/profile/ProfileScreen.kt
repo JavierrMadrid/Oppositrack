@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.Alignment
@@ -30,8 +31,10 @@ import com.oppositrack.domain.model.SubscriptionType
 import com.oppositrack.domain.model.UserRole
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
+import com.oppositrack.presentation.theme.Sizes
+import com.oppositrack.presentation.theme.Spacing
 import com.oppositrack.presentation.util.rememberShareLauncher
-import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Profile screen showing user information and settings
@@ -53,10 +56,12 @@ import org.koin.compose.koinInject
  */
 @Composable
 fun ProfileScreen(
-    viewModel: ProfileViewModel = koinInject(),
+    viewModel: ProfileViewModel = koinViewModel(),
     onLogout: (() -> Unit)? = null,
     onEditProfile: (() -> Unit)? = null,
     onNotifications: (() -> Unit)? = null,
+    onAchievements: (() -> Unit)? = null,
+    onCalls: (() -> Unit)? = null,
     onManageGroups: (() -> Unit)? = null,
     onSelectOpposition: (() -> Unit)? = null,
     onViewTrainer: (() -> Unit)? = null,
@@ -64,7 +69,7 @@ fun ProfileScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val share = rememberShareLauncher()
-    val snackbarHostState = androidx.compose.material3.SnackbarHostState()
+    val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
 
     LaunchedEffect(Unit) {
         viewModel.onEvent(ProfileEvent.Refresh)
@@ -137,6 +142,8 @@ fun ProfileScreen(
                         state = state,
                         onEditProfile = onEditProfile,
                         onNotifications = onNotifications,
+                        onAchievements = onAchievements,
+                        onCalls = onCalls,
                         onManageGroups = onManageGroups,
                         onInviteClient = if (!state.isCreatingInvitation) {
                             { viewModel.onEvent(ProfileEvent.InviteClient) }
@@ -161,6 +168,8 @@ private fun ProfileContent(
     state: ProfileState,
     onEditProfile: (() -> Unit)?,
     onNotifications: (() -> Unit)?,
+    onAchievements: (() -> Unit)?,
+    onCalls: (() -> Unit)?,
     onManageGroups: (() -> Unit)?,
     onInviteClient: (() -> Unit)?,
     onSelectOpposition: (() -> Unit)?,
@@ -173,8 +182,8 @@ private fun ProfileContent(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(Spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(Spacing.lg)
     ) {
         // Header with avatar and user info
         UserHeaderSection(
@@ -190,6 +199,25 @@ private fun ProfileContent(
             userRole = state.userRole
         )
 
+        // Clientes: acceso al catálogo de logros (F-23)
+        if (!state.isTrainer) {
+            ModernCard {
+                Text(
+                    text = "Tu progreso",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(bottom = Spacing.sm)
+                )
+
+                SettingItem(
+                    icon = Icons.Default.EmojiEvents,
+                    title = "Logros",
+                    subtitle = "Consulta los hitos que ya has conseguido",
+                    onClick = onAchievements
+                )
+            }
+        }
+
         // Role-specific actions
         if (state.isTrainer) {
             // TRAINER-specific options
@@ -198,7 +226,7 @@ private fun ProfileContent(
                     text = "Gestión de Clientes",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(bottom = 8.dp)
+                    modifier = Modifier.padding(bottom = Spacing.sm)
                 )
 
                 SettingItem(
@@ -208,7 +236,7 @@ private fun ProfileContent(
                     onClick = onManageGroups
                 )
 
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                HorizontalDivider(modifier = Modifier.padding(vertical = Spacing.sm))
 
                 SettingItem(
                     icon = Icons.Default.PersonAdd,
@@ -224,7 +252,7 @@ private fun ProfileContent(
                     text = "Configuración",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(bottom = 8.dp)
+                    modifier = Modifier.padding(bottom = Spacing.sm)
                 )
 
                 SettingItem(
@@ -234,7 +262,7 @@ private fun ProfileContent(
                     onClick = onSelectOpposition
                 )
 
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                HorizontalDivider(modifier = Modifier.padding(vertical = Spacing.sm))
 
                 SettingItem(
                     icon = Icons.Default.Person,
@@ -244,7 +272,7 @@ private fun ProfileContent(
                 )
 
                 if (!state.hasTrainerAssigned) {
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                    HorizontalDivider(modifier = Modifier.padding(vertical = Spacing.sm))
 
                     SettingItem(
                         icon = Icons.Default.QrCodeScanner,
@@ -262,7 +290,7 @@ private fun ProfileContent(
                 text = "Cuenta",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(bottom = 8.dp)
+                modifier = Modifier.padding(bottom = Spacing.sm)
             )
 
             SettingItem(
@@ -272,7 +300,16 @@ private fun ProfileContent(
                 onClick = onEditProfile
             )
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            HorizontalDivider(modifier = Modifier.padding(vertical = Spacing.sm))
+
+            SettingItem(
+                icon = Icons.Default.Campaign,
+                title = "Convocatorias",
+                subtitle = "Fechas oficiales y plazos de inscripción",
+                onClick = onCalls
+            )
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = Spacing.sm))
 
             SettingItem(
                 icon = Icons.Default.Settings,
@@ -281,7 +318,7 @@ private fun ProfileContent(
                 onClick = onSettings
             )
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            HorizontalDivider(modifier = Modifier.padding(vertical = Spacing.sm))
 
             SettingItem(
                 icon = Icons.Default.Notifications,
@@ -306,9 +343,9 @@ private fun ProfileContent(
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.Logout,
                 contentDescription = null,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(Sizes.iconMedium)
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(Spacing.sm))
             Text(
                 text = "Cerrar Sesión",
                 style = MaterialTheme.typography.titleMedium,
@@ -324,7 +361,7 @@ private fun ProfileContent(
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 16.dp)
+                .padding(vertical = Spacing.lg)
         )
     }
 }
@@ -339,10 +376,10 @@ private fun UserHeaderSection(
     userRole: UserRole,
     profileImageUrl: String?
 ) {
-    ModernCard(elevation = 4.dp) {
+    ModernCard() {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
             modifier = Modifier.fillMaxWidth()
         ) {
             // Avatar: photo if available, otherwise initials
@@ -386,43 +423,41 @@ private fun UserHeaderSection(
                 textAlign = TextAlign.Center
             )
 
-            // Role badge
-            AssistChip(
-                onClick = { },
-                label = {
-                    Text(
-                        text = when (userRole) {
-                            UserRole.CLIENT -> "Cliente"
-                            UserRole.TRAINER -> "Entrenador"
-                        },
-                        fontWeight = FontWeight.SemiBold
-                    )
+            // Role badge — informativo, no interactivo (antes era un chip pulsable sin acción)
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = when (userRole) {
+                    UserRole.CLIENT -> MaterialTheme.colorScheme.secondaryContainer
+                    UserRole.TRAINER -> MaterialTheme.colorScheme.primaryContainer
                 },
-                leadingIcon = {
+                contentColor = when (userRole) {
+                    UserRole.CLIENT -> MaterialTheme.colorScheme.onSecondaryContainer
+                    UserRole.TRAINER -> MaterialTheme.colorScheme.onPrimaryContainer
+                }
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Icon(
                         imageVector = when (userRole) {
                             UserRole.CLIENT -> Icons.Default.Person
                             UserRole.TRAINER -> Icons.Default.SportsKabaddi
                         },
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(Sizes.iconSmall)
                     )
-                },
-                colors = AssistChipDefaults.assistChipColors(
-                    containerColor = when (userRole) {
-                        UserRole.CLIENT -> MaterialTheme.colorScheme.secondaryContainer
-                        UserRole.TRAINER -> MaterialTheme.colorScheme.primaryContainer
-                    },
-                    labelColor = when (userRole) {
-                        UserRole.CLIENT -> MaterialTheme.colorScheme.onSecondaryContainer
-                        UserRole.TRAINER -> MaterialTheme.colorScheme.onPrimaryContainer
-                    },
-                    leadingIconContentColor = when (userRole) {
-                        UserRole.CLIENT -> MaterialTheme.colorScheme.onSecondaryContainer
-                        UserRole.TRAINER -> MaterialTheme.colorScheme.onPrimaryContainer
-                    }
-                )
-            )
+                    Text(
+                        text = when (userRole) {
+                            UserRole.CLIENT -> "Cliente"
+                            UserRole.TRAINER -> "Entrenador"
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
         }
     }
 }
@@ -453,7 +488,7 @@ private fun SubscriptionCard(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(Spacing.xs))
                 Text(
                     text = when (subscriptionType) {
                         SubscriptionType.FREE -> "Plan Gratuito"
@@ -474,14 +509,15 @@ private fun SubscriptionCard(
                 modifier = Modifier.size(32.dp),
                 tint = when (subscriptionType) {
                     SubscriptionType.FREE -> MaterialTheme.colorScheme.onSurfaceVariant
-                    SubscriptionType.TRAINER_BASIC, SubscriptionType.TRAINER_PRO -> MaterialTheme.colorScheme.primary
+                    SubscriptionType.TRAINER_BASIC -> MaterialTheme.colorScheme.onPrimaryContainer
+                    SubscriptionType.TRAINER_PRO -> MaterialTheme.colorScheme.onTertiaryContainer
                 }
             )
         }
 
         // Upgrade hint for free users
         if (subscriptionType == SubscriptionType.FREE) {
-            HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+            HorizontalDivider(modifier = Modifier.padding(vertical = Spacing.md))
             Text(
                 text = "Mejora tu plan para acceder a funciones premium",
                 style = MaterialTheme.typography.bodySmall,
@@ -509,14 +545,14 @@ private fun SettingItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 12.dp),
+                .padding(vertical = Spacing.md),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+            horizontalArrangement = Arrangement.spacedBy(Spacing.lg)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(Sizes.iconLarge),
                 tint = if (onClick != null) {
                     MaterialTheme.colorScheme.primary
                 } else {
@@ -546,6 +582,7 @@ private fun SettingItem(
                 Icon(
                     imageVector = Icons.Default.ChevronRight,
                     contentDescription = null,
+                    modifier = Modifier.size(Sizes.iconLarge),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -564,14 +601,14 @@ private fun ErrorContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(32.dp),
+            .padding(Spacing.xxxl),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Icon(
             imageVector = Icons.Default.Error,
             contentDescription = null,
-            modifier = Modifier.size(64.dp),
+            modifier = Modifier.size(Sizes.iconExtraLarge),
             tint = MaterialTheme.colorScheme.error
         )
 
@@ -593,8 +630,12 @@ private fun ErrorContent(
             onClick = onRetry,
             shape = ButtonShape
         ) {
-            Icon(imageVector = Icons.Default.Refresh, contentDescription = null)
-            Spacer(modifier = Modifier.width(8.dp))
+            Icon(
+                imageVector = Icons.Default.Refresh,
+                contentDescription = null,
+                modifier = Modifier.size(Sizes.iconMedium)
+            )
+            Spacer(modifier = Modifier.width(Spacing.sm))
             Text("Reintentar")
         }
     }
@@ -624,13 +665,13 @@ private fun TrainerInvitationDialog(
         },
         title = { Text("Código de invitación") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text(
                     text = "Introduce el código de invitación de 8 caracteres que te ha compartido tu entrenador para vincularte con él.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(Spacing.xs))
                 OutlinedTextField(
                     value = code,
                     onValueChange = onCodeChange,
@@ -657,7 +698,7 @@ private fun TrainerInvitationDialog(
             ) {
                 if (isLoading) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(Sizes.iconSmall),
                         color = MaterialTheme.colorScheme.onPrimary,
                         strokeWidth = 2.dp
                     )

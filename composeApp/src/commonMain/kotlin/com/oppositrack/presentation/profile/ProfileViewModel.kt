@@ -50,6 +50,7 @@ class ProfileViewModel(
             ProfileEvent.ManageGroups -> { /* Navigation handled by screen */ }
             ProfileEvent.InviteClient -> createInvitation()
             ProfileEvent.SelectOpposition -> { /* Navigation handled by screen */ }
+            ProfileEvent.Calls -> { /* Navigation handled by screen */ }
             ProfileEvent.ViewTrainerInfo -> { /* Navigation handled by screen */ }
             ProfileEvent.ClearShareCode -> updateState { copy(pendingShareCode = null) }
             ProfileEvent.ClearShareError -> updateState { copy(shareError = null) }
@@ -259,6 +260,7 @@ sealed class ProfileEvent : UiEvent {
     data object ClearShareCode : ProfileEvent()
     data object ClearShareError : ProfileEvent()
     data object SelectOpposition : ProfileEvent()
+    data object Calls : ProfileEvent()
     data object ViewTrainerInfo : ProfileEvent()
     data object ShowInvitationDialog : ProfileEvent()
     data object DismissInvitationDialog : ProfileEvent()
