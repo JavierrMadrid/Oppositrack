@@ -11,7 +11,13 @@ import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingFlat
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandMore
@@ -30,8 +36,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.Gender
@@ -48,12 +56,12 @@ import com.oppositrack.domain.model.displayName
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.components.ResultInputDialog
 import com.oppositrack.presentation.theme.ButtonShape
-import com.oppositrack.presentation.theme.StatusCompleted
-import com.oppositrack.presentation.theme.StatusInProgress
-import com.oppositrack.presentation.theme.StatusScheduled
+import com.oppositrack.presentation.theme.Sizes
+import com.oppositrack.presentation.theme.Spacing
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
 import kotlin.time.Instant
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -69,6 +77,9 @@ import org.koin.core.parameter.parametersOf
  * @param onNavigateBack Callback to navigate back
  * @param onNavigateToEdit Callback to navigate to edit mode (if not already in edit mode)
  * @param onNavigateToRecordResult Callback to navigate to record result screen
+ * @param onNavigateToTrainingDetail Callback to open the detail of a duplicated training (F-14)
+ * @param onNavigateToFullSimulationSummary Callback to open the global summary of a full
+ *   simulation (F-04). Receives (groupId, clientId) of the training.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,7 +89,9 @@ fun TrainingDetailScreen(
     onNavigateBack: () -> Unit,
     onNavigateToEdit: (() -> Unit)? = null,
     onNavigateToEditSimulation: (() -> Unit)? = null,
-    onNavigateToRecordResult: ((String, String, String, String) -> Unit)? = null // (physicalTestId, testName, testUnit, trainingId)
+    onNavigateToRecordResult: ((String, String, String, String) -> Unit)? = null, // (physicalTestId, testName, testUnit, trainingId)
+    onNavigateToTrainingDetail: ((String) -> Unit)? = null,
+    onNavigateToFullSimulationSummary: ((groupId: String, clientId: String) -> Unit)? = null
 ) {
     val viewModel = koinViewModel<TrainingDetailViewModel> {
         parametersOf(trainingId, isEditMode)
@@ -90,10 +103,21 @@ fun TrainingDetailScreen(
         viewModel.onEvent(TrainingDetailEvent.Refresh)
     }
 
-    // Navigate back when training is completed or deleted
-    LaunchedEffect(state.trainingCompleted, state.trainingDeleted) {
-        if (state.trainingCompleted || state.trainingDeleted) {
+    // Navigate back when training is completed or deleted.
+    // F-09: while the feedback dialog is open we stay here, so the user can
+    // register their RPE/notes (or skip) before leaving.
+    LaunchedEffect(state.trainingCompleted, state.trainingDeleted, state.showFeedbackDialog) {
+        if (state.trainingDeleted || (state.trainingCompleted && !state.showFeedbackDialog)) {
             onNavigateBack()
+        }
+    }
+
+    // F-14: open the detail of the freshly duplicated training.
+    LaunchedEffect(state.duplicatedTrainingId) {
+        val newTrainingId = state.duplicatedTrainingId
+        if (newTrainingId != null) {
+            onNavigateToTrainingDetail?.invoke(newTrainingId)
+            viewModel.onEvent(TrainingDetailEvent.DuplicatedTrainingHandled)
         }
     }
 
@@ -110,6 +134,20 @@ fun TrainingDetailScreen(
                     }
                 },
                 actions = {
+                    // F-14: duplicate training (not available for notes)
+                    if (state.canDuplicate && !state.isLoading) {
+                        IconButton(
+                            onClick = {
+                                viewModel.onEvent(TrainingDetailEvent.OpenDuplicateDatePicker)
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ContentCopy,
+                                contentDescription = "Duplicar entrenamiento"
+                            )
+                        }
+                    }
+
                     // Delete button
                     if (state.canDelete && !state.isLoading) {
                         IconButton(
@@ -180,13 +218,10 @@ fun TrainingDetailScreen(
 
                 state.training != null -> {
                     TrainingDetailContent(
-                        training = state.training!!,
-                        physicalTest = state.physicalTest,
-                        testResult = state.testResult,
-                        userGender = state.userGender,
-                        exerciseTests = state.exerciseTests,
-                        canRegisterResult = state.canRegisterResult,
+                        state = state,
+                        onEvent = viewModel::onEvent,
                         onRecordResult = onNavigateToRecordResult,
+                        onNavigateToFullSimulationSummary = onNavigateToFullSimulationSummary,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -250,6 +285,41 @@ fun TrainingDetailScreen(
             }
         )
     }
+
+    // F-09 · RPE + notes dialog (after completing, or editing them later)
+    if (state.showFeedbackDialog) {
+        SessionFeedbackDialog(
+            initialRpe = state.feedbackRpe,
+            initialNotes = state.feedbackNotes,
+            isSaving = state.isSavingFeedback,
+            isPostCompletion = state.trainingCompleted && !state.trainingDeleted,
+            error = state.feedbackError,
+            onSave = { rpe, notes ->
+                viewModel.onEvent(TrainingDetailEvent.SaveFeedback(rpe, notes))
+            },
+            onSkip = {
+                viewModel.onEvent(TrainingDetailEvent.SkipFeedback)
+            }
+        )
+    }
+
+    // F-14 · duplicate training date picker
+    if (state.showDuplicateDatePicker && state.training != null) {
+        DuplicateTrainingDatePickerDialog(
+            initialDate = defaultDuplicateDate(
+                sourceDate = state.training!!.scheduledDate,
+                now = Clock.System.now()
+            ),
+            isDuplicating = state.isDuplicating,
+            error = state.duplicateError,
+            onConfirm = { date ->
+                viewModel.onEvent(TrainingDetailEvent.ConfirmDuplicate(date))
+            },
+            onDismiss = {
+                viewModel.onEvent(TrainingDetailEvent.CloseDuplicateDatePicker)
+            }
+        )
+    }
 }
 
 /**
@@ -257,15 +327,18 @@ fun TrainingDetailScreen(
  */
 @Composable
 private fun TrainingDetailContent(
-    training: Training,
-    physicalTest: com.oppositrack.domain.model.PhysicalTest?,
-    testResult: com.oppositrack.domain.model.TestResult?,
-    userGender: com.oppositrack.domain.model.Gender?,
-    exerciseTests: Map<String, com.oppositrack.domain.model.PhysicalTest>,
-    canRegisterResult: Boolean,
+    state: TrainingDetailState,
+    onEvent: (TrainingDetailEvent) -> Unit,
     onRecordResult: ((String, String, String, String) -> Unit)?,
+    onNavigateToFullSimulationSummary: ((String, String) -> Unit)?,
     modifier: Modifier = Modifier
 ) {
+    val training = state.training ?: return
+    val physicalTest = state.physicalTest
+    val testResult = state.testResult
+    val userGender = state.userGender
+    val exerciseTests = state.exerciseTests
+    val canRegisterResult = state.canRegisterResult
     val scrollState = rememberScrollState()
 
     Column(
@@ -316,6 +389,42 @@ private fun TrainingDetailContent(
             }
         }
 
+        // F-03 · esta prueba forma parte de un simulacro completo
+        if (training.isPartOfSimulationGroup) {
+            val groupId = training.simulationGroupId
+            val openSummary: (() -> Unit)? = if (groupId != null) {
+                onNavigateToFullSimulationSummary?.let { navigate ->
+                    { navigate(groupId, training.clientId) }
+                }
+            } else {
+                null
+            }
+            FullSimulationGroupCard(onOpenSummary = openSummary)
+        }
+
+        // F-08 · Session mode card (client only, not for completed trainings)
+        if (state.canShowSessionCard) {
+            SessionCard(
+                isActive = state.isSessionActive,
+                isStarting = state.isStartingSession,
+                elapsedSeconds = state.elapsedSeconds,
+                completedExercises = state.completedExerciseCount,
+                totalExercises = state.totalExerciseCount,
+                restDurationSeconds = state.restDurationSeconds,
+                restRemainingSeconds = state.restRemainingSeconds,
+                isRestRunning = state.isRestRunning,
+                restFinished = state.restFinished,
+                error = state.sessionError,
+                onStartSession = { onEvent(TrainingDetailEvent.StartSession) },
+                onSelectPreset = { onEvent(TrainingDetailEvent.SelectRestPreset(it)) },
+                onStartRest = { onEvent(TrainingDetailEvent.StartRest(state.restDurationSeconds)) },
+                onPauseRest = { onEvent(TrainingDetailEvent.PauseRest) },
+                onResumeRest = { onEvent(TrainingDetailEvent.ResumeRest) },
+                onResetRest = { onEvent(TrainingDetailEvent.ResetRest) },
+                onRestFinishedHandled = { onEvent(TrainingDetailEvent.RestFinishedHandled) }
+            )
+        }
+
         // Template Info Section (only for TRAINER_ASSIGNED trainings with template metadata)
         if (training.trainingType == TrainingType.TRAINER_ASSIGNED &&
             (training.difficulty != null || training.category != null || training.estimatedDuration != null)
@@ -342,14 +451,14 @@ private fun TrainingDetailContent(
 
                 // Scheduled Date and Time
                 DetailRow(
-                    icon = Icons.Default.Schedule,
-                    label = "Fecha y Hora",
+                    icon = Icons.Default.Event,
+                    label = "Fecha y hora",
                     value = formatDateTime(training.scheduledDate)
                 )
 
                 // Status
                 DetailRow(
-                    icon = Icons.Default.FitnessCenter,
+                    icon = Icons.Default.Flag,
                     label = "Estado",
                     value = when (training.status) {
                         TrainingStatus.SCHEDULED -> "Programado"
@@ -359,11 +468,11 @@ private fun TrainingDetailContent(
                         TrainingStatus.CANCELLED -> "Cancelado"
                     },
                     valueColor = when (training.status) {
-                        TrainingStatus.SCHEDULED -> StatusScheduled
-                        TrainingStatus.IN_PROGRESS -> StatusInProgress
-                        TrainingStatus.COMPLETED -> StatusCompleted
+                        TrainingStatus.SCHEDULED -> MaterialTheme.colorScheme.secondary
+                        TrainingStatus.IN_PROGRESS -> MaterialTheme.colorScheme.primary
+                        TrainingStatus.COMPLETED -> MaterialTheme.colorScheme.tertiary
                         TrainingStatus.MISSED -> MaterialTheme.colorScheme.error
-                        TrainingStatus.CANCELLED -> MaterialTheme.colorScheme.error
+                        TrainingStatus.CANCELLED -> MaterialTheme.colorScheme.onSurfaceVariant
                     }
                 )
 
@@ -376,18 +485,28 @@ private fun TrainingDetailContent(
                     }
 
                     DetailRow(
-                        icon = Icons.Default.FitnessCenter,
-                        label = "Requisito Mínimo",
+                        icon = Icons.Default.CheckCircle,
+                        label = "Criterio de aptitud",
                         value = criteria?.let { formatPassingCriteria(it, physicalTest.measurementUnit) } ?: "No especificado"
                     )
                 } else {
                     DetailRow(
-                        icon = Icons.Default.FitnessCenter,
+                        icon = Icons.AutoMirrored.Filled.FormatListBulleted,
                         label = "Ejercicios",
                         value = "${training.exercises.size} ejercicio${if (training.exercises.size != 1) "s" else ""}"
                     )
                 }
             }
+        }
+
+        // F-09 · Feedback of a completed training
+        if (state.canShowFeedbackCard) {
+            SessionFeedbackCard(
+                rpe = training.rpe,
+                notes = training.sessionNotes,
+                canEdit = state.isClient,
+                onEdit = { onEvent(TrainingDetailEvent.OpenFeedbackDialog) }
+            )
         }
 
         // Exercises Card (if any)
@@ -414,7 +533,17 @@ private fun TrainingDetailContent(
                             userGender = userGender,
                             canRegisterResult = canRegisterResult,
                             trainingId = training.id,
-                            onRecordResult = onRecordResult
+                            onRecordResult = onRecordResult,
+                            showCheck = state.canCheckExercises,
+                            isUpdating = exercise.id in state.updatingExerciseIds,
+                            onToggleCompleted = { completed ->
+                                onEvent(
+                                    TrainingDetailEvent.ToggleExercise(
+                                        exerciseId = exercise.id,
+                                        completed = completed
+                                    )
+                                )
+                            }
                         )
 
                         if (index < training.exercises.size - 1) {
@@ -519,6 +648,66 @@ private fun TrainingDetailContent(
 }
 
 /**
+ * F-03 · tarjeta que enlaza una prueba del simulacro con su resumen global.
+ *
+ * El botón solo se muestra cuando la pantalla recibe el callback de navegación;
+ * así el componente sigue siendo compatible con usos que no navegan.
+ */
+@Composable
+private fun FullSimulationGroupCard(onOpenSummary: (() -> Unit)?) {
+    ModernCard {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    modifier = Modifier.size(Sizes.touchTarget),
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.Checklist,
+                            contentDescription = null,
+                            modifier = Modifier.size(Sizes.iconMedium),
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+                ) {
+                    Text(
+                        text = "Simulacro completo",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Esta prueba forma parte de un simulacro. Consulta el resultado global de todas las pruebas.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            if (onOpenSummary != null) {
+                OutlinedButton(
+                    onClick = onOpenSummary,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = ButtonShape
+                ) {
+                    Text("Ver resumen")
+                }
+            }
+        }
+    }
+}
+
+/**
  * Detail row component
  */
 @Composable
@@ -533,12 +722,20 @@ private fun DetailRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(20.dp),
-            tint = MaterialTheme.colorScheme.primary
-        )
+        Surface(
+            modifier = Modifier.size(36.dp),
+            shape = MaterialTheme.shapes.small,
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
 
         Column(
             modifier = Modifier.weight(1f)
@@ -682,19 +879,25 @@ private fun TemplateInfoSection(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        val difficultyContainer = when (difficulty) {
+                            TemplateDifficulty.BEGINNER -> MaterialTheme.colorScheme.tertiaryContainer
+                            TemplateDifficulty.INTERMEDIATE -> MaterialTheme.colorScheme.secondaryContainer
+                            TemplateDifficulty.ADVANCED -> MaterialTheme.colorScheme.errorContainer
+                        }
+                        val difficultyContent = when (difficulty) {
+                            TemplateDifficulty.BEGINNER -> MaterialTheme.colorScheme.onTertiaryContainer
+                            TemplateDifficulty.INTERMEDIATE -> MaterialTheme.colorScheme.onSecondaryContainer
+                            TemplateDifficulty.ADVANCED -> MaterialTheme.colorScheme.onErrorContainer
+                        }
                         Surface(
-                            color = when (difficulty) {
-                                TemplateDifficulty.BEGINNER -> Color(0xFF059669)
-                                TemplateDifficulty.INTERMEDIATE -> Color(0xFFF59E0B)
-                                TemplateDifficulty.ADVANCED -> Color(0xFFEF4444)
-                            },
+                            color = difficultyContainer,
                             shape = MaterialTheme.shapes.small
                         ) {
                             Text(
                                 text = difficulty.displayName(),
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = Color.White,
+                                color = difficultyContent,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -794,14 +997,18 @@ private fun formatDateTime(instant: Instant): String {
 private fun formatTestResultValue(value: Double, unit: com.oppositrack.domain.model.TestUnit): String {
     return when (unit) {
         com.oppositrack.domain.model.TestUnit.TIME -> {
-            val totalSeconds = value.toInt()
-            val hours = totalSeconds / 3600
-            val minutes = (totalSeconds % 3600) / 60
-            val seconds = totalSeconds % 60
+            val hours = (value / 3600).toInt()
+            val minutes = ((value % 3600) / 60).toInt()
+            val seconds = value % 60
+            val secondsText = if (seconds % 1.0 == 0.0) {
+                seconds.toInt().toString()
+            } else {
+                ((seconds * 10).toInt() / 10.0).toString()
+            }
             buildString {
                 if (hours > 0) append("${hours}h ")
                 if (minutes > 0 || hours > 0) append("${minutes}m ")
-                append("${seconds}s")
+                append("${secondsText}s")
             }.trim()
         }
         com.oppositrack.domain.model.TestUnit.REPETITIONS -> "${value.toInt()} repeticiones"
@@ -829,19 +1036,13 @@ private fun formatPassingCriteria(criteria: com.oppositrack.domain.model.Passing
         // If only minValue exists (minimum required)
         criteria.minValue != null -> {
             val formatted = formatTestResultValue(criteria.minValue, unit)
-            when (unit) {
-                com.oppositrack.domain.model.TestUnit.TIME -> "Máximo $formatted"
-                else -> "Mínimo $formatted"
-            }
+            "Mínimo $formatted"
         }
 
         // If only maxValue exists (maximum allowed)
         criteria.maxValue != null -> {
             val formatted = formatTestResultValue(criteria.maxValue, unit)
-            when (unit) {
-                com.oppositrack.domain.model.TestUnit.TIME -> "Mínimo $formatted"
-                else -> "Máximo $formatted"
-            }
+            "Máximo $formatted"
         }
 
         else -> "No especificado"
@@ -860,9 +1061,13 @@ private fun ExerciseCard(
     userGender: Gender?,
     canRegisterResult: Boolean,
     trainingId: String,
-    onRecordResult: ((String, String, String, String) -> Unit)?
+    onRecordResult: ((String, String, String, String) -> Unit)?,
+    showCheck: Boolean = false,
+    isUpdating: Boolean = false,
+    onToggleCompleted: (Boolean) -> Unit = {}
 ) {
     var isExpanded by remember { mutableStateOf(false) }
+    val completed = exercise.isCompleted
 
     Column(
         modifier = Modifier
@@ -876,6 +1081,31 @@ private fun ExerciseCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // F-08: check control (its own click area, so it never toggles expansion)
+            if (showCheck) {
+                Box(
+                    modifier = Modifier.size(Sizes.touchTarget),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isUpdating) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(Sizes.iconMedium),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Checkbox(
+                            checked = completed,
+                            onCheckedChange = { onToggleCompleted(it) },
+                            modifier = Modifier.semantics {
+                                contentDescription =
+                                    "Ejercicio ${index + 1}: ${exercise.exerciseName}"
+                            }
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(Spacing.xs))
+            }
+
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -884,7 +1114,17 @@ private fun ExerciseCard(
                 Text(
                     text = "${index + 1}. ${exercise.exerciseName}",
                     style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    textDecoration = if (completed) {
+                        TextDecoration.LineThrough
+                    } else {
+                        null
+                    },
+                    color = if (completed) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
                 )
 
                 // Sets y reps

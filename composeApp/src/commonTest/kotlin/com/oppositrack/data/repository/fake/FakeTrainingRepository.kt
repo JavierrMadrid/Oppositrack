@@ -98,7 +98,8 @@ class FakeTrainingRepository : TrainingRepository {
         estimatedDuration: Int?,
         scheduledDate: Instant,
         exercises: List<TrainingExercise>,
-        color: String?
+        color: String?,
+        simulationGroupId: String?
     ): Result<Training> {
         val trainingId = generateTrainingId()
         val now = Clock.System.now()
@@ -117,6 +118,7 @@ class FakeTrainingRepository : TrainingRepository {
             category = category,
             estimatedDuration = estimatedDuration,
             color = color,
+            simulationGroupId = simulationGroupId,
             scheduledDate = scheduledDate,
             status = TrainingStatus.SCHEDULED,
             exercises = emptyList(),
@@ -191,6 +193,70 @@ class FakeTrainingRepository : TrainingRepository {
         }
 
         return getTrainingById(trainingId)
+    }
+
+    override suspend fun updateTrainingFeedback(
+        trainingId: String,
+        rpe: Int?,
+        sessionNotes: String?
+    ): Result<Training> {
+        val index = trainings.indexOfFirst { it.id == trainingId }
+        if (index == -1) {
+            return Result.error(Exception("Not found"), "Entrenamiento no encontrado")
+        }
+
+        trainings[index] = trainings[index].copy(
+            rpe = rpe,
+            sessionNotes = sessionNotes,
+            updatedAt = Clock.System.now()
+        )
+
+        return getTrainingById(trainingId)
+    }
+
+    override suspend fun startTrainingSession(trainingId: String): Result<Training> {
+        val index = trainings.indexOfFirst { it.id == trainingId }
+        if (index == -1) {
+            return Result.error(Exception("Not found"), "Entrenamiento no encontrado")
+        }
+
+        val existing = trainings[index]
+        if (!existing.canBeEdited) {
+            return Result.error(
+                IllegalStateException("Training not editable"),
+                "No se puede iniciar un entrenamiento completado o cancelado"
+            )
+        }
+
+        val now = Clock.System.now()
+        trainings[index] = existing.copy(
+            status = TrainingStatus.IN_PROGRESS,
+            startedAt = existing.startedAt ?: now,
+            updatedAt = now
+        )
+
+        return getTrainingById(trainingId)
+    }
+
+    override suspend fun setExerciseCompleted(
+        trainingId: String,
+        exerciseId: String,
+        completed: Boolean
+    ): Result<TrainingExercise> {
+        val index = exercises.indexOfFirst {
+            it.id == exerciseId && it.trainingId == trainingId
+        }
+        if (index == -1) {
+            return Result.error(Exception("Not found"), "Ejercicio no encontrado")
+        }
+
+        val now = Clock.System.now()
+        val updated = exercises[index].copy(
+            isCompleted = completed,
+            completedAt = if (completed) now else null
+        )
+        exercises[index] = updated
+        return Result.success(updated)
     }
 
     override suspend fun completeTraining(trainingId: String): Result<Training> {

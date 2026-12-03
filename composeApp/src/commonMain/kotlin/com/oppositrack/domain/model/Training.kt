@@ -60,7 +60,17 @@ data class Training(
     val attachments: List<Attachment> = emptyList(),
     val createdAt: Instant,
     val updatedAt: Instant,
-    val completedAt: Instant? = null
+    val completedAt: Instant? = null,
+
+    // F-08 · modo sesión: inicio real de la sesión (null si aún no se ha iniciado)
+    val startedAt: Instant? = null,
+
+    // F-09 · feedback al terminar: RPE 1-10 y notas de bienestar
+    val rpe: Int? = null,
+    val sessionNotes: String? = null,
+
+    // F-03 · simulacro completo: agrupa los TEST_SIMULATION de un mismo simulacro
+    val simulationGroupId: String? = null
 ) {
     val isCompleted: Boolean
         get() = status == TrainingStatus.COMPLETED
@@ -83,6 +93,10 @@ data class Training(
 
     val isTrainerAssigned: Boolean
         get() = trainingType == TrainingType.TRAINER_ASSIGNED
+
+    // F-03 · pertenece a un simulacro completo (grupo de TEST_SIMULATION)
+    val isPartOfSimulationGroup: Boolean
+        get() = !simulationGroupId.isNullOrBlank()
 }
 
 @Serializable
@@ -115,7 +129,11 @@ data class TrainingExercise(
     val sets: Int? = null,
     val repetitions: Int? = null,
     val notes: String? = null,
-    val orderIndex: Int = 0
+    val orderIndex: Int = 0,
+
+    // F-08 · modo sesión: check del ejercicio
+    val isCompleted: Boolean = false,
+    val completedAt: Instant? = null
 )
 
 /**

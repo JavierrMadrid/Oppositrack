@@ -45,7 +45,10 @@ interface TrainingRepository {
     suspend fun getTrainingById(trainingId: String): Result<Training>
 
     /**
-     * Create a new training
+     * Create a new training.
+     *
+     * [simulationGroupId] groups the TEST_SIMULATION trainings of a full
+     * simulation (F-03). Null for standalone trainings.
      */
     suspend fun createTraining(
         clientId: String,
@@ -61,7 +64,8 @@ interface TrainingRepository {
         estimatedDuration: Int? = null,
         scheduledDate: Instant,
         exercises: List<TrainingExercise>,
-        color: String? = null
+        color: String? = null,
+        simulationGroupId: String? = null
     ): Result<Training>
 
     /**
@@ -79,6 +83,36 @@ interface TrainingRepository {
         estimatedDuration: Int? = null,
         color: String? = null
     ): Result<Training>
+
+    /**
+     * Update the post-session feedback of a training (F-09).
+     *
+     * Both fields are written explicitly, so passing null clears them:
+     * - [rpe]: effort 1-10, or null to clear.
+     * - [sessionNotes]: wellness notes, or null to clear.
+     */
+    suspend fun updateTrainingFeedback(
+        trainingId: String,
+        rpe: Int?,
+        sessionNotes: String?
+    ): Result<Training>
+
+    /**
+     * Start a training session (F-08). Sets status IN_PROGRESS and started_at
+     * the first time; calling it again on an already started session is a no-op.
+     * Completed/missed/cancelled trainings cannot be started.
+     */
+    suspend fun startTrainingSession(trainingId: String): Result<Training>
+
+    /**
+     * Mark/unmark one exercise as done during a session (F-08).
+     * Updates only that row, so exercise ids stay stable while the session runs.
+     */
+    suspend fun setExerciseCompleted(
+        trainingId: String,
+        exerciseId: String,
+        completed: Boolean
+    ): Result<TrainingExercise>
 
     /**
      * Delete training

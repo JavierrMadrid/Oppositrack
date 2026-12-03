@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.time.Clock
@@ -232,7 +234,8 @@ class TrainingRepositoryImp(
         estimatedDuration: Int?,
         scheduledDate: Instant,
         exercises: List<TrainingExercise>,
-        color: String?
+        color: String?,
+        simulationGroupId: String?
     ): Result<Training> {
         return try {
             // Create training record
@@ -249,6 +252,7 @@ class TrainingRepositoryImp(
                 category = category?.name,
                 estimatedDuration = estimatedDuration,
                 color = color,
+                simulationGroupId = simulationGroupId,
                 scheduledDate = scheduledDate.toString(),
                 status = TrainingStatus.SCHEDULED.name
             )
@@ -398,6 +402,133 @@ class TrainingRepositoryImp(
             Result.success(training)
         } catch (e: Exception) {
             Result.error(e, "Error al actualizar entrenamiento")
+        }
+    }
+
+    override suspend fun updateTrainingFeedback(
+        trainingId: String,
+        rpe: Int?,
+        sessionNotes: String?
+    ): Result<Training> {
+        return try {
+            val now = Clock.System.now()
+
+            // Explicit JSON nulls so the client can clear both fields.
+            val updateData = buildJsonObject {
+                put("rpe", rpe?.let { JsonPrimitive(it) } ?: JsonNull)
+                put("session_notes", sessionNotes?.let { JsonPrimitive(it) } ?: JsonNull)
+                put("updated_at", now.toString())
+            }
+
+            val updatedTraining = postgrest
+                .from("trainings")
+                .update(updateData) {
+                    filter {
+                        eq("id", trainingId)
+                    }
+                    select()
+                }
+                .decodeSingle<TrainingData>()
+
+            val training = loadTrainingWithDetails(updatedTraining)
+
+            // Drop the stale list before returning and refresh observers.
+            invalidateTrainingCache(training.clientId)
+            backgroundScope.launch {
+                emitTrainingUpdate(training.clientId)
+                if (training.trainerId != null) emitTrainerTrainingUpdate(training.trainerId)
+            }
+
+            Result.success(training)
+        } catch (e: Exception) {
+            Result.error(e, "Error al guardar el feedback del entrenamiento")
+        }
+    }
+
+    // =========================================================================
+    // SESSION OPERATIONS (F-08)
+    // =========================================================================
+
+    override suspend fun startTrainingSession(trainingId: String): Result<Training> {
+        return try {
+            val current = getTrainingById(trainingId)
+            if (current is Result.Error) return current
+            val training = (current as Result.Success).data
+
+            if (!training.canBeEdited) {
+                return Result.error(
+                    IllegalStateException("Training not editable"),
+                    "No se puede iniciar un entrenamiento completado o cancelado"
+                )
+            }
+
+            // Idempotent: already started, nothing to write.
+            if (training.startedAt != null && training.status == TrainingStatus.IN_PROGRESS) {
+                return Result.success(training)
+            }
+
+            val now = Clock.System.now()
+            val updateData = buildJsonObject {
+                put("status", TrainingStatus.IN_PROGRESS.name)
+                if (training.startedAt == null) {
+                    put("started_at", now.toString())
+                }
+                put("updated_at", now.toString())
+            }
+
+            val updated = postgrest
+                .from("trainings")
+                .update(updateData) {
+                    filter {
+                        eq("id", trainingId)
+                    }
+                    select()
+                }
+                .decodeSingle<TrainingData>()
+
+            val result = loadTrainingWithDetails(updated)
+
+            invalidateTrainingCache(result.clientId)
+            backgroundScope.launch {
+                emitTrainingUpdate(result.clientId)
+                if (result.trainerId != null) emitTrainerTrainingUpdate(result.trainerId)
+            }
+
+            Result.success(result)
+        } catch (e: Exception) {
+            Result.error(e, "Error al iniciar la sesión")
+        }
+    }
+
+    override suspend fun setExerciseCompleted(
+        trainingId: String,
+        exerciseId: String,
+        completed: Boolean
+    ): Result<TrainingExercise> {
+        return try {
+            val now = Clock.System.now()
+            val updateData = buildJsonObject {
+                put("is_completed", completed)
+                put(
+                    "completed_at",
+                    if (completed) JsonPrimitive(now.toString()) else JsonNull
+                )
+            }
+
+            val exercise = postgrest
+                .from("training_exercises")
+                .update(updateData) {
+                    filter {
+                        eq("id", exerciseId)
+                        eq("training_id", trainingId)
+                    }
+                    select()
+                }
+                .decodeSingle<TrainingExerciseData>()
+
+            Result.success(exercise.toDomain())
+        } catch (e: Exception) {
+            Result.error(e, "Error al actualizar el ejercicio de la sesión")
         }
     }
 
@@ -831,7 +962,11 @@ class TrainingRepositoryImp(
         @SerialName("status") val status: String,
         @SerialName("created_at") val createdAt: String,
         @SerialName("updated_at") val updatedAt: String,
-        @SerialName("completed_at") val completedAt: String? = null
+        @SerialName("completed_at") val completedAt: String? = null,
+        @SerialName("started_at") val startedAt: String? = null,
+        @SerialName("rpe") val rpe: Int? = null,
+        @SerialName("session_notes") val sessionNotes: String? = null,
+        @SerialName("simulation_group_id") val simulationGroupId: String? = null
     ) {
         fun toDomain(
             exercises: List<TrainingExercise>,
@@ -859,7 +994,11 @@ class TrainingRepositoryImp(
                 attachments = attachments,
                 createdAt = Instant.parse(createdAt),
                 updatedAt = Instant.parse(updatedAt),
-                completedAt = completedAt?.let { Instant.parse(it) }
+                completedAt = completedAt?.let { Instant.parse(it) },
+                startedAt = startedAt?.let { Instant.parse(it) },
+                rpe = rpe,
+                sessionNotes = sessionNotes,
+                simulationGroupId = simulationGroupId
             )
         }
     }
@@ -878,6 +1017,7 @@ class TrainingRepositoryImp(
         @SerialName("category") val category: String?,
         @SerialName("estimated_duration") val estimatedDuration: Int?,
         @SerialName("color") val color: String?,
+        @SerialName("simulation_group_id") val simulationGroupId: String? = null,
         @SerialName("scheduled_date") val scheduledDate: String,
         @SerialName("status") val status: String
     )
@@ -893,7 +1033,9 @@ class TrainingRepositoryImp(
         @SerialName("sets") val sets: Int? = null,
         @SerialName("repetitions") val repetitions: Int? = null,
         @SerialName("notes") val notes: String? = null,
-        @SerialName("order_index") val orderIndex: Int = 0
+        @SerialName("order_index") val orderIndex: Int = 0,
+        @SerialName("is_completed") val isCompleted: Boolean = false,
+        @SerialName("completed_at") val completedAt: String? = null
     ) {
         fun toDomain(): TrainingExercise {
             return TrainingExercise(
@@ -905,7 +1047,9 @@ class TrainingRepositoryImp(
                 sets = sets,
                 repetitions = repetitions,
                 notes = notes,
-                orderIndex = orderIndex
+                orderIndex = orderIndex,
+                isCompleted = isCompleted,
+                completedAt = completedAt?.let { Instant.parse(it) }
             )
         }
     }

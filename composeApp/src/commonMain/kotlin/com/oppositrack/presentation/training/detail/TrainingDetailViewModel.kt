@@ -9,21 +9,35 @@ import com.oppositrack.domain.model.PhysicalTest
 import com.oppositrack.domain.model.TestResult
 import com.oppositrack.domain.model.TestResultInput
 import com.oppositrack.domain.model.Training
+import com.oppositrack.domain.model.TrainingStatus
 import com.oppositrack.domain.model.TrainingType
+import com.oppositrack.domain.model.UserRole
 import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.repository.TestResultRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.training.CompleteTrainingUseCase
 import com.oppositrack.domain.usecase.training.DeleteTrainingUseCase
+import com.oppositrack.domain.usecase.training.DuplicateTrainingUseCase
 import com.oppositrack.domain.usecase.training.GetTrainingDetailUseCase
+import com.oppositrack.domain.usecase.training.SetExerciseCompletedUseCase
+import com.oppositrack.domain.usecase.training.StartTrainingSessionUseCase
+import com.oppositrack.domain.usecase.training.UpdateTrainingFeedbackUseCase
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /**
  * ViewModel for Training Detail screen
  *
  * Features:
  * - Show training details (title, description, exercises, etc.)
+ * - F-08 · session mode: start the session, check exercises and use a rest timer
+ * - F-09 · post-session feedback: RPE + notes when the training is completed
+ * - F-14 · duplicate the training into another date
  * - Complete training (with result input for TEST_SIMULATION)
  * - Navigate to edit mode
  */
@@ -32,11 +46,23 @@ class TrainingDetailViewModel(
     private val completeTrainingUseCase: CompleteTrainingUseCase,
     private val deleteTrainingUseCase: DeleteTrainingUseCase,
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
+    private val startTrainingSessionUseCase: StartTrainingSessionUseCase,
+    private val setExerciseCompletedUseCase: SetExerciseCompletedUseCase,
+    private val updateTrainingFeedbackUseCase: UpdateTrainingFeedbackUseCase,
+    private val duplicateTrainingUseCase: DuplicateTrainingUseCase,
     private val oppositionRepository: OppositionRepository,
     private val testResultRepository: TestResultRepository,
     private val trainingId: String,
     private val isEditMode: Boolean
 ) : BaseViewModel<TrainingDetailState, TrainingDetailEvent>() {
+
+    /**
+     * Tokens used to cancel the timer loops without keeping a [kotlinx.coroutines.Job]
+     * reference (the base ViewModel only exposes the launch helper). Incrementing the
+     * token makes the running loop exit on its next iteration.
+     */
+    private var sessionTickerToken = 0
+    private var restTickerToken = 0
 
     override fun initialState() = TrainingDetailState(
         isEditMode = isEditMode
@@ -68,8 +94,48 @@ class TrainingDetailViewModel(
                 updateState { copy(showDeleteDialog = false) }
             }
             TrainingDetailEvent.DeleteTraining -> deleteTraining()
+
+            // ── F-08 · modo sesión ───────────────────────────────────────────
+            TrainingDetailEvent.StartSession -> startSession()
+            is TrainingDetailEvent.ToggleExercise -> toggleExercise(
+                exerciseId = event.exerciseId,
+                completed = event.completed
+            )
+            is TrainingDetailEvent.SelectRestPreset -> selectRestPreset(event.seconds)
+            is TrainingDetailEvent.StartRest -> startRest(event.seconds)
+            TrainingDetailEvent.PauseRest -> pauseRest()
+            TrainingDetailEvent.ResumeRest -> resumeRest()
+            TrainingDetailEvent.ResetRest -> resetRest()
+            TrainingDetailEvent.RestFinishedHandled -> updateState { copy(restFinished = false) }
+            TrainingDetailEvent.DismissSessionError -> updateState { copy(sessionError = null) }
+
+            // ── F-09 · RPE y bienestar ───────────────────────────────────────
+            TrainingDetailEvent.OpenFeedbackDialog -> openFeedbackDialog()
+            TrainingDetailEvent.DismissFeedbackDialog -> updateState {
+                copy(showFeedbackDialog = false, feedbackError = null)
+            }
+            TrainingDetailEvent.SkipFeedback -> updateState {
+                copy(showFeedbackDialog = false, feedbackError = null)
+            }
+            is TrainingDetailEvent.SaveFeedback -> saveFeedback(event.rpe, event.notes)
+
+            // ── F-14 · duplicar entrenamiento ────────────────────────────────
+            TrainingDetailEvent.OpenDuplicateDatePicker -> updateState {
+                copy(showDuplicateDatePicker = true, duplicateError = null)
+            }
+            TrainingDetailEvent.CloseDuplicateDatePicker -> updateState {
+                copy(showDuplicateDatePicker = false, duplicateError = null)
+            }
+            is TrainingDetailEvent.ConfirmDuplicate -> duplicateTraining(event.date)
+            TrainingDetailEvent.DuplicatedTrainingHandled -> updateState {
+                copy(duplicatedTrainingId = null)
+            }
         }
     }
+
+    // =========================================================================
+    // CARGA
+    // =========================================================================
 
     private fun loadTrainingDetail() {
         updateState { copy(isLoading = true, error = null) }
@@ -87,7 +153,13 @@ class TrainingDetailViewModel(
             // Update user gender and ID
             userResult.handleResult(
                 onSuccess = { user ->
-                    updateState { copy(userGender = user?.gender, currentUserId = user?.id) }
+                    updateState {
+                        copy(
+                            userGender = user?.gender,
+                            currentUserId = user?.id,
+                            currentUserRole = user?.role
+                        )
+                    }
                 },
                 onError = { _, _ ->
                     // Continue without gender
@@ -96,12 +168,23 @@ class TrainingDetailViewModel(
 
             trainingResult.handleResult(
                 onSuccess = { training ->
+                    val sessionActive = training.startedAt != null &&
+                        training.status == TrainingStatus.IN_PROGRESS
+
                     updateState {
                         copy(
                             training = training,
-                            isLoading = false
+                            isLoading = false,
+                            elapsedSeconds = if (sessionActive) {
+                                elapsedSince(training.startedAt)
+                            } else {
+                                0L
+                            }
                         )
                     }
+
+                    // A session started earlier (or on another device) keeps ticking.
+                    if (sessionActive) startSessionTicker()
 
                     // Load physical test and test result in parallel if applicable
                     if (training.isTestSimulation) {
@@ -186,6 +269,195 @@ class TrainingDetailViewModel(
         }
     }
 
+    // =========================================================================
+    // F-08 · MODO SESIÓN
+    // =========================================================================
+
+    private fun startSession() {
+        val current = state.value.training ?: return
+        if (!state.value.canStartSession || state.value.isStartingSession) return
+
+        updateState { copy(isStartingSession = true, sessionError = null) }
+        launch {
+            val result = startTrainingSessionUseCase(
+                StartTrainingSessionUseCase.Params(trainingId = current.id)
+            )
+            result.handleResult(
+                onSuccess = { updated ->
+                    updateState {
+                        copy(
+                            training = updated,
+                            isStartingSession = false,
+                            sessionError = null,
+                            elapsedSeconds = elapsedSince(updated.startedAt)
+                        )
+                    }
+                    startSessionTicker()
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isStartingSession = false,
+                            sessionError = message ?: "No se pudo iniciar la sesión"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    private fun toggleExercise(exerciseId: String, completed: Boolean) {
+        val current = state.value.training ?: return
+        if (!state.value.canManageSession) return
+        if (exerciseId in state.value.updatingExerciseIds) return
+
+        updateState {
+            copy(
+                updatingExerciseIds = updatingExerciseIds + exerciseId,
+                sessionError = null
+            )
+        }
+
+        launch {
+            val result = setExerciseCompletedUseCase(
+                SetExerciseCompletedUseCase.Params(
+                    trainingId = current.id,
+                    exerciseId = exerciseId,
+                    completed = completed
+                )
+            )
+            result.handleResult(
+                onSuccess = { updatedExercise ->
+                    updateState {
+                        val exercises = training?.exercises
+                            ?.map { if (it.id == updatedExercise.id) updatedExercise else it }
+                            ?: emptyList()
+                        copy(
+                            training = training?.copy(exercises = exercises),
+                            updatingExerciseIds = updatingExerciseIds - exerciseId
+                        )
+                    }
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            updatingExerciseIds = updatingExerciseIds - exerciseId,
+                            sessionError = message ?: "No se pudo guardar el ejercicio"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    private fun selectRestPreset(seconds: Int) {
+        if (seconds <= 0) return
+        restTickerToken++
+        updateState {
+            copy(
+                restDurationSeconds = seconds,
+                restRemainingSeconds = seconds,
+                isRestRunning = false,
+                restFinished = false
+            )
+        }
+    }
+
+    private fun startRest(seconds: Int) {
+        val duration = if (seconds > 0) seconds else state.value.restDurationSeconds
+        if (duration <= 0) return
+        updateState {
+            copy(
+                restDurationSeconds = duration,
+                restRemainingSeconds = duration,
+                isRestRunning = true,
+                restFinished = false
+            )
+        }
+        startRestTicker()
+    }
+
+    private fun pauseRest() {
+        restTickerToken++
+        updateState { copy(isRestRunning = false) }
+    }
+
+    private fun resumeRest() {
+        if (state.value.isRestRunning) return
+        if (state.value.restRemainingSeconds <= 0) return
+        updateState { copy(isRestRunning = true, restFinished = false) }
+        startRestTicker()
+    }
+
+    private fun resetRest() {
+        restTickerToken++
+        updateState {
+            copy(
+                restRemainingSeconds = restDurationSeconds,
+                isRestRunning = false,
+                restFinished = false
+            )
+        }
+    }
+
+    private fun startSessionTicker() {
+        val token = ++sessionTickerToken
+        launch {
+            while (token == sessionTickerToken) {
+                refreshElapsed()
+                delay(1_000)
+            }
+        }
+    }
+
+    private fun stopSessionTicker() {
+        sessionTickerToken++
+    }
+
+    private fun refreshElapsed() {
+        updateState {
+            val startedAt = training?.startedAt
+            val active = training?.status == TrainingStatus.IN_PROGRESS && startedAt != null
+            copy(elapsedSeconds = if (active) elapsedSince(startedAt) else elapsedSeconds)
+        }
+    }
+
+    private fun startRestTicker() {
+        val token = ++restTickerToken
+        launch {
+            while (token == restTickerToken) {
+                delay(1_000)
+                if (token != restTickerToken) break
+
+                var finished = false
+                updateState {
+                    if (!isRestRunning) return@updateState this
+                    val next = (restRemainingSeconds - 1).coerceAtLeast(0)
+                    finished = next == 0
+                    copy(
+                        restRemainingSeconds = next,
+                        isRestRunning = !finished,
+                        restFinished = finished
+                    )
+                }
+                if (finished) {
+                    restTickerToken++
+                    break
+                }
+            }
+        }
+    }
+
+    /** Seconds elapsed since [startedAt], never negative. */
+    private fun elapsedSince(startedAt: Instant?): Long {
+        if (startedAt == null) return 0L
+        return (Clock.System.now() - startedAt).inWholeSeconds.coerceAtLeast(0L)
+    }
+
+    // =========================================================================
+    // COMPLETAR / ELIMINAR
+    // =========================================================================
+
     /**
      * Handle complete training button click.
      * - TEST_SIMULATION: show result input dialog (records test result)
@@ -204,13 +476,18 @@ class TrainingDetailViewModel(
     /**
      * Directly marks a FREE or TRAINER_ASSIGNED training as COMPLETED.
      * No test result dialog, no extra user fetch – just marks it done.
+     *
+     * F-09: after a successful completion the feedback dialog opens and the
+     * screen navigates back only once the user saves or skips it.
      */
     private fun completeTrainingDirectly() {
         launch {
             updateState { copy(isLoading = true) }
             val result = completeTrainingUseCase(CompleteTrainingUseCase.Params(trainingId = trainingId))
             result.handleResult(
-                onSuccess = { updateState { copy(isLoading = false, trainingCompleted = true) } },
+                onSuccess = {
+                    onTrainingCompleted()
+                },
                 onError = { _, message ->
                     updateState { copy(isLoading = false, error = message ?: "Error al completar entrenamiento") }
                 }
@@ -259,12 +536,7 @@ class TrainingDetailViewModel(
 
             useCaseResult.handleResult(
                 onSuccess = {
-                    updateState {
-                        copy(
-                            isLoading = false,
-                            trainingCompleted = true
-                        )
-                    }
+                    onTrainingCompleted()
                 },
                 onError = { _, message ->
                     updateState {
@@ -274,6 +546,31 @@ class TrainingDetailViewModel(
                         )
                     }
                 }
+            )
+        }
+    }
+
+    /**
+     * Shared post-completion handling: timers stop, the training is marked as
+     * completed locally and the F-09 feedback dialog is shown before navigating back.
+     */
+    private fun onTrainingCompleted() {
+        stopSessionTicker()
+        restTickerToken++
+        updateState {
+            val previous = training
+            copy(
+                isLoading = false,
+                training = previous?.copy(
+                    status = TrainingStatus.COMPLETED,
+                    completedAt = Clock.System.now()
+                ),
+                isRestRunning = false,
+                trainingCompleted = true,
+                showFeedbackDialog = true,
+                feedbackRpe = previous?.rpe,
+                feedbackNotes = previous?.sessionNotes.orEmpty(),
+                feedbackError = null
             )
         }
     }
@@ -290,9 +587,12 @@ class TrainingDetailViewModel(
 
             result.handleResult(
                 onSuccess = {
+                    stopSessionTicker()
+                    restTickerToken++
                     updateState {
                         copy(
                             isLoading = false,
+                            isRestRunning = false,
                             trainingDeleted = true
                         )
                     }
@@ -303,6 +603,113 @@ class TrainingDetailViewModel(
                             isLoading = false,
                             showDeleteDialog = false,
                             error = message ?: "Error al eliminar entrenamiento"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    // =========================================================================
+    // F-09 · RPE Y BIENESTAR
+    // =========================================================================
+
+    private fun openFeedbackDialog() {
+        val previous = state.value.training ?: return
+        updateState {
+            copy(
+                showFeedbackDialog = true,
+                feedbackRpe = previous.rpe,
+                feedbackNotes = previous.sessionNotes.orEmpty(),
+                feedbackError = null
+            )
+        }
+    }
+
+    private fun saveFeedback(rpe: Int?, notes: String?) {
+        val current = state.value.training ?: return
+        if (state.value.isSavingFeedback) return
+
+        updateState { copy(isSavingFeedback = true, feedbackError = null) }
+        launch {
+            val result = updateTrainingFeedbackUseCase(
+                UpdateTrainingFeedbackUseCase.Params(
+                    trainingId = current.id,
+                    rpe = rpe,
+                    sessionNotes = notes
+                )
+            )
+            result.handleResult(
+                onSuccess = { updated ->
+                    updateState {
+                        copy(
+                            training = updated,
+                            isSavingFeedback = false,
+                            showFeedbackDialog = false,
+                            feedbackRpe = updated.rpe,
+                            feedbackNotes = updated.sessionNotes.orEmpty(),
+                            feedbackError = null
+                        )
+                    }
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isSavingFeedback = false,
+                            feedbackError = message
+                                ?: "No se pudieron guardar tus sensaciones. Inténtalo de nuevo."
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    // =========================================================================
+    // F-14 · DUPLICAR ENTRENAMIENTO
+    // =========================================================================
+
+    private fun duplicateTraining(targetDate: LocalDate) {
+        val current = state.value.training ?: return
+        if (state.value.isDuplicating) return
+
+        val userId = state.value.currentUserId
+        if (userId.isNullOrBlank()) {
+            updateState { copy(duplicateError = "No se pudo identificar tu usuario") }
+            return
+        }
+
+        updateState { copy(isDuplicating = true, duplicateError = null) }
+        launch {
+            val target = combineDateWithSourceTime(
+                date = targetDate,
+                sourceDate = current.scheduledDate,
+                zone = TimeZone.currentSystemDefault()
+            )
+            val result = duplicateTrainingUseCase(
+                DuplicateTrainingUseCase.Params(
+                    trainingId = current.id,
+                    currentUserId = userId,
+                    targetDate = target
+                )
+            )
+            result.handleResult(
+                onSuccess = { newTraining ->
+                    updateState {
+                        copy(
+                            isDuplicating = false,
+                            showDuplicateDatePicker = false,
+                            duplicateError = null,
+                            duplicatedTrainingId = newTraining.id
+                        )
+                    }
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isDuplicating = false,
+                            duplicateError = message
+                                ?: "No se pudo duplicar el entrenamiento"
                         )
                     }
                 }
@@ -320,6 +727,7 @@ data class TrainingDetailState(
     val testResult: TestResult? = null,
     val userGender: Gender? = null,
     val currentUserId: String? = null,
+    val currentUserRole: UserRole? = null,
     val exerciseTests: Map<String, PhysicalTest> = emptyMap(), // physicalTestId -> PhysicalTest
     val isEditMode: Boolean = false,
     val isLoading: Boolean = true,
@@ -327,8 +735,83 @@ data class TrainingDetailState(
     val trainingCompleted: Boolean = false,
     val showResultDialog: Boolean = false,
     val showDeleteDialog: Boolean = false,
-    val trainingDeleted: Boolean = false
+    val trainingDeleted: Boolean = false,
+
+    // ── F-08 · modo sesión ───────────────────────────────────────────────
+    val isStartingSession: Boolean = false,
+    val sessionError: String? = null,
+    val elapsedSeconds: Long = 0L,
+    val restDurationSeconds: Int = DEFAULT_REST_SECONDS,
+    val restRemainingSeconds: Int = DEFAULT_REST_SECONDS,
+    val isRestRunning: Boolean = false,
+    val restFinished: Boolean = false,
+    val updatingExerciseIds: Set<String> = emptySet(),
+
+    // ── F-09 · RPE y bienestar ───────────────────────────────────────────
+    val showFeedbackDialog: Boolean = false,
+    val feedbackRpe: Int? = null,
+    val feedbackNotes: String = "",
+    val isSavingFeedback: Boolean = false,
+    val feedbackError: String? = null,
+
+    // ── F-14 · duplicar entrenamiento ────────────────────────────────────
+    val showDuplicateDatePicker: Boolean = false,
+    val isDuplicating: Boolean = false,
+    val duplicateError: String? = null,
+    val duplicatedTrainingId: String? = null
 ) : UiState {
+
+    /** True while the user is the owner (client) of this training. */
+    val isClient: Boolean
+        get() = currentUserId != null && training != null && currentUserId == training.clientId
+
+    /** F-08: a session is active when it was really started and is in progress. */
+    val isSessionActive: Boolean
+        get() {
+            val training = training ?: return false
+            return training.status == TrainingStatus.IN_PROGRESS && training.startedAt != null
+        }
+
+    /** Only the client starts the session and checks exercises; the trainer just watches. */
+    val canManageSession: Boolean
+        get() = isClient && training?.canBeEdited == true
+
+    val canStartSession: Boolean
+        get() = canManageSession && !isSessionActive
+
+    /** F-08: show the session card only for editable trainings owned by the client. */
+    val canShowSessionCard: Boolean
+        get() = isClient && training != null && training.canBeEdited && !training.isNote
+
+    /** F-08: checks on exercises are only visible during an active client session. */
+    val canCheckExercises: Boolean
+        get() = canManageSession && isSessionActive
+
+    val completedExerciseCount: Int
+        get() = training?.exercises?.count { it.isCompleted } ?: 0
+
+    val totalExerciseCount: Int
+        get() = training?.exercises?.size ?: 0
+
+    /** F-09: the feedback card is shown for completed, non-note trainings. */
+    val canShowFeedbackCard: Boolean
+        get() {
+            val training = training ?: return false
+            return training.isCompleted && !training.isNote
+        }
+
+    /** F-14: notes cannot be duplicated and only participants can do it. */
+    val canDuplicate: Boolean
+        get() {
+            val training = training ?: return false
+            val userId = currentUserId ?: return false
+            if (training.isNote) return false
+            if (userId == training.clientId || userId == training.trainerId) return true
+            // El entrenador actual del cliente también puede duplicar; el caso
+            // de uso valida la relación exacta y devuelve un error si no aplica.
+            return currentUserRole == UserRole.TRAINER
+        }
+
     val canEdit: Boolean
         get() = !isEditMode && training?.canBeEdited == true &&
                 (currentUserId == training.clientId || currentUserId == training.trainerId)
@@ -348,6 +831,10 @@ data class TrainingDetailState(
                 else -> false
             }
         }
+
+    companion object {
+        const val DEFAULT_REST_SECONDS = 60
+    }
 }
 
 /**
@@ -366,4 +853,30 @@ sealed class TrainingDetailEvent : UiEvent {
     data object OpenDeleteDialog : TrainingDetailEvent()
     data object CloseDeleteDialog : TrainingDetailEvent()
     data object DeleteTraining : TrainingDetailEvent()
+
+    // F-08 · modo sesión
+    data object StartSession : TrainingDetailEvent()
+    data class ToggleExercise(
+        val exerciseId: String,
+        val completed: Boolean
+    ) : TrainingDetailEvent()
+    data class SelectRestPreset(val seconds: Int) : TrainingDetailEvent()
+    data class StartRest(val seconds: Int) : TrainingDetailEvent()
+    data object PauseRest : TrainingDetailEvent()
+    data object ResumeRest : TrainingDetailEvent()
+    data object ResetRest : TrainingDetailEvent()
+    data object RestFinishedHandled : TrainingDetailEvent()
+    data object DismissSessionError : TrainingDetailEvent()
+
+    // F-09 · RPE y bienestar
+    data object OpenFeedbackDialog : TrainingDetailEvent()
+    data object DismissFeedbackDialog : TrainingDetailEvent()
+    data object SkipFeedback : TrainingDetailEvent()
+    data class SaveFeedback(val rpe: Int?, val notes: String?) : TrainingDetailEvent()
+
+    // F-14 · duplicar entrenamiento
+    data object OpenDuplicateDatePicker : TrainingDetailEvent()
+    data object CloseDuplicateDatePicker : TrainingDetailEvent()
+    data class ConfirmDuplicate(val date: LocalDate) : TrainingDetailEvent()
+    data object DuplicatedTrainingHandled : TrainingDetailEvent()
 }
