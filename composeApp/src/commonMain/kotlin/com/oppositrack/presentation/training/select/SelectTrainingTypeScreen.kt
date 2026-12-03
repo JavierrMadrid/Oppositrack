@@ -30,6 +30,7 @@ fun SelectTrainingTypeScreen(
     onNavigateBack: (() -> Unit)? = null,
     onNavigateToCreateFree: (() -> Unit)? = null,
     onNavigateToCreateTestSimulation: (() -> Unit)? = null,
+    onNavigateToCreateFullSimulation: (() -> Unit)? = null,
     onNavigateToSelectOpposition: (() -> Unit)? = null,
     onNavigateToCreateNote: (() -> Unit)? = null
 ) {
@@ -72,6 +73,13 @@ fun SelectTrainingTypeScreen(
                         } else {
                             onNavigateToSelectOpposition?.invoke()
                         }
+                    },
+                    onSelectFullSimulation = {
+                        if (state.hasOppositionConfigured) {
+                            onNavigateToCreateFullSimulation?.invoke()
+                        } else {
+                            onNavigateToSelectOpposition?.invoke()
+                        }
                     }
                 )
             }
@@ -84,6 +92,7 @@ private fun SelectTypeContent(
     state: SelectTrainingTypeState,
     onSelectFree: () -> Unit,
     onSelectTestSimulation: () -> Unit,
+    onSelectFullSimulation: () -> Unit,
     onSelectNote: () -> Unit
 ) {
     Column(
@@ -121,7 +130,7 @@ private fun SelectTypeContent(
         // Test simulation
         ActivityTypeCard(
             icon = Icons.AutoMirrored.Filled.Assignment,
-            accentColor = Color(0xFFF59E0B),  // amber — competition intensity
+            accentColor = MaterialTheme.colorScheme.secondary,
             title = "Simulación de prueba",
             description = if (state.hasOppositionConfigured)
                 "Simula una prueba física de tu oposición y registra tus resultados."
@@ -131,10 +140,20 @@ private fun SelectTypeContent(
             onClick = onSelectTestSimulation
         )
 
+        // Full simulation (F-03)
+        ActivityTypeCard(
+            icon = Icons.Default.Checklist,
+            accentColor = MaterialTheme.colorScheme.primary,
+            title = "Simulacro completo",
+            description = "Todas las pruebas de tu oposición en una sola sesión.",
+            badge = if (!state.hasOppositionConfigured) "Configuración requerida" else null,
+            onClick = onSelectFullSimulation
+        )
+
         // Note
         ActivityTypeCard(
             icon = Icons.Default.EditNote,
-            accentColor = Color(0xFF10B981),  // emerald — calm, notes
+            accentColor = MaterialTheme.colorScheme.tertiary,
             title = "Nota",
             description = "Añade un texto o recordatorio a un día del calendario.",
             onClick = onSelectNote
