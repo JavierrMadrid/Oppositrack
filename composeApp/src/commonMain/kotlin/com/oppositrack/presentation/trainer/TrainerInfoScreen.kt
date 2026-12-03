@@ -7,6 +7,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -35,7 +36,8 @@ fun TrainerInfoScreen(
     viewModel: TrainerInfoViewModel = koinInject(),
     onNavigateBack: (() -> Unit)? = null,
     onNavigateToGroupPreview: ((invitationCode: String) -> Unit)? = null,
-    onUnlinkSuccess: (() -> Unit)? = null
+    onUnlinkSuccess: (() -> Unit)? = null,
+    onNavigateToChat: ((trainerId: String, trainerName: String) -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -103,6 +105,20 @@ fun TrainerInfoScreen(
                 },
                 actions = {
                     if (state.trainer != null && !state.isUnlinking) {
+                        if (onNavigateToChat != null) {
+                            IconButton(
+                                onClick = {
+                                    val trainer = state.trainer ?: return@IconButton
+                                    onNavigateToChat.invoke(trainer.id, trainer.name)
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Chat,
+                                    contentDescription = "Abrir chat con el entrenador",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
                         IconButton(
                             onClick = { viewModel.onEvent(TrainerInfoEvent.RequestUnlink) }
                         ) {
@@ -358,7 +374,7 @@ private fun GroupItem(group: TrainerGroup) {
             imageVector = Icons.Default.Groups,
             contentDescription = null,
             modifier = Modifier.size(28.dp),
-            tint = MaterialTheme.colorScheme.primary
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(

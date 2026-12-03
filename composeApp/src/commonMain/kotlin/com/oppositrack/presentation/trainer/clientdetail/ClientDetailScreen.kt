@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -42,7 +43,8 @@ fun ClientDetailScreen(
     onNavigateBack: (() -> Unit)? = null,
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
     onNavigateToTrainingHistory: ((clientId: String) -> Unit)? = null,
-    onNavigateToResultHistory: ((clientId: String?) -> Unit)? = null
+    onNavigateToResultHistory: ((clientId: String?) -> Unit)? = null,
+    onNavigateToChat: ((clientId: String, clientName: String) -> Unit)? = null
 ) {
     val viewModel = koinViewModel<ClientDetailViewModel> {
         parametersOf(clientId)
@@ -108,6 +110,22 @@ fun ClientDetailScreen(
                         }
                     }
                     if (!state.isLoading && !state.isUnlinking && state.client != null) {
+                        if (onNavigateToChat != null) {
+                            IconButton(
+                                onClick = {
+                                    onNavigateToChat.invoke(
+                                        clientId,
+                                        state.client?.name ?: "Cliente"
+                                    )
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Chat,
+                                    contentDescription = "Abrir chat con el cliente",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
                         IconButton(
                             onClick = { viewModel.onEvent(ClientDetailEvent.RequestUnlink) }
                         ) {
@@ -170,7 +188,7 @@ private fun ClientDetailContent(
         modifier = Modifier.fillMaxSize()
     ) {
         // Tab row
-        TabRow(
+        PrimaryTabRow(
             selectedTabIndex = state.selectedTab,
             containerColor = MaterialTheme.colorScheme.surface
         ) {
@@ -556,7 +574,10 @@ private fun StatsTab(
                 StatsContent(
                     state = statsState,
                     onEvent = statsViewModel::onEvent,
-                    onNavigateToResultHistory = onNavigateToResultHistory
+                    onNavigateToResultHistory = onNavigateToResultHistory,
+                    // El entrenador puede ver el objetivo del cliente, pero
+                    // solo el cliente lo define.
+                    canEditGoals = false
                 )
             }
         }
