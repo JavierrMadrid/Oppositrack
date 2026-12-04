@@ -35,6 +35,10 @@ fun Notification.toNavigationScreen(): Screen? = when (type) {
     NotificationType.ADJUSTMENT_REQUESTED,
     NotificationType.ADJUSTMENT_RESOLVED -> Screen.AdjustmentRequests
 
+    // P-16 · recordatorio del checklist: abre el detalle de la convocatoria.
+    NotificationType.CHECKLIST_REMINDER ->
+        relatedEntityId?.let { Screen.OppositionCallDetail(callId = it) }
+
     NotificationType.SUBSCRIPTION_EXPIRING,
     NotificationType.GENERAL -> null
 }

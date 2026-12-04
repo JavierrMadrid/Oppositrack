@@ -4,7 +4,7 @@ Todos los scripts se ejecutan en **Supabase → SQL Editor** (o con `psql`). El 
 
 ## Estado actual
 
-El proyecto `akdxazcgujwvmgbrlqzh` tiene aplicado el esquema completo a 2026-12-04: 27 tablas, incluidas `test_goals`, `messages`, `opposition_calls`, `weekly_reviews`, `adjustment_requests`, `pinned_messages`, `training_plans`, `plan_weeks`, `plan_week_templates`, `opposition_call_scores`, `simulation_reports` y `simulation_priorities`, con RLS activo en todas, bucket `profile-images`, trigger `on_auth_user_created`, 20 oposiciones y 92 pruebas físicas. La migración `migration-2026-12-02-add-exam-date-and-test-goals.sql` añade `profiles.exam_date` y `test_goals`, y **se aplicó en remoto el 2026-12-02**.
+El proyecto `akdxazcgujwvmgbrlqzh` tiene aplicado el esquema completo a 2026-12-04: 29 tablas, incluidas `test_goals`, `messages`, `opposition_calls`, `weekly_reviews`, `adjustment_requests`, `pinned_messages`, `training_plans`, `plan_weeks`, `plan_week_templates`, `opposition_call_scores`, `simulation_reports`, `simulation_priorities`, `call_checklist_items` y `client_checklist_progress`, con RLS activo en todas, bucket `profile-images`, trigger `on_auth_user_created`, 20 oposiciones y 92 pruebas físicas. La migración `migration-2026-12-02-add-exam-date-and-test-goals.sql` añade `profiles.exam_date` y `test_goals`, y **se aplicó en remoto el 2026-12-02**.
 
 > `migration-2026-12-02-add-messages.sql` (chat entrenador-cliente, F-16) se aplicó en remoto el 2026-12-02 desde el SQL Editor.
 
@@ -32,7 +32,9 @@ El proyecto `akdxazcgujwvmgbrlqzh` tiene aplicado el esquema completo a 2026-12-
 
 > `migration-2026-12-04-add-call-scoring.sql` (baremo de convocatoria por prueba, género y banda de edad, P-13) se aplicó en remoto el 2026-12-04 con la CLI de Supabase (`supabase db query --remote --file ...`). El proyecto pasa a 25 tablas. Incluye `opposition_call_scores`, checks de género/edad/corte/coeficiente/máximo de puntos, índices por `call_id` y `physical_test_id`, trigger `updated_at` y RLS de lectura autenticada y escritura solo del entrenador creador de la convocatoria.
 
-> `migration-2026-12-04-add-simulation-reports.sql` (informe post-simulacro y prioridades, P-15) se aplicó en remoto el 2026-12-04 con la CLI de Supabase (`supabase db query --remote --file ...`). El proyecto pasa a 27 tablas. Incluye `simulation_reports`, `simulation_priorities`, un único informe por `simulation_group_id`, checks de estado y orden, índices por cliente/entrenador/prueba/entrenamiento, funciones `SECURITY DEFINER` para heredar la autorización del informe y RLS de entrenador del cliente y cliente solo con informe `SIGNED`. También amplía `profiles_select` y `trainings_select` con el entrenador de grupo para que pueda resolver el perfil y el simulacro del cliente.
+> `migration-2026-12-04-add-simulation-reports.sql` (informe post-simulacro y prioridades, P-15) se aplicó en remoto el 2026-12-04 con la CLI de Supabase (`supabase db query --remote --file ...`). El proyecto pasa a 27 tablas.
+
+> `migration-2026-12-04-add-call-checklist.sql` (checklist de inscripción, P-16) se aplicó en remoto el 2026-12-04 con la CLI de Supabase (`supabase db query --remote --file ... --yes`). El proyecto pasa a 29 tablas. Incluye `call_checklist_items`, `client_checklist_progress`, RLS de creador/cliente y entrenador, y `CHECKLIST_REMINDER` en `notifications.type`.
 
 ## Base de datos nueva
 
@@ -83,6 +85,7 @@ migration-2026-12-04-add-pinned-messages.sql
 migration-2026-12-04-add-training-plans.sql
 migration-2026-12-04-add-call-scoring.sql
 migration-2026-12-04-add-simulation-reports.sql
+migration-2026-12-04-add-call-checklist.sql
 seed-2026-03-01-pruebas-fisicas-oposiciones.sql
 ```
 
@@ -147,6 +150,7 @@ ORDER BY table_name, ordinal_position;
 | `migration-2026-12-04-add-training-plans.sql` | Tablas `training_plans`, `plan_weeks` y `plan_week_templates` (plan inverso desde la fecha de examen, P-09/P-10), CHECKs de estado/bloques/semanas, único parcial de un plan activo por cliente, únicos por semana y orden, triggers `updated_at` y RLS de entrenador autor/cliente solo con plan `PUBLISHED`. Aplicada en remoto el 2026-12-04. |
 | `migration-2026-12-04-add-call-scoring.sql` | Tabla `opposition_call_scores` (cortes y coeficientes de una convocatoria por prueba, género y banda de edad, P-13), CHECKs de género/edad/corte/coeficiente/máximo de puntos, índices por `call_id` y `physical_test_id`, trigger `updated_at` y RLS de lectura autenticada y escritura solo del entrenador creador de la convocatoria. Aplicada en remoto el 2026-12-04. |
 | `migration-2026-12-04-add-simulation-reports.sql` | Tablas `simulation_reports` y `simulation_priorities` (informe post-simulacro con dos prioridades, P-15), único por `simulation_group_id`, checks de estado/orden, índices por cliente/entrenador/prueba/entrenamiento, funciones `SECURITY DEFINER` y RLS de entrenador del cliente y cliente solo con informe `SIGNED`; amplía `profiles_select` y `trainings_select` con el entrenador de grupo. Aplicada en remoto el 2026-12-04. |
+| `migration-2026-12-04-add-call-checklist.sql` | Tablas `call_checklist_items` y `client_checklist_progress` (documentos, tasas y plazos de una convocatoria con estado por cliente, P-16), checks de tipo/título/descripción/orden, índice `(call_id, sort_order)`, único `(client_id, item_id)`, triggers `updated_at`, RLS de lectura autenticada y escritura del creador de la convocatoria, progreso del cliente/entrenador y `CHECKLIST_REMINDER` en `notifications.type`. Aplicada en remoto el 2026-12-04. |
 | `seed-2026-03-01-pruebas-fisicas-oposiciones.sql` | Oposiciones y pruebas físicas adicionales. |
 
 ## Scripts de emergencia

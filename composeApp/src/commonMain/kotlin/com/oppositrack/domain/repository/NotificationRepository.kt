@@ -3,6 +3,7 @@ package com.oppositrack.domain.repository
 import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.Notification
 import com.oppositrack.domain.model.NotificationType
+import kotlin.time.Instant
 
 /**
  * Repository for in-app notifications
@@ -46,6 +47,18 @@ interface NotificationRepository {
         message: String,
         relatedEntityId: String? = null
     ): Result<Unit>
+
+    /**
+     * True si el usuario ya tiene una notificacion de [type] para
+     * [relatedEntityId] creada desde [since]. La usa P-16 para no repetir el
+     * recordatorio del checklist mas de una vez al dia.
+     */
+    suspend fun existsNotificationSince(
+        userId: String,
+        type: NotificationType,
+        relatedEntityId: String,
+        since: Instant
+    ): Result<Boolean>
 
     /**
      * Create a batch of notifications for multiple clients at once.

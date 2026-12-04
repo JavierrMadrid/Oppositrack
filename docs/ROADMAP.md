@@ -7,11 +7,11 @@
 > en [FEATURES.md](FEATURES.md).
 
 - **Última actualización:** 2026-12-04.
-- **Fase actual:** Fase 3 · Baremo y simulacro (en curso).
-- **Siguiente tarea:** P-16 · Checklist de inscripción.
+- **Fase actual:** Fase 4 · Profundidad y retención (en curso).
+- **Siguiente tarea:** P-17 · Feedback con audio o vídeo corto.
 - **Estado de código:** `androidApp:assembleDebug` OK el 2026-12-03. Hay
   cambios sin commitear en el working tree; no revertirlos sin revisar.
-- **Tests:** 890 tests, 0 fallos (2026-12-04).
+- **Tests:** 939 tests, 0 fallos (2026-12-04).
 
 ## 0. Cómo usar este documento (para agentes)
 
@@ -78,7 +78,7 @@ Detalle competitivo y modelo de negocio en
 | Notificaciones in-app + push Android | Completo en Android; iOS pendiente de APNs. |
 | Convocatorias | Completo; sin seed ni recordatorios. |
 | Onboarding de producto, logros locales | Completo; sin plan inicial ni retos. |
-| Tests de dominio/datos/ViewModel | 890 tests rápidos con fakes. |
+| Tests de dominio/datos/ViewModel | 939 tests rápidos con fakes. |
 | Build Android e iOS | Última verificación documentada: OK. |
 | RGPD | Política pública, exportación JSON, borrado de cuenta y consentimiento en el registro. |
 
@@ -108,8 +108,8 @@ bloqueada por un servicio externo.
 | 0 · Embudo y presencia | Cerrada | Nada. |
 | 1 · Presencia y bucle de ajuste | Cerrada | Fase 0. |
 | 2 · Plan con autor | Cerrada | Fase 1. |
-| 3 · Baremo y simulacro | En curso | Fase 2 y datos de la convocatoria. |
-| 4 · Profundidad y retención | Pendiente | Fase 3. |
+| 3 · Baremo y simulacro | Cerrada | Fase 2 y datos de la convocatoria. |
+| 4 · Profundidad y retención | En curso | Fase 3. |
 | 5 · Publicación y escala | Pendiente y paralelizable | Servicios externos. |
 | 6 · Web complementaria | Opcional, después de Fase 4 | Fase 4 y decisión de coste. |
 
@@ -167,7 +167,7 @@ minutos, no una conversación de WhatsApp.
 **Salida:** el cliente percibe un macrociclo sin que exista un motor adaptativo;
 el entrenador ahorra horas de gestión.
 
-### Fase 3 · Baremo y simulacro (3-4 semanas) — EN CURSO
+### Fase 3 · Baremo y simulacro (3-4 semanas) — CERRADA
 
 **Objetivo:** que el cliente sepa cuánto le falta de verdad y qué hacer esta
 semana, usando la convocatoria que valida su entrenador.
@@ -177,12 +177,12 @@ semana, usando la convocatoria que valida su entrenador.
 | P-13 | Convocatoria con cortes y coeficientes | El entrenador configura pruebas, cortes por género/edad, coeficientes, fuente y fecha. RLS: solo el entrenador creador edita; el cliente lee. **Hecho 2026-12-04**: verificado en AVD con una banda de 50 m (Todos, 18-30, corte 9 s, coef. 2, máx. 20, BOE) y lectura del cliente sin edición. | F-04, F-05. |
 | P-14 | Nota estimada y puntos que faltan | El simulacro muestra nota estimada, delta al corte y prueba que más penaliza. Si faltan datos, muestra apto/no apto y distancia al corte, sin inventar. **Hecho 2026-12-04**: verificado en AVD con nota 7,0/10, +7 puntos, peor prueba y desglose; fallback sin baremo cubierto por tests. | P-13. |
 | P-15 | Informe post-simulacro | Genera dos prioridades para las próximas dos semanas; el entrenador las firma y las convierte en entrenamientos con un tap. **Hecho 2026-12-04**: verificado en AVD; informe con 2 prioridades, firma, conversión a TRAINER_ASSIGNED y lectura del cliente. | P-14, P-10. |
-| P-16 | Checklist de inscripción | Documentos, tasas y plazo con estado hecho/pendiente y recordatorio push. | F-05, push Android. |
+| P-16 | Checklist de inscripción | Documentos, tasas y plazo con estado hecho/pendiente y recordatorio push. **Hecho 2026-12-04**: verificado en AVD; cliente marca Tasas, recordatorio creado y edición del DNI conserva el progreso. | F-05, push Android. |
 
 **Salida:** el simulacro termina en un plan, no en una tabla. Es la función que
 más se acerca al valor de un preparador humano.
 
-### Fase 4 · Profundidad y retención (4-6 semanas)
+### Fase 4 · Profundidad y retención (4-6 semanas) — EN CURSO
 
 | ID | Tarea | Criterio de aceptación | Depende de |
 |---|---|---|---|
@@ -316,6 +316,7 @@ negocio que cobrar; no antes.
 | Fase 0 · Embudo y presencia | Invitación de entrenador/grupo en el registro, sello del entrenador, código de grupo compartible y check-in de 3 toques. | 465 tests; Android e iOS OK; P-01 a P-04 verificadas en AVD. |
 | Fase 1 · Presencia y bucle de ajuste | Revisión semanal, feedback anclado, pedir ajuste y comentario fijado. | 630 tests; Android e iOS OK; P-05 a P-08 verificadas en AVD. |
 | Fase 2 · Plan con autor | Plan inverso, semana publicada, cola de ajustes con contexto y asignación masiva. | 781 tests; Android e iOS OK; P-09 a P-12 verificadas en AVD. |
+| Fase 3 · Baremo y simulacro | Cortes/coeficientes, nota estimada, informe post-simulacro y checklist de inscripción. | 939 tests; Android e iOS OK; P-13 a P-16 verificadas en AVD. |
 | Extra dic 2026 | Push Android, chat Realtime, estadísticas, pulido y RGPD. | 437 tests documentados; push y Realtime verificados en AVD; exportación y borrado verificados contra Supabase. |
 
 ### Bitácora
@@ -340,6 +341,7 @@ negocio que cobrar; no antes.
 | 2026-12-04 | P-13 · cortes y coeficientes: tabla `opposition_call_scores`, detalle de convocatoria y editor de bandas por prueba/género/edad con corte, coeficiente, máximo, fuente y fecha; lectura del cliente. | 824 tests, 0 fallos; Android e iOS OK; verificado en AVD: banda de 50 m guardada y visible en solo lectura para el cliente. | P-14. |
 | 2026-12-04 | P-14 · nota estimada: cálculo de puntos por prueba con el baremo (TIME vs reps, coeficiente, máximo), nota 0-10 solo con simulacro completo, delta al corte, puntos que faltan, peor prueba y fallback apto/no apto. | 861 tests, 0 fallos; Android e iOS OK; verificado en AVD con nota 7,0/10, +7 puntos y peor prueba. | P-15. |
 | 2026-12-04 | P-15 · informe post-simulacro: 2 prioridades generadas desde la nota, firma del entrenador y conversión con un tap en un TRAINER_ASSIGNED; lectura firmada para el cliente. | 890 tests, 0 fallos; Android e iOS OK; verificado en AVD: generar, firmar, convertir la prioridad 1 y leer el cliente en solo lectura. | P-16. |
+| 2026-12-04 | P-16 · checklist de inscripción: items por convocatoria, progreso por cliente, editor con diff que conserva progreso y recordatorio diario con push. | 939 tests, 0 fallos; Android e iOS OK; verificado en AVD: toggle del cliente, recordatorio y edición del entrenador sin perder el progreso de Tasas. | P-17. |
 
 > Añade una fila por tarea cerrada. No borres las anteriores: el historial es
 > el handoff para el siguiente agente.

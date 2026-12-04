@@ -29,6 +29,7 @@
 | 2026-12-04 | P-13: cortes y coeficientes | Bandas por convocatoria/prueba/género/edad con corte, coeficiente, máximo, fuente y fecha; el entrenador creador edita y el cliente lee. | Ver preguntas 2.18: atomicidad del reemplazo, borrado de pruebas y resolución de bandas. |
 | 2026-12-04 | P-14: nota estimada | Puntos por prueba con el baremo, nota 0-10 solo con simulacro completo, delta/puntos que faltan, peor prueba y fallback apto/no apto. | Ver preguntas 2.19: nota solo completa, clientId para el entrenador y unidades. |
 | 2026-12-04 | P-15: informe post-simulacro | 2 prioridades desde la nota, firma del entrenador e informe visible para el cliente; conversión en TRAINER_ASSIGNED el próximo lunes a las 18:00. | Ver preguntas 2.20: número de prioridades, fecha de conversión y visibilidad. |
+| 2026-12-04 | P-16: checklist de inscripción | Items por convocatoria, progreso por cliente y editor con diff que conserva el progreso de los items que sobreviven; recordatorio diario in-app + push. | Ver preguntas 2.21: cron real, borrado de items y recordatorios. |
 
 ## 2. Preguntas abiertas para la revisión
 
@@ -246,6 +247,19 @@
   entrenamiento editable?
 - **Pregunta:** ¿el cliente debe ver el informe solo si está firmado (hoy sí)
   y recibir aviso al firmarse?
+
+### 2.21 Checklist de inscripción
+
+- El recordatorio se crea al abrir la convocatoria (dedupe diario), no con un
+  cron servidor. Si el cliente no abre la app, no hay recordatorio.
+- Eliminar un item borra el progreso de todos los clientes para ese item;
+  editar el título ya no lo borra.
+- **Pregunta:** ¿configuramos un cron diario (Edge Function + pg_cron) para el
+  recordatorio aunque el cliente no abra la app?
+- **Pregunta:** ¿los items deben ser una plantilla reutilizable entre
+  convocatorias?
+- **Pregunta:** ¿el entrenador debe ver el progreso de cada cliente en su ficha
+  (hoy el repositorio lo permite, pero no hay UI)?
 
 ## 3. Bloqueos externos (no se pueden resolver desde el código)
 

@@ -123,6 +123,19 @@ class NotificationNavigationTest {
     }
 
     @Test
+    fun `checklist reminder opens the call detail`() {
+        assertEquals(
+            Screen.OppositionCallDetail(callId = "call-9"),
+            notification(NotificationType.CHECKLIST_REMINDER, relatedEntityId = "call-9")
+                .toNavigationScreen()
+        )
+        assertNull(
+            notification(NotificationType.CHECKLIST_REMINDER, relatedEntityId = null)
+                .toNavigationScreen()
+        )
+    }
+
+    @Test
     fun `subscription expiring notification has no destination`() {
         assertNull(
             notification(NotificationType.SUBSCRIPTION_EXPIRING, relatedEntityId = "subscription-1")
@@ -146,7 +159,7 @@ class NotificationNavigationTest {
 
     @Test
     fun `every notification type is covered by the mapping`() {
-        assertEquals(12, NotificationType.entries.size)
+        assertEquals(13, NotificationType.entries.size)
 
         NotificationType.entries.forEach { type ->
             val screen = notification(type, relatedEntityId = "entity-1").toNavigationScreen()

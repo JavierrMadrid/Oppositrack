@@ -154,6 +154,32 @@ class NotificationRepositoryImp : NotificationRepository {
         }
     }
 
+    override suspend fun existsNotificationSince(
+        userId: String,
+        type: NotificationType,
+        relatedEntityId: String,
+        since: Instant
+    ): Result<Boolean> {
+        return try {
+            val rows = postgrest
+                .from("notifications")
+                .select {
+                    filter {
+                        eq("user_id", userId)
+                        eq("type", type.name)
+                        eq("related_entity_id", relatedEntityId)
+                        gte("created_at", since.toString())
+                    }
+                    limit(1)
+                }
+                .decodeList<NotificationDto>()
+
+            Result.success(rows.isNotEmpty())
+        } catch (e: Exception) {
+            Result.error(e, "Error al comprobar el recordatorio")
+        }
+    }
+
     override suspend fun createNotificationsForClients(
         clientIds: List<String>,
         type: NotificationType,

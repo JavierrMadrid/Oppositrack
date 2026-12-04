@@ -31,6 +31,9 @@ opposition_types 1─N opposition_calls
 physical_tests 1─N test_results
 opposition_calls 1─N opposition_call_scores
 physical_tests    1─N opposition_call_scores
+opposition_calls 1─N call_checklist_items
+call_checklist_items 1─N client_checklist_progress
+profiles (CLIENT) 1─N client_checklist_progress (client_id)
 physical_tests 1─N training_exercises (solo TEST_SIMULATION)
 
 profiles (CLIENT)  1─N test_goals
@@ -147,6 +150,54 @@ borrando y volviendo a insertar en lote.
 
 La migración `migration-2026-12-04-add-call-scoring.sql` crea la tabla y se
 aplicó en remoto el 2026-12-04. El proyecto pasa a **25 tablas**.
+
+### `call_checklist_items` y `client_checklist_progress`
+
+Checklist de inscripción de una convocatoria (P-16): documentos, tasas y
+plazos que define el entrenador creador, y el estado hecho/pendiente de cada
+cliente. La migración
+`migration-2026-12-04-add-call-checklist.sql` crea ambas tablas y se aplicó en
+remoto el 2026-12-04. El proyecto pasa a **29 tablas**.
+
+**`call_checklist_items`** (definición)
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | `uuid` | PK, `gen_random_uuid()`. |
+| `call_id` | `uuid` | FK a `opposition_calls(id)`, `on delete cascade`. |
+| `title` | `text` | Check `char_length(trim(title))` 1..120. |
+| `description` | `text` nullable | Check de longitud máxima 500. |
+| `kind` | `text` | `DOCUMENT`, `FEE`, `DEADLINE` u `OTHER`; check `call_checklist_items_kind_check`. |
+| `due_date` | `date` nullable | Plazo opcional. El caso de uso no permite que supere `opposition_calls.call_date`. |
+| `is_required` | `boolean` | Por defecto `true`; solo los requeridos cuentan para el recordatorio. |
+| `sort_order` | `integer` | Orden 0-based; check `>= 0`. |
+| `created_at`, `updated_at` | `timestamptz` | `updated_at` lo refresca el trigger `update_call_checklist_items_updated_at`. |
+
+Índice `(call_id, sort_order)` para la consulta principal. La sincronización
+es un diff por id: los items existentes se actualizan conservando su id y su
+progreso, los nuevos se insertan y solo se borran los que ya no aparecen. El
+progreso de un item eliminado desaparece por el cascade.
+
+**`client_checklist_progress`** (estado por cliente)
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | `uuid` | PK, `gen_random_uuid()`. |
+| `client_id` | `uuid` | FK a `profiles(id)`, `on delete cascade`. Cliente propietario. |
+| `item_id` | `uuid` | FK a `call_checklist_items(id)`, `on delete cascade`. |
+| `done` | `boolean` | Por defecto `false`. |
+| `done_at` | `timestamptz` nullable | Momento del marcado; `null` al desmarcar. |
+| `updated_at` | `timestamptz` | Trigger `update_client_checklist_progress_updated_at`. |
+
+Clave única `(client_id, item_id)`: el toggle es un upsert y no duplica filas.
+Índice adicional por `item_id`.
+
+**RLS:**
+- **Items SELECT**: cualquier usuario autenticado. **INSERT/UPDATE/DELETE**: solo
+  el entrenador creador de la convocatoria (`created_by = auth.uid()`).
+- **Progreso SELECT/INSERT/UPDATE**: el cliente propietario o su entrenador
+  personal o de grupo (`is_trainer_of_client` / `is_trainer_of_group_client`).
+  El caso de uso limita el toggle al cliente; no hay política de DELETE.
 
 ### `physical_tests`
 
@@ -278,7 +329,7 @@ Los adjuntos siguen anclados solo a una sesión (`training_id`, `uploaded_by`,
 
 ### `notifications`
 
-`user_id`, `type`, `title`, `message`, `related_entity_id`, `read` (booleano), `read_at`, `created_at`. Tipos: `TRAINING_ASSIGNED`, `TRAINING_UPDATED`, `TRAINING_COMPLETED`, `TRAINING_REMINDER`, `COMMENT_ADDED`, `GROUP_INVITATION`, `PROGRESS_MILESTONE`, `SUBSCRIPTION_EXPIRING`, `TEST_RESULT_ADDED`, `ADJUSTMENT_REQUESTED`, `ADJUSTMENT_RESOLVED`, `GENERAL`.
+`user_id`, `type`, `title`, `message`, `related_entity_id`, `read` (booleano), `read_at`, `created_at`. Tipos: `TRAINING_ASSIGNED`, `TRAINING_UPDATED`, `TRAINING_COMPLETED`, `TRAINING_REMINDER`, `COMMENT_ADDED`, `GROUP_INVITATION`, `PROGRESS_MILESTONE`, `SUBSCRIPTION_EXPIRING`, `TEST_RESULT_ADDED`, `ADJUSTMENT_REQUESTED`, `ADJUSTMENT_RESOLVED`, `CHECKLIST_REMINDER`, `GENERAL`.
 
 La app filtra las de los últimos 30 días. El setup base actual usa `read`; la migración `migration-2026-12-02-fix-notifications-read-column.sql` normaliza bases antiguas que aún tengan `is_read`.
 
@@ -595,6 +646,7 @@ La autorización se basa en `auth.uid()`:
 - `opposition_types` / `physical_tests`: lectura para autenticados.
 - `opposition_calls`: lectura para autenticados; alta solo de entrenadores y con `created_by = auth.uid()`; modificación y borrado solo del entrenador creador.
 - `opposition_call_scores`: lectura para autenticados; escritura solo del entrenador creador de la convocatoria (`created_by = auth.uid()`).
+- `call_checklist_items`: lectura para autenticados; escritura solo del entrenador creador de la convocatoria. `client_checklist_progress`: lo lee y actualiza el cliente propietario o su entrenador personal o de grupo; el toggle de la app queda reservado al cliente.
 - `weekly_reviews`: el cliente lee sus revisiones y el entrenador las que ha marcado; solo el entrenador del cliente (directo o de grupo) puede marcar, actualizar y borrar.
 - `adjustment_requests`: el cliente crea y cancela lo suyo; el entrenador destinatario lee la cola y resuelve o descarta. La relación cliente-entrenador se valida con `is_trainer_for_client` (personal o de grupo).
 - `training_plans`: el entrenador autor lee y escribe su plan; el cliente solo lee el plan `PUBLISHED` (P-10). `plan_weeks` y `plan_week_templates` heredan la autorización del plan con funciones `SECURITY DEFINER`; el cliente no puede escribir en un plan ni siquiera publicado. Un cliente tiene como máximo un plan activo (`DRAFT`/`PUBLISHED`).
@@ -622,6 +674,7 @@ Las políticas evolucionaron con migraciones; la fuente de verdad son los archiv
 - Plan de entrenamiento por semanas: `docs/sql/migration-2026-12-04-add-training-plans.sql` (aplicada en remoto el 2026-12-04; crea `training_plans`, `plan_weeks` y `plan_week_templates`).
 - Baremo de convocatoria: `docs/sql/migration-2026-12-04-add-call-scoring.sql` (aplicada en remoto el 2026-12-04; crea `opposition_call_scores`, P-13).
 - Informe post-simulacro: `docs/sql/migration-2026-12-04-add-simulation-reports.sql` (aplicada en remoto el 2026-12-04; crea `simulation_reports` y `simulation_priorities`, P-15).
+- Checklist de inscripción: `docs/sql/migration-2026-12-04-add-call-checklist.sql` (aplicada en remoto el 2026-12-04; crea `call_checklist_items` y `client_checklist_progress` y añade `CHECKLIST_REMINDER` a `notifications`, P-16).
 - Orden completo y utilidades: `docs/sql/README.md`.
 
 ## Deuda y avisos

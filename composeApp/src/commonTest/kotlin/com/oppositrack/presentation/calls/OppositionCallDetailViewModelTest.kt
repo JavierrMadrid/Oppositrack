@@ -2,15 +2,21 @@ package com.oppositrack.presentation.calls
 
 import com.oppositrack.core.util.Result
 import com.oppositrack.data.repository.fake.FakeAuthRepository
+import com.oppositrack.data.repository.fake.FakeCallChecklistRepository
 import com.oppositrack.data.repository.fake.FakeCallScoringRepository
+import com.oppositrack.data.repository.fake.FakeNotificationRepository
 import com.oppositrack.data.repository.fake.FakeOppositionCallRepository
 import com.oppositrack.data.repository.fake.FakeOppositionRepository
 import com.oppositrack.data.repository.fake.FakeUserRepository
 import com.oppositrack.domain.model.CallScore
 import com.oppositrack.domain.model.ScoreGender
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
+import com.oppositrack.domain.usecase.call.CreateChecklistReminderUseCase
+import com.oppositrack.domain.usecase.call.GetCallChecklistUseCase
 import com.oppositrack.domain.usecase.call.GetCallScoringUseCase
+import com.oppositrack.domain.usecase.call.SaveCallChecklistUseCase
 import com.oppositrack.domain.usecase.call.SaveCallScoringUseCase
+import com.oppositrack.domain.usecase.call.ToggleChecklistItemUseCase
 import com.oppositrack.domain.usecase.opposition.GetPhysicalTestsForOppositionUseCase
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -49,6 +55,8 @@ class OppositionCallDetailViewModelTest {
     private lateinit var oppositionRepository: FakeOppositionRepository
     private lateinit var callRepository: FakeOppositionCallRepository
     private lateinit var scoringRepository: FakeCallScoringRepository
+    private lateinit var checklistRepository: FakeCallChecklistRepository
+    private lateinit var notificationRepository: FakeNotificationRepository
 
     private var scoreSeed = 0
 
@@ -59,6 +67,8 @@ class OppositionCallDetailViewModelTest {
         oppositionRepository = FakeOppositionRepository()
         callRepository = FakeOppositionCallRepository()
         scoringRepository = FakeCallScoringRepository()
+        checklistRepository = FakeCallChecklistRepository()
+        notificationRepository = FakeNotificationRepository()
     }
 
     @AfterTest
@@ -68,6 +78,8 @@ class OppositionCallDetailViewModelTest {
         oppositionRepository.clear()
         callRepository.clear()
         scoringRepository.clear()
+        checklistRepository.clear()
+        notificationRepository.clear()
     }
 
     // =========================================================================
@@ -346,6 +358,25 @@ class OppositionCallDetailViewModelTest {
                 oppositionCallRepository = callRepository,
                 oppositionRepository = oppositionRepository,
                 callScoringRepository = scoringRepository
+            ),
+            getCallChecklistUseCase = GetCallChecklistUseCase(
+                getCurrentUserUseCase = getCurrentUser,
+                callChecklistRepository = checklistRepository
+            ),
+            saveCallChecklistUseCase = SaveCallChecklistUseCase(
+                getCurrentUserUseCase = getCurrentUser,
+                oppositionCallRepository = callRepository,
+                callChecklistRepository = checklistRepository
+            ),
+            toggleChecklistItemUseCase = ToggleChecklistItemUseCase(
+                getCurrentUserUseCase = getCurrentUser,
+                callChecklistRepository = checklistRepository
+            ),
+            createChecklistReminderUseCase = CreateChecklistReminderUseCase(
+                getCurrentUserUseCase = getCurrentUser,
+                oppositionCallRepository = callRepository,
+                callChecklistRepository = checklistRepository,
+                notificationRepository = notificationRepository
             )
         )
     }
@@ -404,7 +435,7 @@ class OppositionCallDetailViewModelTest {
     private suspend fun awaitLoaded(
         viewModel: OppositionCallDetailViewModel
     ): OppositionCallDetailState = awaitState(viewModel) {
-        !it.isLoading && it.hasLoadedScoring
+        !it.isLoading && it.hasLoadedScoring && it.hasLoadedChecklist
     }
 
     private suspend fun awaitState(

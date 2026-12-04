@@ -1194,7 +1194,7 @@ ConvertPriorityToTrainingUseCase.Params(
 | Compartida | `OnboardingScreen` | Propuesta de valor tras el registro. |
 | Compartida | `AchievementsScreen` | Logros del cliente calculados localmente. |
 | Compartida | `OppositionCallsScreen` | Convocatorias: lectura para clientes, alta/borrado para entrenadores; cada tarjeta abre el detalle. |
-| Compartida | `OppositionCallDetailScreen` | Detalle de convocatoria, baremo por prueba y editor de bandas para el entrenador creador (P-13). |
+| Compartida | `OppositionCallDetailScreen` | Detalle de convocatoria, baremo por prueba y editor de bandas para el entrenador creador (P-13); checklist de inscripción con progreso del cliente y editor para el creador (P-16). |
 | Compartida | `CreateFreeTrainingScreen` | Crear entrenamiento libre. |
 | Compartida | `CreateTestSimulationScreen` | Crear simulación de prueba. |
 | Compartida | `CreateNoteScreen` / `NoteDetailScreen` | Notas de calendario. |
@@ -1239,11 +1239,151 @@ Hay rutas legacy (`CreateTraining`, `Profile`, `ClientDashboard`, `Progress`) qu
 - Una solicitud de ajuste nace PENDING y solo el entrenador destinatario la resuelve o descarta; el cliente solo puede cancelar la suya mientras siga PENDING. Responderla la saca de la cola del entrenador.
 - El share de progreso es texto; el CSV se comparte como texto con separador `;` (no adjunto).
 - Las convocatorias no se editan: solo se crean y se borran. La RLS deja leer a cualquier autenticado y escribir solo al entrenador creador.
+- El checklist de inscripción solo lo edita el entrenador creador; el cliente marca su propio progreso y nunca ve el de otros. Editar un item conserva ese progreso; eliminarlo lo borra al guardar.
 - Los logros se calculan en cliente; no hay tabla de logros ni notificaciones al desbloquear.
 - El onboarding no se persiste: se muestra solo en el flujo de registro nuevo.
 - El registro con email exige aceptar términos y privacidad; el consentimiento se guarda en `user_metadata`.
 - La exportación de datos y el borrado de cuenta se ejecutan en Edge Functions; el borrado es permanente.
 - La política pública se sirve en `/functions/v1/legal?doc=privacy`; los términos, en `?doc=terms`.
+
+### 24. Checklist de inscripción (P-16)
+
+**Estado**
+
+- Completo: backend, migración, modelo, contrato de dominio, recordatorio
+  diario y UI en el detalle de la convocatoria (cliente y entrenador creador).
+  Pendiente solo la validación en emulador y marcar P-16 en el ROADMAP.
+- Dos tablas nuevas: `call_checklist_items` (definición del entrenador) y
+  `client_checklist_progress` (estado de cada cliente). El proyecto pasa a 29
+  tablas.
+
+**Modelo**
+
+- `CallChecklistItem`: `id`, `callId`, `title`, `description?`, `kind`,
+  `dueDate?`, `isRequired` y `sortOrder`. El `id` va vacío hasta guardar.
+- `ChecklistItemProgress`: `item`, `done` y `doneAt?`. Los items sin fila de
+  progreso llegan con `done = false`.
+- `ChecklistKind`: `DOCUMENT`, `FEE`, `DEADLINE` y `OTHER`.
+
+**Contrato**
+
+```
+GetCallChecklistUseCase.Params(callId: String)
+SaveCallChecklistUseCase.Params(callId: String, items: List<CallChecklistItem>)
+ToggleChecklistItemUseCase.Params(itemId: String, done: Boolean)
+CreateChecklistReminderUseCase()   // sin parámetros; usa la sesión
+```
+
+- `CallChecklistRepository`:
+  - `getItemsForCall(callId): Result<List<CallChecklistItem>>`.
+  - `replaceItems(callId, items): Result<List<CallChecklistItem>>`: diff por
+    id. Actualiza los items cuyo id pertenece a la convocatoria (conservando el
+    progreso), inserta los de id vacío o desconocido y borra solo los que ya no
+    aparecen en la lista. Devuelve la lista resultante con ids reales. No hay
+    transacción entre las escrituras; el caso de uso valida todo antes.
+  - `getProgressForClient(clientId, callId): Result<List<ChecklistItemProgress>>`
+    y `getProgressForTrainer(clientId, callId)` (mismo resultado; el contrato
+    separa la vista del cliente y la del entrenador).
+  - `setDone(itemId, done): Result<Unit>`: upsert sobre `(client_id, item_id)`
+    con el cliente de la sesión de Supabase.
+- Todo registrado en Koin (`callsModule`), junto al repositorio y al baremo.
+
+**Reglas de guardado**
+
+- Sesión obligatoria y rol `TRAINER`; la convocatoria debe existir y su
+  `createdBy` debe ser el usuario de la sesión.
+- Máximo 30 items. Título obligatorio, recortado, de 1 a 120 caracteres;
+  descripción opcional de hasta 500. El plazo no puede ser posterior a la
+  fecha de la convocatoria.
+- `sortOrder` se normaliza al índice de la lista, así el orden que ve el
+  entrenador es el que se guarda. La sincronización es un diff por id: editar
+  un item conserva su progreso y el de los demás; solo se pierde el progreso de
+  los items que el entrenador elimina. Nunca se borra la convocatoria.
+- El cliente no puede guardar el checklist; el entrenador no puede marcar
+  items por el cliente. RLS vuelve a comprobar la autoría y la propiedad.
+
+**Lectura y toggle**
+
+- El cliente ve los items con su estado hecho/pendiente y la fecha de marcado.
+- Tocar un item hace upsert del progreso; desmarcarlo limpia `done_at`. La
+  operación es idempotente y no duplica filas.
+- El entrenador puede leer el progreso de un cliente con
+  `getProgressForTrainer`, pero el toggle de la app queda reservado al cliente.
+
+**UI del cliente**
+
+- El detalle de la convocatoria muestra la sección «Checklist de inscripción»
+  entre la ficha de la convocatoria y el baremo. La cabecera resume el avance
+  («X/Y hechos») con una barra de progreso; si no hay items, aparece el estado
+  vacío con el aviso de que el entrenador aún no lo ha publicado.
+- Cada item es una tarjeta con checkbox, tipo (Documento, Tasa, Plazo, Otro),
+  etiqueta Obligatorio/Opcional, descripción opcional y plazo. Toda la tarjeta
+  es el objetivo táctil (≥ 48 dp) y anuncia el estado al lector de pantalla.
+- Plazos resaltados: vencidos en color de error («Venció ayer», «Vencido hace
+  N días»), hoy y dentro de la ventana del recordatorio en color terciario
+  («Vence hoy», «Vence mañana», «Vence en N días»); el resto, en gris.
+- Tocar el item llama a `ToggleChecklistItemUseCase`; mientras responde se
+  muestra un indicador por item. Un fallo aparece en snackbar y no altera la
+  lista. Al marcar, el título se tacha y el progreso se recalcula al instante.
+- Estados de carga y error con botón «Reintentar» (`RetryChecklist`). Un error
+  del checklist no oculta la convocatoria ni el baremo.
+
+**UI del entrenador creador**
+
+- La cabecera muestra «Configurar», que abre el editor a pantalla completa (el
+  gesto de volver lo cierra sin salir del detalle).
+- El editor lista el borrador con tipo, obligatoriedad y plazo, y permite
+  añadir, editar, eliminar y reordenar con «Subir»/«Bajar». El formulario pide
+  título (1–120), descripción (hasta 500), tipo, fecha límite (≤ fecha de la
+  convocatoria) y obligatoriedad, con validación inline.
+- **Conservación de ids**: el formulario guarda el id real del item editado y
+  lo mantiene en el borrador; los items nuevos viajan con `id = ""`. Así
+  `SaveCallChecklistUseCase` actualiza en vez de borrar y los clientes no
+  pierden su progreso.
+- Al eliminar un item se avisa de que, al guardar, también se borrará el
+  progreso que los clientes tuvieran marcado en él.
+- La barra inferior resume el número de items y guarda con
+  `SaveCallChecklistUseCase`; si el borrador queda vacío se pide confirmación
+  antes de guardar «sin items». Estados de carga (spinner y botón deshabilitado)
+  y de error (aviso dentro del editor conservando el borrador).
+- El resto de entrenadores ve la lista en solo lectura con una nota de que solo
+  el creador puede editarla. Un cliente no puede abrir el editor.
+
+**Recordatorio diario**
+
+- `CreateChecklistReminderUseCase` se invoca al abrir el detalle de la
+  convocatoria con un `LaunchedEffect` (una vez por apertura; el ViewModel lo
+  guarda con `reminderRequested`). Es best-effort: si falla, la pantalla sigue
+  igual y no se muestra error. Solo actúa con sesión de `CLIENT`.
+- Recorre las convocatorias futuras de la oposición del cliente. Si hay items
+  **requeridos**, **pendientes** y con `dueDate <= hoy + 3 días` (incluye los
+  vencidos), crea una notificación in-app por convocatoria.
+- Tipo `CHECKLIST_REMINDER`, con `related_entity_id` = id de la convocatoria.
+  Al pulsarla se abre `Screen.OppositionCallDetail(callId)`.
+- Dedupe: como máximo una notificación por convocatoria y día, comprobando
+  `(user_id, type, related_entity_id)` con `created_at` dentro del día actual.
+  Al día siguiente puede volver a recordarse si sigue pendiente.
+- El Database Webhook existente de `notifications` hace el push Android sin
+  cambios; iOS sigue pendiente de APNs.
+
+**Tests**
+
+- `CallChecklistUseCaseTest` cubre la sincronización por id, la conservación
+  del progreso al editar un item, la desaparición del progreso al eliminar un
+  item, la lectura con progreso, el toggle (marcar/desmarcar), validaciones
+  (título, descripción, plazo, máximo de 30), permisos (cliente que intenta
+  guardar, entrenador que intenta togglear, entrenador que no creó la
+  convocatoria) y recordatorio (dentro de plazo, fuera de plazo, vencido,
+  hecho, opcional, sin pendientes, dedupe del día y sin oposición).
+- `OppositionCallDetailChecklistViewModelTest` cubre la UI: carga del
+  checklist con el progreso del cliente, toggle (marcar/desmarcar y error),
+  entrenador que no puede togglear, cliente que no abre el editor, guardado con
+  ids conservados (editar mantiene el progreso y los nuevos reciben id real),
+  borrado de un item con su progreso, reordenación, validación inline (título y
+  plazo), error de carga con reintento, error de guardado que conserva el
+  borrador y recordatorio invocado una sola vez (y sin oposición).
+- `NotificationNavigationTest` cubre que `CHECKLIST_REMINDER` abre el detalle
+  de la convocatoria.
 
 ## Limitaciones conocidas (Post-MVP)
 

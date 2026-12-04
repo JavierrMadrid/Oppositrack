@@ -414,7 +414,11 @@ val presentationModule = module {
             oppositionCallRepository = get(),
             getPhysicalTestsForOppositionUseCase = get(),
             getCallScoringUseCase = get(),
-            saveCallScoringUseCase = get()
+            saveCallScoringUseCase = get(),
+            getCallChecklistUseCase = get(),
+            saveCallChecklistUseCase = get(),
+            toggleChecklistItemUseCase = get(),
+            createChecklistReminderUseCase = get()
         )
     }
 

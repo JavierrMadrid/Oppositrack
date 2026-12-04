@@ -133,10 +133,27 @@ fun OppositionCallDetailScreen(
         }
     }
 
-    // Con el editor abierto, el gesto de volver cierra el editor en vez de
-    // abandonar la convocatoria. El diálogo de banda gestiona su propio back.
+    LaunchedEffect(state.checklistActionError) {
+        state.checklistActionError?.let { message ->
+            snackbarHostState.showSnackbar(message)
+            viewModel.onEvent(OppositionCallDetailEvent.ClearMessages)
+        }
+    }
+
+    // El recordatorio diario del checklist es best-effort: se pide una vez al
+    // abrir y cualquier fallo se ignora sin bloquear la pantalla.
+    LaunchedEffect(Unit) {
+        viewModel.onEvent(OppositionCallDetailEvent.RequestChecklistReminder)
+    }
+
+    // Con un editor abierto, el gesto de volver cierra el editor en vez de
+    // abandonar la convocatoria. Los diálogos gestionan su propio back.
     PlatformBackHandler(enabled = state.editingScoring && state.form == null) {
         viewModel.onEvent(OppositionCallDetailEvent.CloseScoringEditor)
+    }
+
+    PlatformBackHandler(enabled = state.editingChecklist && state.checklistForm == null) {
+        viewModel.onEvent(OppositionCallDetailEvent.CloseChecklistEditor)
     }
 
     OppositionCallDetailContent(
@@ -156,10 +173,48 @@ internal fun OppositionCallDetailContent(
     onEvent: (OppositionCallDetailEvent) -> Unit
 ) {
     var showEmptySaveConfirm by remember { mutableStateOf(false) }
-    val showsBottomBar = state.editingScoring && state.hasTests
+    var showEmptyChecklistConfirm by remember { mutableStateOf(false) }
+    val showsBottomBar = (state.editingScoring && state.hasTests) || state.editingChecklist
 
     if (state.form != null) {
         ScoreBandDialog(form = state.form, tests = state.tests, onEvent = onEvent)
+    }
+
+    if (state.checklistForm != null) {
+        ChecklistItemDialog(
+            form = state.checklistForm,
+            callDate = state.call?.callDate,
+            onEvent = onEvent
+        )
+    }
+
+    if (showEmptyChecklistConfirm) {
+        AlertDialog(
+            onDismissRequest = { showEmptyChecklistConfirm = false },
+            title = { Text("Guardar sin items") },
+            text = {
+                Text(
+                    "El checklist se quedará vacío y tus clientes no verán ningún " +
+                        "documento ni plazo. ¿Quieres guardarlo así?"
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showEmptyChecklistConfirm = false
+                        onEvent(OppositionCallDetailEvent.SaveChecklist)
+                    },
+                    shape = ButtonShape
+                ) {
+                    Text("Guardar sin items")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEmptyChecklistConfirm = false }) {
+                    Text("Cancelar")
+                }
+            }
+        )
     }
 
     if (showEmptySaveConfirm) {
@@ -197,15 +252,23 @@ internal fun OppositionCallDetailContent(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(if (state.editingScoring) "Baremo" else "Convocatoria")
+                    Text(
+                        when {
+                            state.editingScoring -> "Baremo"
+                            state.editingChecklist -> "Checklist"
+                            else -> "Convocatoria"
+                        }
+                    )
                 },
                 navigationIcon = {
                     IconButton(
                         onClick = {
-                            if (state.editingScoring) {
-                                onEvent(OppositionCallDetailEvent.CloseScoringEditor)
-                            } else {
-                                onNavigateBack()
+                            when {
+                                state.editingScoring ->
+                                    onEvent(OppositionCallDetailEvent.CloseScoringEditor)
+                                state.editingChecklist ->
+                                    onEvent(OppositionCallDetailEvent.CloseChecklistEditor)
+                                else -> onNavigateBack()
                             }
                         }
                     ) {
@@ -218,17 +281,31 @@ internal fun OppositionCallDetailContent(
             )
         },
         bottomBar = {
-            if (showsBottomBar) {
-                ScoringEditorBottomBar(
-                    state = state,
-                    onSave = {
-                        if (state.draftScores.isEmpty()) {
-                            showEmptySaveConfirm = true
-                        } else {
-                            onEvent(OppositionCallDetailEvent.SaveScoring)
+            when {
+                state.editingScoring && state.hasTests -> {
+                    ScoringEditorBottomBar(
+                        state = state,
+                        onSave = {
+                            if (state.draftScores.isEmpty()) {
+                                showEmptySaveConfirm = true
+                            } else {
+                                onEvent(OppositionCallDetailEvent.SaveScoring)
+                            }
                         }
-                    }
-                )
+                    )
+                }
+                state.editingChecklist -> {
+                    ChecklistEditorBottomBar(
+                        state = state,
+                        onSave = {
+                            if (state.checklistDraft.isEmpty()) {
+                                showEmptyChecklistConfirm = true
+                            } else {
+                                onEvent(OppositionCallDetailEvent.SaveChecklist)
+                            }
+                        }
+                    )
+                }
             }
         }
     ) { paddingValues ->
@@ -262,6 +339,13 @@ internal fun OppositionCallDetailContent(
                     CallNotFound(
                         onBack = onNavigateBack,
                         modifier = Modifier.align(Alignment.Center)
+                    )
+                }
+
+                state.editingChecklist -> {
+                    ChecklistEditor(
+                        state = state,
+                        onEvent = onEvent
                     )
                 }
 
@@ -314,6 +398,76 @@ private fun CallDetail(
     ) {
         item {
             CallOverviewCard(call = currentCall, today = today)
+        }
+
+        // ---------------------------------------------------------------------
+        // P-16 · checklist de inscripción
+        // ---------------------------------------------------------------------
+
+        item {
+            ChecklistSectionHeader(state = state, onEvent = onEvent)
+        }
+
+        when {
+            state.isChecklistLoading || !state.hasLoadedChecklist -> {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = Spacing.xl),
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                }
+            }
+
+            state.checklistError != null -> {
+                item {
+                    SectionError(
+                        title = "No hemos podido cargar el checklist",
+                        message = state.checklistError,
+                        onRetry = { onEvent(OppositionCallDetailEvent.RetryChecklist) }
+                    )
+                }
+            }
+
+            state.checklist.isEmpty() -> {
+                item {
+                    EmptyChecklistCard(
+                        isOwner = state.isOwner,
+                        isTrainer = state.isTrainer
+                    )
+                }
+            }
+
+            else -> {
+                items(state.checklist, key = { it.item.id }) { progress ->
+                    ChecklistItemCard(
+                        progress = progress,
+                        today = today,
+                        canToggle = state.canToggleChecklist,
+                        isToggling = progress.item.id in state.togglingItemIds,
+                        onToggle = {
+                            onEvent(
+                                OppositionCallDetailEvent.ToggleChecklistItem(
+                                    progress.item.id
+                                )
+                            )
+                        }
+                    )
+                }
+
+                if (state.isTrainer && !state.isOwner) {
+                    item {
+                        InfoNote(
+                            text = "Solo el entrenador que creó la convocatoria puede " +
+                                "editar el checklist.",
+                            isWarning = false
+                        )
+                    }
+                }
+            }
         }
 
         item {
@@ -684,7 +838,11 @@ private fun EmptyScoring(isOwner: Boolean, isTrainer: Boolean) {
 }
 
 @Composable
-private fun SectionError(message: String, onRetry: () -> Unit) {
+internal fun SectionError(
+    message: String,
+    onRetry: () -> Unit,
+    title: String = "No hemos podido cargar el baremo"
+) {
     ModernCard {
         Row(
             verticalAlignment = Alignment.Top,
@@ -698,7 +856,7 @@ private fun SectionError(message: String, onRetry: () -> Unit) {
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "No hemos podido cargar el baremo",
+                    text = title,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -725,7 +883,7 @@ private fun SectionError(message: String, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun InfoNote(text: String, isWarning: Boolean) {
+internal fun InfoNote(text: String, isWarning: Boolean) {
     val container = if (isWarning) {
         MaterialTheme.colorScheme.errorContainer
     } else {

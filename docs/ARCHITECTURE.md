@@ -132,10 +132,13 @@ Modelos principales:
   `SimulationReportStatus` (`DRAFT`/`SIGNED`): hasta dos prioridades para las
   próximas dos semanas, objetivo real (normalmente el corte) y el
   entrenamiento creado al convertir cada prioridad.
+- `CallChecklistItem`, `ChecklistItemProgress` y `ChecklistKind` (checklist de
+  inscripción de una convocatoria, P-16): documentos, tasas y plazos con estado
+  hecho/pendiente por cliente.
 
-Interfaces de repositorio (22):
+Interfaces de repositorio (23):
 
-`AccountDataRepository`, `AdjustmentRequestRepository`, `AuthRepository`, `CallScoringRepository`, `ChatRepository`, `CommentRepository`, `GroupRepository`, `NotificationRepository`, `OppositionCallRepository`, `OppositionRepository`, `PendingInvitationRepository`, `PinnedMessageRepository`, `PushTokenRepository`, `SimulationReportRepository`, `TestGoalRepository`, `TestResultRepository`, `TrainerInvitationRepository`, `TrainingPlanRepository`, `TrainingRepository`, `TrainingTemplateRepository`, `UserRepository`, `WeeklyReviewRepository`.
+`AccountDataRepository`, `AdjustmentRequestRepository`, `AuthRepository`, `CallChecklistRepository`, `CallScoringRepository`, `ChatRepository`, `CommentRepository`, `GroupRepository`, `NotificationRepository`, `OppositionCallRepository`, `OppositionRepository`, `PendingInvitationRepository`, `PinnedMessageRepository`, `PushTokenRepository`, `SimulationReportRepository`, `TestGoalRepository`, `TestResultRepository`, `TrainerInvitationRepository`, `TrainingPlanRepository`, `TrainingRepository`, `TrainingTemplateRepository`, `UserRepository`, `WeeklyReviewRepository`.
 
 Casos de uso por feature:
 
@@ -154,6 +157,7 @@ Casos de uso por feature:
 | Adjustment (P-07/P-11) | `CreateAdjustmentRequestUseCase`, `GetPendingAdjustmentsForTrainerUseCase`, `GetPendingAdjustmentsWithContextUseCase`, `GetAdjustmentsForClientUseCase`, `ResolveAdjustmentRequestUseCase`, `CancelAdjustmentRequestUseCase` |
 | Pinned message (P-08) | `GetPinnedMessagesForClientUseCase`, `GetPinnedMessagesForTrainerClientUseCase`, `GetPinnedMessageForGroupUseCase`, `PinClientMessageUseCase`, `PinGroupMessageUseCase`, `UnpinMessageUseCase` |
 | Call scoring (P-13) | `GetCallScoringUseCase`, `SaveCallScoringUseCase`, `GetApplicableCallScoreUseCase` (módulo Koin `callsModule`) |
+| Call checklist (P-16) | `GetCallChecklistUseCase`, `SaveCallChecklistUseCase`, `ToggleChecklistItemUseCase`, `CreateChecklistReminderUseCase` (módulo Koin `callsModule`) |
 | Plan (P-09/P-10) | `GeneratePlanDraftUseCase`, `GetActivePlanUseCase`, `UpdatePlanWeekUseCase`, `SetWeekTemplatesUseCase`, `DeletePlanDraftUseCase`, `PublishPlanUseCase`, `UnpublishPlanUseCase`, `GetPublishedPlanForClientUseCase` |
 | Chat (F-16) | `GetChatMessagesUseCase`, `ObserveChatMessagesUseCase`, `SendChatMessageUseCase`, `MarkChatReadUseCase`, `GetChatUnreadCountUseCase` |
 | RGPD | `ExportAccountDataUseCase`, `DeleteAccountUseCase` (Edge Functions `export-account-data` y `delete-account`) |
@@ -174,6 +178,7 @@ Patrones destacados:
 - **Carga por lotes de pruebas físicas** en `OppositionRepositoryImp` para evitar una query por oposición.
 - **Contexto de la cola de ajustes** (`GetPendingAdjustmentsWithContextUseCase`, P-11): carga perfiles (`UserRepository.getUsersByIds`), entrenamientos, resultados y pruebas físicas en lote por cliente. El número de consultas no crece con el de solicitudes.
 - **Informe post-simulacro** (`SimulationReportRepositoryImp`, P-15): inserta la cabecera y luego las prioridades; si falla el segundo paso borra la cabecera para que el cascade no deje un borrador a medias. La firma usa un update filtrado por `DRAFT` y la conversión marca `converted_training_id` sin sobrescribir una conversión previa.
+- **Checklist de inscripción** (`CallChecklistRepositoryImp`, P-16): `replaceItems` hace un diff por id (actualiza los existentes, inserta los nuevos y borra solo los ausentes) para no perder el progreso de todos los clientes al editar un título. Los items se leen ordenados por `sort_order`; el progreso se carga en una segunda consulta por lote de `item_id` y los items sin fila salen como pendientes. El toggle es un upsert sobre `(client_id, item_id)` con la sesión de Supabase, de modo que desmarcar limpia `done_at`.
 - **Caché in-memory con TTL** por repositorio (ver tabla abajo).
 - **Flujos reactivos** con `MutableSharedFlow` en `UserRepositoryImp` y `TrainingRepositoryImp` para notificar cambios sin duplicar datos.
 
