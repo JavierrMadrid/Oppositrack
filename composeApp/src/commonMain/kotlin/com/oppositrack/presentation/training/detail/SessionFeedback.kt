@@ -1,5 +1,11 @@
 package com.oppositrack.presentation.training.detail
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.SelfImprovement
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -42,6 +49,9 @@ import com.oppositrack.presentation.components.hasCheckIn
 import com.oppositrack.presentation.components.isHighPain
 import com.oppositrack.presentation.components.painLevelLabel
 import com.oppositrack.presentation.components.sleepQualityLabel
+import com.oppositrack.presentation.motion.CompletionMillis
+import com.oppositrack.presentation.motion.motionDurationMillis
+import com.oppositrack.presentation.motion.rememberReduceMotionEnabled
 import com.oppositrack.presentation.theme.ButtonShape
 import com.oppositrack.presentation.theme.ChipShape
 import com.oppositrack.presentation.theme.Sizes
@@ -308,14 +318,21 @@ fun SessionFeedbackDialog(
     var painLevel by remember { mutableStateOf(initialPainLevel) }
     var energyLevel by remember { mutableStateOf(initialEnergyLevel) }
 
+    // V-07 · el gesto de éxito del diálogo también respeta «reducir movimiento».
+    val reduceMotion = rememberReduceMotionEnabled()
+
     AlertDialog(
         onDismissRequest = { if (!isSaving) onSkip() },
         title = {
-            Text(
-                text = if (isPostCompletion) "¡Entrenamiento completado!" else "Sensaciones",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold
-            )
+            if (isPostCompletion) {
+                CompletionTitle(reduceMotion = reduceMotion)
+            } else {
+                Text(
+                    text = "Sensaciones",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         },
         text = {
             Column(
@@ -481,6 +498,61 @@ fun SessionFeedbackDialog(
             }
         }
     )
+}
+
+/**
+ * V-07 · título del diálogo de sesión completada.
+ *
+ * El check y el texto entran con un `scaleIn` + `fadeIn` breve (260 ms) al
+ * abrir el diálogo. Con «reducir movimiento» activo aparecen directamente.
+ */
+@Composable
+private fun CompletionTitle(reduceMotion: Boolean) {
+    val duration = motionDurationMillis(CompletionMillis, reduceMotion)
+    if (duration == 0) {
+        CompletionTitleContent()
+    } else {
+        // Arranca en invisible con destino visible: la entrada se reproduce en
+        // la primera composición del diálogo, aunque `isPostCompletion` ya sea
+        // true desde el principio.
+        val visibleState = remember {
+            MutableTransitionState(initialState = false).apply { targetState = true }
+        }
+        AnimatedVisibility(
+            visibleState = visibleState,
+            enter = scaleIn(
+                animationSpec = tween(durationMillis = duration, easing = FastOutSlowInEasing),
+                initialScale = 0.7f
+            ) + fadeIn(
+                animationSpec = tween(durationMillis = duration, easing = FastOutSlowInEasing)
+            )
+        ) {
+            CompletionTitleContent()
+        }
+    }
+}
+
+/** Check de éxito y título, sin animación propia. */
+@Composable
+private fun CompletionTitleContent() {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.CheckCircle,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(Sizes.iconLarge)
+        )
+        Text(
+            text = "¡Entrenamiento completado!",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f, fill = false)
+        )
+    }
 }
 
 /**

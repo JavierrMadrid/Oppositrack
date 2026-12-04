@@ -1,6 +1,9 @@
 package com.oppositrack.presentation.training.detail
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -39,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -65,6 +69,9 @@ import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.components.ResultInputDialog
 import com.oppositrack.presentation.components.TrainerSeal
 import com.oppositrack.presentation.components.trainerSealText
+import com.oppositrack.presentation.motion.CompletionMillis
+import com.oppositrack.presentation.motion.motionDurationMillis
+import com.oppositrack.presentation.motion.rememberReduceMotionEnabled
 import com.oppositrack.presentation.theme.ButtonShape
 import com.oppositrack.presentation.theme.Sizes
 import com.oppositrack.presentation.theme.Spacing
@@ -461,6 +468,9 @@ private fun TrainingDetailContent(
     val canRegisterResult = state.canRegisterResult
     val scrollState = rememberScrollState()
 
+    // V-07 · un solo observador de «reducir movimiento» para toda la pantalla.
+    val reduceMotion = rememberReduceMotionEnabled()
+
     Column(
         modifier = modifier
             .verticalScroll(scrollState)
@@ -702,6 +712,7 @@ private fun TrainingDetailContent(
                             onRecordResult = onRecordResult,
                             showCheck = state.canCheckExercises,
                             isUpdating = exercise.id in state.updatingExerciseIds,
+                            reduceMotion = reduceMotion,
                             onToggleCompleted = { completed ->
                                 onEvent(
                                     TrainingDetailEvent.ToggleExercise(
@@ -1364,10 +1375,33 @@ private fun ExerciseCard(
     onRecordResult: ((String, String, String, String) -> Unit)?,
     showCheck: Boolean = false,
     isUpdating: Boolean = false,
+    reduceMotion: Boolean = false,
     onToggleCompleted: (Boolean) -> Unit = {}
 ) {
     var isExpanded by remember { mutableStateOf(false) }
     val completed = exercise.isCompleted
+
+    // V-07 · al marcar el ejercicio, el check da un golpe de escala breve
+    // (0,85 → 1). No se anima en la primera composición —los ya completados no
+    // deben «saltar» al abrir la pantalla— ni cuando se pide reducir movimiento.
+    val checkScale = remember(exercise.id) { Animatable(1f) }
+    var wasCompleted by remember(exercise.id) { mutableStateOf(completed) }
+    LaunchedEffect(completed) {
+        val justCompleted = completed && !wasCompleted
+        wasCompleted = completed
+        if (justCompleted && !reduceMotion) {
+            checkScale.snapTo(0.85f)
+            checkScale.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(
+                    durationMillis = motionDurationMillis(CompletionMillis, reduceMotion),
+                    easing = FastOutSlowInEasing
+                )
+            )
+        } else {
+            checkScale.snapTo(1f)
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -1396,10 +1430,15 @@ private fun ExerciseCard(
                         Checkbox(
                             checked = completed,
                             onCheckedChange = { onToggleCompleted(it) },
-                            modifier = Modifier.semantics {
-                                contentDescription =
-                                    "Ejercicio ${index + 1}: ${exercise.exerciseName}"
-                            }
+                            modifier = Modifier
+                                .graphicsLayer {
+                                    scaleX = checkScale.value
+                                    scaleY = checkScale.value
+                                }
+                                .semantics {
+                                    contentDescription =
+                                        "Ejercicio ${index + 1}: ${exercise.exerciseName}"
+                                }
                         )
                     }
                 }

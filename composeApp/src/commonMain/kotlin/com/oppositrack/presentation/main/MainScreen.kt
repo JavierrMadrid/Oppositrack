@@ -1,10 +1,19 @@
 package com.oppositrack.presentation.main
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,6 +45,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -48,6 +58,10 @@ import com.oppositrack.presentation.components.SkeletonText
 import com.oppositrack.presentation.components.TwoPaneLayout
 import com.oppositrack.presentation.components.shouldUseTwoPane
 import com.oppositrack.presentation.home.HomeScreen
+import com.oppositrack.presentation.motion.TabTransitionMillis
+import com.oppositrack.presentation.motion.motionDurationMillis
+import com.oppositrack.presentation.motion.rememberReduceMotionEnabled
+import com.oppositrack.presentation.motion.tabSlideDirection
 import com.oppositrack.presentation.profile.ProfileScreen
 import com.oppositrack.presentation.stats.StatsScreen
 import com.oppositrack.presentation.theme.Sizes
@@ -55,6 +69,7 @@ import com.oppositrack.presentation.theme.Spacing
 import com.oppositrack.presentation.trainer.clientdetail.ClientDetailScreen
 import com.oppositrack.presentation.trainer.clients.TrainerClientsScreen
 import com.oppositrack.presentation.trainer.templates.TrainingTemplatesScreen
+import kotlinx.coroutines.delay
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import org.koin.compose.koinInject
@@ -141,6 +156,11 @@ fun MainScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
+    // V-07 · movimiento: si el sistema pide reducir el movimiento, el cambio de
+    // pestaña se aplica sin animación (duración 0).
+    val reduceMotion = rememberReduceMotionEnabled()
+    val tabTransitionMillis = motionDurationMillis(TabTransitionMillis, reduceMotion)
+
     // V-05 · cliente abierto en el panel derecho de Clientes (solo tablet). Se
     // guarda con rememberSaveable para sobrevivir a rotaciones/fold y se limpia
     // al salir de la pestaña.
@@ -152,6 +172,10 @@ fun MainScreen(
 
     LaunchedEffect(state.selectedTab) {
         if (state.selectedTab != BottomNavTab.CLIENTS) {
+            // V-07 · la pestaña saliente sigue compuesta durante la transición:
+            // se espera a que termine antes de limpiar el cliente elegido para
+            // que el panel derecho no parpadee al estado vacío.
+            delay(tabTransitionMillis.toLong())
             selectedClientId = null
         }
     }
@@ -240,163 +264,197 @@ fun MainScreen(
                         if (state.isLoading) {
                             MainLoadingSkeleton()
                         } else {
-                            // Render tab content based on selected tab and user role
-                            when (state.selectedTab) {
-                                BottomNavTab.HOME -> {
-                                    when (state.userRole) {
-                                        UserRole.CLIENT -> HomeScreen(
-                                            isClient = true,
-                                            onNavigateToSelectOpposition = onNavigateToSelectOpposition,
-                                            onNavigateToCalendar = {
-                                                viewModel.onEvent(MainEvent.SelectTab(BottomNavTab.CALENDAR))
-                                            },
-                                            onNavigateToStats = {
-                                                viewModel.onEvent(MainEvent.SelectTab(BottomNavTab.STATS))
-                                            },
-                                            onNavigateToCreateTraining = onNavigateToCreateTraining,
-                                            onNavigateToTrainingDetail = onNavigateToTrainingDetail,
-                                            onNavigateToRecordResult = onNavigateToRecordResult,
-                                            onNavigateToEditProfile = onNavigateToEditProfile
-                                        )
-                                        UserRole.TRAINER -> HomeScreen(isClient = false)
-                                        else -> PlaceholderContent("Cargando...")
-                                    }
-                                }
-                                BottomNavTab.CALENDAR -> {
-                                    when (state.userRole) {
-                                        UserRole.CLIENT -> CalendarScreen(
-                                            isClient = true,
-                                            onNavigateToTrainingDetail = onNavigateToTrainingDetail,
-                                            // El calendario sí conoce el día elegido; si no se
-                                            // ha proporcionado, cae al comportamiento de hoy.
-                                            onNavigateToCreateTraining = { date ->
-                                                if (onNavigateToCreateTrainingForDate != null) {
-                                                    onNavigateToCreateTrainingForDate.invoke(date)
-                                                } else {
-                                                    onNavigateToCreateTraining?.invoke()
-                                                }
-                                            },
-                                            onNavigateToMonthlyCalendar = onNavigateToMonthlyCalendar,
-                                            onNavigateToNoteDetail = onNavigateToNoteDetail,
-                                            useTwoPane = useTwoPane
-                                        )
-                                        UserRole.TRAINER -> CalendarScreen(
-                                            isClient = false,
-                                            onNavigateToTrainingDetail = onNavigateToTrainingDetail,
-                                            onNavigateToCreateTrainingForClient = { clientId, trainingType, selectedDateTime ->
-                                                onNavigateToCreateTrainingForClient?.invoke(clientId, trainingType, selectedDateTime)
-                                            },
-                                            onNavigateToSelectTemplate = { clientId, groupId, selectedDateTime ->
-                                                onNavigateToSelectTemplate?.invoke(clientId, groupId, selectedDateTime)
-                                            },
-                                            onNavigateToMonthlyCalendar = onNavigateToMonthlyCalendar,
-                                            onNavigateToNoteDetail = onNavigateToNoteDetail,
-                                            onNavigateToCreateTrainerTraining = onNavigateToCreateTrainerTraining,
-                                            onNavigateToCreateTrainerNote = onNavigateToCreateTrainerNote,
-                                            useTwoPane = useTwoPane
-                                        )
-                                        else -> PlaceholderContent("Cargando...")
-                                    }
-                                }
-                                BottomNavTab.CLIENTS -> {
-                                    // TRAINER only tab
-                                    when (state.userRole) {
-                                        UserRole.TRAINER -> {
-                                            if (useTwoPane) {
-                                                // V-05 · en tablet la lista y el detalle
-                                                // conviven: seleccionar no navega.
-                                                TwoPaneLayout(
-                                                    useTwoPane = true,
-                                                    master = {
-                                                        TrainerClientsScreen(
-                                                            onNavigateBack = null,
-                                                            onClientClick = { clientId ->
-                                                                selectedClientId = clientId
-                                                            },
-                                                            onNavigateToAdjustments = onNavigateToAdjustmentRequests,
-                                                            selectedClientId = selectedClientId,
-                                                            refreshToken = clientsRefreshToken
-                                                        )
-                                                    },
-                                                    detail = {
-                                                        val clientId = selectedClientId
-                                                        if (clientId == null) {
-                                                            SelectClientEmptyState()
-                                                        } else {
-                                                            ClientDetailScreen(
-                                                                clientId = clientId,
-                                                                embedded = true,
-                                                                // Desvincular (o volver) limpia la
-                                                                // selección sin salir de la pestaña.
-                                                                onNavigateBack = {
-                                                                    selectedClientId = null
-                                                                    clientsRefreshToken++
-                                                                },
-                                                                onNavigateToTrainingDetail = onNavigateToTrainingDetail,
-                                                                onNavigateToTrainingHistory = onNavigateToTrainingHistory,
-                                                                onNavigateToResultHistory = onNavigateToResultHistory,
-                                                                onNavigateToChat = onNavigateToChat,
-                                                                onNavigateToTrainingPlan = onNavigateToTrainingPlan
-                                                            )
-                                                        }
-                                                    }
-                                                )
-                                            } else {
-                                                // Móvil / ventana estrecha: se mantiene la
-                                                // navegación a la ruta de detalle de siempre.
-                                                TrainerClientsScreen(
-                                                    onNavigateBack = null,
-                                                    onClientClick = { clientId ->
-                                                        onNavigateToClientDetail?.invoke(clientId)
-                                                    },
-                                                    onNavigateToAdjustments = onNavigateToAdjustmentRequests
-                                                )
-                                            }
-                                        }
-                                        else -> PlaceholderContent("No disponible")
-                                    }
-                                }
-                                BottomNavTab.TEMPLATES -> {
-                                    // TRAINER only tab - Training templates
-                                    when (state.userRole) {
-                                        UserRole.TRAINER -> TrainingTemplatesScreen(
-                                            onNavigateToDetail = { templateId ->
-                                                onNavigateToTemplateDetail?.invoke(templateId)
-                                            },
-                                            onAssignTemplate = { templateId ->
-                                                onNavigateToAssignTemplate?.invoke(templateId)
-                                            }
-                                        )
-                                        else -> PlaceholderContent("No disponible")
-                                    }
-                                }
-                                BottomNavTab.STATS -> {
-                                    when (state.userRole) {
-                                        UserRole.CLIENT -> StatsScreen(
-                                            isClient = true,
-                                            onNavigateToCreateTraining = onNavigateToCreateTraining,
-                                            onNavigateToResultHistory = onNavigateToResultHistory
-                                        )
-                                        UserRole.TRAINER -> StatsScreen(isClient = false)
-                                        else -> PlaceholderContent("Cargando...")
-                                    }
-                                }
-                                BottomNavTab.PROFILE -> {
-                                    ProfileScreen(
-                                        onSelectOpposition = onNavigateToSelectOpposition,
-                                        onLogout = { viewModel.onEvent(MainEvent.Logout) },
-                                        onViewTrainer = onNavigateToTrainerInfo,
-                                        onManageGroups = onNavigateToManageGroups,
-                                        onEditProfile = onNavigateToEditProfile,
-                                        onSettings = onNavigateToSettings,
-                                        onAchievements = onNavigateToAchievements,
-                                        onCalls = onNavigateToCalls,
-                                        onAdjustmentRequests = onNavigateToAdjustmentRequests,
-                                        onNotifications = {
-                                            viewModel.refreshUnreadCount()
-                                            onNavigateToNotifications?.invoke()
-                                        }
+                            // V-07 · el cambio de pestaña entra y sale con un fundido
+                            // corto y un deslizamiento horizontal; si el sistema pide
+                            // reducir el movimiento, el cambio es instantáneo.
+                            AnimatedContent(
+                                targetState = state.selectedTab,
+                                modifier = Modifier.fillMaxSize(),
+                                contentKey = { it },
+                                transitionSpec = {
+                                    val direction = tabSlideDirection(
+                                        fromIndex = availableTabs.indexOf(initialState),
+                                        toIndex = availableTabs.indexOf(targetState)
                                     )
+                                    if (tabTransitionMillis == 0) {
+                                        EnterTransition.None togetherWith ExitTransition.None
+                                    } else {
+                                        val offsetSpec = tween<IntOffset>(
+                                            durationMillis = tabTransitionMillis,
+                                            easing = FastOutSlowInEasing
+                                        )
+                                        val alphaSpec = tween<Float>(
+                                            durationMillis = tabTransitionMillis,
+                                            easing = FastOutSlowInEasing
+                                        )
+                                        val enter = slideInHorizontally(offsetSpec) { width ->
+                                            if (direction >= 0) width else -width
+                                        } + fadeIn(alphaSpec)
+                                        val exit = slideOutHorizontally(offsetSpec) { width ->
+                                            if (direction >= 0) -width else width
+                                        } + fadeOut(alphaSpec)
+                                        (enter togetherWith exit).using(SizeTransform(clip = false))
+                                    }
+                                },
+                                label = "mainTabTransition"
+                            ) { tab ->
+                                when (tab) {
+                                    BottomNavTab.HOME -> {
+                                        when (state.userRole) {
+                                            UserRole.CLIENT -> HomeScreen(
+                                                isClient = true,
+                                                onNavigateToSelectOpposition = onNavigateToSelectOpposition,
+                                                onNavigateToCalendar = {
+                                                    viewModel.onEvent(MainEvent.SelectTab(BottomNavTab.CALENDAR))
+                                                },
+                                                onNavigateToStats = {
+                                                    viewModel.onEvent(MainEvent.SelectTab(BottomNavTab.STATS))
+                                                },
+                                                onNavigateToCreateTraining = onNavigateToCreateTraining,
+                                                onNavigateToTrainingDetail = onNavigateToTrainingDetail,
+                                                onNavigateToRecordResult = onNavigateToRecordResult,
+                                                onNavigateToEditProfile = onNavigateToEditProfile
+                                            )
+                                            UserRole.TRAINER -> HomeScreen(isClient = false)
+                                            else -> PlaceholderContent("Cargando...")
+                                        }
+                                    }
+                                    BottomNavTab.CALENDAR -> {
+                                        when (state.userRole) {
+                                            UserRole.CLIENT -> CalendarScreen(
+                                                isClient = true,
+                                                onNavigateToTrainingDetail = onNavigateToTrainingDetail,
+                                                // El calendario sí conoce el día elegido; si no se
+                                                // ha proporcionado, cae al comportamiento de hoy.
+                                                onNavigateToCreateTraining = { date ->
+                                                    if (onNavigateToCreateTrainingForDate != null) {
+                                                        onNavigateToCreateTrainingForDate.invoke(date)
+                                                    } else {
+                                                        onNavigateToCreateTraining?.invoke()
+                                                    }
+                                                },
+                                                onNavigateToMonthlyCalendar = onNavigateToMonthlyCalendar,
+                                                onNavigateToNoteDetail = onNavigateToNoteDetail,
+                                                useTwoPane = useTwoPane
+                                            )
+                                            UserRole.TRAINER -> CalendarScreen(
+                                                isClient = false,
+                                                onNavigateToTrainingDetail = onNavigateToTrainingDetail,
+                                                onNavigateToCreateTrainingForClient = { clientId, trainingType, selectedDateTime ->
+                                                    onNavigateToCreateTrainingForClient?.invoke(clientId, trainingType, selectedDateTime)
+                                                },
+                                                onNavigateToSelectTemplate = { clientId, groupId, selectedDateTime ->
+                                                    onNavigateToSelectTemplate?.invoke(clientId, groupId, selectedDateTime)
+                                                },
+                                                onNavigateToMonthlyCalendar = onNavigateToMonthlyCalendar,
+                                                onNavigateToNoteDetail = onNavigateToNoteDetail,
+                                                onNavigateToCreateTrainerTraining = onNavigateToCreateTrainerTraining,
+                                                onNavigateToCreateTrainerNote = onNavigateToCreateTrainerNote,
+                                                useTwoPane = useTwoPane
+                                            )
+                                            else -> PlaceholderContent("Cargando...")
+                                        }
+                                    }
+                                    BottomNavTab.CLIENTS -> {
+                                        // TRAINER only tab
+                                        when (state.userRole) {
+                                            UserRole.TRAINER -> {
+                                                if (useTwoPane) {
+                                                    // V-05 · en tablet la lista y el detalle
+                                                    // conviven: seleccionar no navega.
+                                                    TwoPaneLayout(
+                                                        useTwoPane = true,
+                                                        master = {
+                                                            TrainerClientsScreen(
+                                                                onNavigateBack = null,
+                                                                onClientClick = { clientId ->
+                                                                    selectedClientId = clientId
+                                                                },
+                                                                onNavigateToAdjustments = onNavigateToAdjustmentRequests,
+                                                                selectedClientId = selectedClientId,
+                                                                refreshToken = clientsRefreshToken
+                                                            )
+                                                        },
+                                                        detail = {
+                                                            val clientId = selectedClientId
+                                                            if (clientId == null) {
+                                                                SelectClientEmptyState()
+                                                            } else {
+                                                                ClientDetailScreen(
+                                                                    clientId = clientId,
+                                                                    embedded = true,
+                                                                    // Desvincular (o volver) limpia la
+                                                                    // selección sin salir de la pestaña.
+                                                                    onNavigateBack = {
+                                                                        selectedClientId = null
+                                                                        clientsRefreshToken++
+                                                                    },
+                                                                    onNavigateToTrainingDetail = onNavigateToTrainingDetail,
+                                                                    onNavigateToTrainingHistory = onNavigateToTrainingHistory,
+                                                                    onNavigateToResultHistory = onNavigateToResultHistory,
+                                                                    onNavigateToChat = onNavigateToChat,
+                                                                    onNavigateToTrainingPlan = onNavigateToTrainingPlan
+                                                                )
+                                                            }
+                                                        }
+                                                    )
+                                                } else {
+                                                    // Móvil / ventana estrecha: se mantiene la
+                                                    // navegación a la ruta de detalle de siempre.
+                                                    TrainerClientsScreen(
+                                                        onNavigateBack = null,
+                                                        onClientClick = { clientId ->
+                                                            onNavigateToClientDetail?.invoke(clientId)
+                                                        },
+                                                        onNavigateToAdjustments = onNavigateToAdjustmentRequests
+                                                    )
+                                                }
+                                            }
+                                            else -> PlaceholderContent("No disponible")
+                                        }
+                                    }
+                                    BottomNavTab.TEMPLATES -> {
+                                        // TRAINER only tab - Training templates
+                                        when (state.userRole) {
+                                            UserRole.TRAINER -> TrainingTemplatesScreen(
+                                                onNavigateToDetail = { templateId ->
+                                                    onNavigateToTemplateDetail?.invoke(templateId)
+                                                },
+                                                onAssignTemplate = { templateId ->
+                                                    onNavigateToAssignTemplate?.invoke(templateId)
+                                                }
+                                            )
+                                            else -> PlaceholderContent("No disponible")
+                                        }
+                                    }
+                                    BottomNavTab.STATS -> {
+                                        when (state.userRole) {
+                                            UserRole.CLIENT -> StatsScreen(
+                                                isClient = true,
+                                                onNavigateToCreateTraining = onNavigateToCreateTraining,
+                                                onNavigateToResultHistory = onNavigateToResultHistory
+                                            )
+                                            UserRole.TRAINER -> StatsScreen(isClient = false)
+                                            else -> PlaceholderContent("Cargando...")
+                                        }
+                                    }
+                                    BottomNavTab.PROFILE -> {
+                                        ProfileScreen(
+                                            onSelectOpposition = onNavigateToSelectOpposition,
+                                            onLogout = { viewModel.onEvent(MainEvent.Logout) },
+                                            onViewTrainer = onNavigateToTrainerInfo,
+                                            onManageGroups = onNavigateToManageGroups,
+                                            onEditProfile = onNavigateToEditProfile,
+                                            onSettings = onNavigateToSettings,
+                                            onAchievements = onNavigateToAchievements,
+                                            onCalls = onNavigateToCalls,
+                                            onAdjustmentRequests = onNavigateToAdjustmentRequests,
+                                            onNotifications = {
+                                                viewModel.refreshUnreadCount()
+                                                onNavigateToNotifications?.invoke()
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
