@@ -156,6 +156,8 @@ Estados: `SCHEDULED`, `IN_PROGRESS`, `COMPLETED`, `MISSED`, `CANCELLED`.
 - El entrenador puede crear y borrar convocatorias (título, fecha, plazo de
   inscripción, fuente y notas); RLS exige rol TRAINER y autoría.
 - El cliente puede usar una convocatoria como fecha de examen.
+- Tocar una tarjeta abre el detalle de la convocatoria y su baremo (P-13). El
+  entrenador creador puede configurarlo; el resto lo lee en solo lectura.
 - Sin seed: la tabla nace vacía hasta que un entrenador publique convocatorias.
 
 ### 13. Notificaciones
@@ -725,6 +727,121 @@ El entrenador puede comentar una sesión (`TRAINING`) o una marca
   mantiene el diálogo con el mensaje y cierre del diálogo que limpia el error.
   La semana actual se inyecta con un proveedor fijo, sin depender del reloj.
 
+### 21. Convocatoria con cortes y coeficientes (P-13)
+
+**Estado**
+
+- Backend, contrato de dominio y UI listos. La nota estimada y los puntos que
+  faltan siguen pendientes de P-14.
+- El entrenador creador configura el baremo de su convocatoria; el cliente
+  puede leerlo. No se inventan cortes: si falta una fila aplicable, la
+  resolución devuelve `null`.
+
+**Flujo de UI**
+
+- Desde la lista de convocatorias (`OppositionCallsScreen`) se toca una
+  tarjeta para abrir `Screen.OppositionCallDetail(callId)`. La tarjeta muestra
+  «Ver detalle y baremo» y conserva el alta y el borrado que ya existían.
+- El detalle enseña título, fecha, cuenta atrás, plazo de inscripción, enlace
+  a la fuente y notas. La sección «Baremo» agrupa las bandas por prueba y
+  muestra género, tramo de edad, corte con su unidad, coeficiente, máximo de
+  puntos y fuente/fecha.
+- El cliente y cualquier entrenador que no sea el creador ven el baremo en
+  solo lectura. El creador ve «Configurar baremo».
+- El editor trabaja sobre un borrador: lista de bandas con editar y eliminar,
+  «Añadir banda» y un formulario con prueba de la oposición, género
+  (`Todos`/`Mujeres`/`Hombres`), edades opcionales, corte, coeficiente, máximo
+  opcional, fuente y fecha de la fuente.
+- Validación inline: prueba obligatoria, edades numéricas y `min <= max`,
+  corte y coeficiente obligatorios y no negativos, máximo mayor que cero si se
+  informa y sin duplicados por `(prueba, género, edad mínima, edad máxima)`.
+  Los errores del caso de uso se muestran encima de la lista sin cerrar el
+  editor.
+- «Guardar baremo» reemplaza el baremo completo y vuelve al detalle con un
+  snackbar de confirmación. Si el borrador está vacío se pide confirmación
+  porque deja la convocatoria sin cortes.
+- Estados cubiertos: carga del detalle, carga del baremo, error con reintento,
+  convocatoria inexistente, baremo vacío y oposición sin pruebas físicas (se
+  avisa y se bloquea «Añadir banda»).
+- En Android, el gesto de volver cierra el editor antes que la pantalla; el
+  botón de la barra superior hace lo mismo en ambas plataformas.
+
+**Modelo**
+
+- `CallScore`: `id`, `callId`, `physicalTestId`, `gender`
+  (`ScoreGender.MALE`/`FEMALE`/`ALL`), `ageMin`, `ageMax`, `cutValue`,
+  `coefficient`, `maxPoints`, `source`, `sourceDate` y timestamps.
+  `isAllAges` indica que la fila no restringe por edad.
+- `ScoreGender`: `MALE`, `FEMALE` y `ALL`. `ALL` es respaldo: nunca
+  compite con una fila del género exacto.
+- Helper puro `resolveScoreFor(scores, physicalTestId, gender, age)`:
+  1. filtra por prueba;
+  2. si hay filas del género exacto, ignora las `ALL`; si no, usa las `ALL`;
+  3. con edad conocida prefiere la banda que la contiene, y entre varias la de
+     menor amplitud (extremos abiertos = infinito; en empate, la que tenga más
+     límites definidos);
+  4. si ninguna banda contiene la edad, usa la fila sin restricción de edad;
+     con edad desconocida solo compiten las filas sin restricción;
+  5. sin fila aplicable devuelve `null`.
+
+**Contrato**
+
+- `CallScoringRepository`:
+  - `getForCall(callId): Result<List<CallScore>>`.
+  - `replaceForCall(callId, scores): Result<List<CallScore>>`: borra el
+    baremo anterior e inserta en lote. Sin transacción entre delete e insert.
+  - `getForCalls(callIds): Result<Map<String, List<CallScore>>>`: lote para
+    P-14; cada id solicitado aparece, con lista vacía si no tiene filas.
+- `OppositionCallRepository.getCallById(callId): Result<OppositionCall?>`
+  para que el caso de uso compruebe la autoría antes de escribir.
+- Casos de uso (Koin, `callsModule`):
+  - `GetCallScoringUseCase.Params(callId)`.
+  - `SaveCallScoringUseCase.Params(callId, scores)`.
+  - `GetApplicableCallScoreUseCase.Params(callId, physicalTestId, gender,
+    age)`, que aplica `resolveScoreFor` y devuelve `CallScore?`.
+
+**Reglas de guardado**
+
+- Sesión obligatoria y rol `TRAINER`; la convocatoria debe existir y su
+  `createdBy` debe ser el usuario de la sesión.
+- Máximo 200 filas por convocatoria.
+- Cada `physicalTestId` debe pertenecer a la oposición de la convocatoria.
+- `ageMin <= ageMax` y edades no negativas; `cutValue >= 0`;
+  `coefficient >= 0`; `maxPoints > 0` si existe.
+- Sin duplicados por `(physicalTestId, gender, ageMin, ageMax)`.
+- El `source` se recorta y un texto vacío queda `null`.
+- El reemplazo es completo: guardar con lista vacía deja la convocatoria sin
+  baremo.
+
+**Persistencia y RLS**
+
+- Tabla `opposition_call_scores` (migración
+  `migration-2026-12-04-add-call-scoring.sql`, aplicada en remoto el
+  2026-12-04). El proyecto pasa a 25 tablas.
+- `SELECT` para cualquier autenticado; `INSERT`/`UPDATE`/`DELETE` solo si
+  existe `opposition_calls` con `id = call_id` y `created_by = auth.uid()`.
+- Checks de tabla como última barrera para género, rango de edad, corte y
+  coeficiente no negativos y `max_points > 0`.
+
+**Tests**
+
+- Dominio con fakes in-memory: guardar, reemplazar, vaciar, sesión de cliente,
+  sin sesión, entrenador que no creó la convocatoria, convocatoria inexistente,
+  prueba de otra oposición, duplicados, rango de edad invertido, corte o
+  coeficiente negativos, máximo de puntos no positivo, más de 200 filas y get
+  como entrenador y como cliente.
+- ViewModel con fakes in-memory (`OppositionCallDetailViewModelTest`, 11
+  casos): carga del detalle, pruebas y baremo del creador; cliente en solo
+  lectura sin acceso al editor; convocatoria inexistente; error de lectura del
+  baremo con reintento; alta de banda y guardado completo; duplicado inline;
+  validación de edades y campos obligatorios; edición conservando el id;
+  borrado de una banda antes de guardar; error del caso de uso que mantiene el
+  editor y el borrador; y oposición sin pruebas que bloquea «Añadir banda».
+- Resolución: género exacto frente a `ALL`, banda más específica, banda
+  abierta, respaldo sin edad, `null` sin coincidencia y edad desconocida.
+- La RLS real no se testea con fakes; se verificó en remoto con consultas a
+  `pg_policies`, `pg_constraint` y `pg_indexes`.
+
 ## Inventario de pantallas
 
 | Área | Pantalla | Propósito |
@@ -749,7 +866,8 @@ El entrenador puede comentar una sesión (`TRAINING`) o una marca
 | Compartida | `ChatScreen` | Chat directo entrenador-cliente. |
 | Compartida | `OnboardingScreen` | Propuesta de valor tras el registro. |
 | Compartida | `AchievementsScreen` | Logros del cliente calculados localmente. |
-| Compartida | `OppositionCallsScreen` | Convocatorias: lectura para clientes, alta/borrado para entrenadores. |
+| Compartida | `OppositionCallsScreen` | Convocatorias: lectura para clientes, alta/borrado para entrenadores; cada tarjeta abre el detalle. |
+| Compartida | `OppositionCallDetailScreen` | Detalle de convocatoria, baremo por prueba y editor de bandas para el entrenador creador (P-13). |
 | Compartida | `CreateFreeTrainingScreen` | Crear entrenamiento libre. |
 | Compartida | `CreateTestSimulationScreen` | Crear simulación de prueba. |
 | Compartida | `CreateNoteScreen` / `NoteDetailScreen` | Notas de calendario. |
@@ -805,7 +923,3 @@ Hay rutas legacy (`CreateTraining`, `Profile`, `ClientDashboard`, `Progress`) qu
 - Pagos: pestaña placeholder, sin pasarela.
 - Push iOS: APNs, cuenta Apple y SDK de Firebase iOS pendientes. Android ya está conectado y probado.
 - Google Sign-In iOS: stub; requiere el SDK nativo y configuración de URL scheme.
-- Offline: no hay base de datos local ni sincronización.
-- Exportación PDF pendiente; el CSV y el JSON completo de datos ya están implementados.
-- `applicationId` y bundle ID ya son `com.oppositrack.app`; falta registrar el package/bundle en Google Cloud, Firebase y las tiendas, además de la firma de release.
-- Tests de UI/Compose: no hay suite; los tests actuales son de dominio, datos y ViewModels.

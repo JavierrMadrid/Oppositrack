@@ -93,7 +93,7 @@ La configuración completa (Supabase, Google OAuth, iOS y troubleshooting) está
 ./gradlew :composeApp:testAndroidHostTest
 ```
 
-781 tests rápidos con fakes in-memory, sin Supabase ni red. Ver **[TESTING.md](docs/TESTING.md)**.
+824 tests rápidos con fakes in-memory, sin Supabase ni red. Ver **[TESTING.md](docs/TESTING.md)**.
 
 ## Agentes de IA
 

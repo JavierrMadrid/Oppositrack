@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Delete
@@ -110,6 +111,7 @@ private val CallsMaxWidth = 900.dp
 @Composable
 fun OppositionCallsScreen(
     onNavigateBack: () -> Unit,
+    onOpenCall: (String) -> Unit,
     viewModel: OppositionCallsViewModel = koinViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -140,6 +142,7 @@ fun OppositionCallsScreen(
         state = state,
         snackbarHostState = snackbarHostState,
         onNavigateBack = onNavigateBack,
+        onOpenCall = onOpenCall,
         onEvent = viewModel::onEvent
     )
 }
@@ -150,6 +153,7 @@ internal fun OppositionCallsContent(
     state: OppositionCallsState,
     snackbarHostState: SnackbarHostState,
     onNavigateBack: () -> Unit,
+    onOpenCall: (String) -> Unit,
     onEvent: (OppositionCallsEvent) -> Unit
 ) {
     if (state.showForm) {
@@ -227,6 +231,7 @@ internal fun OppositionCallsContent(
                 else -> {
                     CallsList(
                         state = state,
+                        onOpenCall = onOpenCall,
                         onEvent = onEvent
                     )
                 }
@@ -238,6 +243,7 @@ internal fun OppositionCallsContent(
 @Composable
 private fun CallsList(
     state: OppositionCallsState,
+    onOpenCall: (String) -> Unit,
     onEvent: (OppositionCallsEvent) -> Unit
 ) {
     val today = remember {
@@ -291,6 +297,7 @@ private fun CallsList(
                     call = call,
                     today = today,
                     isTrainer = state.isTrainer,
+                    onOpen = { onOpenCall(call.id) },
                     onUseAsExamDate = { onEvent(OppositionCallsEvent.UseAsExamDate(call)) },
                     onDelete = { onEvent(OppositionCallsEvent.DeleteCall(call.id)) }
                 )
@@ -390,6 +397,7 @@ private fun CallCard(
     call: OppositionCall,
     today: LocalDate,
     isTrainer: Boolean,
+    onOpen: () -> Unit,
     onUseAsExamDate: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -410,7 +418,7 @@ private fun CallCard(
         )
     }
 
-    ModernCard {
+    ModernCard(onClick = onOpen) {
         Row(verticalAlignment = Alignment.Top) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -484,6 +492,25 @@ private fun CallCard(
             )
         }
 
+        Spacer(modifier = Modifier.height(Spacing.sm))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Ver detalle y baremo",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                imageVector = Icons.Filled.ChevronRight,
+                contentDescription = null,
+                modifier = Modifier.size(Sizes.iconMedium),
+                tint = MaterialTheme.colorScheme.primary
+            )
+        }
+
         if (sourceUrl != null) {
             Spacer(modifier = Modifier.height(Spacing.xs))
             TextButton(
@@ -528,7 +555,7 @@ private fun CallCard(
 }
 
 @Composable
-private fun StatusPill(
+internal fun StatusPill(
     text: String,
     container: Color,
     content: Color
@@ -548,7 +575,7 @@ private fun StatusPill(
 }
 
 @Composable
-private fun registrationStatusContainer(status: RegistrationStatus): Color =
+internal fun registrationStatusContainer(status: RegistrationStatus): Color =
     when (status) {
         RegistrationStatus.OPEN -> MaterialTheme.colorScheme.primaryContainer
         RegistrationStatus.UPCOMING -> MaterialTheme.colorScheme.tertiaryContainer
@@ -557,7 +584,7 @@ private fun registrationStatusContainer(status: RegistrationStatus): Color =
     }
 
 @Composable
-private fun registrationStatusContent(status: RegistrationStatus): Color =
+internal fun registrationStatusContent(status: RegistrationStatus): Color =
     when (status) {
         RegistrationStatus.OPEN -> MaterialTheme.colorScheme.onPrimaryContainer
         RegistrationStatus.UPCOMING -> MaterialTheme.colorScheme.onTertiaryContainer
@@ -851,7 +878,7 @@ private fun CallFormDialog(
  * una descripción única con la fecha elegida.
  */
 @Composable
-private fun DateField(
+internal fun DateField(
     label: String,
     value: LocalDate?,
     placeholder: String,
@@ -917,7 +944,7 @@ private fun DateField(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CallDatePickerDialog(
+internal fun CallDatePickerDialog(
     initialDate: LocalDate?,
     onDateSelected: (LocalDate) -> Unit,
     onDismiss: () -> Unit

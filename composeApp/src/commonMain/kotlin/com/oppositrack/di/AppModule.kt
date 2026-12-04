@@ -122,6 +122,7 @@ import com.oppositrack.domain.usecase.template.*
 import com.oppositrack.presentation.achievements.AchievementsViewModel
 import com.oppositrack.presentation.adjustment.AdjustmentRequestsViewModel
 import com.oppositrack.presentation.adjustment.CreateAdjustmentRequestViewModel
+import com.oppositrack.presentation.calls.OppositionCallDetailViewModel
 import com.oppositrack.presentation.calls.OppositionCallsViewModel
 import com.oppositrack.presentation.auth.login.LoginViewModel
 import com.oppositrack.presentation.auth.register.RegisterViewModel
@@ -404,6 +405,18 @@ val presentationModule = module {
     viewModelOf(::AchievementsViewModel)
     // F-05 · calendario de convocatorias
     viewModelOf(::OppositionCallsViewModel)
+
+    // P-13 · detalle de convocatoria y editor de baremo
+    viewModel { (callId: String) ->
+        OppositionCallDetailViewModel(
+            callId = callId,
+            getCurrentUserUseCase = get(),
+            oppositionCallRepository = get(),
+            getPhysicalTestsForOppositionUseCase = get(),
+            getCallScoringUseCase = get(),
+            saveCallScoringUseCase = get()
+        )
+    }
 
     // CreateFreeTrainingViewModel with optional parameters
     factory<CreateFreeTrainingViewModel> { (preselectedClientId: String?, preselectedDate: String?) ->

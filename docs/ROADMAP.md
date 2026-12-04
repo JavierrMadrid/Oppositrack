@@ -8,10 +8,10 @@
 
 - **Última actualización:** 2026-12-04.
 - **Fase actual:** Fase 3 · Baremo y simulacro (en curso).
-- **Siguiente tarea:** P-13 · Convocatoria con cortes y coeficientes.
+- **Siguiente tarea:** P-14 · Nota estimada y puntos que faltan.
 - **Estado de código:** `androidApp:assembleDebug` OK el 2026-12-03. Hay
   cambios sin commitear en el working tree; no revertirlos sin revisar.
-- **Tests:** 781 tests, 0 fallos (2026-12-04).
+- **Tests:** 824 tests, 0 fallos (2026-12-04).
 
 ## 0. Cómo usar este documento (para agentes)
 
@@ -78,7 +78,7 @@ Detalle competitivo y modelo de negocio en
 | Notificaciones in-app + push Android | Completo en Android; iOS pendiente de APNs. |
 | Convocatorias | Completo; sin seed ni recordatorios. |
 | Onboarding de producto, logros locales | Completo; sin plan inicial ni retos. |
-| Tests de dominio/datos/ViewModel | 781 tests rápidos con fakes. |
+| Tests de dominio/datos/ViewModel | 824 tests rápidos con fakes. |
 | Build Android e iOS | Última verificación documentada: OK. |
 | RGPD | Política pública, exportación JSON, borrado de cuenta y consentimiento en el registro. |
 
@@ -87,7 +87,7 @@ Detalle competitivo y modelo de negocio en
 | Tema | Qué falta |
 |---|---|
 | Plan con autor | Asignación masiva por semanas; el plan inverso, la semana publicada y la cola con contexto ya están hechos. |
-| Baremo | Modelo de cortes/coeficientes, nota estimada y puntos que faltan. |
+| Baremo | Nota estimada y puntos que faltan; los cortes/coeficientes ya están hechos. |
 | Simulacro | Informe con prioridades y conversión a entrenamientos. |
 | Convocatorias | Seed, checklist de inscripción y recordatorios. |
 | Chat | Paginación, indicador de escritura y adjuntos visibles. |
@@ -175,7 +175,7 @@ semana, usando la convocatoria que valida su entrenador.
 
 | ID | Tarea | Criterio de aceptación | Depende de |
 |---|---|---|---|
-| P-13 | Convocatoria con cortes y coeficientes | El entrenador configura pruebas, cortes por género/edad, coeficientes, fuente y fecha. RLS: solo el entrenador creador edita; el cliente lee. | F-04, F-05. |
+| P-13 | Convocatoria con cortes y coeficientes | El entrenador configura pruebas, cortes por género/edad, coeficientes, fuente y fecha. RLS: solo el entrenador creador edita; el cliente lee. **Hecho 2026-12-04**: verificado en AVD con una banda de 50 m (Todos, 18-30, corte 9 s, coef. 2, máx. 20, BOE) y lectura del cliente sin edición. | F-04, F-05. |
 | P-14 | Nota estimada y puntos que faltan | El simulacro muestra nota estimada, delta al corte y prueba que más penaliza. Si faltan datos, muestra apto/no apto y distancia al corte, sin inventar. | P-13. |
 | P-15 | Informe post-simulacro | Genera dos prioridades para las próximas dos semanas; el entrenador las firma y las convierte en entrenamientos con un tap. | P-14, P-10. |
 | P-16 | Checklist de inscripción | Documentos, tasas y plazo con estado hecho/pendiente y recordatorio push. | F-05, push Android. |
@@ -338,6 +338,7 @@ negocio que cobrar; no antes.
 | 2026-12-04 | P-10 · semana publicada: publicar/despublicar el plan (DRAFT ↔ PUBLISHED) con edición bloqueada al publicar, y tarjeta del cliente "Semana X de Y · preparada por [entrenador]" con bloque y sesiones. | 710 tests, 0 fallos; Android e iOS OK; verificado en AVD: publicar, tarjeta del cliente y despublicar. | P-11. |
 | 2026-12-04 | P-11 · cola de ajustes con contexto: adherencia de 14 días, RPE medio, última marca, días hasta el examen y sesión ancla, calculados en lote y visibles en la cola y al resolver. | 750 tests, 0 fallos; Android e iOS OK; verificado en AVD con 2/3 de adherencia, RPE 6.5, marca de 50 m, examen en 101 días y ancla. | P-12. |
 | 2026-12-04 | P-12 · asignación masiva por semanas: repetir una plantilla en un grupo durante N semanas y días, con resumen de fechas, y duplicar la semana anterior con entrenamientos y ejercicios. | 781 tests, 0 fallos; Android e iOS OK; verificado en AVD: 12 sesiones en 4 semanas y duplicado de la semana anterior. | P-13. |
+| 2026-12-04 | P-13 · cortes y coeficientes: tabla `opposition_call_scores`, detalle de convocatoria y editor de bandas por prueba/género/edad con corte, coeficiente, máximo, fuente y fecha; lectura del cliente. | 824 tests, 0 fallos; Android e iOS OK; verificado en AVD: banda de 50 m guardada y visible en solo lectura para el cliente. | P-14. |
 
 > Añade una fila por tarea cerrada. No borres las anteriores: el historial es
 > el handoff para el siguiente agente.

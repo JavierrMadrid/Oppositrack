@@ -49,6 +49,19 @@ class OppositionCallRepositoryImp : OppositionCallRepository {
         }
     }
 
+    override suspend fun getCallById(callId: String): Result<OppositionCall?> {
+        return try {
+            val row = postgrest
+                .from(TABLE)
+                .select { filter { eq("id", callId) } }
+                .decodeSingleOrNull<OppositionCallDto>()
+
+            Result.success(row?.toDomain())
+        } catch (e: Exception) {
+            Result.error(e, "Error al cargar la convocatoria")
+        }
+    }
+
     override suspend fun createCall(
         oppositionId: String,
         title: String,

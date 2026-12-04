@@ -22,6 +22,13 @@ interface OppositionCallRepository {
     ): Result<List<OppositionCall>>
 
     /**
+     * Convocatoria concreta por id, o null si no existe o no es visible para
+     * la sesión. La usa el baremo (P-13) para comprobar que el entrenador es
+     * el creador antes de escribir.
+     */
+    suspend fun getCallById(callId: String): Result<OppositionCall?>
+
+    /**
      * Crea una convocatoria y devuelve la fila insertada (id y timestamps los
      * genera la base de datos).
      *

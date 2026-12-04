@@ -26,6 +26,7 @@
 | 2026-12-04 | P-10: semana publicada | Publicar/despublicar el plan; el cliente ve "Semana X de Y · preparada por [entrenador]" con bloque y sesiones. El plan publicado es de solo lectura para el entrenador. | Ver preguntas 2.15: aviso al publicar, edición en caliente y archivo. |
 | 2026-12-04 | P-11: contexto de ajustes | La cola muestra adherencia de 14 días, RPE medio, última marca, días hasta el examen y sesión ancla, calculados en lote. | Ver preguntas 2.16: definición de días disponibles, adherencia con grupos y rendimiento del historial. |
 | 2026-12-04 | P-12: asignación masiva | Repetición por semanas/días con insert batch por fecha y duplicado de la semana anterior con entrenamientos y ejercicios. | Ver preguntas 2.17: alcance del duplicado, notas y límites de la repetición. |
+| 2026-12-04 | P-13: cortes y coeficientes | Bandas por convocatoria/prueba/género/edad con corte, coeficiente, máximo, fuente y fecha; el entrenador creador edita y el cliente lee. | Ver preguntas 2.18: atomicidad del reemplazo, borrado de pruebas y resolución de bandas. |
 
 ## 2. Preguntas abiertas para la revisión
 
@@ -203,6 +204,19 @@
   y un aviso antes de crear?
 - **Pregunta:** ¿el duplicado debe permitir elegir origen/destino o siempre
   semana anterior → actual?
+
+### 2.18 Cortes y coeficientes
+
+- El reemplazo del baremo no es transaccional: si falla el insert tras el
+  delete, el baremo anterior se pierde. Valorar una RPC transaccional.
+- Las pruebas con baremo no se pueden borrar (FK sin cascade), lo que protege
+  datos pero puede bloquear la limpieza de pruebas antiguas.
+- **Pregunta:** ¿los coeficientes y cortes son por convocatoria o deberían
+  heredarse de una plantilla de baremo reutilizable?
+- **Pregunta:** ¿la resolución de bandas por edad debe usar la edad del cliente
+  o la edad a fecha de examen? Hoy P-14 decidirá con la edad disponible.
+- **Pregunta:** ¿hace falta soportar pruebas con puntuación máxima por tramos
+  además del máximo global?
 
 ## 3. Bloqueos externos (no se pueden resolver desde el código)
 

@@ -29,6 +29,8 @@ trainings N─1 training_templates (template_id)
 opposition_types 1─N physical_tests
 opposition_types 1─N opposition_calls
 physical_tests 1─N test_results
+opposition_calls 1─N opposition_call_scores
+physical_tests    1─N opposition_call_scores
 physical_tests 1─N training_exercises (solo TEST_SIMULATION)
 
 profiles (CLIENT)  1─N test_goals
@@ -101,6 +103,43 @@ La migración `migration-2026-12-02-add-opposition-calls.sql` crea la tabla y
 **aún no está aplicada en remoto**. Las validaciones de título, fechas y URL
 viven en `CreateOppositionCallUseCase`; los checks de la tabla son la última
 barrera.
+
+### `opposition_call_scores`
+
+Baremo de una convocatoria (P-13): cortes y coeficientes por prueba, género y
+banda de edad, con fuente y fecha. P-14 lo usa para la nota estimada. Cada fila
+pertenece a una convocatoria y a una prueba física de la oposición de esa
+convocatoria; esa pertenencia se valida en `SaveCallScoringUseCase` (la tabla no
+puede comprobarla con una FK simple).
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | `uuid` | PK, `gen_random_uuid()`. |
+| `call_id` | `uuid` | FK a `opposition_calls(id)`, `on delete cascade`. |
+| `physical_test_id` | `uuid` | FK a `physical_tests(id)`. |
+| `gender` | `text` | `MALE`, `FEMALE` o `ALL` (por defecto `ALL`); check `opposition_call_scores_gender_check`. |
+| `age_min` | `integer` nullable | Edad mínima inclusiva. `NULL` = sin límite inferior. |
+| `age_max` | `integer` nullable | Edad máxima inclusiva. `NULL` = sin límite superior. |
+| `cut_value` | `numeric` | Marca de corte en la unidad base de la prueba. Check `>= 0`. |
+| `coefficient` | `numeric` | Coeficiente para convertir la marca en puntos. Check `>= 0`. |
+| `max_points` | `numeric` nullable | Tope de puntos. Check `> 0` cuando no es null. |
+| `source` | `text` nullable | Fuente del baremo (BOE, boletín, web oficial). |
+| `source_date` | `date` nullable | Fecha de la fuente. |
+| `created_at`, `updated_at` | `timestamptz` | `updated_at` lo refresca el trigger `update_opposition_call_scores_updated_at`. |
+
+Checks: `age_min <= age_max` cuando ambos están informados, género válido,
+corte y coeficiente no negativos y `max_points > 0` si existe
+(`opposition_call_scores_age_range_check`, `_gender_check`,
+`_non_negative_check` y `_max_points_check`). Índices por `call_id` (consulta
+principal del baremo) y por `physical_test_id` (FK).
+
+**RLS:** `SELECT` para cualquier usuario autenticado (el cliente lo necesita
+para la nota estimada); `INSERT`/`UPDATE`/`DELETE` solo si la convocatoria de la
+fila existe con `created_by = auth.uid()`. El reemplazo se hace desde la app
+borrando y volviendo a insertar en lote.
+
+La migración `migration-2026-12-04-add-call-scoring.sql` crea la tabla y se
+aplicó en remoto el 2026-12-04. El proyecto pasa a **25 tablas**.
 
 ### `physical_tests`
 
@@ -488,6 +527,7 @@ La autorización se basa en `auth.uid()`:
 - `messages`: `select` para los dos participantes (`trainer_id = auth.uid() or client_id = auth.uid()`); `insert` solo con `sender_id = auth.uid()` y un par entrenador-cliente real (relación viva en `profiles`); `update` solo para el destinatario (`sender_id != auth.uid()`) y únicamente sobre `read_at`; sin política de `delete`.
 - `opposition_types` / `physical_tests`: lectura para autenticados.
 - `opposition_calls`: lectura para autenticados; alta solo de entrenadores y con `created_by = auth.uid()`; modificación y borrado solo del entrenador creador.
+- `opposition_call_scores`: lectura para autenticados; escritura solo del entrenador creador de la convocatoria (`created_by = auth.uid()`).
 - `weekly_reviews`: el cliente lee sus revisiones y el entrenador las que ha marcado; solo el entrenador del cliente (directo o de grupo) puede marcar, actualizar y borrar.
 - `adjustment_requests`: el cliente crea y cancela lo suyo; el entrenador destinatario lee la cola y resuelve o descarta. La relación cliente-entrenador se valida con `is_trainer_for_client` (personal o de grupo).
 - `training_plans`: el entrenador autor lee y escribe su plan; el cliente solo lee el plan `PUBLISHED` (P-10). `plan_weeks` y `plan_week_templates` heredan la autorización del plan con funciones `SECURITY DEFINER`; el cliente no puede escribir en un plan ni siquiera publicado. Un cliente tiene como máximo un plan activo (`DRAFT`/`PUBLISHED`).
@@ -512,6 +552,7 @@ Las políticas evolucionaron con migraciones; la fuente de verdad son los archiv
 - Revisión semanal: `docs/sql/migration-2026-12-03-add-weekly-reviews.sql` (aplicada en remoto el 2026-12-03).
 - Solicitudes de ajuste: `docs/sql/migration-2026-12-04-add-adjustment-requests.sql` (aplicada en remoto el 2026-12-04; también amplía los tipos de `notifications` y su política de INSERT).
 - Plan de entrenamiento por semanas: `docs/sql/migration-2026-12-04-add-training-plans.sql` (aplicada en remoto el 2026-12-04; crea `training_plans`, `plan_weeks` y `plan_week_templates`).
+- Baremo de convocatoria: `docs/sql/migration-2026-12-04-add-call-scoring.sql` (aplicada en remoto el 2026-12-04; crea `opposition_call_scores`, P-13).
 - Orden completo y utilidades: `docs/sql/README.md`.
 
 ## Deuda y avisos

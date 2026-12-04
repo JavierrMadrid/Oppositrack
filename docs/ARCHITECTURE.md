@@ -118,10 +118,15 @@ Modelos principales:
 - `NewTraining` (P-12): entrada del insert en lote de entrenamientos. No es
   un DTO de Supabase ni tiene id; el repositorio genera el id y deja limpias
   las columnas de sesión, feedback y resultados.
+- `CallScore` y `ScoreGender` (baremo de una convocatoria, P-13): corte y
+  coeficiente por prueba, género y banda de edad. El helper puro
+  `resolveScoreFor(scores, physicalTestId, gender, age)` (en
+  `domain/util`) prioriza el género exacto sobre `ALL` y la banda de edad más
+  específica; devuelve `null` si no hay fila aplicable.
 
-Interfaces de repositorio (16):
+Interfaces de repositorio (21):
 
-`AuthRepository`, `UserRepository`, `TrainingRepository`, `TrainingPlanRepository`, `TestResultRepository`, `TestGoalRepository`, `OppositionRepository`, `GroupRepository`, `TrainerInvitationRepository`, `NotificationRepository`, `TrainingTemplateRepository`, `ChatRepository`, `CommentRepository`, `AdjustmentRequestRepository`, `PinnedMessageRepository`, `AccountDataRepository`.
+`AccountDataRepository`, `AdjustmentRequestRepository`, `AuthRepository`, `CallScoringRepository`, `ChatRepository`, `CommentRepository`, `GroupRepository`, `NotificationRepository`, `OppositionCallRepository`, `OppositionRepository`, `PendingInvitationRepository`, `PinnedMessageRepository`, `PushTokenRepository`, `TestGoalRepository`, `TestResultRepository`, `TrainerInvitationRepository`, `TrainingPlanRepository`, `TrainingRepository`, `TrainingTemplateRepository`, `UserRepository`, `WeeklyReviewRepository`.
 
 Casos de uso por feature:
 
@@ -139,6 +144,7 @@ Casos de uso por feature:
 | Notification | `GetMyNotificationsUseCase`, `MarkNotificationReadUseCase`, `DeleteAllNotificationsUseCase`, ... |
 | Adjustment (P-07/P-11) | `CreateAdjustmentRequestUseCase`, `GetPendingAdjustmentsForTrainerUseCase`, `GetPendingAdjustmentsWithContextUseCase`, `GetAdjustmentsForClientUseCase`, `ResolveAdjustmentRequestUseCase`, `CancelAdjustmentRequestUseCase` |
 | Pinned message (P-08) | `GetPinnedMessagesForClientUseCase`, `GetPinnedMessagesForTrainerClientUseCase`, `GetPinnedMessageForGroupUseCase`, `PinClientMessageUseCase`, `PinGroupMessageUseCase`, `UnpinMessageUseCase` |
+| Call scoring (P-13) | `GetCallScoringUseCase`, `SaveCallScoringUseCase`, `GetApplicableCallScoreUseCase` (módulo Koin `callsModule`) |
 | Plan (P-09/P-10) | `GeneratePlanDraftUseCase`, `GetActivePlanUseCase`, `UpdatePlanWeekUseCase`, `SetWeekTemplatesUseCase`, `DeletePlanDraftUseCase`, `PublishPlanUseCase`, `UnpublishPlanUseCase`, `GetPublishedPlanForClientUseCase` |
 | Chat (F-16) | `GetChatMessagesUseCase`, `ObserveChatMessagesUseCase`, `SendChatMessageUseCase`, `MarkChatReadUseCase`, `GetChatUnreadCountUseCase` |
 | RGPD | `ExportAccountDataUseCase`, `DeleteAccountUseCase` (Edge Functions `export-account-data` y `delete-account`) |

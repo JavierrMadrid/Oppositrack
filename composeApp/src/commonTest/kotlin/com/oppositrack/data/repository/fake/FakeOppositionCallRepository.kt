@@ -29,6 +29,9 @@ class FakeOppositionCallRepository : OppositionCallRepository {
         return Result.success(upcoming)
     }
 
+    override suspend fun getCallById(callId: String): Result<OppositionCall?> =
+        Result.success(calls.firstOrNull { it.id == callId })
+
     override suspend fun createCall(
         oppositionId: String,
         title: String,

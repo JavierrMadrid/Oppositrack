@@ -11,6 +11,7 @@ import androidx.navigation.toRoute
 import com.oppositrack.presentation.achievements.AchievementsScreen
 import com.oppositrack.presentation.adjustment.AdjustmentRequestsScreen
 import com.oppositrack.presentation.auth.login.LoginScreen
+import com.oppositrack.presentation.calls.OppositionCallDetailScreen
 import com.oppositrack.presentation.calls.OppositionCallsScreen
 import com.oppositrack.presentation.chat.ChatScreen
 import com.oppositrack.presentation.auth.login.LoginViewModel
@@ -403,6 +404,18 @@ fun NavGraph(
         // Calendario de convocatorias (F-05)
         composable<Screen.OppositionCalls> {
             OppositionCallsScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onOpenCall = { callId ->
+                    navController.navigate(Screen.OppositionCallDetail(callId))
+                }
+            )
+        }
+
+        // Detalle de convocatoria y baremo (P-13)
+        composable<Screen.OppositionCallDetail> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.OppositionCallDetail>()
+            OppositionCallDetailScreen(
+                callId = args.callId,
                 onNavigateBack = { navController.popBackStack() }
             )
         }

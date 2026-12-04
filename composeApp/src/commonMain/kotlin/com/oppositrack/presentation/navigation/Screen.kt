@@ -38,6 +38,12 @@ sealed interface Screen {
     @Serializable
     data object OppositionCalls : Screen
 
+    // P-13 · detalle de una convocatoria y su baremo
+    @Serializable
+    data class OppositionCallDetail(
+        val callId: String
+    ) : Screen
+
     @Serializable
     data object SelectOpposition : Screen
 
