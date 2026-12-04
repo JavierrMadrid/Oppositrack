@@ -3,6 +3,10 @@ package com.oppositrack.presentation.home
 import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
+import com.oppositrack.core.widget.WidgetCache
+import com.oppositrack.core.widget.WidgetSnapshot
+import com.oppositrack.core.widget.currentStreakDays
+import com.oppositrack.core.widget.refreshHomeWidget
 import com.oppositrack.domain.model.Gender
 import com.oppositrack.domain.model.PassingCriteria
 import com.oppositrack.domain.model.PhysicalTest
@@ -58,11 +62,16 @@ class HomeViewModel(
     // P-08 · mensaje fijado directo + fijados de los grupos del cliente
     private val getPinnedMessagesForClientUseCase: GetPinnedMessagesForClientUseCase,
     // P-10 · plan publicado por el entrenador y semana en curso
-    private val getPublishedPlanForClientUseCase: GetPublishedPlanForClientUseCase
+    private val getPublishedPlanForClientUseCase: GetPublishedPlanForClientUseCase,
+    // P-20 · caché local que alimenta el widget de inicio
+    private val widgetCache: WidgetCache = WidgetCache()
 ) : BaseViewModel<HomeState, HomeEvent>() {
 
     /** Token del último feed pedido; descarta respuestas antiguas (P-06). */
     private var feedbackRequestToken = 0
+
+    /** Última lista de entrenamientos cargada; el widget deriva de ella. */
+    private var latestTrainings: List<Training> = emptyList()
 
     override fun initialState() = HomeState()
 
@@ -186,6 +195,9 @@ class HomeViewModel(
                             )
                         }
 
+                        // P-20 · la fecha de examen también se pinta en el widget
+                        syncWidgetCache()
+
                         // Cargar oposición si cambió
                         updatedUser.oppositionId?.let { oppId ->
                             if (oppId != state.value.oppositionId) {
@@ -240,6 +252,7 @@ class HomeViewModel(
                         val typeStats = calculateTrainingTypeStats(trainings, todayDate, filter)
                         val testStats = calculateTestTypeStats(trainings, todayDate, filter)
 
+                        latestTrainings = trainings
                         updateState {
                             copy(
                                 entrenamientoHoy = todayTraining,
@@ -249,6 +262,7 @@ class HomeViewModel(
                                 testTypeCounts = testStats
                             )
                         }
+                        syncWidgetCache()
 
                         // Load physical test details for TEST_SIMULATION
                         val testId = todayTraining
@@ -382,6 +396,7 @@ class HomeViewModel(
                 val typeStats = calculateTrainingTypeStats(trainings, todayDate, filter)
                 val testStats = calculateTestTypeStats(trainings, todayDate, filter)
 
+                latestTrainings = trainings
                 updateState {
                     copy(
                         entrenamientoHoy = todayTraining,
@@ -391,6 +406,7 @@ class HomeViewModel(
                         testTypeCounts = testStats
                     )
                 }
+                syncWidgetCache()
             },
             onError = { _, message ->
                 updateState {
@@ -400,6 +416,29 @@ class HomeViewModel(
                 }
             }
         )
+    }
+
+    // =========================================================================
+    // P-20 · WIDGET DE INICIO
+    // =========================================================================
+
+    /**
+     * Publica en la caché local el próximo entrenamiento, la racha y la fecha
+     * de examen que ya están en memoria. No hace ninguna petición nueva.
+     *
+     * Solo avisa al widget si el contenido visible cambió: el observador de
+     * entrenamientos puede emitir varias veces con los mismos datos.
+     */
+    private fun syncWidgetCache() {
+        val today = Clock.System.now().toLocalDateTime(APP_TIME_ZONE).date
+        val snapshot = WidgetSnapshot.fromTrainings(
+            trainings = latestTrainings,
+            currentStreak = currentStreakDays(latestTrainings, today),
+            examDate = state.value.examDate
+        )
+        if (widgetCache.save(snapshot)) {
+            refreshHomeWidget()
+        }
     }
 
     // =========================================================================

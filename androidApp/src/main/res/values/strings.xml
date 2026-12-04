@@ -1,3 +1,16 @@
 <resources>
     <string name="app_name">Oppositrack</string>
+
+    <!-- P-20 · widget de inicio -->
+    <string name="widget_name">Próximo entrenamiento</string>
+    <string name="widget_description">Tu próximo entrenamiento, racha y cuenta atrás del examen</string>
+    <string name="widget_next_training_label">PRÓXIMO ENTRENAMIENTO</string>
+    <string name="widget_streak_placeholder">Racha: 4 días</string>
+    <string name="widget_training_placeholder">Press banca y dominadas</string>
+    <string name="widget_when_placeholder">Mañana · 19:00</string>
+    <string name="widget_countdown_placeholder">Faltan 24 días para el examen</string>
+
+    <!-- P-20 · recordatorio diario -->
+    <string name="notification_channel_reminders">Recordatorios de entrenamiento</string>
+    <string name="notification_channel_reminders_description">Aviso diario con tu próximo entrenamiento y la cuenta atrás del examen</string>
 </resources>

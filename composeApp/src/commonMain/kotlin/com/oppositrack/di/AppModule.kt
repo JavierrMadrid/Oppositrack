@@ -2,6 +2,8 @@ package com.oppositrack.di
 
 import com.oppositrack.core.data.SupabaseClientProvider
 import com.oppositrack.core.platform.createPushTokenProvider
+import com.oppositrack.core.widget.TrainingReminderManager
+import com.oppositrack.core.widget.WidgetCache
 import com.oppositrack.data.repository.AccountDataRepositoryImp
 import com.oppositrack.data.repository.AdjustmentRequestRepositoryImp
 import com.oppositrack.data.repository.ChatRepositoryImp
@@ -226,6 +228,9 @@ val dataModule = module {
     singleOf(::AccountDataRepositoryImp) bind AccountDataRepository::class
     // P-01: código de invitación pendiente en auth.user_metadata
     singleOf(::PendingInvitationRepositoryImp) bind PendingInvitationRepository::class
+    // P-20 · caché local del widget y ajuste del recordatorio diario
+    single { WidgetCache() }
+    single { TrainingReminderManager() }
 }
 
 val domainModule = module {

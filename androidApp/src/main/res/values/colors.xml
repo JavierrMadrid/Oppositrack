@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="window_background">#F6F7F1</color>
+
+    <!-- P-20 · widget de inicio (claro) -->
+    <color name="widget_background">#FFFFFF</color>
+    <color name="widget_border">#E1E5DA</color>
+    <color name="widget_text_primary">#131A12</color>
+    <color name="widget_text_secondary">#4A5545</color>
+    <color name="widget_accent">#2563EB</color>
+    <color name="widget_streak_background">#DBEAFE</color>
+    <color name="widget_streak_text">#0B1F4D</color>
 </resources>

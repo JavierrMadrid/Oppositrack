@@ -10,7 +10,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,6 +38,7 @@ fun SettingsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val share = rememberShareLauncher()
     val snackbarHostState = remember { SnackbarHostState() }
+    var showReminderTimeDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.exportedData) {
         state.exportedData?.let { json ->
@@ -93,6 +96,16 @@ fun SettingsScreen(
                     onClick = onNavigateToChangePassword
                 )
             }
+
+            // P-20 · recordatorio diario local. Se programa/cancela al cambiar
+            // el interruptor o la hora; el ViewModel persiste el ajuste.
+            TrainingReminderSection(
+                settings = state.reminder,
+                onEnabledChange = {
+                    viewModel.onEvent(SettingsEvent.SetReminderEnabled(it))
+                },
+                onChangeTime = { showReminderTimeDialog = true }
+            )
 
             ModernCard {
                 Text(
@@ -190,6 +203,18 @@ fun SettingsScreen(
                 viewModel.onEvent(SettingsEvent.DeleteConfirmationChanged(it))
             },
             onConfirm = { viewModel.onEvent(SettingsEvent.ConfirmDelete) }
+        )
+    }
+
+    if (showReminderTimeDialog) {
+        ReminderTimeDialog(
+            initialHour = state.reminder.hour,
+            initialMinute = state.reminder.minute,
+            onDismiss = { showReminderTimeDialog = false },
+            onConfirm = { hour, minute ->
+                viewModel.onEvent(SettingsEvent.SetReminderTime(hour, minute))
+                showReminderTimeDialog = false
+            }
         )
     }
 }

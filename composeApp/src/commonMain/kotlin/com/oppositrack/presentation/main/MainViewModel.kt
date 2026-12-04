@@ -3,6 +3,8 @@ package com.oppositrack.presentation.main
 import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
+import com.oppositrack.core.widget.WidgetCache
+import com.oppositrack.core.widget.refreshHomeWidget
 import com.oppositrack.domain.model.UserRole
 import com.oppositrack.domain.usecase.auth.AcceptLegalConsentUseCase
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
@@ -29,7 +31,9 @@ class MainViewModel(
     private val unregisterPushTokenUseCase: UnregisterPushTokenUseCase,
     private val getLegalConsentStatusUseCase: GetLegalConsentStatusUseCase,
     private val acceptLegalConsentUseCase: AcceptLegalConsentUseCase,
-    private val pendingInvitationHandler: PendingInvitationHandler
+    private val pendingInvitationHandler: PendingInvitationHandler,
+    // P-20 · la caché del widget no debe sobrevivir al cierre de sesión
+    private val widgetCache: WidgetCache = WidgetCache()
 ) : BaseViewModel<MainState, MainEvent>() {
 
     private var pendingInvitationProcessed = false
@@ -60,6 +64,9 @@ class MainViewModel(
             // el logout continúa igualmente.
             unregisterPushTokenUseCase()
             logoutUseCase()
+            // P-20 · el widget no debe seguir mostrando datos de la sesión cerrada.
+            widgetCache.clear()
+            refreshHomeWidget()
             // Navigate to Login even if the network call failed: the local
             // session is cleared and the user must be able to log in again.
             updateState { copy(navigateToLogin = true) }

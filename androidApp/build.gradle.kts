@@ -47,5 +47,9 @@ kotlin {
 dependencies {
     implementation(project(":composeApp"))
     implementation(libs.androidx.activity.compose)
+    // P-20 · recordatorio diario local (Android). No se usa en iOS.
+    implementation(libs.androidx.work.runtime.ktx)
+    // El widget lee fechas de WidgetSnapshot; el tipo viene de la API compartida.
+    implementation(libs.kotlinx.datetime)
     debugImplementation(libs.compose.uiTooling)
 }

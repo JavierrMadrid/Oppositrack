@@ -3,6 +3,10 @@ package com.oppositrack.presentation.settings
 import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
+import com.oppositrack.core.widget.TrainingReminderManager
+import com.oppositrack.core.widget.TrainingReminderSettings
+import com.oppositrack.core.widget.WidgetCache
+import com.oppositrack.core.widget.refreshHomeWidget
 import com.oppositrack.domain.usecase.account.DeleteAccountUseCase
 import com.oppositrack.domain.usecase.account.ExportAccountDataUseCase
 import com.oppositrack.domain.usecase.auth.LogoutUseCase
@@ -13,10 +17,14 @@ import com.oppositrack.domain.usecase.auth.LogoutUseCase
 class SettingsViewModel(
     private val exportAccountDataUseCase: ExportAccountDataUseCase,
     private val deleteAccountUseCase: DeleteAccountUseCase,
-    private val logoutUseCase: LogoutUseCase
+    private val logoutUseCase: LogoutUseCase,
+    // P-20 · recordatorio diario local (preferencia del dispositivo)
+    private val reminderManager: TrainingReminderManager = TrainingReminderManager(),
+    // P-20 · al borrar la cuenta no debe quedar rastro en el widget
+    private val widgetCache: WidgetCache = WidgetCache()
 ) : BaseViewModel<SettingsState, SettingsEvent>() {
 
-    override fun initialState() = SettingsState()
+    override fun initialState() = SettingsState(reminder = reminderManager.load())
 
     override fun onEvent(event: SettingsEvent) {
         when (event) {
@@ -38,6 +46,19 @@ class SettingsViewModel(
             SettingsEvent.ExportConsumed -> updateState { copy(exportedData = null) }
             SettingsEvent.ClearMessages -> updateState {
                 copy(errorMessage = null, successMessage = null)
+            }
+            // P-20 · programar o cancelar el recordatorio diario al cambiarlo
+            is SettingsEvent.SetReminderEnabled -> {
+                val updated = reminderManager.save(
+                    state.value.reminder.copy(enabled = event.enabled)
+                )
+                updateState { copy(reminder = updated) }
+            }
+            is SettingsEvent.SetReminderTime -> {
+                val updated = reminderManager.save(
+                    state.value.reminder.copy(hour = event.hour, minute = event.minute)
+                )
+                updateState { copy(reminder = updated) }
             }
         }
     }
@@ -80,6 +101,8 @@ class SettingsViewModel(
                 onSuccess = {
                     // La cuenta ya no existe en el servidor; limpiamos la sesión local.
                     logoutUseCase()
+                    widgetCache.clear()
+                    refreshHomeWidget()
                     updateState {
                         copy(
                             isDeleting = false,
@@ -102,6 +125,8 @@ class SettingsViewModel(
 }
 
 data class SettingsState(
+    // P-20 · ajuste del recordatorio diario; se carga del almacén local
+    val reminder: TrainingReminderSettings = TrainingReminderSettings(),
     val isExporting: Boolean = false,
     val exportedData: String? = null,
     val isDeleting: Boolean = false,
@@ -128,4 +153,7 @@ sealed class SettingsEvent : UiEvent {
     data object DismissDeleteDialog : SettingsEvent()
     data object ExportConsumed : SettingsEvent()
     data object ClearMessages : SettingsEvent()
+    // P-20 · recordatorio diario
+    data class SetReminderEnabled(val enabled: Boolean) : SettingsEvent()
+    data class SetReminderTime(val hour: Int, val minute: Int) : SettingsEvent()
 }

@@ -168,6 +168,37 @@ x-webhook-secret: <valor de ~/.config/oppositrack/webhook-secret>
 La función se despliega con `verify_jwt = false` (ver `supabase/config.toml`)
 porque la autenticación se hace con ese secreto compartido.
 
+### Widget y recordatorios locales (Android, P-20)
+
+Dependencia añadida: `androidx.work:work-runtime-ktx` **solo en `androidApp`**
+(versión en `gradle/libs.versions.toml`). No toca `commonMain` ni iOS.
+
+Flujo:
+
+1. `HomeViewModel` deriva un `WidgetSnapshot` (próximo entrenamiento, racha y
+   fecha de examen) de los datos que ya tiene y lo guarda en `WidgetCache`
+   (`multiplatform-settings`, SharedPreferences en Android). Si el contenido
+   visible cambió, llama a `refreshHomeWidget()`.
+2. El `actual` Android envía un broadcast explícito a la propia app;
+   `HomeWidgetProvider` actualiza todos los widgets con `RemoteViews`
+   (`androidApp/src/main/res/layout/widget_home.xml`). No se usa Glance.
+3. En Ajustes, `TrainingReminderManager` guarda el ajuste y llama a
+   `syncReminderSchedule()`. El receptor `ReminderSyncReceiver` programa o
+   cancela un único `PeriodicWorkRequest` de 1 día con nombre fijo
+   (`oppositrack_daily_training_reminder`).
+4. `TrainingReminderWorker` lee `TrainingReminderStore` y `WidgetCache`,
+   construye el texto en shared (`buildReminderContent`) y publica la
+   notificación local en el canal `oppositrack_training_reminders`.
+
+El archivo de preferencias que comparten la app y el worker es el que usa la
+librería no-arg: `<applicationId>_preferences` (en este proyecto,
+`com.oppositrack.app_preferences`). No lo leas/edites desde otro sitio: usa
+`WidgetCache` y `TrainingReminderStore`.
+
+iOS: los `actual` de `refreshHomeWidget()` y `syncReminderSchedule()` son
+no-op. Crear el widget y las notificaciones requiere Xcode/macOS (ver
+`docs/FEATURES.md`).
+
 ### RGPD: exportar y borrar cuenta
 
 Tres Edge Functions:

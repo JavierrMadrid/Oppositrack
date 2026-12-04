@@ -1211,7 +1211,7 @@ ConvertPriorityToTrainingUseCase.Params(
 | Entrenador | `TrainerInfoScreen` | Datos del entrenador, desvinculación y "Mis Grupos": cada grupo abre su pulso (P-18). |
 | Compartida | `NotificationsScreen` | Bandeja de notificaciones. |
 | Compartida | `AdjustmentRequestsScreen` | Cola de ajustes del entrenador o historial del cliente; resolver, descartar y cancelar (P-07). |
-| Compartida | `SettingsScreen` / `ChangePasswordScreen` / `TermsScreen` / `PrivacyScreen` / `ContactScreen` | Ajustes, legales, exportación y borrado de cuenta. |
+| Compartida | `SettingsScreen` / `ChangePasswordScreen` / `TermsScreen` / `PrivacyScreen` / `ContactScreen` | Ajustes, recordatorios locales (interruptor y hora), legales, exportación y borrado de cuenta. |
 
 Hay rutas legacy (`CreateTraining`, `Profile`, `ClientDashboard`, `Progress`) que redirigen o están sin implementar; no forman parte del flujo actual.
 
@@ -1736,8 +1736,64 @@ DeleteGroupChallengeUseCase.Params(challengeId: String)
 - `GroupDetailPulseViewModelTest`: el alta desde el diálogo usa la semana de
   7 días y refresca el pulso.
 
+### 28. Widget de inicio y recordatorios locales (P-20, Android)
+
+**Estado**
+
+- Android implementado. iOS bloqueado: WidgetKit y UNUserNotificationCenter
+  necesitan un target de extensión en Xcode y una máquina macOS; `iosApp` no
+  tiene target de widgets ni notificaciones locales programadas.
+
+**Widget de inicio**
+
+- Muestra el próximo entrenamiento (título y "Hoy / Mañana / fecha · hora"),
+  la racha actual de días consecutivos y la cuenta atrás del examen.
+- Sin caché (app recién instalada) muestra "Abre Oppositrack" y una invitación
+  a configurar el primer entrenamiento.
+- Sin entrenamiento próximo mantiene la racha y la cuenta atrás; sin fecha de
+  examen invita a añadirla.
+- Al pulsarlo se abre la app. Se actualiza al colocarlo/redimensionarlo y
+  cuando Inicio cambia la caché local (no hay polling ni red).
+- Soporta claro/oscuro mediante `values-night` y se adapta a 4×2 celdas
+  (`resizeMode` horizontal y vertical).
+
+**Recordatorios locales**
+
+- Ajustes → **Recordatorios**: interruptor y hora (24 h). El ajuste es local
+  del dispositivo, no del perfil.
+- Al activarlo, cambiar la hora o desactivarlo se programa o cancela un único
+  trabajo diario de WorkManager. Nunca se acumulan avisos duplicados.
+- El worker lee la caché del widget y publica una notificación:
+  "Mañana tienes <entrenamiento>", "Te quedan X días para el examen" o ambas.
+  Si no hay entrenamiento próximo ni cuenta atrás, no molesta.
+- Si el usuario revoca `POST_NOTIFICATIONS`, el worker no publica nada y
+  espera a que vuelva a concederse. El canal
+  `oppositrack_training_reminders` se puede silenciar por separado.
+
+**Datos y límites**
+
+- No hay tablas ni endpoints nuevos: la caché se deriva de los entrenamientos,
+  la racha y la fecha de examen que Inicio ya carga.
+- La caché y el ajuste viven en el almacén local (`SharedPreferences` en
+  Android, `NSUserDefaults` en iOS). En iOS se guardan, pero no hay widget ni
+  notificación nativa que los consuma todavía.
+
+**Tests**
+
+- `WidgetSnapshotTest`: próximo entrenamiento, racha consecutiva y notas.
+- `WidgetCacheTest`: ida/vuelta, campos opcionales y no reescribir contenido
+  idéntico.
+- `TrainingReminderTest`: saneado de hora, almacén y cálculo de la próxima
+  ejecución (hoy/mañana/límite exacto).
+- `WidgetFormatTest`: textos del widget y del recordatorio (singular/plural,
+  estados vacíos y entrenamiento ya pasado).
+
 ## Limitaciones conocidas (Post-MVP)
 
 - Pagos: pestaña placeholder, sin pasarela.
 - Push iOS: APNs, cuenta Apple y SDK de Firebase iOS pendientes. Android ya está conectado y probado.
 - Google Sign-In iOS: stub; requiere el SDK nativo y configuración de URL scheme.
+- Widget de inicio iOS: bloqueado. Requiere un target de extensión WidgetKit
+  en Xcode/macOS y compartir la caché por App Group.
+- Recordatorios locales iOS: bloqueados. Requieren UNUserNotificationCenter,
+  permiso de notificaciones y un target/máquina macOS para probarlos.

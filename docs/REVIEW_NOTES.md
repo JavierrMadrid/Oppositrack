@@ -33,6 +33,7 @@
 | 2026-12-04 | P-17: audio y vídeo | Bucket privado, adjuntos con duración y URLs firmadas (1 h), selector de archivos, reproducción de audio y borrado por autor/entrenador. | Ver preguntas 2.22: grabación in-app, caducidad y vídeo. |
 | 2026-12-04 | P-18: grupo como pertenencia | Pulso con agregados vía RPC SECURITY DEFINER (sin exponer miembros), reto colectivo y mensaje fijado; sin ranking. | Ver preguntas 2.23: retos solapados y notificaciones. |
 | 2026-12-04 | P-19: retos persistentes | Progreso almacenado por trigger al completar (sin dobles conteos), notificación al alcanzar el objetivo y retos de 7 días sin solapamiento. | Ver preguntas 2.24: carreras de solapamiento y privacidad del progreso por miembro. |
+| 2026-12-04 | P-20: widget y recordatorios | Widget Android con RemoteViews alimentado por caché; recordatorio diario con WorkManager. iOS bloqueado por WidgetKit/Mac. | Ver preguntas 2.25: iOS, precisión de WorkManager y frescura de la caché. |
 
 ## 2. Preguntas abiertas para la revisión
 
@@ -298,6 +299,19 @@
 - **Pregunta:** ¿los retos se reinician automáticamente cada semana o los crea
   el entrenador?
 - **Pregunta:** ¿notificamos también cada avance o solo al completar el reto?
+
+### 2.25 Widget y recordatorios
+
+- El widget solo se actualiza cuando Inicio vuelve a cargar; si el cliente
+  crea/edita un entrenamiento y no vuelve a Inicio, la caché queda vieja.
+- WorkManager no es una alarma exacta; puede retrasarse en Doze.
+- La adición del widget al launcher es manual; la preview ya renderiza.
+- **Bloqueo:** iOS WidgetKit y UNUserNotificationCenter requieren un target
+  Xcode y un Mac; no se puede validar aquí.
+- **Pregunta:** ¿queremos actualizar la caché desde más pantallas o con un
+  worker de fondo?
+- **Pregunta:** ¿el recordatorio debe ser una hora fija o depender del
+  entrenamiento del día?
 
 ## 3. Bloqueos externos (no se pueden resolver desde el código)
 
