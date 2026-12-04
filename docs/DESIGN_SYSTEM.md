@@ -65,7 +65,8 @@ estado (Pendiente/Completado) se sigue mostrando aparte a la derecha.
 El icono de la app usa el mismo lenguaje: un anillo cobalto con un hueco en la
 parte superior derecha y un chevron ascendente sobre fondo tinta. Está en
 `androidApp/src/main/res/drawable-v24/ic_launcher_foreground.xml` y en los
-mipmaps heredados.
+mipmaps heredados. El splash usa `OppositrackLogo`, que dibuja la misma marca
+en Compose (nítida en Android e iOS) en lugar de un icono Material genérico.
 
 ## Componentes base
 
