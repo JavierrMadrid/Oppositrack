@@ -62,7 +62,7 @@ Estados: `SCHEDULED`, `IN_PROGRESS`, `COMPLETED`, `MISSED`, `CANCELLED`.
 ### 2. Cliente: entrenamiento diario
 
 1. Inicio muestra la cuenta atrás hasta el examen (si está configurada), el entrenamiento de hoy, la racha de 7 días y estadísticas por tipo.
-2. En el detalle, el cliente puede iniciar el **modo sesión**: cronómetro, check por ejercicio y temporizador de descanso. El inicio se guarda en `started_at` y el entrenamiento pasa a `IN_PROGRESS`, por lo que sigue apareciendo en Inicio.
+2. En el detalle, el cliente puede iniciar el **modo sesión**: cronómetro, check por ejercicio y temporizador de descanso. El inicio se guarda en `started_at` y el entrenamiento pasa a `IN_PROGRESS`, por lo que sigue apareciendo en Inicio. El orden de la pantalla es: cabecera, modo sesión, **información del entrenamiento** (fecha, estado, dificultad/categoría/duración y recuento de ejercicios), **ejercicios**, resultado y secciones sociales.
 3. Al completar, se pide el **RPE (1-10)**, un **check-in de 3 toques** (sueño, dolor y energía, 1-5) y notas de sensaciones; todo es opcional, se puede saltar y añadir o editar después desde el detalle. Al guardar se envían siempre los tres valores actuales del check-in, para que editar solo el RPE no borre un check-in previo.
 4. Cualquier entrenamiento no-nota se puede **duplicar** en otra fecha, conservando hora, título y ejercicios.
 5. Si el entrenamiento es una simulación, el botón de finalizar abre el registro de resultado.
@@ -226,10 +226,11 @@ El entrenador puede comentar una sesión (`TRAINING`) o una marca
 
 **Dónde se comenta**
 
-- **Detalle del entrenamiento**: tarjeta "Comentarios" entre las sensaciones
-  (F-09) y los ejercicios. Lista autor, fecha y contenido, y ofrece campo +
-  "Enviar" al usuario actual (cliente o entrenador). El comentario devuelto se
-  añade a la lista sin recargar la pantalla.
+- **Detalle del entrenamiento**: tarjeta "Comentarios" después de los
+  ejercicios y del resultado, junto a las sensaciones (F-09) y los adjuntos.
+  Lista autor, fecha y contenido, y ofrece campo + "Enviar" al usuario actual
+  (cliente o entrenador). El comentario devuelto se añade a la lista sin
+  recargar la pantalla.
 - **Historial de resultados**: cada tarjeta de marca tiene "Comentar", que abre
   una hoja inferior con los comentarios de esa marca, su carga (cargando,
   vacío, error con "Reintentar") y el mismo campo + "Enviar". Funciona igual en

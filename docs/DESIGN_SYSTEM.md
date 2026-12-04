@@ -121,8 +121,10 @@ en Compose (nítida en Android e iOS) en lugar de un icono Material genérico.
 - **Crear simulación**: selector de prueba como fila con icono y descripción
   corta; al pulsar, hoja inferior con la lista. Fecha y hora comparten tarjeta.
 - **Detalle del entrenamiento**: cabecera a ancho completo, modo sesión,
-  detalles con iconos en cápsula, sensaciones al completar y barra de acciones
-  inferior. El duplicado vive en la top bar con selector de fecha.
+  **información del entrenamiento** en una sola tarjeta (fecha, estado,
+  dificultad/categoría/duración y recuento), **ejercicios justo debajo**,
+  resultado, sensaciones y barra de acciones inferior. El duplicado vive en la
+  top bar con selector de fecha.
 - **Registrar resultado**: un dato protagonista, estado discreto y notas
   opcionales. Sin bloques rojos gigantes.
 - **Estadísticas**: resumen de tres métricas, filtros de prueba y periodo,

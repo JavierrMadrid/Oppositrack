@@ -560,38 +560,26 @@ private fun TrainingDetailContent(
             )
         }
 
-        // Template Info Section (only for TRAINER_ASSIGNED trainings with template metadata)
-        if (training.trainingType == TrainingType.TRAINER_ASSIGNED &&
-            (training.difficulty != null || training.category != null || training.estimatedDuration != null)
-        ) {
-            TemplateInfoSection(
-                difficulty = training.difficulty,
-                category = training.category,
-                estimatedDuration = training.estimatedDuration
-            )
-        }
-
-        // Details Card
+        // Información del entrenamiento: datos generales y detalles en una
+        // sola tarjeta. Los ejercicios van justo debajo.
         ModernCard {
             Column(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
-                    text = "Detalles",
+                    text = "Información del entrenamiento",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
 
                 HorizontalDivider()
 
-                // Scheduled Date and Time
                 DetailRow(
                     icon = Icons.Default.Event,
                     label = "Fecha y hora",
                     value = formatDateTime(training.scheduledDate)
                 )
 
-                // Status
                 DetailRow(
                     icon = Icons.Default.Flag,
                     label = "Estado",
@@ -611,12 +599,19 @@ private fun TrainingDetailContent(
                     }
                 )
 
-                // Exercises count or Passing criteria for TEST_SIMULATION
+                if (training.difficulty != null || training.category != null || training.estimatedDuration != null) {
+                    TrainingMetadataRows(
+                        difficulty = training.difficulty,
+                        category = training.category,
+                        estimatedDuration = training.estimatedDuration
+                    )
+                }
+
                 if (training.trainingType == TrainingType.TEST_SIMULATION && physicalTest != null) {
                     val criteria = when (userGender) {
                         com.oppositrack.domain.model.Gender.MALE -> physicalTest.passingCriteriaMale
                         com.oppositrack.domain.model.Gender.FEMALE -> physicalTest.passingCriteriaFemale
-                        null -> physicalTest.passingCriteriaMale // Default to male if gender not set
+                        null -> physicalTest.passingCriteriaMale
                     }
 
                     DetailRow(
@@ -632,57 +627,6 @@ private fun TrainingDetailContent(
                     )
                 }
             }
-        }
-
-        // P-07 · el cliente puede avisar a su entrenador sobre esta sesión
-        if (state.isClient && !training.isCompleted && training.trainingType != TrainingType.NOTE) {
-            AdjustmentRequestCard(onRequestAdjustment = onRequestAdjustment)
-        }
-
-        // F-09 · Feedback of a completed training
-        if (state.canShowFeedbackCard) {
-            SessionFeedbackCard(
-                rpe = training.rpe,
-                notes = training.sessionNotes,
-                canEdit = state.isClient,
-                onEdit = { onEvent(TrainingDetailEvent.OpenFeedbackDialog) },
-                sleepQuality = training.sleepQuality,
-                painLevel = training.painLevel,
-                energyLevel = training.energyLevel
-            )
-        }
-
-        // P-06 · comentarios anclados a la sesión (cliente y entrenador)
-        CommentsCard(
-            comments = state.comments,
-            commentText = state.commentText,
-            isSending = state.isSendingComment,
-            error = state.commentError,
-            canComment = state.canComment,
-            onTextChange = { onEvent(TrainingDetailEvent.UpdateCommentText(it)) },
-            onSend = { onEvent(TrainingDetailEvent.SendComment) }
-        )
-
-        // P-17 · notas de voz y vídeo de la sesión
-        if (state.hasAttachments || state.canAttachMedia || state.isUploadingAttachment) {
-            AttachmentsCard(
-                attachments = state.attachments,
-                authorNames = state.attachmentAuthorNames,
-                training = training,
-                currentUserId = state.currentUserId,
-                canAttach = state.canAttachMedia,
-                isLoading = state.isLoadingAttachments,
-                isUploading = state.isUploadingAttachment,
-                uploadingFileName = state.uploadingAttachmentName,
-                deletingIds = state.deletingAttachmentIds,
-                playingAttachmentId = state.playingAttachmentId,
-                error = state.attachmentError,
-                onAttach = onAttachMedia,
-                onPlayAudio = { onEvent(TrainingDetailEvent.ToggleAttachmentPlayback(it.id)) },
-                onOpen = onOpenAttachment,
-                onDelete = onRequestDeleteAttachment,
-                onDismissError = { onEvent(TrainingDetailEvent.ClearAttachmentError) }
-            )
         }
 
         // Exercises Card (if any)
@@ -817,6 +761,57 @@ private fun TrainingDetailContent(
                     }
                 }
             }
+        }
+
+        // P-07 · el cliente puede avisar a su entrenador sobre esta sesión
+        if (state.isClient && !training.isCompleted && training.trainingType != TrainingType.NOTE) {
+            AdjustmentRequestCard(onRequestAdjustment = onRequestAdjustment)
+        }
+
+        // F-09 · Feedback of a completed training
+        if (state.canShowFeedbackCard) {
+            SessionFeedbackCard(
+                rpe = training.rpe,
+                notes = training.sessionNotes,
+                canEdit = state.isClient,
+                onEdit = { onEvent(TrainingDetailEvent.OpenFeedbackDialog) },
+                sleepQuality = training.sleepQuality,
+                painLevel = training.painLevel,
+                energyLevel = training.energyLevel
+            )
+        }
+
+        // P-06 · comentarios anclados a la sesión (cliente y entrenador)
+        CommentsCard(
+            comments = state.comments,
+            commentText = state.commentText,
+            isSending = state.isSendingComment,
+            error = state.commentError,
+            canComment = state.canComment,
+            onTextChange = { onEvent(TrainingDetailEvent.UpdateCommentText(it)) },
+            onSend = { onEvent(TrainingDetailEvent.SendComment) }
+        )
+
+        // P-17 · notas de voz y vídeo de la sesión
+        if (state.hasAttachments || state.canAttachMedia || state.isUploadingAttachment) {
+            AttachmentsCard(
+                attachments = state.attachments,
+                authorNames = state.attachmentAuthorNames,
+                training = training,
+                currentUserId = state.currentUserId,
+                canAttach = state.canAttachMedia,
+                isLoading = state.isLoadingAttachments,
+                isUploading = state.isUploadingAttachment,
+                uploadingFileName = state.uploadingAttachmentName,
+                deletingIds = state.deletingAttachmentIds,
+                playingAttachmentId = state.playingAttachmentId,
+                error = state.attachmentError,
+                onAttach = onAttachMedia,
+                onPlayAudio = { onEvent(TrainingDetailEvent.ToggleAttachmentPlayback(it.id)) },
+                onOpen = onOpenAttachment,
+                onDelete = onRequestDeleteAttachment,
+                onDismissError = { onEvent(TrainingDetailEvent.ClearAttachmentError) }
+            )
         }
 
         // Bottom spacer for action buttons
@@ -1143,146 +1138,138 @@ private fun AdjustmentRequestCard(
 }
 
 /**
- * Template info section showing difficulty, category, and estimated duration
- * Only shown for TRAINER_ASSIGNED trainings
+ * Filas de dificultad, categoría y duración estimada.
+ *
+ * No pintan tarjeta propia: se insertan dentro de la tarjeta de información
+ * del entrenamiento, junto a la fecha, el estado y el recuento de ejercicios.
  */
 @Composable
-private fun TemplateInfoSection(
+private fun TrainingMetadataRows(
     difficulty: TemplateDifficulty?,
     category: TemplateCategory?,
     estimatedDuration: Int?
 ) {
-    ModernCard {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Text(
-                text = "Información general",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
+    Column(
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // Difficulty
+        if (difficulty != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = when (difficulty) {
+                        TemplateDifficulty.BEGINNER -> Icons.AutoMirrored.Filled.TrendingDown
+                        TemplateDifficulty.INTERMEDIATE -> Icons.AutoMirrored.Filled.TrendingFlat
+                        TemplateDifficulty.ADVANCED -> Icons.AutoMirrored.Filled.TrendingUp
+                    },
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
 
-            HorizontalDivider()
-
-            // Difficulty
-            if (difficulty != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Icon(
-                        imageVector = when (difficulty) {
-                            TemplateDifficulty.BEGINNER -> Icons.AutoMirrored.Filled.TrendingDown
-                            TemplateDifficulty.INTERMEDIATE -> Icons.AutoMirrored.Filled.TrendingFlat
-                            TemplateDifficulty.ADVANCED -> Icons.AutoMirrored.Filled.TrendingUp
-                        },
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = MaterialTheme.colorScheme.primary
+                    Text(
+                        text = "Dificultad",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-
-                    Column(
-                        modifier = Modifier.weight(1f)
+                    val difficultyContainer = when (difficulty) {
+                        TemplateDifficulty.BEGINNER -> MaterialTheme.colorScheme.tertiaryContainer
+                        TemplateDifficulty.INTERMEDIATE -> MaterialTheme.colorScheme.secondaryContainer
+                        TemplateDifficulty.ADVANCED -> MaterialTheme.colorScheme.errorContainer
+                    }
+                    val difficultyContent = when (difficulty) {
+                        TemplateDifficulty.BEGINNER -> MaterialTheme.colorScheme.onTertiaryContainer
+                        TemplateDifficulty.INTERMEDIATE -> MaterialTheme.colorScheme.onSecondaryContainer
+                        TemplateDifficulty.ADVANCED -> MaterialTheme.colorScheme.onErrorContainer
+                    }
+                    Surface(
+                        color = difficultyContainer,
+                        shape = MaterialTheme.shapes.small
                     ) {
                         Text(
-                            text = "Dificultad",
+                            text = difficulty.displayName(),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = difficultyContent,
+                            fontWeight = FontWeight.SemiBold
                         )
-                        val difficultyContainer = when (difficulty) {
-                            TemplateDifficulty.BEGINNER -> MaterialTheme.colorScheme.tertiaryContainer
-                            TemplateDifficulty.INTERMEDIATE -> MaterialTheme.colorScheme.secondaryContainer
-                            TemplateDifficulty.ADVANCED -> MaterialTheme.colorScheme.errorContainer
-                        }
-                        val difficultyContent = when (difficulty) {
-                            TemplateDifficulty.BEGINNER -> MaterialTheme.colorScheme.onTertiaryContainer
-                            TemplateDifficulty.INTERMEDIATE -> MaterialTheme.colorScheme.onSecondaryContainer
-                            TemplateDifficulty.ADVANCED -> MaterialTheme.colorScheme.onErrorContainer
-                        }
-                        Surface(
-                            color = difficultyContainer,
-                            shape = MaterialTheme.shapes.small
-                        ) {
-                            Text(
-                                text = difficulty.displayName(),
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = difficultyContent,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
                     }
                 }
             }
+        }
 
-            // Category
-            if (category != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+        // Category
+        if (category != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Category,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+
+                Column(
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Category,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = MaterialTheme.colorScheme.primary
+                    Text(
+                        text = "Categoría",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-
-                    Column(
-                        modifier = Modifier.weight(1f)
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = MaterialTheme.shapes.small
                     ) {
                         Text(
-                            text = "Categoría",
+                            text = category.displayName(),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            fontWeight = FontWeight.SemiBold
                         )
-                        Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = MaterialTheme.shapes.small
-                        ) {
-                            Text(
-                                text = category.displayName(),
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
                     }
                 }
             }
+        }
 
-            // Estimated Duration
-            if (estimatedDuration != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+        // Estimated Duration
+        if (estimatedDuration != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Schedule,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+
+                Column(
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Schedule,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = MaterialTheme.colorScheme.primary
+                    Text(
+                        text = "Duración Estimada",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-
-                    Column(
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(
-                            text = "Duración Estimada",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "$estimatedDuration minutos",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
+                    Text(
+                        text = "$estimatedDuration minutos",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Medium
+                    )
                 }
             }
         }
