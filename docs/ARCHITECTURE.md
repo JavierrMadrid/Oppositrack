@@ -105,7 +105,9 @@ Modelos principales:
 - `PinnedMessage` (mensaje fijado por cliente o grupo, P-08).
 - `TrainingPlan`, `PlanWeek`, `PlanWeekTemplate`, `PlanStatus` y
   `TrainingBlock` (plan de entrenamiento por semanas, P-09/P-10). El plan nace
-  en `DRAFT` y el estado `PUBLISHED` queda preparado para P-10.
+  en `DRAFT`; el entrenador lo publica (`PUBLISHED`) y el cliente lo lee con
+  `trainerName` ya resuelto por la capa de datos. Despublicar vuelve a
+  `DRAFT`.
 - `FullSimulationGroup`, `FullSimulationSummary`, `FullSimulationTestSummary`
   (simulacro completo y su resumen, F-03/F-04). El grupo no tiene tabla propia:
   se identifica por `Training.simulationGroupId`.
@@ -130,7 +132,7 @@ Casos de uso por feature:
 | Notification | `GetMyNotificationsUseCase`, `MarkNotificationReadUseCase`, `DeleteAllNotificationsUseCase`, ... |
 | Adjustment (P-07) | `CreateAdjustmentRequestUseCase`, `GetPendingAdjustmentsForTrainerUseCase`, `GetAdjustmentsForClientUseCase`, `ResolveAdjustmentRequestUseCase`, `CancelAdjustmentRequestUseCase` |
 | Pinned message (P-08) | `GetPinnedMessagesForClientUseCase`, `GetPinnedMessagesForTrainerClientUseCase`, `GetPinnedMessageForGroupUseCase`, `PinClientMessageUseCase`, `PinGroupMessageUseCase`, `UnpinMessageUseCase` |
-| Plan (P-09) | `GeneratePlanDraftUseCase`, `GetActivePlanUseCase`, `UpdatePlanWeekUseCase`, `SetWeekTemplatesUseCase`, `DeletePlanDraftUseCase` |
+| Plan (P-09/P-10) | `GeneratePlanDraftUseCase`, `GetActivePlanUseCase`, `UpdatePlanWeekUseCase`, `SetWeekTemplatesUseCase`, `DeletePlanDraftUseCase`, `PublishPlanUseCase`, `UnpublishPlanUseCase`, `GetPublishedPlanForClientUseCase` |
 | Chat (F-16) | `GetChatMessagesUseCase`, `ObserveChatMessagesUseCase`, `SendChatMessageUseCase`, `MarkChatReadUseCase`, `GetChatUnreadCountUseCase` |
 | RGPD | `ExportAccountDataUseCase`, `DeleteAccountUseCase` (Edge Functions `export-account-data` y `delete-account`) |
 | Simulation (F-03/F-04) | `CreateFullSimulationUseCase`, `GetFullSimulationSummaryUseCase` (módulo Koin `simulationModule`) |

@@ -13,9 +13,10 @@ import kotlin.time.Clock
  * Fake in-memory de TrainingPlanRepository (P-09).
  *
  * Reproduce el contrato sin red: un plan activo por cliente, generacion de ids
- * al crear, reemplazo de plantillas y borrado solo de borradores. La
- * autorizacion de RLS no se simula aqui; los casos de uso validan la sesion y
- * el cliente.
+ * al crear, reemplazo de plantillas, borrado solo de borradores, publicacion y
+ * despublicacion. La autorizacion de RLS no se simula aqui; los casos de uso
+ * validan la sesion y el cliente. [trainerNames] rellena trainerName como lo
+ * haria la capa de datos.
  */
 class FakeTrainingPlanRepository : TrainingPlanRepository {
 
@@ -24,11 +25,17 @@ class FakeTrainingPlanRepository : TrainingPlanRepository {
     private var nextWeekId = 1
     private var nextTemplateId = 1
 
+    /** Nombres que devolvera la capa de datos al resolver trainerName. */
+    val trainerNames = mutableMapOf<String, String>()
+
     var failGet: Throwable? = null
     var failCreate: Throwable? = null
     var failUpdateWeek: Throwable? = null
     var failSetTemplates: Throwable? = null
     var failDelete: Throwable? = null
+    var failPublish: Throwable? = null
+    var failUnpublish: Throwable? = null
+    var failGetPublished: Throwable? = null
 
     override suspend fun getActivePlan(clientId: String): Result<TrainingPlan?> {
         failGet?.let {
@@ -43,7 +50,7 @@ class FakeTrainingPlanRepository : TrainingPlanRepository {
             .sortedByDescending { it.createdAt }
             .firstOrNull()
 
-        return Result.success(plan?.sorted())
+        return Result.success(plan?.sorted()?.withTrainerName())
     }
 
     override suspend fun createDraft(plan: TrainingPlan): Result<TrainingPlan> {
@@ -177,12 +184,86 @@ class FakeTrainingPlanRepository : TrainingPlanRepository {
         return Result.success(Unit)
     }
 
+    override suspend fun publish(planId: String): Result<TrainingPlan> {
+        failPublish?.let {
+            return Result.error(it, "Error simulado al publicar el plan")
+        }
+        return changeStatus(
+            planId = planId,
+            from = PlanStatus.DRAFT,
+            to = PlanStatus.PUBLISHED,
+            invalidStateMessage = "Solo se puede publicar un borrador"
+        )
+    }
+
+    override suspend fun unpublish(planId: String): Result<TrainingPlan> {
+        failUnpublish?.let {
+            return Result.error(it, "Error simulado al despublicar el plan")
+        }
+        return changeStatus(
+            planId = planId,
+            from = PlanStatus.PUBLISHED,
+            to = PlanStatus.DRAFT,
+            invalidStateMessage = "Solo se puede despublicar un plan publicado"
+        )
+    }
+
+    override suspend fun getPublishedPlanForClient(
+        clientId: String
+    ): Result<TrainingPlan?> {
+        failGetPublished?.let {
+            return Result.error(it, "Error simulado al cargar el plan publicado")
+        }
+
+        // Simula el filtro del repositorio y la RLS: el cliente solo ve
+        // PUBLISHED, nunca un DRAFT.
+        val plan = plans
+            .filter { it.clientId == clientId && it.status == PlanStatus.PUBLISHED }
+            .sortedByDescending { it.createdAt }
+            .firstOrNull()
+
+        return Result.success(plan?.sorted()?.withTrainerName())
+    }
+
+    private fun changeStatus(
+        planId: String,
+        from: PlanStatus,
+        to: PlanStatus,
+        invalidStateMessage: String
+    ): Result<TrainingPlan> {
+        val index = plans.indexOfFirst { it.id == planId }
+        if (index == -1) {
+            return Result.error(
+                IllegalStateException("Not found"),
+                "Plan no encontrado"
+            )
+        }
+
+        val plan = plans[index]
+        if (plan.status != from) {
+            return Result.error(
+                IllegalStateException(invalidStateMessage),
+                invalidStateMessage
+            )
+        }
+
+        val updated = plan.copy(
+            status = to,
+            updatedAt = Clock.System.now()
+        )
+        plans[index] = updated
+        return Result.success(updated.withTrainerName())
+    }
+
     // =========================================================================
     // HELPERS DE TEST
     // =========================================================================
 
     private fun TrainingPlan.sorted(): TrainingPlan =
         copy(weeks = weeks.sortedBy { it.weekNumber })
+
+    private fun TrainingPlan.withTrainerName(): TrainingPlan =
+        copy(trainerName = trainerNames[trainerId])
 
     fun seed(plan: TrainingPlan) {
         plans.add(plan)
@@ -195,6 +276,7 @@ class FakeTrainingPlanRepository : TrainingPlanRepository {
 
     fun clear() {
         plans.clear()
+        trainerNames.clear()
         nextPlanId = 1
         nextWeekId = 1
         nextTemplateId = 1
@@ -203,5 +285,8 @@ class FakeTrainingPlanRepository : TrainingPlanRepository {
         failUpdateWeek = null
         failSetTemplates = null
         failDelete = null
+        failPublish = null
+        failUnpublish = null
+        failGetPublished = null
     }
 }

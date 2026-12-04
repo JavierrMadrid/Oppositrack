@@ -23,9 +23,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.EventBusy
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.automirrored.filled.EventNote
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -78,8 +81,10 @@ import org.koin.core.parameter.parametersOf
  * notas y plantillas de sesión. El guardado por semana evita perder cambios de
  * otras semanas y muestra su propio estado de carga y error.
  *
- * No hay acción de publicar: eso llega en P-10. Solo el borrador se puede
- * eliminar.
+ * P-10 · el entrenador publica el borrador para que el cliente lo vea o lo
+ * despublica para volver a editarlo. Mientras está PUBLISHED la pantalla es de
+ * solo lectura: semanas y plantillas se deshabilitan y la cabecera invita a
+ * despublicar. Solo el borrador se puede eliminar.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -160,7 +165,16 @@ fun TrainingPlanScreen(
                         verticalArrangement = Arrangement.spacedBy(Spacing.md)
                     ) {
                         item(key = "plan-header") {
-                            PlanHeaderCard(plan = plan)
+                            PlanHeaderCard(
+                                plan = plan,
+                                isChangingStatus = state.isChangingStatus,
+                                onPublish = {
+                                    viewModel.onEvent(TrainingPlanEvent.RequestPublish)
+                                },
+                                onUnpublish = {
+                                    viewModel.onEvent(TrainingPlanEvent.RequestUnpublish)
+                                }
+                            )
                         }
 
                         item(key = "weeks-heading") {
@@ -184,6 +198,7 @@ fun TrainingPlanScreen(
                                     }
                                 },
                                 isSaving = week.id in state.savingWeekIds,
+                                isEditable = !plan.isPublished,
                                 isDirty = state.isWeekDirty(week),
                                 error = state.weekErrors[week.id],
                                 onBlockSelected = { block ->
@@ -237,6 +252,17 @@ fun TrainingPlanScreen(
         )
     }
 
+    if (state.pendingStatusChange != null) {
+        PlanStatusChangeDialog(
+            action = state.pendingStatusChange!!,
+            planName = state.plan?.name.orEmpty(),
+            isWorking = state.isChangingStatus,
+            error = state.statusChangeError,
+            onConfirm = { viewModel.onEvent(TrainingPlanEvent.ConfirmStatusChange) },
+            onDismiss = { viewModel.onEvent(TrainingPlanEvent.DismissStatusChange) }
+        )
+    }
+
     if (state.showDeleteDialog) {
         DeletePlanDialog(
             totalWeeks = state.plan?.totalWeeks ?: 0,
@@ -249,11 +275,19 @@ fun TrainingPlanScreen(
 }
 
 /**
- * Cabecera con el nombre, el estado, el rango de fechas y el examen. Repite el
- * aviso de borrador para que el entrenador sepa que el cliente aún no lo ve.
+ * Cabecera con el nombre, el estado, el rango de fechas y el examen.
+ *
+ * P-10 · deja claro en todo momento si el cliente ve el plan y ofrece la acción
+ * de publicar (DRAFT) o despublicar (PUBLISHED) con su estado de carga. El
+ * aviso es texto explícito e insignia, así que no depende solo del color.
  */
 @Composable
-private fun PlanHeaderCard(plan: TrainingPlan) {
+private fun PlanHeaderCard(
+    plan: TrainingPlan,
+    isChangingStatus: Boolean,
+    onPublish: () -> Unit,
+    onUnpublish: () -> Unit
+) {
     ModernCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -300,13 +334,75 @@ private fun PlanHeaderCard(plan: TrainingPlan) {
             )
         }
 
-        if (plan.isDraft) {
-            Spacer(modifier = Modifier.height(Spacing.xs))
-            Text(
-                text = "Es un borrador: el cliente todavía no puede verlo.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        Spacer(modifier = Modifier.height(Spacing.xs))
+        Text(
+            text = when {
+                plan.isDraft ->
+                    "Es un borrador: el cliente todavía no puede verlo. " +
+                        "Publícalo cuando esté listo."
+                plan.isPublished ->
+                    "El cliente ya puede verlo. Despublica para editar."
+                else -> "Este plan está archivado."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(modifier = Modifier.height(Spacing.md))
+
+        when {
+            plan.isPublished -> OutlinedButton(
+                onClick = onUnpublish,
+                enabled = !isChangingStatus,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = Sizes.buttonMinHeight),
+                shape = ButtonShape
+            ) {
+                if (isChangingStatus) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(Sizes.iconSmall),
+                        strokeWidth = 2.dp
+                    )
+                    Spacer(modifier = Modifier.width(Spacing.xs))
+                    Text("Despublicando…")
+                } else {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Undo,
+                        contentDescription = null,
+                        modifier = Modifier.size(Sizes.iconSmall)
+                    )
+                    Spacer(modifier = Modifier.width(Spacing.xs))
+                    Text("Despublicar plan")
+                }
+            }
+
+            plan.isDraft -> Button(
+                onClick = onPublish,
+                enabled = !isChangingStatus,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = Sizes.buttonMinHeight),
+                shape = ButtonShape
+            ) {
+                if (isChangingStatus) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(Sizes.iconSmall),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                    Spacer(modifier = Modifier.width(Spacing.xs))
+                    Text("Publicando…")
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        modifier = Modifier.size(Sizes.iconSmall)
+                    )
+                    Spacer(modifier = Modifier.width(Spacing.xs))
+                    Text("Publicar plan")
+                }
+            }
         }
     }
 }
@@ -322,6 +418,7 @@ private fun PlanWeekCard(
     draft: PlanWeekDraft,
     templateNames: List<String>,
     isSaving: Boolean,
+    isEditable: Boolean,
     isDirty: Boolean,
     error: String?,
     onBlockSelected: (TrainingBlock) -> Unit,
@@ -364,7 +461,7 @@ private fun PlanWeekCard(
                 FilterChip(
                     selected = draft.block == block,
                     onClick = { onBlockSelected(block) },
-                    enabled = !isSaving,
+                    enabled = isEditable && !isSaving,
                     label = { Text(block.displayName()) }
                 )
             }
@@ -376,7 +473,7 @@ private fun PlanWeekCard(
             value = draft.focus,
             onValueChange = onFocusChange,
             modifier = Modifier.fillMaxWidth(),
-            enabled = !isSaving,
+            enabled = isEditable && !isSaving,
             label = { Text("Foco de la semana") },
             placeholder = { Text("Ej.: técnica y series largas") },
             singleLine = true
@@ -386,7 +483,7 @@ private fun PlanWeekCard(
             value = draft.notes,
             onValueChange = onNotesChange,
             modifier = Modifier.fillMaxWidth(),
-            enabled = !isSaving,
+            enabled = isEditable && !isSaving,
             label = { Text("Notas (opcional)") },
             placeholder = { Text("Indicaciones para esta semana") },
             minLines = 2,
@@ -407,7 +504,7 @@ private fun PlanWeekCard(
             )
             TextButton(
                 onClick = onChangeTemplates,
-                enabled = !isSaving,
+                enabled = isEditable && !isSaving,
                 modifier = Modifier.heightIn(min = Sizes.touchTarget)
             ) {
                 Text("Cambiar plantillas")
@@ -458,7 +555,7 @@ private fun PlanWeekCard(
 
             Button(
                 onClick = onSave,
-                enabled = isDirty && !isSaving,
+                enabled = isEditable && isDirty && !isSaving,
                 shape = ButtonShape,
                 modifier = Modifier.heightIn(min = Sizes.touchTarget)
             ) {
@@ -676,6 +773,91 @@ private fun TemplatePickerDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !isSaving) {
+                Text("Cancelar")
+            }
+        }
+    )
+}
+
+/**
+ * Confirmación de publicar o despublicar (P-10). Mientras el caso de uso
+ * trabaja el botón de confirmar muestra progreso y el diálogo no se puede
+ * cerrar; si falla, el mensaje aparece dentro y se puede reintentar.
+ */
+@Composable
+private fun PlanStatusChangeDialog(
+    action: PlanStatusAction,
+    planName: String,
+    isWorking: Boolean,
+    error: String?,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val isPublish = action == PlanStatusAction.PUBLISH
+
+    AlertDialog(
+        onDismissRequest = { if (!isWorking) onDismiss() },
+        icon = {
+            Icon(
+                imageVector = if (isPublish) Icons.Default.CheckCircle else Icons.Default.Visibility,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+        },
+        title = { Text(action.title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                if (planName.isNotBlank()) {
+                    Text(
+                        text = planName,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Text(
+                    text = if (isPublish) {
+                        "El cliente verá el plan publicado y dejará de poder editarse. " +
+                            "Los cambios sin guardar no se incluyen: guarda cada semana antes " +
+                            "de publicar."
+                    } else {
+                        "El cliente dejará de ver el plan y volverá a ser un borrador. " +
+                            "Podrás editar las semanas y publicarlo de nuevo cuando quieras."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                error?.let { message ->
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                enabled = !isWorking,
+                shape = ButtonShape
+            ) {
+                if (isWorking) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(Sizes.iconSmall),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                    Spacer(modifier = Modifier.width(Spacing.xs))
+                    Text(
+                        if (isPublish) "Publicando…" else "Despublicando…"
+                    )
+                } else {
+                    Text(action.confirmLabel)
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isWorking) {
                 Text("Cancelar")
             }
         }

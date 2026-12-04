@@ -433,8 +433,11 @@ El entrenador puede comentar una sesión (`TRAINING`) o una marca
   del cliente muestra el plan activo o el botón para generar uno, y un editor
   permite ajustar las semanas. La generación deja un borrador editable y no lo
   publica.
-- El cliente todavía no ve el plan: la publicación (`PUBLISHED`) y su vista son
-  P-10, que usará el estado ya modelado. El editor no ofrece publicar.
+- P-10 está implementado en la UI: el editor publica y despublica el plan con
+  confirmación, deja el plan publicado en solo lectura y el Inicio del cliente
+  pinta la tarjeta "Semana X de Y · preparada por [entrenador]" con la semana
+  en curso. Queda pendiente la validación visual en emulador antes de marcar
+  P-10 en el ROADMAP.
 
 **Flujo en la app**
 
@@ -444,7 +447,8 @@ El entrenador puede comentar una sesión (`TRAINING`) o una marca
   - error con "Reintentar";
   - sin plan: explicación y botón "Generar plan";
   - con plan: nombre, rango de fechas, número de semanas, fecha de examen,
-    insignia de estado ("Borrador") y "Abrir plan".
+    insignia de estado ("Borrador"/"Publicado"), aviso de si el cliente lo ve
+    y "Abrir plan".
   La tarjeta convive con la revisión semanal y el mensaje fijado sin alterar su
   orden ni su comportamiento. La ficha refresca el plan al volver del editor.
 - **Generar plan** (`GeneratePlanDialog`): fecha de examen (precargada del
@@ -467,10 +471,37 @@ El entrenador puede comentar una sesión (`TRAINING`) o una marca
   "Cambiar plantillas" abre un selector con las plantillas del entrenador,
   máximo 7 y sin duplicados; vaciar la selección deja la semana sin plantillas.
   "Eliminar borrador" pide confirmación, solo aparece en `DRAFT` y al terminar
-  vuelve a la ficha. No hay acción de publicar (P-10).
+  vuelve a la ficha.
+- **Publicar y despublicar** (P-10): la cabecera del editor muestra la
+  insignia de estado y un aviso explícito ("el cliente todavía no puede verlo"
+  en `DRAFT`, "el cliente ya puede verlo. Despublica para editar" en
+  `PUBLISHED`). El botón "Publicar plan" (o "Despublicar plan") pide
+  confirmación en un diálogo, muestra progreso mientras llama al caso de uso y,
+  si falla, deja el mensaje dentro del diálogo para reintentar sin perder el
+  contexto. Los cambios sin guardar no se publican: el diálogo recuerda
+  guardar cada semana antes de publicar.
+- Un plan `PUBLISHED` es de solo lectura en el editor: chips de bloque, foco,
+  notas, selector de plantillas y "Guardar semana" quedan deshabilitados, y el
+  ViewModel ignora cualquier evento de edición hasta despublicarlo. Solo el
+  borrador ofrece "Eliminar borrador".
 - La pantalla cubre carga, error con reintento y vacío (sin plan activo). Las
   acciones de semanas y plantillas no bloquean la lista: cada tarjeta muestra
   su error y conserva lo escrito.
+- **Inicio del cliente** (P-10): `HomeViewModel` carga
+  `GetPublishedPlanForClientUseCase.Params(userId)` junto al resto de Inicio.
+  Sin plan publicado (o con un borrador) no se pinta nada: la tarjeta es
+  opcional y no añade un estado vacío. Con plan publicado se muestra "Plan de
+  entrenamiento" y:
+  - **Semana X de Y · preparada por [trainerName]** cuando el plan está en
+    curso. X sale de comparar el lunes de hoy (`currentWeekStart()`) con el
+    `weekStart` de cada semana; Y es el total de semanas. Se añaden el bloque,
+    el foco y el número de sesiones (plantillas) de la semana actual.
+  - **"Empieza el [fecha]"** si hoy es anterior al inicio del plan.
+  - **"Plan finalizado"** si hoy es posterior a la fecha de examen.
+  La tarjeta se pinta después de la revisión semanal, el entrenamiento de hoy,
+  el feedback del entrenador y el mensaje fijado, para no tapar ninguna acción
+  principal. Se refresca al volver a Inicio sin recargar toda la pantalla.
+  Se mantiene compacta: no hay pantalla "ver plan completo" en esta iteración.
 
 **Qué hace el contrato**
 
@@ -490,13 +521,22 @@ El entrenador puede comentar una sesión (`TRAINING`) o una marca
   weekId, block, focus?, notes?)`, `SetWeekTemplatesUseCase.Params(weekId,
   templateIds)` (máximo 7, sin duplicados) y `DeletePlanDraftUseCase.Params(
   planId)` (solo `DRAFT`).
-- Modelo: `TrainingPlan` con `weeks: List<PlanWeek>`; `PlanWeek` con
+- `PublishPlanUseCase.Params(planId)`: exige sesión de entrenador y delega en
+  un update atómico que solo acepta `DRAFT`; deja el plan en `PUBLISHED`.
+- `UnpublishPlanUseCase.Params(planId)`: exige sesión de entrenador y solo
+  acepta `PUBLISHED`; devuelve el plan a `DRAFT` para editarlo.
+- `GetPublishedPlanForClientUseCase.Params(clientId)`: exige sesión de
+  cliente y que `clientId` sea el propio; devuelve el plan `PUBLISHED` con
+  semanas, plantillas y `trainerName`, o `null` si no hay plan publicado.
+- Modelo: `TrainingPlan` con `weeks: List<PlanWeek>` y
+  `trainerName: String?` (resuelto por la capa de datos); `PlanWeek` con
   `block: TrainingBlock` y `templates`; `PlanWeekTemplate` con
   `templateId` nullable y `sortOrder`. Enums `PlanStatus` y
   `TrainingBlock` con etiquetas en español (`displayName()`).
-- Repositorio: `TrainingPlanRepository.getActivePlan`, `createDraft`,
-  `updateWeek`, `setWeekTemplates` y `deleteDraft`. Koin registra el
-  repositorio y los cinco casos de uso.
+- Repositorio: `TrainingPlanRepository.getActivePlan`, `getPublishedPlanForClient`,
+  `createDraft`, `updateWeek`, `setWeekTemplates`, `deleteDraft`,
+  `publish` y `unpublish`. Koin registra el repositorio y los ocho casos de
+  uso.
 
 **Persistencia**
 
@@ -509,15 +549,31 @@ El entrenador puede comentar una sesión (`TRAINING`) o una marca
 - Si la plantilla original se borra, `plan_week_templates.template_id` pasa a
   null y se conserva el hueco de la sesión.
 - RLS: el entrenador autor lee y escribe el plan; el cliente solo lee el plan
-  `PUBLISHED` (P-10). Semanas y plantillas heredan la autorización del plan.
+  `PUBLISHED`. Semanas y plantillas heredan la autorización del plan.
+- **Publicación (P-10):** el estado se cambia con un update filtrado por el
+  estado de origen (`DRAFT` → `PUBLISHED` y `PUBLISHED` → `DRAFT`), así
+  que un estado inválido no toca la fila. El trigger de `updated_at` refresca
+  la marca. `getPublishedPlanForClient` filtra explícitamente por
+  `PUBLISHED`: un borrador no se devuelve ni siquiera al entrenador.
+- `trainerName` se resuelve contra `profiles` en la lectura del plan con una
+  sola consulta; si falla, queda `null` y el plan sigue siendo válido.
+- No hay migración nueva para P-10: usa `training_plans`, `plan_weeks` y
+  `plan_week_templates` con la RLS ya aplicada el 2026-12-04.
 - Tests de dominio con fakes in-memory: semanas y bloques, clamp 4..24, examen
   pasado, cliente ajeno, plantillas cicladas, edición de semana, reemplazo de
-  plantillas y borrado de borradores.
+  plantillas, borrado de borradores, publicar/despublicar, estados inválidos,
+  cliente ve el plan publicado, cliente no ve el borrador y `trainerName`.
 - Tests de ViewModel con los mismos fakes: generación (automática y manual),
   examen pasado, examen no posterior al inicio, plan existente, límites de
   sesiones, precarga del examen, carga del plan, edición y guardado por semana,
   error de guardado, selector de plantillas (límite de 7 y duplicados),
-  borrado del borrador y errores de carga/borrado.
+  borrado del borrador y errores de carga/borrado. Para P-10: publicar pide
+  confirmación y deja el plan en `PUBLISHED`, error al publicar mantiene el
+  diálogo y el borrador, un plan publicado se carga de solo lectura y no acepta
+  ediciones, despublicar lo devuelve a `DRAFT` y un error al despublicar lo
+  deja publicado. En Inicio: semana actual correcta, sin plan, borrador oculto,
+  antes del inicio, después del examen, error de carga sin romper Inicio y
+  refresco al volver tras publicar.
 
 ## Inventario de pantallas
 
@@ -527,7 +583,7 @@ El entrenador puede comentar una sesión (`TRAINING`) o una marca
 | Auth | `LoginScreen` | Email/contraseña y Google. |
 | Auth | `RegisterScreen` | Registro con rol y verificación de email. |
 | Auth | `SelectOppositionScreen` | Elegir oposición y datos físicos. |
-| Cliente | `HomeScreen` | Cuenta atrás del examen, aviso de revisión semanal, entrenamiento del día, feedback, mensaje fijado, racha y resumen. |
+| Cliente | `HomeScreen` | Cuenta atrás del examen, aviso de revisión semanal, entrenamiento del día, feedback, mensaje fijado, plan de entrenamiento publicado (semana actual), racha y resumen. |
 | Cliente | `CalendarScreen` | Semana, creación y acceso a notas. |
 | Cliente | `MonthlyCalendarScreen` | Vista mensual. |
 | Cliente | `TrainingsListScreen` | Listado completo de entrenamientos. |
@@ -549,7 +605,7 @@ El entrenador puede comentar una sesión (`TRAINING`) o una marca
 | Compartida | `CreateNoteScreen` / `NoteDetailScreen` | Notas de calendario. |
 | Entrenador | `TrainerClientsScreen` | Lista y búsqueda de clientes. |
 | Entrenador | `ClientDetailScreen` | Información, plan de entrenamiento (tarjeta), revisión semanal, mensaje fijado, pagos (placeholder) y estadísticas. |
-| Entrenador | `TrainingPlanScreen` | Editor del plan por semanas: bloques, foco, notas, plantillas y borrado del borrador (P-09). |
+| Entrenador | `TrainingPlanScreen` | Editor del plan por semanas: bloques, foco, notas, plantillas, publicar/despublicar y borrado del borrador (P-09/P-10). |
 | Entrenador | `ManageGroupsScreen` / `GroupDetailScreen` | Grupos, miembros y mensaje fijado del grupo. |
 | Entrenador | `TrainingTemplatesScreen` / `TemplateDetailScreen` | Plantillas. |
 | Entrenador | `CreateTrainerTrainingScreen` | Asignar entrenamiento. |

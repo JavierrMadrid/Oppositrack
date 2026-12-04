@@ -7,9 +7,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.EventNote
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Verified
@@ -30,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.oppositrack.domain.model.TrainingType
+import com.oppositrack.domain.model.displayName
 import com.oppositrack.presentation.components.ExamCountdownCard
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.components.ResultInputDialog
@@ -43,6 +47,7 @@ import com.oppositrack.presentation.training.detail.SessionFeedbackDialog
 import com.oppositrack.presentation.theme.Sizes
 import com.oppositrack.presentation.theme.Spacing
 import com.oppositrack.presentation.theme.tabular
+import com.oppositrack.presentation.util.formatExamDateShort
 import com.oppositrack.presentation.util.formatReviewDate
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Instant
@@ -122,6 +127,8 @@ private fun HomeScreenClient(
         viewModel.onEvent(HomeEvent.RefreshFeedback)
         // P-08 · y los mensajes fijados de su entrenador o de sus grupos.
         viewModel.onEvent(HomeEvent.RefreshPinned)
+        // P-10 · y el plan publicado, por si el entrenador acaba de publicarlo.
+        viewModel.onEvent(HomeEvent.RefreshPublishedPlan)
     }
 
     Column(
@@ -321,6 +328,13 @@ private fun HomeScreenClient(
                 groupMessages = state.groupPinnedMessages
             )
 
+            // P-10 · plan de entrenamiento publicado. Va después de la revisión
+            // semanal, el entrenamiento de hoy, el feedback y el mensaje fijado
+            // para no tapar ninguna de esas acciones.
+            state.clientPlan?.let { progress ->
+                ClientPlanCard(progress = progress)
+            }
+
             // Streak Widget
             if (state.racha.isNotEmpty()) {
                 StreakWidget(streak = state.racha)
@@ -465,6 +479,163 @@ private fun WeekReviewBanner(reviewedAt: Instant) {
             }
         }
     }
+}
+
+/**
+ * P-10 · tarjeta del plan de entrenamiento publicado en Inicio del cliente.
+ *
+ * El encabezado activo es exactamente "Semana X de Y · preparada por
+ * [entrenador]". Antes del inicio se muestra "Empieza el …" y después del
+ * examen "Plan finalizado". La semana actual y el número de sesiones los
+ * resuelve el ViewModel con weekStartOf sobre los weekStart de las semanas;
+ * aquí solo se pinta. La tarjeta se anuncia como un único bloque para el
+ * lector de pantalla y no depende del color.
+ */
+@Composable
+internal fun ClientPlanCard(progress: ClientPlanProgress) {
+    val plan = progress.plan
+    val trainer = progress.trainerName?.trim()?.takeIf { it.isNotEmpty() }
+
+    val headline = when (progress.phase) {
+        ClientPlanPhase.ACTIVE -> {
+            val week = progress.weekNumber
+            when {
+                week == null -> "Plan de ${progress.totalWeeks} semanas"
+                trainer != null ->
+                    "Semana $week de ${progress.totalWeeks} · preparada por $trainer"
+                else -> "Semana $week de ${progress.totalWeeks}"
+            }
+        }
+        ClientPlanPhase.NOT_STARTED ->
+            "Empieza el ${formatExamDateShort(plan.startDate)}"
+        ClientPlanPhase.FINISHED -> "Plan finalizado"
+    }
+
+    ModernCard(
+        modifier = Modifier.semantics(mergeDescendants = true) {}
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.EventNote,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(Sizes.iconMedium)
+            )
+            Text(
+                text = "Plan de entrenamiento",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(Spacing.sm))
+
+        Text(
+            text = headline,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+
+        val currentWeek = progress.currentWeek
+        when (progress.phase) {
+            ClientPlanPhase.ACTIVE -> {
+                if (currentWeek != null) {
+                    Spacer(modifier = Modifier.height(Spacing.xs))
+                    Text(
+                        text = "Semana del ${formatExamDateShort(currentWeek.weekStart)} · " +
+                            currentWeek.block.displayName(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    val focus = currentWeek.focus?.trim()?.takeIf { it.isNotEmpty() }
+                    if (focus != null) {
+                        Spacer(modifier = Modifier.height(Spacing.xs))
+                        Text(
+                            text = focus,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(Spacing.sm))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.FitnessCenter,
+                            contentDescription = null,
+                            modifier = Modifier.size(Sizes.iconSmall),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = sessionCountLabel(progress.sessionsThisWeek),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(Spacing.xs))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CalendarMonth,
+                            contentDescription = null,
+                            modifier = Modifier.size(Sizes.iconSmall),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "${progress.totalWeeks} semanas en total",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            ClientPlanPhase.NOT_STARTED -> {
+                if (trainer != null) {
+                    Spacer(modifier = Modifier.height(Spacing.xs))
+                    Text(
+                        text = "Preparada por $trainer para ${progress.totalWeeks} semanas",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(modifier = Modifier.height(Spacing.xs))
+                Text(
+                    text = "Examen: ${formatExamDateShort(plan.examDate)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            ClientPlanPhase.FINISHED -> {
+                Spacer(modifier = Modifier.height(Spacing.xs))
+                Text(
+                    text = "El examen fue el ${formatExamDateShort(plan.examDate)}. " +
+                        "Habla con tu entrenador para el siguiente plan.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+/** "3 sesiones esta semana" / "1 sesión esta semana" / "Sin sesiones". */
+private fun sessionCountLabel(count: Int): String = when (count) {
+    0 -> "Sin sesiones esta semana"
+    1 -> "1 sesión esta semana"
+    else -> "$count sesiones esta semana"
 }
 
 /**

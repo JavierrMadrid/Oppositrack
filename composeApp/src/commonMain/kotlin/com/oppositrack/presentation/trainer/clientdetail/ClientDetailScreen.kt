@@ -74,8 +74,8 @@ fun ClientDetailScreen(
     // P-09 · cada apertura del diálogo estrena ViewModel (ver GeneratePlanDialog).
     var generatePlanSession by remember { mutableStateOf(0) }
 
-    // P-09 · se refresca al entrar para reflejar cambios hechos en el editor
-    // (guardado de semanas o borrado del borrador).
+    // P-09/P-10 · se refresca al entrar para reflejar cambios hechos en el
+    // editor (guardado de semanas, borrado o publicar/despublicar).
     LaunchedEffect(Unit) {
         viewModel.onEvent(ClientDetailEvent.RefreshPlan)
     }

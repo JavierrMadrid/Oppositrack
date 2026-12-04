@@ -6,15 +6,22 @@ import com.oppositrack.data.repository.fake.FakeGroupRepository
 import com.oppositrack.data.repository.fake.FakeOppositionRepository
 import com.oppositrack.data.repository.fake.FakePinnedMessageRepository
 import com.oppositrack.data.repository.fake.FakeTestResultRepository
+import com.oppositrack.data.repository.fake.FakeTrainingPlanRepository
 import com.oppositrack.data.repository.fake.FakeTrainingRepository
 import com.oppositrack.data.repository.fake.FakeUserRepository
 import com.oppositrack.data.repository.fake.FakeWeeklyReviewRepository
 import com.oppositrack.domain.model.FeedbackAnchorType
 import com.oppositrack.domain.model.PinnedMessage
+import com.oppositrack.domain.model.PlanStatus
+import com.oppositrack.domain.model.PlanWeek
+import com.oppositrack.domain.model.PlanWeekTemplate
 import com.oppositrack.domain.model.TestUnit
+import com.oppositrack.domain.model.TrainingBlock
+import com.oppositrack.domain.model.TrainingPlan
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.opposition.GetOppositionByIdUseCase
 import com.oppositrack.domain.usecase.pinned.GetPinnedMessagesForClientUseCase
+import com.oppositrack.domain.usecase.plan.GetPublishedPlanForClientUseCase
 import com.oppositrack.domain.usecase.training.CompleteTrainingUseCase
 import com.oppositrack.domain.usecase.training.GetMyTrainingsUseCase
 import com.oppositrack.domain.usecase.training.GetRecentTrainerFeedbackUseCase
@@ -41,6 +48,7 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
+import kotlinx.datetime.LocalDate
 
 /**
  * P-05 · aviso de revisión semanal en el Inicio del cliente.
@@ -59,6 +67,7 @@ class HomeViewModelTest {
     private lateinit var commentRepository: FakeCommentRepository
     private lateinit var groupRepository: FakeGroupRepository
     private lateinit var pinnedRepository: FakePinnedMessageRepository
+    private lateinit var planRepository: FakeTrainingPlanRepository
 
     @BeforeTest
     fun setup() {
@@ -72,6 +81,7 @@ class HomeViewModelTest {
         pinnedRepository = FakePinnedMessageRepository(groupRepository)
         pinnedRepository.currentTrainerId = TRAINER_ID
         pinnedRepository.trainerNames[TRAINER_ID] = "Test Trainer"
+        planRepository = FakeTrainingPlanRepository()
     }
 
     @AfterTest
@@ -88,6 +98,7 @@ class HomeViewModelTest {
         commentRepository.clear()
         groupRepository.clear()
         pinnedRepository.clear()
+        planRepository.clear()
     }
 
     @Test
@@ -234,6 +245,146 @@ class HomeViewModelTest {
         assertNull(state.error)
     }
 
+    // =========================================================================
+    // P-10 · PLAN PUBLICADO
+    // =========================================================================
+
+    @Test
+    fun `shows the current week of the published plan`() = runTest(dispatcher) {
+        // El plan empezó hace dos semanas: hoy cae en la semana 3.
+        seedPublishedPlan(start = plusDays(currentWeekStart(), -14))
+
+        val viewModel = createViewModel()
+        val state = awaitState(viewModel) { !it.isLoading && it.clientPlan != null }
+
+        val progress = assertNotNull(state.clientPlan)
+        assertEquals(ClientPlanPhase.ACTIVE, progress.phase)
+        assertEquals(3, progress.weekNumber)
+        assertEquals(4, progress.totalWeeks)
+        assertEquals(3, progress.sessionsThisWeek)
+        assertEquals("Marta Ruiz", progress.trainerName)
+        assertNull(state.error)
+    }
+
+    @Test
+    fun `hides the card when there is no published plan`() = runTest(dispatcher) {
+        val viewModel = createViewModel()
+        val state = awaitState(viewModel) { !it.isLoading }
+
+        assertNull(state.clientPlan)
+        assertNull(state.error)
+    }
+
+    @Test
+    fun `hides the card while the plan is still a draft`() = runTest(dispatcher) {
+        seedPublishedPlan(status = PlanStatus.DRAFT)
+
+        val viewModel = createViewModel()
+        val state = awaitState(viewModel) { !it.isLoading }
+
+        assertNull(state.clientPlan)
+    }
+
+    @Test
+    fun `shows when the plan starts when today is before the start`() = runTest(dispatcher) {
+        seedPublishedPlan(start = plusDays(currentWeekStart(), 7))
+
+        val viewModel = createViewModel()
+        val state = awaitState(viewModel) { !it.isLoading && it.clientPlan != null }
+
+        val progress = assertNotNull(state.clientPlan)
+        assertEquals(ClientPlanPhase.NOT_STARTED, progress.phase)
+        assertNull(progress.weekNumber)
+        assertNull(progress.currentWeek)
+    }
+
+    @Test
+    fun `marks the plan as finished after the exam date`() = runTest(dispatcher) {
+        seedPublishedPlan(
+            start = plusDays(currentWeekStart(), -28),
+            examDate = plusDays(currentWeekStart(), -1)
+        )
+
+        val viewModel = createViewModel()
+        val state = awaitState(viewModel) { !it.isLoading && it.clientPlan != null }
+
+        val progress = assertNotNull(state.clientPlan)
+        assertEquals(ClientPlanPhase.FINISHED, progress.phase)
+        assertNull(progress.currentWeek)
+        assertNull(state.error)
+    }
+
+    @Test
+    fun `a published plan load error leaves the card hidden and home usable`() =
+        runTest(dispatcher) {
+            planRepository.failGetPublished = IllegalStateException("sin red")
+
+            val viewModel = createViewModel()
+            val state = awaitState(viewModel) { !it.isLoading }
+
+            assertNull(state.clientPlan)
+            assertNull(state.error)
+            assertTrue(state.racha.isNotEmpty())
+        }
+
+    @Test
+    fun `refreshing on return to home picks up a newly published plan`() =
+        runTest(dispatcher) {
+            val viewModel = createViewModel()
+            awaitState(viewModel) { !it.isLoading }
+            assertNull(viewModel.state.value.clientPlan)
+
+            seedPublishedPlan()
+            viewModel.onEvent(HomeEvent.RefreshPublishedPlan)
+
+            val state = awaitState(viewModel) { it.clientPlan != null }
+            assertEquals(ClientPlanPhase.ACTIVE, state.clientPlan?.phase)
+        }
+
+    /** P-10 · siembra un plan con semanas contiguas y 3 plantillas por semana. */
+    private fun seedPublishedPlan(
+        status: PlanStatus = PlanStatus.PUBLISHED,
+        start: LocalDate = currentWeekStart(),
+        examDate: LocalDate = plusDays(currentWeekStart(), 27),
+        totalWeeks: Int = 4
+    ) {
+        planRepository.trainerNames[TRAINER_ID] = "Marta Ruiz"
+        planRepository.seed(
+            TrainingPlan(
+                id = "plan-1",
+                clientId = CLIENT_ID,
+                trainerId = TRAINER_ID,
+                name = "Plan de prueba",
+                examDate = examDate,
+                startDate = start,
+                totalWeeks = totalWeeks,
+                status = status,
+                weeks = (1..totalWeeks).map { number ->
+                    val weekId = "week-$number"
+                    PlanWeek(
+                        id = weekId,
+                        planId = "plan-1",
+                        weekNumber = number,
+                        weekStart = plusDays(start, 7L * (number - 1)),
+                        block = TrainingBlock.BASE,
+                        focus = "Foco de la semana $number",
+                        templates = (0 until 3).map { index ->
+                            PlanWeekTemplate(
+                                id = "$weekId-template-$index",
+                                planWeekId = weekId,
+                                templateId = "template-$index",
+                                sortOrder = index
+                            )
+                        }
+                    )
+                }
+            )
+        )
+    }
+
+    private fun plusDays(date: LocalDate, days: Long): LocalDate =
+        LocalDate.fromEpochDays(date.toEpochDays() + days)
+
     /** Feedback de entrenador anclado a una sesión y a una marca. */
     private fun seedFeedback() {
         val now = Clock.System.now()
@@ -318,6 +469,13 @@ class HomeViewModelTest {
                 userRepository = userRepository
             ),
             pinnedMessageRepository = pinnedRepository
+        ),
+        getPublishedPlanForClientUseCase = GetPublishedPlanForClientUseCase(
+            getCurrentUserUseCase = GetCurrentUserUseCase(
+                authRepository = FakeAuthRepository(CLIENT_ID),
+                userRepository = userRepository
+            ),
+            trainingPlanRepository = planRepository
         )
     )
 

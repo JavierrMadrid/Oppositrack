@@ -315,12 +315,15 @@ val domainModule = module {
     singleOf(::ResolveAdjustmentRequestUseCase)
     singleOf(::CancelAdjustmentRequestUseCase)
 
-    // Training plan Use Cases (P-09)
+    // Training plan Use Cases (P-09/P-10)
     singleOf(::GeneratePlanDraftUseCase)
     singleOf(::GetActivePlanUseCase)
     singleOf(::UpdatePlanWeekUseCase)
     singleOf(::SetWeekTemplatesUseCase)
     singleOf(::DeletePlanDraftUseCase)
+    singleOf(::PublishPlanUseCase)
+    singleOf(::UnpublishPlanUseCase)
+    singleOf(::GetPublishedPlanForClientUseCase)
 
     // Pinned message Use Cases (P-08)
     singleOf(::GetPinnedMessagesForClientUseCase)
@@ -574,7 +577,10 @@ val presentationModule = module {
             getTrainerTemplatesUseCase = get(),
             updatePlanWeekUseCase = get(),
             setWeekTemplatesUseCase = get(),
-            deletePlanDraftUseCase = get()
+            deletePlanDraftUseCase = get(),
+            // P-10 · publicar / despublicar el plan
+            publishPlanUseCase = get(),
+            unpublishPlanUseCase = get()
         )
     }
 

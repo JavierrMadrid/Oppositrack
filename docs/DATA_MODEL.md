@@ -362,9 +362,10 @@ y se reintenta el UPDATE.
 ### `training_plans`, `plan_weeks` y `plan_week_templates`
 
 Plan de entrenamiento por semanas que un entrenador prepara para un cliente
-(P-09). El plan nace en `DRAFT`, se puede editar y **no se publica solo**; la
-publicación y la vista del cliente son P-10. El estado `PUBLISHED` ya está
-modelado para que P-10 solo tenga que cambiar el estado y la UI.
+(P-09/P-10). El plan nace en `DRAFT`, se puede editar y **no se publica solo**.
+El entrenador lo publica cuando quiere que el cliente lo vea: `PUBLISHED` es
+la única vista visible para el cliente. P-10 no añade tablas ni columnas; usa
+el estado ya modelado y las políticas existentes.
 
 **`training_plans`** (cabecera)
 
@@ -429,6 +430,17 @@ tablas y se aplicó en remoto el 2026-12-04. El proyecto pasa a **24 tablas**.
   `is_plan_week_trainer` e `is_plan_week_published_for_client`. El
   entrenador autor lee y escribe; el cliente solo lee semanas y plantillas de
   un plan `PUBLISHED`.
+
+**Publicación (P-10):** el entrenador autor mueve el plan entre `DRAFT` y
+`PUBLISHED`; despublicar vuelve a `DRAFT` para editar. El update filtra por
+el estado de origen, así que publicar solo acepta `DRAFT` y despublicar solo
+`PUBLISHED`; cualquier otro estado devuelve error sin tocar la fila. El
+trigger `update_training_plans_updated_at` refresca `updated_at` en cada
+transición. El cliente lee su plan `PUBLISHED` con semanas y plantillas; un
+`DRAFT` no se filtra ni siquiera por PostgREST. La capa de datos resuelve
+`trainerName` contra `profiles` al leer el plan (no es una columna de
+`training_plans`), con una sola consulta y `null` si el nombre no está
+disponible. No hay migración nueva para P-10.
 
 ### `push_tokens`
 

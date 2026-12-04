@@ -11,21 +11,25 @@ import com.oppositrack.domain.model.TrainingTemplate
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.plan.DeletePlanDraftUseCase
 import com.oppositrack.domain.usecase.plan.GetActivePlanUseCase
+import com.oppositrack.domain.usecase.plan.PublishPlanUseCase
 import com.oppositrack.domain.usecase.plan.SetWeekTemplatesUseCase
+import com.oppositrack.domain.usecase.plan.UnpublishPlanUseCase
 import com.oppositrack.domain.usecase.plan.UpdatePlanWeekUseCase
 import com.oppositrack.domain.usecase.template.GetTrainerTemplatesUseCase
 
 /**
- * P-09 · editor del plan de entrenamiento de un cliente (vista entrenador).
+ * P-09/P-10 · editor del plan de entrenamiento de un cliente (vista entrenador).
  *
- * Carga el plan activo (normalmente un borrador), las plantillas del entrenador
- * y permite:
+ * Carga el plan activo, las plantillas del entrenador y permite:
  *  - cambiar bloque, foco y notas de cada semana con guardado independiente;
  *  - reemplazar las plantillas de una semana (máximo 7, sin duplicados);
+ *  - publicar el borrador para que el cliente lo vea, y despublicarlo para
+ *    volver a editarlo (P-10);
  *  - eliminar el borrador con confirmación.
  *
- * La publicación y la vista del cliente son P-10. Por eso este editor no
- * ofrece publicar y solo borra planes DRAFT.
+ * Un plan PUBLISHED es de solo lectura en esta pantalla: la UI deshabilita la
+ * edición y este ViewModel ignora cualquier intento de guardar o abrir el
+ * selector de plantillas, de modo que el cliente nunca ve cambios a medias.
  */
 class TrainingPlanViewModel(
     private val clientId: String,
@@ -34,7 +38,10 @@ class TrainingPlanViewModel(
     private val getTrainerTemplatesUseCase: GetTrainerTemplatesUseCase,
     private val updatePlanWeekUseCase: UpdatePlanWeekUseCase,
     private val setWeekTemplatesUseCase: SetWeekTemplatesUseCase,
-    private val deletePlanDraftUseCase: DeletePlanDraftUseCase
+    private val deletePlanDraftUseCase: DeletePlanDraftUseCase,
+    // P-10 · publicar deja el plan visible al cliente y lo bloquea para editar
+    private val publishPlanUseCase: PublishPlanUseCase,
+    private val unpublishPlanUseCase: UnpublishPlanUseCase
 ) : BaseViewModel<TrainingPlanState, TrainingPlanEvent>() {
 
     override fun initialState() = TrainingPlanState(clientId = clientId)
@@ -80,6 +87,23 @@ class TrainingPlanViewModel(
                 }
             }
             TrainingPlanEvent.ConfirmDeletePlan -> confirmDelete()
+
+            // P-10 · publicar / despublicar con confirmación
+            TrainingPlanEvent.RequestPublish -> updateState {
+                copy(pendingStatusChange = PlanStatusAction.PUBLISH, statusChangeError = null)
+            }
+            TrainingPlanEvent.RequestUnpublish -> updateState {
+                copy(pendingStatusChange = PlanStatusAction.UNPUBLISH, statusChangeError = null)
+            }
+            TrainingPlanEvent.DismissStatusChange -> {
+                if (!state.value.isChangingStatus) {
+                    updateState {
+                        copy(pendingStatusChange = null, statusChangeError = null)
+                    }
+                }
+            }
+            TrainingPlanEvent.ConfirmStatusChange -> confirmStatusChange()
+
             TrainingPlanEvent.FeedbackShown -> updateState {
                 copy(feedbackMessage = null)
             }
@@ -180,6 +204,8 @@ class TrainingPlanViewModel(
     // =========================================================================
 
     private fun updateDraft(weekId: String, transform: PlanWeekDraft.() -> PlanWeekDraft) {
+        // Un plan publicado no se edita hasta despublicarlo (P-10).
+        if (state.value.isReadOnly) return
         val draft = state.value.weekDrafts[weekId] ?: return
         updateState {
             copy(
@@ -191,6 +217,7 @@ class TrainingPlanViewModel(
 
     private fun saveWeek(weekId: String) {
         val current = state.value
+        if (current.isReadOnly) return
         if (weekId in current.savingWeekIds) return
 
         val week = current.plan?.weeks?.firstOrNull { it.id == weekId } ?: return
@@ -247,6 +274,7 @@ class TrainingPlanViewModel(
     // =========================================================================
 
     private fun openTemplatePicker(weekId: String) {
+        if (state.value.isReadOnly) return
         val week = state.value.plan?.weeks?.firstOrNull { it.id == weekId } ?: return
 
         updateState {
@@ -296,6 +324,7 @@ class TrainingPlanViewModel(
 
     private fun confirmTemplates() {
         val current = state.value
+        if (current.isReadOnly) return
         val weekId = current.pickerWeekId ?: return
         val week = current.plan?.weeks?.firstOrNull { it.id == weekId } ?: return
         if (current.isSavingTemplates) return
@@ -373,6 +402,64 @@ class TrainingPlanViewModel(
         }
     }
 
+    // =========================================================================
+    // P-10 · PUBLICAR / DESPUBLICAR
+    // =========================================================================
+
+    /**
+     * Aplica el cambio de estado pendiente. El plan que devuelve el caso de uso
+     * ya trae semanas, plantillas y trainerName resueltos, así que se sustituye
+     * entero y no hace falta recargar. Un error mantiene el diálogo abierto
+     * para que el entrenador pueda reintentar sin perder el contexto.
+     */
+    private fun confirmStatusChange() {
+        val current = state.value
+        val plan = current.plan ?: return
+        val target = current.pendingStatusChange ?: return
+        if (current.isChangingStatus) return
+
+        updateState { copy(isChangingStatus = true, statusChangeError = null) }
+
+        launch {
+            val result = when (target) {
+                PlanStatusAction.PUBLISH ->
+                    publishPlanUseCase(PublishPlanUseCase.Params(planId = plan.id))
+                PlanStatusAction.UNPUBLISH ->
+                    unpublishPlanUseCase(UnpublishPlanUseCase.Params(planId = plan.id))
+            }
+
+            when (result) {
+                is Result.Success -> {
+                    val updated = result.data
+                    updateState {
+                        copy(
+                            plan = updated,
+                            weekDrafts = updated.weeks.associate { week ->
+                                week.id to PlanWeekDraft.from(week)
+                            },
+                            isChangingStatus = false,
+                            pendingStatusChange = null,
+                            statusChangeError = null,
+                            feedbackMessage = when (target) {
+                                PlanStatusAction.PUBLISH ->
+                                    "Plan publicado. El cliente ya puede verlo"
+                                PlanStatusAction.UNPUBLISH ->
+                                    "Plan despublicado. Vuelve a ser un borrador"
+                            }
+                        )
+                    }
+                }
+
+                is Result.Error -> updateState {
+                    copy(
+                        isChangingStatus = false,
+                        statusChangeError = result.message ?: STATUS_CHANGE_ERROR
+                    )
+                }
+            }
+        }
+    }
+
     private fun TrainingPlan.replaceWeek(week: PlanWeek): TrainingPlan =
         copy(weeks = weeks.map { if (it.id == week.id) week else it })
 
@@ -384,6 +471,8 @@ class TrainingPlanViewModel(
         const val SAVE_TEMPLATES_ERROR =
             "No se pudieron guardar las plantillas. Inténtalo de nuevo"
         const val DELETE_ERROR = "No se pudo eliminar el borrador. Inténtalo de nuevo"
+        const val STATUS_CHANGE_ERROR =
+            "No se pudo cambiar el estado del plan. Inténtalo de nuevo"
     }
 }
 
@@ -422,10 +511,19 @@ data class TrainingPlanState(
     val deleteError: String? = null,
     /** Plan eliminado: la pantalla vuelve a la ficha del cliente. */
     val planDeleted: Boolean = false,
+    // P-10 · cambio de estado del plan (publicar / despublicar)
+    val pendingStatusChange: PlanStatusAction? = null,
+    val isChangingStatus: Boolean = false,
+    val statusChangeError: String? = null,
     val feedbackMessage: String? = null
 ) : UiState {
 
     val isDraft: Boolean get() = plan?.isDraft == true
+
+    val isPublished: Boolean get() = plan?.isPublished == true
+
+    /** Un plan publicado es de solo lectura hasta despublicarlo. */
+    val isReadOnly: Boolean get() = isPublished
 
     val pickerWeek: PlanWeek?
         get() = plan?.weeks?.firstOrNull { it.id == pickerWeekId }
@@ -445,6 +543,12 @@ data class TrainingPlanState(
     val pickerSelectionCount: Int get() = pickerSelection.size
 }
 
+/** Acción de estado pendiente de confirmación (P-10). */
+enum class PlanStatusAction(val title: String, val confirmLabel: String) {
+    PUBLISH("Publicar plan", "Publicar"),
+    UNPUBLISH("Despublicar plan", "Despublicar")
+}
+
 sealed class TrainingPlanEvent : UiEvent {
     data object Refresh : TrainingPlanEvent()
     data object RefreshTemplates : TrainingPlanEvent()
@@ -459,5 +563,12 @@ sealed class TrainingPlanEvent : UiEvent {
     data object RequestDeletePlan : TrainingPlanEvent()
     data object DismissDeletePlan : TrainingPlanEvent()
     data object ConfirmDeletePlan : TrainingPlanEvent()
+
+    // P-10 · publicar / despublicar
+    data object RequestPublish : TrainingPlanEvent()
+    data object RequestUnpublish : TrainingPlanEvent()
+    data object DismissStatusChange : TrainingPlanEvent()
+    data object ConfirmStatusChange : TrainingPlanEvent()
+
     data object FeedbackShown : TrainingPlanEvent()
 }

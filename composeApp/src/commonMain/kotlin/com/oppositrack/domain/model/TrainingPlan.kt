@@ -16,6 +16,10 @@ import kotlinx.datetime.LocalDate
  * [startDate] es el lunes de la primera semana. [examDate] orienta el plan
  * inverso: la semana que contiene el examen se marca con [TrainingBlock.EXAM]
  * y la inmediatamente anterior con [TrainingBlock.TAPER].
+ *
+ * [trainerName] lo resuelve la capa de datos contra profiles al leer el plan
+ * (P-10) para que el cliente vea "preparada por [entrenador]" sin otra query.
+ * Puede ser null si el nombre no esta disponible.
  */
 data class TrainingPlan(
     val id: String,
@@ -28,7 +32,8 @@ data class TrainingPlan(
     val status: PlanStatus = PlanStatus.DRAFT,
     val weeks: List<PlanWeek> = emptyList(),
     val createdAt: Instant = Clock.System.now(),
-    val updatedAt: Instant = Clock.System.now()
+    val updatedAt: Instant = Clock.System.now(),
+    val trainerName: String? = null
 ) {
     val isDraft: Boolean
         get() = status == PlanStatus.DRAFT

@@ -20,7 +20,9 @@ import com.oppositrack.domain.usecase.training.GetRecentTrainerFeedbackUseCase
 import com.oppositrack.domain.usecase.training.UpdateTrainingFeedbackUseCase
 import com.oppositrack.domain.usecase.opposition.GetOppositionByIdUseCase
 import com.oppositrack.domain.usecase.pinned.GetPinnedMessagesForClientUseCase
+import com.oppositrack.domain.usecase.plan.GetPublishedPlanForClientUseCase
 import com.oppositrack.domain.usecase.weeklyreview.GetWeekReviewUseCase
+import com.oppositrack.domain.util.APP_TIME_ZONE
 import com.oppositrack.domain.util.currentWeekStart
 import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.repository.UserRepository
@@ -54,7 +56,9 @@ class HomeViewModel(
     // P-06 · feedback reciente del entrenador anclado a sesiones y marcas
     private val getRecentTrainerFeedbackUseCase: GetRecentTrainerFeedbackUseCase,
     // P-08 · mensaje fijado directo + fijados de los grupos del cliente
-    private val getPinnedMessagesForClientUseCase: GetPinnedMessagesForClientUseCase
+    private val getPinnedMessagesForClientUseCase: GetPinnedMessagesForClientUseCase,
+    // P-10 · plan publicado por el entrenador y semana en curso
+    private val getPublishedPlanForClientUseCase: GetPublishedPlanForClientUseCase
 ) : BaseViewModel<HomeState, HomeEvent>() {
 
     /** Token del último feed pedido; descarta respuestas antiguas (P-06). */
@@ -113,6 +117,8 @@ class HomeViewModel(
             HomeEvent.RefreshFeedback -> refreshTrainerFeedback()
             // P-08 · y los mensajes fijados que debe ver el cliente
             HomeEvent.RefreshPinned -> refreshPinnedMessages()
+            // P-10 · y el plan publicado (por si el entrenador acaba de publicar)
+            HomeEvent.RefreshPublishedPlan -> refreshPublishedPlan()
             HomeEvent.NavigateToCalendar -> { /* navigation handled by screen */ }
             HomeEvent.NavigateToStats -> { /* navigation handled by screen */ }
             HomeEvent.NavigateToRecordResult -> { /* navigation handled by screen */ }
@@ -312,10 +318,16 @@ class HomeViewModel(
                     val trainingsDeferred = async { loadTrainings(user.id) }
                     // P-05 · el aviso de revisión no bloquea el resto de Inicio.
                     val weekReviewDeferred = async { loadWeekReview(user.id) }
+                    // P-10 · el plan publicado es una consulta más; se espera
+                    // para que la tarjeta no aparezca un instante después del
+                    // resto del contenido (y para que el estado sea
+                    // determinista en los tests).
+                    val publishedPlanDeferred = async { loadPublishedPlan(user.id) }
 
                     oppositionDeferred?.await()
                     trainingsDeferred.await()
                     weekReviewDeferred.await()
+                    publishedPlanDeferred.await()
                 }
             } finally {
                 updateState { copy(isLoading = false) }
@@ -500,6 +512,49 @@ class HomeViewModel(
     private fun refreshPinnedMessages() {
         if (state.value.userId.isEmpty()) return
         launch { loadPinnedMessages() }
+    }
+
+    // =========================================================================
+    // P-10 · PLAN PUBLICADO DEL CLIENTE
+    // =========================================================================
+
+    /**
+     * Carga el plan PUBLISHED del propio cliente y resuelve la semana en curso.
+     *
+     * Si no hay plan publicado (o aún está en borrador) el resultado es null y
+     * Inicio no pinta tarjeta. Un error también deja la tarjeta oculta: es
+     * información secundaria y no debe tapar el entrenamiento de hoy ni la
+     * revisión semanal.
+     *
+     * La fecha de hoy se resuelve una sola vez en la zona de la app y la
+     * aritmética de semanas vive en [resolveClientPlanProgress], que solo
+     * compara lunes con lunes.
+     */
+    private suspend fun loadPublishedPlan(userId: String) {
+        val today = Clock.System.now().toLocalDateTime(APP_TIME_ZONE).date
+
+        getPublishedPlanForClientUseCase(
+            GetPublishedPlanForClientUseCase.Params(clientId = userId)
+        ).handleResult(
+            onSuccess = { plan ->
+                updateState {
+                    copy(
+                        clientPlan = plan?.let { resolveClientPlanProgress(it, today) }
+                    )
+                }
+            },
+            onError = { _, _ ->
+                // Sin plan visible: la tarjeta no se pinta. No se pisa un plan
+                // ya cargado por un fallo puntual de red.
+            }
+        )
+    }
+
+    /** Refresca solo el plan al volver a Inicio, sin recargar la pantalla. */
+    private fun refreshPublishedPlan() {
+        val userId = state.value.userId
+        if (userId.isEmpty()) return
+        launch { loadPublishedPlan(userId) }
     }
 
     /**
@@ -797,6 +852,8 @@ data class HomeState(
     val isLoadingPinned: Boolean = true,
     /** Error al cargar fijados: secundario, la UI no pinta la tarjeta. */
     val pinnedError: String? = null,
+    /** P-10 · plan publicado con la semana en curso; null = no hay tarjeta. */
+    val clientPlan: ClientPlanProgress? = null,
     val isLoading: Boolean = true,
     val error: String? = null,
     // Training type stats
@@ -840,6 +897,8 @@ sealed class HomeEvent : UiEvent {
     data object RefreshFeedback : HomeEvent()
     /** P-08 · recarga solo los mensajes fijados al volver a Inicio. */
     data object RefreshPinned : HomeEvent()
+    /** P-10 · recarga solo el plan publicado al volver a Inicio. */
+    data object RefreshPublishedPlan : HomeEvent()
     data class StartTraining(val trainingId: String) : HomeEvent()
     data class CompleteTraining(val trainingId: String) : HomeEvent()
     data object NavigateToCalendar : HomeEvent()

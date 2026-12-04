@@ -64,4 +64,27 @@ interface TrainingPlanRepository {
      * despublicarse (P-10).
      */
     suspend fun deleteDraft(planId: String): Result<Unit>
+
+    /**
+     * Publica un plan en DRAFT (P-10): cambia el estado a PUBLISHED, refresca
+     * updated_at y devuelve el plan completo con semanas, plantillas y
+     * [TrainingPlan.trainerName]. Un plan que no existe o que no esta en DRAFT
+     * devuelve error; RLS limita el update al entrenador autor.
+     */
+    suspend fun publish(planId: String): Result<TrainingPlan>
+
+    /**
+     * Despublica un plan en PUBLISHED (P-10): vuelve a DRAFT para poder
+     * editarlo, refresca updated_at y devuelve el plan completo. Un plan que no
+     * existe o que no esta en PUBLISHED devuelve error.
+     */
+    suspend fun unpublish(planId: String): Result<TrainingPlan>
+
+    /**
+     * Plan PUBLISHED de [clientId] con semanas, plantillas y
+     * [TrainingPlan.trainerName] resuelto desde profiles (P-10), o null si el
+     * cliente no tiene plan publicado. Filtra explicitamente por PUBLISHED: un
+     * DRAFT nunca se devuelve aunque la sesion sea el entrenador.
+     */
+    suspend fun getPublishedPlanForClient(clientId: String): Result<TrainingPlan?>
 }

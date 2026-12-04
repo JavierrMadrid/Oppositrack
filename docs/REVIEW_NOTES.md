@@ -23,6 +23,7 @@
 | 2026-12-04 | P-07: pedir ajuste | Tabla `adjustment_requests` con 5 motivos; el cliente crea desde una sesión, el entrenador ve una cola y resuelve/descarta con nota; ambos reciben notificación. | Ver preguntas 2.12: límites de solicitudes, historial del entrenador y tono de la respuesta. |
 | 2026-12-04 | P-08: comentario fijado | Tabla `pinned_messages` con un destino (cliente o grupo); el entrenador fija/edita/desfija desde la ficha o el grupo, y el cliente ve el fijado directo y el de su grupo destacados en Inicio. | Ver preguntas 2.13: varios grupos, prioridad y notificación al fijar. |
 | 2026-12-04 | P-09: plan inverso | Plan DRAFT con semanas/bloques y plantillas generado desde la fecha de examen; distribución 40/30/20/10, edición semanal y sin publicación automática. | Ver preguntas 2.14: reparto de bloques, plan único, transacción y plantillas. |
+| 2026-12-04 | P-10: semana publicada | Publicar/despublicar el plan; el cliente ve "Semana X de Y · preparada por [entrenador]" con bloque y sesiones. El plan publicado es de solo lectura para el entrenador. | Ver preguntas 2.15: aviso al publicar, edición en caliente y archivo. |
 
 ## 2. Preguntas abiertas para la revisión
 
@@ -161,6 +162,19 @@
   (fuerza/cardio/mixto) en lugar de ciclarlas en orden?
 - **Pregunta:** ¿el entrenador debe poder duplicar un plan de otro cliente o
   guardar plantillas de plan reutilizables?
+
+### 2.15 Semana publicada
+
+- Publicar deja el plan en solo lectura; para cambiar algo hay que
+  despublicar. El cliente no recibe aviso al publicar.
+- **Pregunta:** ¿notificamos al cliente al publicar o al empezar una semana
+  nueva?
+- **Pregunta:** ¿queremos edición en caliente con aviso ("semana
+  actualizada") en lugar de obligar a despublicar?
+- **Pregunta:** ¿archivamos planes antiguos al crear uno nuevo (hoy el plan
+  activo es único y no hay UI de archivar)?
+- **Pregunta:** ¿el cliente necesita una pantalla con el plan completo o
+  basta la tarjeta de la semana actual?
 
 ## 3. Bloqueos externos (no se pueden resolver desde el código)
 

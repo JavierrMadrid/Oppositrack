@@ -150,6 +150,16 @@ fun TrainingPlanSummaryCard(
                 )
                 Spacer(modifier = Modifier.height(Spacing.xs))
                 Text(
+                    text = when {
+                        plan.isPublished -> "El cliente ya puede verlo."
+                        plan.isDraft -> "Borrador: solo tú puedes verlo."
+                        else -> "Plan archivado."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(Spacing.xs))
+                Text(
                     text = "Del ${formatPlanDate(plan.startDate)} al " +
                         "${formatPlanDate(planEndDate(plan.startDate, plan.totalWeeks))}",
                     style = MaterialTheme.typography.bodySmall,

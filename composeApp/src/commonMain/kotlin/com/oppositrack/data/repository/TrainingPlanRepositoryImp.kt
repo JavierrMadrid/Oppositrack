@@ -9,7 +9,9 @@ import com.oppositrack.domain.model.TrainingBlock
 import com.oppositrack.domain.model.TrainingPlan
 import com.oppositrack.domain.repository.TrainingPlanRepository
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
+import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.SerialName
@@ -32,6 +34,11 @@ import kotlinx.serialization.Serializable
  * createDraft no usa transaccion: inserta cabecera, semanas y plantillas y, si
  * falla un paso, intenta borrar la cabecera para que el cascade no deje un
  * borrador a medias.
+ *
+ * P-10: publish/unpublish cambian el estado con un update filtrado por el
+ * estado de origen, de modo que el paso es atomico y un estado invalido no
+ * toca la fila. Las lecturas resuelven trainerName en una sola consulta a
+ * profiles.
  */
 class TrainingPlanRepositoryImp : TrainingPlanRepository {
 
@@ -53,7 +60,7 @@ class TrainingPlanRepositoryImp : TrainingPlanRepository {
             if (planRow == null) {
                 Result.success(null)
             } else {
-                Result.success(loadPlan(planRow))
+                Result.success(loadPlan(planRow, resolveTrainerName = true))
             }
         } catch (e: Exception) {
             Result.error(e, "Error al cargar el plan de entrenamiento")
@@ -238,11 +245,125 @@ class TrainingPlanRepositoryImp : TrainingPlanRepository {
         }
     }
 
+    override suspend fun publish(planId: String): Result<TrainingPlan> {
+        return changeStatus(
+            planId = planId,
+            from = PlanStatus.DRAFT,
+            to = PlanStatus.PUBLISHED,
+            invalidStateMessage = "Solo se puede publicar un borrador",
+            errorMessage = "Error al publicar el plan"
+        )
+    }
+
+    override suspend fun unpublish(planId: String): Result<TrainingPlan> {
+        return changeStatus(
+            planId = planId,
+            from = PlanStatus.PUBLISHED,
+            to = PlanStatus.DRAFT,
+            invalidStateMessage = "Solo se puede despublicar un plan publicado",
+            errorMessage = "Error al despublicar el plan"
+        )
+    }
+
+    override suspend fun getPublishedPlanForClient(
+        clientId: String
+    ): Result<TrainingPlan?> {
+        return try {
+            // El filtro por PUBLISHED es explicito: un DRAFT no se devuelve ni
+            // siquiera cuando la sesion es el entrenador autor.
+            val planRow = postgrest
+                .from(PLANS_TABLE)
+                .select {
+                    filter {
+                        eq("client_id", clientId)
+                        eq("status", PlanStatus.PUBLISHED.name)
+                    }
+                }
+                .decodeSingleOrNull<TrainingPlanRow>()
+
+            if (planRow == null) {
+                Result.success(null)
+            } else {
+                Result.success(loadPlan(planRow, resolveTrainerName = true))
+            }
+        } catch (e: Exception) {
+            Result.error(e, "Error al cargar el plan publicado del cliente")
+        }
+    }
+
     // =========================================================================
     // INTERNOS
     // =========================================================================
 
-    private suspend fun loadPlan(planRow: TrainingPlanRow): TrainingPlan {
+    /**
+     * Cambia el estado de un plan solo si esta en [from]. El update atomico
+     * evita carreras con otra edicion y un estado invalido no toca la fila.
+     * Si no se actualiza nada, se consulta el estado actual para distinguir
+     * entre plan inexistente y estado incorrecto.
+     */
+    private suspend fun changeStatus(
+        planId: String,
+        from: PlanStatus,
+        to: PlanStatus,
+        invalidStateMessage: String,
+        errorMessage: String
+    ): Result<TrainingPlan> {
+        return try {
+            val updated = postgrest
+                .from(PLANS_TABLE)
+                .update(
+                    TrainingPlanStatusUpdateDto(
+                        status = to.name,
+                        // El trigger tambien lo refresca; lo enviamos para que
+                        // la respuesta refleje el cambio aunque el trigger no
+                        // este aplicado en una base antigua.
+                        updatedAt = Clock.System.now().toString()
+                    )
+                ) {
+                    filter {
+                        eq("id", planId)
+                        eq("status", from.name)
+                    }
+                    select()
+                }
+                .decodeSingleOrNull<TrainingPlanRow>()
+
+            if (updated != null) {
+                Result.success(loadPlan(updated, resolveTrainerName = true))
+            } else {
+                val current = postgrest
+                    .from(PLANS_TABLE)
+                    .select { filter { eq("id", planId) } }
+                    .decodeSingleOrNull<TrainingPlanStatusRow>()
+
+                when {
+                    current == null -> Result.error(
+                        IllegalStateException("Plan no encontrado"),
+                        "Plan no encontrado"
+                    )
+
+                    current.status != from.name -> Result.error(
+                        IllegalStateException(invalidStateMessage),
+                        invalidStateMessage
+                    )
+
+                    // La fila existe y estaba en el estado esperado pero el
+                    // update no devolvio filas: RLS no permite escribirla.
+                    else -> Result.error(
+                        IllegalStateException(errorMessage),
+                        errorMessage
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            Result.error(e, errorMessage)
+        }
+    }
+
+    private suspend fun loadPlan(
+        planRow: TrainingPlanRow,
+        resolveTrainerName: Boolean
+    ): TrainingPlan {
         val weekRows = postgrest
             .from(WEEKS_TABLE)
             .select {
@@ -256,7 +377,32 @@ class TrainingPlanRepositoryImp : TrainingPlanRepository {
         val weeks = weekRows
             .sortedBy { it.weekNumber }
             .map { row -> row.toDomain(templatesByWeek[row.id].orEmpty()) }
-        return planRow.toDomain(weeks)
+        val trainerName = if (resolveTrainerName) {
+            fetchTrainerNames(listOf(planRow.trainerId))[planRow.trainerId]
+        } else {
+            null
+        }
+        return planRow.toDomain(weeks, trainerName)
+    }
+
+    /**
+     * Nombre del entrenador en una sola consulta. Un fallo no invalida el
+     * plan: trainerName queda null y la UI puede mostrar un generico.
+     */
+    private suspend fun fetchTrainerNames(trainerIds: List<String>): Map<String, String> {
+        if (trainerIds.isEmpty()) return emptyMap()
+        return try {
+            postgrest
+                .from(PROFILES_TABLE)
+                .select(columns = Columns.list("id", "name")) {
+                    filter { isIn("id", trainerIds) }
+                }
+                .decodeList<ProfileNameDto>()
+                .mapNotNull { dto -> dto.name?.let { dto.id to it } }
+                .toMap()
+        } catch (_: Exception) {
+            emptyMap()
+        }
     }
 
     /**
@@ -307,6 +453,7 @@ class TrainingPlanRepositoryImp : TrainingPlanRepository {
         const val PLANS_TABLE = "training_plans"
         const val WEEKS_TABLE = "plan_weeks"
         const val TEMPLATES_TABLE = "plan_week_templates"
+        const val PROFILES_TABLE = "profiles"
 
         val ACTIVE_STATUSES = listOf(PlanStatus.DRAFT.name, PlanStatus.PUBLISHED.name)
     }
@@ -328,7 +475,10 @@ class TrainingPlanRepositoryImp : TrainingPlanRepository {
         @SerialName("created_at") val createdAt: String,
         @SerialName("updated_at") val updatedAt: String
     ) {
-        fun toDomain(weeks: List<PlanWeek>): TrainingPlan = TrainingPlan(
+        fun toDomain(
+            weeks: List<PlanWeek>,
+            trainerName: String? = null
+        ): TrainingPlan = TrainingPlan(
             id = id,
             clientId = clientId,
             trainerId = trainerId,
@@ -339,7 +489,8 @@ class TrainingPlanRepositoryImp : TrainingPlanRepository {
             status = PlanStatus.entries.first { it.name == status },
             weeks = weeks,
             createdAt = Instant.parse(createdAt),
-            updatedAt = Instant.parse(updatedAt)
+            updatedAt = Instant.parse(updatedAt),
+            trainerName = trainerName
         )
     }
 
@@ -358,6 +509,18 @@ class TrainingPlanRepositoryImp : TrainingPlanRepository {
     private data class TrainingPlanStatusRow(
         @SerialName("id") val id: String,
         @SerialName("status") val status: String
+    )
+
+    @Serializable
+    private data class TrainingPlanStatusUpdateDto(
+        @SerialName("status") val status: String,
+        @SerialName("updated_at") val updatedAt: String
+    )
+
+    @Serializable
+    private data class ProfileNameDto(
+        @SerialName("id") val id: String,
+        @SerialName("name") val name: String? = null
     )
 
     @Serializable

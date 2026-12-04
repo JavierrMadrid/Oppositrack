@@ -14,7 +14,9 @@ import com.oppositrack.domain.model.TrainingTemplate
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.plan.DeletePlanDraftUseCase
 import com.oppositrack.domain.usecase.plan.GetActivePlanUseCase
+import com.oppositrack.domain.usecase.plan.PublishPlanUseCase
 import com.oppositrack.domain.usecase.plan.SetWeekTemplatesUseCase
+import com.oppositrack.domain.usecase.plan.UnpublishPlanUseCase
 import com.oppositrack.domain.usecase.plan.UpdatePlanWeekUseCase
 import com.oppositrack.domain.usecase.template.GetTrainerTemplatesUseCase
 import com.oppositrack.domain.util.currentWeekStart
@@ -227,6 +229,98 @@ class TrainingPlanViewModelTest {
         assertEquals(1, planRepository.getAll().size)
     }
 
+    // =========================================================================
+    // P-10 · PUBLICAR / DESPUBLICAR
+    // =========================================================================
+
+    @Test
+    fun `publishing the draft asks for confirmation and marks it published`() = runTest(dispatcher) {
+        seedPlan()
+        val viewModel = createViewModel()
+        awaitLoaded(viewModel)
+        assertFalse(viewModel.state.value.isPublished)
+
+        viewModel.onEvent(TrainingPlanEvent.RequestPublish)
+        assertEquals(PlanStatusAction.PUBLISH, viewModel.state.value.pendingStatusChange)
+
+        viewModel.onEvent(TrainingPlanEvent.ConfirmStatusChange)
+        val state = awaitState(viewModel) {
+            it.plan?.isPublished == true && !it.isChangingStatus
+        }
+
+        assertTrue(state.isPublished)
+        assertTrue(state.isReadOnly)
+        assertNull(state.pendingStatusChange)
+        assertNull(state.statusChangeError)
+        assertTrue(state.feedbackMessage!!.contains("publicado", ignoreCase = true))
+        assertEquals(PlanStatus.PUBLISHED, planRepository.getAll().single().status)
+    }
+
+    @Test
+    fun `a publish error keeps the dialog open and the draft intact`() = runTest(dispatcher) {
+        seedPlan()
+        planRepository.failPublish = IllegalStateException("sin red")
+        val viewModel = createViewModel()
+        awaitLoaded(viewModel)
+
+        viewModel.onEvent(TrainingPlanEvent.RequestPublish)
+        viewModel.onEvent(TrainingPlanEvent.ConfirmStatusChange)
+        val state = awaitState(viewModel) {
+            !it.isChangingStatus && it.statusChangeError != null
+        }
+
+        assertNotNull(state.statusChangeError)
+        assertEquals(PlanStatusAction.PUBLISH, state.pendingStatusChange)
+        assertTrue(state.plan!!.isDraft)
+        assertFalse(state.isReadOnly)
+        assertEquals(PlanStatus.DRAFT, planRepository.getAll().single().status)
+    }
+
+    @Test
+    fun `a published plan loads read only and ignores edits until unpublished`() =
+        runTest(dispatcher) {
+            seedPlan(status = PlanStatus.PUBLISHED)
+            val viewModel = createViewModel()
+            val loaded = awaitLoaded(viewModel)
+
+            assertTrue(loaded.isPublished)
+            assertTrue(loaded.isReadOnly)
+            assertFalse(loaded.isDraft)
+
+            // Aunque llegue un evento, el ViewModel no toca el borrador.
+            viewModel.onEvent(TrainingPlanEvent.EditFocus("week-1", "Cambio oculto"))
+            assertFalse(viewModel.state.value.weekDrafts["week-1"]!!.focus.contains("Cambio"))
+            assertEquals("", planRepository.findWeek("week-1")!!.focus.orEmpty())
+
+            viewModel.onEvent(TrainingPlanEvent.RequestUnpublish)
+            assertEquals(PlanStatusAction.UNPUBLISH, viewModel.state.value.pendingStatusChange)
+            viewModel.onEvent(TrainingPlanEvent.ConfirmStatusChange)
+
+            val draft = awaitState(viewModel) { it.plan?.isDraft == true && !it.isChangingStatus }
+            assertFalse(draft.isReadOnly)
+            assertNull(draft.pendingStatusChange)
+            assertEquals(PlanStatus.DRAFT, planRepository.getAll().single().status)
+        }
+
+    @Test
+    fun `an unpublish error keeps the plan published`() = runTest(dispatcher) {
+        seedPlan(status = PlanStatus.PUBLISHED)
+        planRepository.failUnpublish = IllegalStateException("sin red")
+        val viewModel = createViewModel()
+        awaitLoaded(viewModel)
+
+        viewModel.onEvent(TrainingPlanEvent.RequestUnpublish)
+        viewModel.onEvent(TrainingPlanEvent.ConfirmStatusChange)
+        val state = awaitState(viewModel) {
+            !it.isChangingStatus && it.statusChangeError != null
+        }
+
+        assertNotNull(state.statusChangeError)
+        assertTrue(state.isPublished)
+        assertEquals(PlanStatusAction.UNPUBLISH, state.pendingStatusChange)
+        assertEquals(PlanStatus.PUBLISHED, planRepository.getAll().single().status)
+    }
+
     @Test
     fun `a load error is shown instead of the plan`() = runTest(dispatcher) {
         planRepository.failGet = IllegalStateException("sin red")
@@ -242,7 +336,7 @@ class TrainingPlanViewModelTest {
     // HELPERS
     // =========================================================================
 
-    private fun seedPlan() {
+    private fun seedPlan(status: PlanStatus = PlanStatus.DRAFT) {
         val blocks = listOf(
             TrainingBlock.BASE,
             TrainingBlock.BUILD,
@@ -258,7 +352,7 @@ class TrainingPlanViewModelTest {
                 examDate = LocalDate.fromEpochDays(start.toEpochDays() + 27),
                 startDate = start,
                 totalWeeks = 4,
-                status = PlanStatus.DRAFT,
+                status = status,
                 weeks = (1..4).map { number ->
                     PlanWeek(
                         id = "week-$number",
@@ -284,7 +378,20 @@ class TrainingPlanViewModelTest {
         getTrainerTemplatesUseCase = GetTrainerTemplatesUseCase(templateRepository),
         updatePlanWeekUseCase = UpdatePlanWeekUseCase(planRepository),
         setWeekTemplatesUseCase = SetWeekTemplatesUseCase(planRepository),
-        deletePlanDraftUseCase = DeletePlanDraftUseCase(planRepository)
+        deletePlanDraftUseCase = DeletePlanDraftUseCase(planRepository),
+        publishPlanUseCase = PublishPlanUseCase(
+            getCurrentUserUseCase = currentUserUseCase(),
+            trainingPlanRepository = planRepository
+        ),
+        unpublishPlanUseCase = UnpublishPlanUseCase(
+            getCurrentUserUseCase = currentUserUseCase(),
+            trainingPlanRepository = planRepository
+        )
+    )
+
+    private fun currentUserUseCase() = GetCurrentUserUseCase(
+        authRepository = FakeAuthRepository(TRAINER_ID),
+        userRepository = userRepository
     )
 
     private suspend fun awaitLoaded(viewModel: TrainingPlanViewModel): TrainingPlanState =
