@@ -22,6 +22,7 @@
 | 2026-12-03 | P-06: feedback anclado | `comments` admite ancla a sesión o marca; el entrenador comenta desde el detalle de sesión o el historial de marcas, y el cliente ve el feed en Inicio. | Fix de RLS: `test_results_select` ahora incluye al entrenador personal/de grupo. El botón "Consultar historial completo" aparece siempre que haya marcas para poder comentarlas. Ver pregunta 2.11. |
 | 2026-12-04 | P-07: pedir ajuste | Tabla `adjustment_requests` con 5 motivos; el cliente crea desde una sesión, el entrenador ve una cola y resuelve/descarta con nota; ambos reciben notificación. | Ver preguntas 2.12: límites de solicitudes, historial del entrenador y tono de la respuesta. |
 | 2026-12-04 | P-08: comentario fijado | Tabla `pinned_messages` con un destino (cliente o grupo); el entrenador fija/edita/desfija desde la ficha o el grupo, y el cliente ve el fijado directo y el de su grupo destacados en Inicio. | Ver preguntas 2.13: varios grupos, prioridad y notificación al fijar. |
+| 2026-12-04 | P-09: plan inverso | Plan DRAFT con semanas/bloques y plantillas generado desde la fecha de examen; distribución 40/30/20/10, edición semanal y sin publicación automática. | Ver preguntas 2.14: reparto de bloques, plan único, transacción y plantillas. |
 
 ## 2. Preguntas abiertas para la revisión
 
@@ -145,6 +146,21 @@
   que el entrenador lo cambie?
 - **Pregunta:** ¿avisamos al cliente (push/in-app) cuando el entrenador fija o
   cambia el mensaje?
+
+### 2.14 Plan inverso
+
+- El reparto 40/30/20/10 y el número de semanas son una recomendación, no
+  un modelo fisiológico validado. El entrenador puede editar cada semana.
+- Solo puede existir un plan activo por cliente (DRAFT/PUBLISHED); para crear
+  otro hay que borrar el borrador o archivar el publicado (P-10).
+- La creación no es transaccional: si falla un paso, la limpieza es
+  best-effort. Valorar una RPC transaccional si aparece el problema.
+- **Pregunta:** ¿el reparto de bloques debe depender de la oposición, del
+  número de sesiones o del historial del cliente?
+- **Pregunta:** ¿la generación debe asignar plantillas por categoría
+  (fuerza/cardio/mixto) en lugar de ciclarlas en orden?
+- **Pregunta:** ¿el entrenador debe poder duplicar un plan de otro cliente o
+  guardar plantillas de plan reutilizables?
 
 ## 3. Bloqueos externos (no se pueden resolver desde el código)
 

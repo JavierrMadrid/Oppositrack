@@ -7,11 +7,13 @@ import com.oppositrack.domain.model.PinnedMessage
 import com.oppositrack.domain.model.TestResult
 import com.oppositrack.domain.model.TrainerGroup
 import com.oppositrack.domain.model.Training
+import com.oppositrack.domain.model.TrainingPlan
 import com.oppositrack.domain.model.User
 import com.oppositrack.domain.model.WeeklyReview
 import com.oppositrack.domain.usecase.pinned.GetPinnedMessagesForTrainerClientUseCase
 import com.oppositrack.domain.usecase.pinned.PinClientMessageUseCase
 import com.oppositrack.domain.usecase.pinned.UnpinMessageUseCase
+import com.oppositrack.domain.usecase.plan.GetActivePlanUseCase
 import com.oppositrack.domain.usecase.trainer.GetClientDetailUseCase
 import com.oppositrack.domain.usecase.trainer.RemoveClientUseCase
 import com.oppositrack.domain.usecase.weeklyreview.GetWeekReviewUseCase
@@ -42,7 +44,9 @@ class ClientDetailViewModel(
     // P-08 · mensaje fijado para el cliente (solo el directo es editable aquí)
     private val getPinnedMessagesForTrainerClientUseCase: GetPinnedMessagesForTrainerClientUseCase,
     private val pinClientMessageUseCase: PinClientMessageUseCase,
-    private val unpinMessageUseCase: UnpinMessageUseCase
+    private val unpinMessageUseCase: UnpinMessageUseCase,
+    // P-09 · plan activo del cliente (borrador editable por el entrenador)
+    private val getActivePlanUseCase: GetActivePlanUseCase
 ) : BaseViewModel<ClientDetailState, ClientDetailEvent>() {
 
     override fun initialState() = ClientDetailState(clientId = clientId)
@@ -65,6 +69,7 @@ class ClientDetailViewModel(
                 loadClientDetail()
                 loadWeekReview()
                 loadPinnedMessages()
+                loadPlan()
             }
             ClientDetailEvent.RequestUnlink -> updateState { copy(showUnlinkDialog = true) }
             ClientDetailEvent.DismissUnlink -> updateState { copy(showUnlinkDialog = false) }
@@ -97,6 +102,15 @@ class ClientDetailViewModel(
                 copy(showUnpinPinnedDialog = false)
             }
             ClientDetailEvent.ConfirmUnpinPinned -> unpinPinnedMessage()
+
+            // P-09 · plan de entrenamiento
+            ClientDetailEvent.RefreshPlan -> loadPlan()
+            ClientDetailEvent.OpenGeneratePlanDialog -> if (state.value.plan == null) {
+                updateState { copy(showGeneratePlanDialog = true) }
+            }
+            ClientDetailEvent.DismissGeneratePlanDialog -> updateState {
+                copy(showGeneratePlanDialog = false)
+            }
         }
     }
 
@@ -364,6 +378,39 @@ class ClientDetailViewModel(
         }
     }
 
+    // =========================================================================
+    // P-09 · PLAN DE ENTRENAMIENTO
+    // =========================================================================
+
+    /**
+     * Carga el plan activo del cliente. La pantalla lo refresca al entrar, de
+     * modo que al volver del editor el estado refleja lo que se acaba de
+     * guardar o eliminar. Un fallo no rompe la ficha: la tarjeta ofrece
+     * reintentar.
+     */
+    private fun loadPlan() {
+        updateState { copy(isLoadingPlan = true, planError = null) }
+
+        launch {
+            getActivePlanUseCase(GetActivePlanUseCase.Params(clientId)).handleResult(
+                onSuccess = { plan ->
+                    updateState {
+                        copy(plan = plan, isLoadingPlan = false, planError = null)
+                    }
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isLoadingPlan = false,
+                            planError = message
+                                ?: "No se pudo cargar el plan de entrenamiento"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
     private fun removeClient() {
         val trainerId = currentTrainerId ?: return
 
@@ -431,7 +478,12 @@ data class ClientDetailState(
     val showPinDialog: Boolean = false,
     val isSavingPinned: Boolean = false,
     val pinDialogError: String? = null,
-    val showUnpinPinnedDialog: Boolean = false
+    val showUnpinPinnedDialog: Boolean = false,
+    // P-09 · plan de entrenamiento
+    val plan: TrainingPlan? = null,
+    val isLoadingPlan: Boolean = true,
+    val planError: String? = null,
+    val showGeneratePlanDialog: Boolean = false
 ) : UiState {
     val progressPercentage: Int
         get() = if (totalTrainings > 0) {
@@ -479,4 +531,10 @@ sealed class ClientDetailEvent : UiEvent {
     data object RequestUnpinPinned : ClientDetailEvent()
     data object DismissUnpinPinned : ClientDetailEvent()
     data object ConfirmUnpinPinned : ClientDetailEvent()
+
+    // P-09 · plan de entrenamiento
+    /** Relee el plan activo sin recargar toda la ficha. */
+    data object RefreshPlan : ClientDetailEvent()
+    data object OpenGeneratePlanDialog : ClientDetailEvent()
+    data object DismissGeneratePlanDialog : ClientDetailEvent()
 }

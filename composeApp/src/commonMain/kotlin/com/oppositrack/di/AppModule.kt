@@ -17,6 +17,7 @@ import com.oppositrack.data.repository.TestGoalRepositoryImp
 import com.oppositrack.data.repository.WeeklyReviewRepositoryImp
 import com.oppositrack.data.repository.TestResultRepositoryImp
 import com.oppositrack.data.repository.TrainerInvitationRepositoryImp
+import com.oppositrack.data.repository.TrainingPlanRepositoryImp
 import com.oppositrack.data.repository.TrainingRepositoryImp
 import com.oppositrack.data.repository.TrainingTemplateRepositoryImp
 import com.oppositrack.data.repository.UserRepositoryImp
@@ -35,6 +36,7 @@ import com.oppositrack.domain.repository.TestGoalRepository
 import com.oppositrack.domain.repository.WeeklyReviewRepository
 import com.oppositrack.domain.repository.TestResultRepository
 import com.oppositrack.domain.repository.TrainerInvitationRepository
+import com.oppositrack.domain.repository.TrainingPlanRepository
 import com.oppositrack.domain.repository.TrainingRepository
 import com.oppositrack.domain.repository.TrainingTemplateRepository
 import com.oppositrack.domain.repository.UserRepository
@@ -115,6 +117,7 @@ import com.oppositrack.domain.usecase.weeklyreview.MarkWeekReviewedUseCase
 import com.oppositrack.domain.usecase.weeklyreview.UnmarkWeekReviewedUseCase
 import com.oppositrack.domain.usecase.adjustment.*
 import com.oppositrack.domain.usecase.pinned.*
+import com.oppositrack.domain.usecase.plan.*
 import com.oppositrack.domain.usecase.template.*
 import com.oppositrack.presentation.achievements.AchievementsViewModel
 import com.oppositrack.presentation.adjustment.AdjustmentRequestsViewModel
@@ -156,6 +159,8 @@ import com.oppositrack.presentation.trainer.clients.TrainerClientsViewModel
 import com.oppositrack.presentation.trainer.calendar.TrainerCalendarViewModel
 import com.oppositrack.presentation.chat.ChatViewModel
 import com.oppositrack.presentation.trainer.clientdetail.ClientDetailViewModel
+import com.oppositrack.presentation.trainer.plan.GeneratePlanViewModel
+import com.oppositrack.presentation.trainer.plan.TrainingPlanViewModel
 import com.oppositrack.presentation.trainer.templates.TrainingTemplatesViewModel
 import com.oppositrack.presentation.trainer.templates.detail.TemplateDetailViewModel
 import com.oppositrack.presentation.template.list.TemplateListViewModel
@@ -197,6 +202,8 @@ val dataModule = module {
     singleOf(::AdjustmentRequestRepositoryImp) bind AdjustmentRequestRepository::class
     // P-08 · mensaje fijado por cliente o grupo
     singleOf(::PinnedMessageRepositoryImp) bind PinnedMessageRepository::class
+    // P-09 · plan de entrenamiento por semanas (borrador DRAFT; P-10 publica)
+    singleOf(::TrainingPlanRepositoryImp) bind TrainingPlanRepository::class
     // F-16 · chat entrenador-cliente
     singleOf(::ChatRepositoryImp) bind ChatRepository::class
     // P-06 · comentarios anclados a sesion o marca
@@ -307,6 +314,13 @@ val domainModule = module {
     singleOf(::GetAdjustmentsForClientUseCase)
     singleOf(::ResolveAdjustmentRequestUseCase)
     singleOf(::CancelAdjustmentRequestUseCase)
+
+    // Training plan Use Cases (P-09)
+    singleOf(::GeneratePlanDraftUseCase)
+    singleOf(::GetActivePlanUseCase)
+    singleOf(::UpdatePlanWeekUseCase)
+    singleOf(::SetWeekTemplatesUseCase)
+    singleOf(::DeletePlanDraftUseCase)
 
     // Pinned message Use Cases (P-08)
     singleOf(::GetPinnedMessagesForClientUseCase)
@@ -536,7 +550,31 @@ val presentationModule = module {
             // P-08 · mensaje fijado
             getPinnedMessagesForTrainerClientUseCase = get(),
             pinClientMessageUseCase = get(),
-            unpinMessageUseCase = get()
+            unpinMessageUseCase = get(),
+            // P-09 · plan de entrenamiento
+            getActivePlanUseCase = get()
+        )
+    }
+
+    // P-09 · generar borrador de plan desde la ficha del cliente
+    factory { (clientId: String, initialExamDate: String?) ->
+        GeneratePlanViewModel(
+            clientId = clientId,
+            initialExamDate = initialExamDate,
+            generatePlanDraftUseCase = get()
+        )
+    }
+
+    // P-09 · editor de semanas del plan (vista entrenador)
+    factory { (clientId: String) ->
+        TrainingPlanViewModel(
+            clientId = clientId,
+            getActivePlanUseCase = get(),
+            getCurrentUserUseCase = get(),
+            getTrainerTemplatesUseCase = get(),
+            updatePlanWeekUseCase = get(),
+            setWeekTemplatesUseCase = get(),
+            deletePlanDraftUseCase = get()
         )
     }
 

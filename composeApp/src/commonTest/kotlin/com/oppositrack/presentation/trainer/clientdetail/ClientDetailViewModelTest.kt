@@ -4,6 +4,7 @@ import com.oppositrack.data.repository.fake.FakeAuthRepository
 import com.oppositrack.data.repository.fake.FakeGroupRepository
 import com.oppositrack.data.repository.fake.FakePinnedMessageRepository
 import com.oppositrack.data.repository.fake.FakeTestResultRepository
+import com.oppositrack.data.repository.fake.FakeTrainingPlanRepository
 import com.oppositrack.data.repository.fake.FakeTrainingRepository
 import com.oppositrack.data.repository.fake.FakeUserRepository
 import com.oppositrack.data.repository.fake.FakeWeeklyReviewRepository
@@ -12,6 +13,7 @@ import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.pinned.GetPinnedMessagesForTrainerClientUseCase
 import com.oppositrack.domain.usecase.pinned.PinClientMessageUseCase
 import com.oppositrack.domain.usecase.pinned.UnpinMessageUseCase
+import com.oppositrack.domain.usecase.plan.GetActivePlanUseCase
 import com.oppositrack.domain.usecase.trainer.GetClientDetailUseCase
 import com.oppositrack.domain.usecase.trainer.RemoveClientUseCase
 import com.oppositrack.domain.usecase.weeklyreview.GetWeekReviewUseCase
@@ -369,7 +371,8 @@ class ClientDetailViewModelTest {
             unpinMessageUseCase = UnpinMessageUseCase(
                 getCurrentUserUseCase = currentUser,
                 pinnedMessageRepository = pinnedRepository
-            )
+            ),
+            getActivePlanUseCase = GetActivePlanUseCase(FakeTrainingPlanRepository())
         )
     }
 

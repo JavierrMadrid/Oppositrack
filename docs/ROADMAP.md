@@ -8,10 +8,10 @@
 
 - **Última actualización:** 2026-12-04.
 - **Fase actual:** Fase 2 · Plan con autor (en curso).
-- **Siguiente tarea:** P-09 · Plan inverso desde la fecha de examen.
+- **Siguiente tarea:** P-10 · Semana publicada.
 - **Estado de código:** `androidApp:assembleDebug` OK el 2026-12-03. Hay
   cambios sin commitear en el working tree; no revertirlos sin revisar.
-- **Tests:** 630 tests, 0 fallos (2026-12-04).
+- **Tests:** 676 tests, 0 fallos (2026-12-04).
 
 ## 0. Cómo usar este documento (para agentes)
 
@@ -78,7 +78,7 @@ Detalle competitivo y modelo de negocio en
 | Notificaciones in-app + push Android | Completo en Android; iOS pendiente de APNs. |
 | Convocatorias | Completo; sin seed ni recordatorios. |
 | Onboarding de producto, logros locales | Completo; sin plan inicial ni retos. |
-| Tests de dominio/datos/ViewModel | 630 tests rápidos con fakes. |
+| Tests de dominio/datos/ViewModel | 676 tests rápidos con fakes. |
 | Build Android e iOS | Última verificación documentada: OK. |
 | RGPD | Política pública, exportación JSON, borrado de cuenta y consentimiento en el registro. |
 
@@ -86,7 +86,7 @@ Detalle competitivo y modelo de negocio en
 
 | Tema | Qué falta |
 |---|---|
-| Plan con autor | Plan inverso, semana publicada y cola de ajustes. |
+| Plan con autor | Semana publicada y cola de ajustes con contexto; el plan inverso ya está hecho. |
 | Baremo | Modelo de cortes/coeficientes, nota estimada y puntos que faltan. |
 | Simulacro | Informe con prioridades y conversión a entrenamientos. |
 | Convocatorias | Seed, checklist de inscripción y recordatorios. |
@@ -160,7 +160,7 @@ minutos, no una conversación de WhatsApp.
 
 | ID | Tarea | Criterio de aceptación | Depende de |
 |---|---|---|---|
-| P-09 | Plan inverso desde la fecha de examen | El entrenador genera un borrador de semanas/bloques a partir de la fecha y las plantillas; es editable y no se publica solo. | Fecha de examen, plantillas. |
+| P-09 | Plan inverso desde la fecha de examen | El entrenador genera un borrador de semanas/bloques a partir de la fecha y las plantillas; es editable y no se publica solo. **Hecho 2026-12-04**: verificado en AVD; plan DRAFT de 15 semanas, edición de bloque/foco y cambio de plantillas. | Fecha de examen, plantillas. |
 | P-10 | Semana publicada | El cliente ve "Semana X de Y · preparada por [entrenador]"; el entrenador publica o despublica. | P-09, P-02. |
 | P-11 | Cola de ajustes con contexto | Cada solicitud muestra adherencia, RPE medio, última marca y días disponibles antes de decidir. | P-07, datos de progreso. |
 | P-12 | Asignación masiva por semanas | Asignar una plantilla a un grupo durante N semanas en menos de 5 minutos, con opción de duplicar la semana anterior. | Plantillas y grupos. |
@@ -333,6 +333,7 @@ negocio que cobrar; no antes.
 | 2026-12-03 | P-06 · feedback anclado: `comments` con ancla a sesión o marca, comentarios en el detalle, hoja de comentarios por marca en el historial y feed "Feedback de tu entrenador" en Inicio. | 532 tests, 0 fallos; Android e iOS OK; verificado en AVD con comentario de sesión y de marca, y feed del cliente. Incluye fix de RLS para que el entrenador vinculado vea las marcas de su cliente. | P-07. |
 | 2026-12-04 | P-07 · pedir ajuste: tabla `adjustment_requests`, 5 motivos, cola del entrenador con contador, resolución/descarte con nota, historial y cancelación del cliente, y notificaciones de solicitud/resolución. | 581 tests, 0 fallos; Android e iOS OK; verificado en AVD: solicitud desde una sesión, notificación al entrenador, cola con 1 pendiente, resolución con nota y estado "Resuelta" en el cliente. | P-08. |
 | 2026-12-04 | P-08 · comentario fijado: tabla `pinned_messages` por cliente o grupo, tarjeta de gestión en ficha y detalle de grupo, y tarjetas destacadas en Inicio (directa y de grupo). | 630 tests, 0 fallos; Android e iOS OK; verificado en AVD con fijado directo y de grupo, edición/desfijado y visualización en Inicio. | P-09. |
+| 2026-12-04 | P-09 · plan inverso: tablas `training_plans`, `plan_weeks` y `plan_week_templates`, generación de 15 semanas con bloques BASE/BUILD/PEAK/TAPER, edición de bloque/foco/notas y plantillas, siempre en borrador. | 676 tests, 0 fallos; Android e iOS OK; verificado en AVD: generación, edición semanal y cambio de plantillas; el cliente no ve el borrador. | P-10. |
 
 > Añade una fila por tarea cerrada. No borres las anteriores: el historial es
 > el handoff para el siguiente agente.

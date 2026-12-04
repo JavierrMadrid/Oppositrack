@@ -48,6 +48,12 @@ trainings          1─N adjustment_requests (training_id, nullable)
 profiles (TRAINER) 1─N pinned_messages (trainer_id)
 profiles (CLIENT)  1─N pinned_messages (client_id, nullable)
 trainer_groups     1─N pinned_messages (group_id, nullable)
+
+profiles (CLIENT)  1─N training_plans (client_id)
+profiles (TRAINER) 1─N training_plans (trainer_id)
+training_plans     1─N plan_weeks
+plan_weeks         1─N plan_week_templates
+training_templates 1─N plan_week_templates (template_id, nullable)
 ```
 
 ## Tablas
@@ -353,6 +359,77 @@ resuelve en `PinnedMessageRepositoryImp` con un UPDATE por destino y, solo si
 no existía fila, un INSERT; ante una carrera el índice único parcial lo impide
 y se reintenta el UPDATE.
 
+### `training_plans`, `plan_weeks` y `plan_week_templates`
+
+Plan de entrenamiento por semanas que un entrenador prepara para un cliente
+(P-09). El plan nace en `DRAFT`, se puede editar y **no se publica solo**; la
+publicación y la vista del cliente son P-10. El estado `PUBLISHED` ya está
+modelado para que P-10 solo tenga que cambiar el estado y la UI.
+
+**`training_plans`** (cabecera)
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | `uuid` | PK, `extensions.uuid_generate_v4()`. |
+| `client_id` | `uuid` | FK a `profiles(id)`, `on delete cascade`. Cliente del plan. |
+| `trainer_id` | `uuid` | FK a `profiles(id)`, `on delete cascade`. Entrenador autor. |
+| `name` | `text` | Nombre visible; check 1..120 caracteres. |
+| `exam_date` | `date` | Fecha de examen que orienta el plan inverso. |
+| `start_date` | `date` | Lunes de la primera semana; check `exam_date > start_date`. |
+| `total_weeks` | `integer` | Duración; check 1..52 (el caso de uso limita a 4..24). |
+| `status` | `text` | `DRAFT` (por defecto), `PUBLISHED` o `ARCHIVED`. |
+| `created_at`, `updated_at` | `timestamptz` | `updated_at` lo refresca el trigger `update_training_plans_updated_at`. |
+
+El índice único parcial `uq_training_plans_active_client (client_id) where
+status in ('DRAFT','PUBLISHED')` garantiza **un solo plan activo por cliente**;
+los `ARCHIVED` no ocupan el hueco. Índice adicional por `trainer_id`.
+
+**`plan_weeks`** (semanas)
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | `uuid` | PK, `extensions.uuid_generate_v4()`. |
+| `plan_id` | `uuid` | FK a `training_plans(id)`, `on delete cascade`. |
+| `week_number` | `integer` | 1..52; único por plan. |
+| `week_start` | `date` | Lunes de la semana ISO. |
+| `block_type` | `text` | `BASE`, `BUILD`, `PEAK`, `TAPER` o `EXAM`. |
+| `focus` | `text` nullable | Foco editable de la semana. |
+| `notes` | `text` nullable | Notas del entrenador. |
+| `created_at`, `updated_at` | `timestamptz` | `updated_at` lo refresca el trigger `update_plan_weeks_updated_at`. |
+
+Clave única `(plan_id, week_number)` e índice `(plan_id, week_number)`.
+
+**`plan_week_templates`** (plantillas de sesión)
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | `uuid` | PK, `extensions.uuid_generate_v4()`. |
+| `plan_week_id` | `uuid` | FK a `plan_weeks(id)`, `on delete cascade`. |
+| `template_id` | `uuid` nullable | FK a `training_templates(id)`, `on delete set null`. Si la plantilla se borra, la fila conserva el orden. |
+| `sort_order` | `integer` | Orden de sesión; check `>= 0` y único por semana. |
+| `created_at` | `timestamptz` | `now()` por defecto. |
+
+Clave única `(plan_week_id, sort_order)` e índices por semana y por
+`template_id`.
+
+La migración `migration-2026-12-04-add-training-plans.sql` crea las tres
+tablas y se aplicó en remoto el 2026-12-04. El proyecto pasa a **24 tablas**.
+
+**RLS:**
+- **`training_plans` SELECT**: el entrenador autor (`trainer_id =
+  auth.uid()`) o el cliente cuando `client_id = auth.uid()` **y** el plan está
+  `PUBLISHED` (prepara P-10; un borrador no se filtra al cliente).
+- **`training_plans` INSERT/UPDATE**: solo `trainer_id = auth.uid()` y un
+  cliente suyo, validado con `is_trainer_for_client(client_id, auth.uid())`
+  (entrenador personal o de grupo). **DELETE**: solo el entrenador autor; el
+  repositorio, además, solo borra `DRAFT`.
+- **`plan_weeks` y `plan_week_templates`**: la visibilidad y la escritura se
+  resuelven a través del plan con las funciones `SECURITY DEFINER`
+  `is_training_plan_trainer`, `is_training_plan_published_for_client`,
+  `is_plan_week_trainer` e `is_plan_week_published_for_client`. El
+  entrenador autor lee y escribe; el cliente solo lee semanas y plantillas de
+  un plan `PUBLISHED`.
+
 ### `push_tokens`
 
 Tokens de notificaciones push por usuario y dispositivo. Se guardan fuera de
@@ -397,6 +474,7 @@ La autorización se basa en `auth.uid()`:
 - `opposition_calls`: lectura para autenticados; alta solo de entrenadores y con `created_by = auth.uid()`; modificación y borrado solo del entrenador creador.
 - `weekly_reviews`: el cliente lee sus revisiones y el entrenador las que ha marcado; solo el entrenador del cliente (directo o de grupo) puede marcar, actualizar y borrar.
 - `adjustment_requests`: el cliente crea y cancela lo suyo; el entrenador destinatario lee la cola y resuelve o descarta. La relación cliente-entrenador se valida con `is_trainer_for_client` (personal o de grupo).
+- `training_plans`: el entrenador autor lee y escribe su plan; el cliente solo lee el plan `PUBLISHED` (P-10). `plan_weeks` y `plan_week_templates` heredan la autorización del plan con funciones `SECURITY DEFINER`; el cliente no puede escribir en un plan ni siquiera publicado. Un cliente tiene como máximo un plan activo (`DRAFT`/`PUBLISHED`).
 
 Las políticas evolucionaron con migraciones; la fuente de verdad son los archivos de `docs/sql/`, no este resumen. La migración `migration-2026-12-02-security-hardening.sql` consolida las políticas duplicadas por tabla/acción y usa `(select auth.uid())` como InitPlan para evitar reevaluaciones por fila.
 
@@ -417,6 +495,7 @@ Las políticas evolucionaron con migraciones; la fuente de verdad son los archiv
 - Check-in de 3 toques en `trainings`: `docs/sql/migration-2026-12-03-add-session-checkin.sql` (aplicada en remoto el 2026-12-03).
 - Revisión semanal: `docs/sql/migration-2026-12-03-add-weekly-reviews.sql` (aplicada en remoto el 2026-12-03).
 - Solicitudes de ajuste: `docs/sql/migration-2026-12-04-add-adjustment-requests.sql` (aplicada en remoto el 2026-12-04; también amplía los tipos de `notifications` y su política de INSERT).
+- Plan de entrenamiento por semanas: `docs/sql/migration-2026-12-04-add-training-plans.sql` (aplicada en remoto el 2026-12-04; crea `training_plans`, `plan_weeks` y `plan_week_templates`).
 - Orden completo y utilidades: `docs/sql/README.md`.
 
 ## Deuda y avisos

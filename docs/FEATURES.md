@@ -425,6 +425,100 @@ El entrenador puede comentar una sesión (`TRAINING`) o una marca
 - `trainerName` se resuelve en lote contra `profiles`, sin N+1; si esa
   consulta falla, la lista sigue siendo válida con el nombre a null.
 
+### 19. Plan inverso desde la fecha de examen
+
+**Estado**
+
+- P-09 está implementado de punta a punta en la vista del entrenador: la ficha
+  del cliente muestra el plan activo o el botón para generar uno, y un editor
+  permite ajustar las semanas. La generación deja un borrador editable y no lo
+  publica.
+- El cliente todavía no ve el plan: la publicación (`PUBLISHED`) y su vista son
+  P-10, que usará el estado ya modelado. El editor no ofrece publicar.
+
+**Flujo en la app**
+
+- **Entrada en la ficha del cliente** (`ClientDetailScreen`, pestaña
+  Información): tarjeta "Plan de entrenamiento" con cuatro estados:
+  - comprobando, con indicador de carga;
+  - error con "Reintentar";
+  - sin plan: explicación y botón "Generar plan";
+  - con plan: nombre, rango de fechas, número de semanas, fecha de examen,
+    insignia de estado ("Borrador") y "Abrir plan".
+  La tarjeta convive con la revisión semanal y el mensaje fijado sin alterar su
+  orden ni su comportamiento. La ficha refresca el plan al volver del editor.
+- **Generar plan** (`GeneratePlanDialog`): fecha de examen (precargada del
+  perfil del cliente; obligatoria), inicio (lunes de la semana actual por
+  defecto; al elegir otro día se ajusta al lunes), duración automática o manual
+  entre 4 y 24 semanas, y sesiones por semana entre 1 y 7 (por defecto 3).
+  Antes de generar muestra un resumen con el rango del plan, las semanas, las
+  sesiones y el examen. Los errores del caso de uso (examen pasado, examen no
+  posterior al inicio, plan existente) se muestran dentro del diálogo sin
+  cerrarlo. Al crear el borrador se abre el editor.
+- **Editor del plan** (`TrainingPlanScreen`, ruta `TrainingPlan(clientId)`):
+  cabecera con nombre, estado, rango y examen; lista de semanas con número y
+  fecha de inicio. Cada semana se edita de forma independiente:
+  - chips de bloque BASE/BUILD/PEAK/TAPER/EXAM;
+  - foco y notas editables (un texto en blanco se guarda como `null`);
+  - plantillas asignadas, con nombre resuelto contra las plantillas del
+    entrenador;
+  - "Guardar semana" solo se activa si hay cambios; el guardado tiene su propio
+    estado de carga y error, y confirma con un snackbar.
+  "Cambiar plantillas" abre un selector con las plantillas del entrenador,
+  máximo 7 y sin duplicados; vaciar la selección deja la semana sin plantillas.
+  "Eliminar borrador" pide confirmación, solo aparece en `DRAFT` y al terminar
+  vuelve a la ficha. No hay acción de publicar (P-10).
+- La pantalla cubre carga, error con reintento y vacío (sin plan activo). Las
+  acciones de semanas y plantillas no bloquean la lista: cada tarjeta muestra
+  su error y conserva lo escrito.
+
+**Qué hace el contrato**
+
+- `GeneratePlanDraftUseCase.Params(clientId, examDate, startDate =
+  currentWeekStart(), totalWeeks = null, sessionsPerWeek = 3)`:
+  - exige sesión de entrenador, cliente suyo (personal o de grupo) y
+    `examDate > startDate`; una fecha de examen pasada devuelve error;
+  - si `totalWeeks` es null calcula `ceil(días/7)` y lo clampa a 4..24; si se
+    indica, debe estar en 4..24;
+  - la semana que contiene el examen es `EXAM` y la anterior `TAPER`. El resto
+    se reparte 40% `BASE`, 30% `BUILD`, 20% `PEAK` y 10% `TAPER`, con un
+    mínimo de una semana `TAPER` y relleno cronológico BASE → BUILD → PEAK;
+  - asigna `sessionsPerWeek` plantillas por semana ciclando la lista del
+    entrenador; sin plantillas crea las semanas vacías y no falla;
+  - el plan se crea en `DRAFT` con nombre "Plan hacia dd/MM/yyyy".
+- `GetActivePlanUseCase.Params(clientId)`, `UpdatePlanWeekUseCase.Params(
+  weekId, block, focus?, notes?)`, `SetWeekTemplatesUseCase.Params(weekId,
+  templateIds)` (máximo 7, sin duplicados) y `DeletePlanDraftUseCase.Params(
+  planId)` (solo `DRAFT`).
+- Modelo: `TrainingPlan` con `weeks: List<PlanWeek>`; `PlanWeek` con
+  `block: TrainingBlock` y `templates`; `PlanWeekTemplate` con
+  `templateId` nullable y `sortOrder`. Enums `PlanStatus` y
+  `TrainingBlock` con etiquetas en español (`displayName()`).
+- Repositorio: `TrainingPlanRepository.getActivePlan`, `createDraft`,
+  `updateWeek`, `setWeekTemplates` y `deleteDraft`. Koin registra el
+  repositorio y los cinco casos de uso.
+
+**Persistencia**
+
+- Tablas `training_plans`, `plan_weeks` y `plan_week_templates`; migración
+  `migration-2026-12-04-add-training-plans.sql`, aplicada en remoto el
+  2026-12-04. El proyecto pasa a 24 tablas.
+- Un plan activo por cliente (`DRAFT`/`PUBLISHED`); `ARCHIVED` queda como
+  histórico. `plan_weeks` es única por `(plan_id, week_number)` y
+  `plan_week_templates` por `(plan_week_id, sort_order)`.
+- Si la plantilla original se borra, `plan_week_templates.template_id` pasa a
+  null y se conserva el hueco de la sesión.
+- RLS: el entrenador autor lee y escribe el plan; el cliente solo lee el plan
+  `PUBLISHED` (P-10). Semanas y plantillas heredan la autorización del plan.
+- Tests de dominio con fakes in-memory: semanas y bloques, clamp 4..24, examen
+  pasado, cliente ajeno, plantillas cicladas, edición de semana, reemplazo de
+  plantillas y borrado de borradores.
+- Tests de ViewModel con los mismos fakes: generación (automática y manual),
+  examen pasado, examen no posterior al inicio, plan existente, límites de
+  sesiones, precarga del examen, carga del plan, edición y guardado por semana,
+  error de guardado, selector de plantillas (límite de 7 y duplicados),
+  borrado del borrador y errores de carga/borrado.
+
 ## Inventario de pantallas
 
 | Área | Pantalla | Propósito |
@@ -454,7 +548,8 @@ El entrenador puede comentar una sesión (`TRAINING`) o una marca
 | Compartida | `CreateTestSimulationScreen` | Crear simulación de prueba. |
 | Compartida | `CreateNoteScreen` / `NoteDetailScreen` | Notas de calendario. |
 | Entrenador | `TrainerClientsScreen` | Lista y búsqueda de clientes. |
-| Entrenador | `ClientDetailScreen` | Información, revisión semanal, mensaje fijado, pagos (placeholder) y estadísticas. |
+| Entrenador | `ClientDetailScreen` | Información, plan de entrenamiento (tarjeta), revisión semanal, mensaje fijado, pagos (placeholder) y estadísticas. |
+| Entrenador | `TrainingPlanScreen` | Editor del plan por semanas: bloques, foco, notas, plantillas y borrado del borrador (P-09). |
 | Entrenador | `ManageGroupsScreen` / `GroupDetailScreen` | Grupos, miembros y mensaje fijado del grupo. |
 | Entrenador | `TrainingTemplatesScreen` / `TemplateDetailScreen` | Plantillas. |
 | Entrenador | `CreateTrainerTrainingScreen` | Asignar entrenamiento. |

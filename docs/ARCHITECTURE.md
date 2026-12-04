@@ -103,13 +103,16 @@ Modelos principales:
 - `AdjustmentRequest`, `AdjustmentReason` y `AdjustmentStatus` (solicitud
   de ajuste cliente → entrenador, P-07).
 - `PinnedMessage` (mensaje fijado por cliente o grupo, P-08).
+- `TrainingPlan`, `PlanWeek`, `PlanWeekTemplate`, `PlanStatus` y
+  `TrainingBlock` (plan de entrenamiento por semanas, P-09/P-10). El plan nace
+  en `DRAFT` y el estado `PUBLISHED` queda preparado para P-10.
 - `FullSimulationGroup`, `FullSimulationSummary`, `FullSimulationTestSummary`
   (simulacro completo y su resumen, F-03/F-04). El grupo no tiene tabla propia:
   se identifica por `Training.simulationGroupId`.
 
-Interfaces de repositorio (15):
+Interfaces de repositorio (16):
 
-`AuthRepository`, `UserRepository`, `TrainingRepository`, `TestResultRepository`, `TestGoalRepository`, `OppositionRepository`, `GroupRepository`, `TrainerInvitationRepository`, `NotificationRepository`, `TrainingTemplateRepository`, `ChatRepository`, `CommentRepository`, `AdjustmentRequestRepository`, `PinnedMessageRepository`, `AccountDataRepository`.
+`AuthRepository`, `UserRepository`, `TrainingRepository`, `TrainingPlanRepository`, `TestResultRepository`, `TestGoalRepository`, `OppositionRepository`, `GroupRepository`, `TrainerInvitationRepository`, `NotificationRepository`, `TrainingTemplateRepository`, `ChatRepository`, `CommentRepository`, `AdjustmentRequestRepository`, `PinnedMessageRepository`, `AccountDataRepository`.
 
 Casos de uso por feature:
 
@@ -127,6 +130,7 @@ Casos de uso por feature:
 | Notification | `GetMyNotificationsUseCase`, `MarkNotificationReadUseCase`, `DeleteAllNotificationsUseCase`, ... |
 | Adjustment (P-07) | `CreateAdjustmentRequestUseCase`, `GetPendingAdjustmentsForTrainerUseCase`, `GetAdjustmentsForClientUseCase`, `ResolveAdjustmentRequestUseCase`, `CancelAdjustmentRequestUseCase` |
 | Pinned message (P-08) | `GetPinnedMessagesForClientUseCase`, `GetPinnedMessagesForTrainerClientUseCase`, `GetPinnedMessageForGroupUseCase`, `PinClientMessageUseCase`, `PinGroupMessageUseCase`, `UnpinMessageUseCase` |
+| Plan (P-09) | `GeneratePlanDraftUseCase`, `GetActivePlanUseCase`, `UpdatePlanWeekUseCase`, `SetWeekTemplatesUseCase`, `DeletePlanDraftUseCase` |
 | Chat (F-16) | `GetChatMessagesUseCase`, `ObserveChatMessagesUseCase`, `SendChatMessageUseCase`, `MarkChatReadUseCase`, `GetChatUnreadCountUseCase` |
 | RGPD | `ExportAccountDataUseCase`, `DeleteAccountUseCase` (Edge Functions `export-account-data` y `delete-account`) |
 | Simulation (F-03/F-04) | `CreateFullSimulationUseCase`, `GetFullSimulationSummaryUseCase` (módulo Koin `simulationModule`) |

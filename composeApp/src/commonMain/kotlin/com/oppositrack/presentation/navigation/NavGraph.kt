@@ -55,6 +55,7 @@ import com.oppositrack.presentation.group.preview.GroupPreviewScreen
 import com.oppositrack.presentation.group.preview.GroupPreviewViewModel
 import com.oppositrack.presentation.trainer.TrainerInfoScreen
 import com.oppositrack.presentation.trainer.clientdetail.ClientDetailScreen
+import com.oppositrack.presentation.trainer.plan.TrainingPlanScreen
 import com.oppositrack.presentation.trainer.groupdetail.GroupDetailScreen
 import com.oppositrack.presentation.trainer.groups.ManageGroupsScreen
 import com.oppositrack.presentation.result.RecordResultScreen
@@ -713,7 +714,20 @@ fun NavGraph(
                 },
                 onNavigateToChat = { chatClientId, clientName ->
                     navController.navigate(Screen.Chat(chatClientId, clientName))
+                },
+                // P-09 · editor del plan de entrenamiento
+                onNavigateToTrainingPlan = { planClientId ->
+                    navController.navigate(Screen.TrainingPlan(planClientId))
                 }
+            )
+        }
+
+        // P-09 · editor del plan de entrenamiento (entrenador)
+        composable<Screen.TrainingPlan> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.TrainingPlan>()
+            TrainingPlanScreen(
+                clientId = args.clientId,
+                onNavigateBack = { navController.popBackStack() }
             )
         }
 

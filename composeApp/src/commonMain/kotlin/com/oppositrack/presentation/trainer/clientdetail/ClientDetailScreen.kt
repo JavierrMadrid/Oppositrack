@@ -36,6 +36,8 @@ import com.oppositrack.presentation.stats.StatsViewModel
 import com.oppositrack.presentation.theme.ButtonShape
 import com.oppositrack.presentation.theme.Sizes
 import com.oppositrack.presentation.theme.Spacing
+import com.oppositrack.presentation.trainer.plan.GeneratePlanDialog
+import com.oppositrack.presentation.trainer.plan.TrainingPlanSummaryCard
 import com.oppositrack.presentation.util.formatReviewDate
 import com.oppositrack.presentation.util.formatReviewWeekLabel
 import kotlinx.datetime.TimeZone
@@ -60,12 +62,23 @@ fun ClientDetailScreen(
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
     onNavigateToTrainingHistory: ((clientId: String) -> Unit)? = null,
     onNavigateToResultHistory: ((clientId: String?) -> Unit)? = null,
-    onNavigateToChat: ((clientId: String, clientName: String) -> Unit)? = null
+    onNavigateToChat: ((clientId: String, clientName: String) -> Unit)? = null,
+    // P-09 · abre el editor del plan del cliente
+    onNavigateToTrainingPlan: ((clientId: String) -> Unit)? = null
 ) {
     val viewModel = koinViewModel<ClientDetailViewModel> {
         parametersOf(clientId)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    // P-09 · cada apertura del diálogo estrena ViewModel (ver GeneratePlanDialog).
+    var generatePlanSession by remember { mutableStateOf(0) }
+
+    // P-09 · se refresca al entrar para reflejar cambios hechos en el editor
+    // (guardado de semanas o borrado del borrador).
+    LaunchedEffect(Unit) {
+        viewModel.onEvent(ClientDetailEvent.RefreshPlan)
+    }
 
     // Navigate back when unlink succeeds
     LaunchedEffect(state.unlinkSuccess) {
@@ -117,6 +130,22 @@ fun ClientDetailScreen(
         UnpinPinnedMessageDialog(
             onConfirm = { viewModel.onEvent(ClientDetailEvent.ConfirmUnpinPinned) },
             onDismiss = { viewModel.onEvent(ClientDetailEvent.DismissUnpinPinned) }
+        )
+    }
+
+    // P-09 · generar plan desde la fecha de examen. Al crearse el borrador se
+    // refresca la tarjeta y se abre el editor.
+    if (state.showGeneratePlanDialog) {
+        GeneratePlanDialog(
+            clientId = clientId,
+            initialExamDate = state.client?.examDate?.toString(),
+            sessionKey = generatePlanSession,
+            onDismiss = { viewModel.onEvent(ClientDetailEvent.DismissGeneratePlanDialog) },
+            onGenerated = {
+                viewModel.onEvent(ClientDetailEvent.RefreshPlan)
+                viewModel.onEvent(ClientDetailEvent.DismissGeneratePlanDialog)
+                onNavigateToTrainingPlan?.invoke(clientId)
+            }
         )
     }
 
@@ -229,7 +258,13 @@ fun ClientDetailScreen(
                         },
                         onNavigateToTrainingDetail = onNavigateToTrainingDetail,
                         onNavigateToTrainingHistory = onNavigateToTrainingHistory,
-                        onNavigateToResultHistory = onNavigateToResultHistory
+                        onNavigateToResultHistory = onNavigateToResultHistory,
+                        onOpenPlan = { onNavigateToTrainingPlan?.invoke(clientId) },
+                        onGeneratePlan = {
+                            generatePlanSession++
+                            viewModel.onEvent(ClientDetailEvent.OpenGeneratePlanDialog)
+                        },
+                        onRetryPlan = { viewModel.onEvent(ClientDetailEvent.RefreshPlan) }
                     )
                 }
             }
@@ -252,7 +287,10 @@ private fun ClientDetailContent(
     onRequestUnpinPinned: () -> Unit,
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?,
     onNavigateToTrainingHistory: ((clientId: String) -> Unit)? = null,
-    onNavigateToResultHistory: ((clientId: String?) -> Unit)? = null
+    onNavigateToResultHistory: ((clientId: String?) -> Unit)? = null,
+    onOpenPlan: () -> Unit,
+    onGeneratePlan: () -> Unit,
+    onRetryPlan: () -> Unit
 ) {
     Column(
         modifier = Modifier.fillMaxSize()
@@ -293,7 +331,10 @@ private fun ClientDetailContent(
                 onOpenPinDialog = onOpenPinDialog,
                 onRequestUnpinPinned = onRequestUnpinPinned,
                 onNavigateToTrainingDetail = onNavigateToTrainingDetail,
-                onNavigateToTrainingHistory = onNavigateToTrainingHistory
+                onNavigateToTrainingHistory = onNavigateToTrainingHistory,
+                onOpenPlan = onOpenPlan,
+                onGeneratePlan = onGeneratePlan,
+                onRetryPlan = onRetryPlan
             )
             1 -> PaymentsTab()
             2 -> StatsTab(
@@ -317,7 +358,10 @@ private fun InfoTab(
     onOpenPinDialog: () -> Unit,
     onRequestUnpinPinned: () -> Unit,
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)?,
-    onNavigateToTrainingHistory: ((clientId: String) -> Unit)? = null
+    onNavigateToTrainingHistory: ((clientId: String) -> Unit)? = null,
+    onOpenPlan: () -> Unit = {},
+    onGeneratePlan: () -> Unit = {},
+    onRetryPlan: () -> Unit = {}
 ) {
     // Filtro y rango de las gráficas: estado local de la pantalla, porque los
     // entrenamientos ya vienen cargados en [ClientDetailState.allTrainings].
@@ -429,6 +473,18 @@ private fun InfoTab(
                     }
                 }
             }
+        }
+
+        // P-09 · plan de entrenamiento del cliente (borrador editable)
+        item {
+            TrainingPlanSummaryCard(
+                plan = state.plan,
+                isLoading = state.isLoadingPlan,
+                error = state.planError,
+                onRetry = onRetryPlan,
+                onOpen = onOpenPlan,
+                onGenerate = onGeneratePlan
+            )
         }
 
         // Weekly training progress card

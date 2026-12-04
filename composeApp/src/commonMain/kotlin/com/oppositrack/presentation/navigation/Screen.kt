@@ -121,6 +121,12 @@ sealed interface Screen {
         val clientId: String
     ) : Screen
 
+    // P-09 · editor del plan de entrenamiento por semanas (vista entrenador)
+    @Serializable
+    data class TrainingPlan(
+        val clientId: String
+    ) : Screen
+
     @Serializable
     data class GroupDetail(
         val groupId: String
