@@ -9,17 +9,20 @@ import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import kotlinx.datetime.LocalDate
 
 /**
- * Crea un reto colectivo para un grupo (P-18).
+ * Crea un reto colectivo semanal para un grupo (P-18/P-19).
  *
  * Reglas:
  * - sesión de entrenador y grupo del propio entrenador;
  * - título recortado de 1 a 120 caracteres;
  * - descripción opcional de hasta 500 caracteres (vacía -> null);
  * - objetivo de entrenamientos mayor que cero;
- * - fecha de fin igual o posterior a la de inicio.
+ * - fecha de fin igual o posterior a la de inicio;
+ * - reto semanal: exactamente 7 días (`endDate = startDate + 6`);
+ * - sin solapamiento con otro reto del grupo.
  *
- * El reto cuenta miembros distintos con entrenamientos completados dentro de
- * la ventana; no compara marcas ni genera ranking.
+ * El reto cuenta entrenamientos completados dentro de la ventana (progreso
+ * persistido por el trigger de servidor, P-19); no compara marcas ni genera
+ * ranking.
  */
 class CreateGroupChallengeUseCase(
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
@@ -81,6 +84,15 @@ class CreateGroupChallengeUseCase(
             )
         }
 
+        val windowDays =
+            params.endDate.toEpochDays() - params.startDate.toEpochDays() + 1
+        if (windowDays != GroupChallenge.WEEK_LENGTH_DAYS.toLong()) {
+            return Result.error(
+                IllegalArgumentException("Ventana distinta de ${GroupChallenge.WEEK_LENGTH_DAYS} días"),
+                "El reto debe durar 7 días: la fecha de fin debe ser 6 días después del inicio"
+            )
+        }
+
         val user = when (val currentUser = getCurrentUserUseCase()) {
             is Result.Success -> currentUser.data
             is Result.Error -> return Result.error(
@@ -108,6 +120,25 @@ class CreateGroupChallengeUseCase(
             return Result.error(
                 IllegalArgumentException("El grupo no pertenece al entrenador"),
                 "Solo el entrenador del grupo puede crear retos"
+            )
+        }
+
+        when (
+            val existing = groupChallengeRepository.getOverlapping(
+                groupId = group.id,
+                startDate = params.startDate,
+                endDate = params.endDate
+            )
+        ) {
+            is Result.Success -> if (existing.data.isNotEmpty()) {
+                return Result.error(
+                    IllegalArgumentException("Reto solapado"),
+                    "Ya hay un reto del grupo entre esas fechas; elige otra semana"
+                )
+            }
+            is Result.Error -> return Result.error(
+                existing.exception,
+                "No se pudo crear el reto"
             )
         }
 

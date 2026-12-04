@@ -133,7 +133,7 @@ class GroupDetailPulseViewModelTest {
                 description = "Empezamos el año entrenando",
                 targetTrainings = 10,
                 startDate = TODAY,
-                endDate = TODAY.plusDays(30)
+                endDate = TODAY.plusDays(6)
             )
         )
 
@@ -147,7 +147,7 @@ class GroupDetailPulseViewModelTest {
         assertEquals("Empezamos el año entrenando", created.description)
         assertEquals(10, created.targetTrainings)
         assertEquals(TODAY, created.startDate)
-        assertEquals(TODAY.plusDays(30), created.endDate)
+        assertEquals(TODAY.plusDays(6), created.endDate)
     }
 
     @Test
@@ -162,7 +162,7 @@ class GroupDetailPulseViewModelTest {
                 description = null,
                 targetTrainings = 5,
                 startDate = TODAY,
-                endDate = TODAY.plusDays(7)
+                endDate = TODAY.plusDays(6)
             )
         )
 
@@ -185,7 +185,7 @@ class GroupDetailPulseViewModelTest {
                 description = null,
                 targetTrainings = 0,
                 startDate = TODAY,
-                endDate = TODAY.plusDays(7)
+                endDate = TODAY.plusDays(6)
             )
         )
 
@@ -249,7 +249,7 @@ class GroupDetailPulseViewModelTest {
                 description = null,
                 targetTrainings = 5,
                 startDate = TODAY,
-                endDate = TODAY.plusDays(7)
+                endDate = TODAY.plusDays(6)
             )
         )
 

@@ -18,16 +18,19 @@ import kotlinx.serialization.json.put
 /**
  * Implementación Supabase (PostgREST) de los retos colectivos de grupo (P-18).
  *
- * Tabla: public.group_challenges
- *   id, group_id, title, description, target_trainings, start_date, end_date,
- *   created_by, created_at, updated_at
+ * Tablas:
+ *   - public.group_challenges: definición del reto semanal (7 días).
+ *   - public.group_challenge_progress: progreso persistido por reto y cliente
+ *     (P-19). Solo lo escribe el trigger `on_training_completed_for_challenge`.
  *
  * RLS:
- *   - SELECT: el entrenador del grupo o un miembro ACTIVO.
- *   - INSERT/UPDATE/DELETE: solo el entrenador del grupo.
+ *   - group_challenges SELECT: el entrenador del grupo o un miembro ACTIVO.
+ *   - group_challenges INSERT/UPDATE/DELETE: solo el entrenador del grupo.
+ *   - group_challenge_progress SELECT: entrenador o miembro ACTIVO; sin
+ *     INSERT/UPDATE/DELETE directos para `authenticated`.
  *
  * Solo hay un reto vigente por consumo: si varios se solapan, el pulso usa el
- * creado más recientemente.
+ * creado más recientemente. El caso de uso impide crear solapamientos.
  */
 class GroupChallengeRepositoryImp : GroupChallengeRepository {
 
@@ -88,6 +91,52 @@ class GroupChallengeRepositoryImp : GroupChallengeRepository {
             Result.success(rows.firstOrNull()?.toDomain())
         } catch (e: Exception) {
             Result.error(e, "Error al cargar el reto del grupo")
+        }
+    }
+
+    override suspend fun getOverlapping(
+        groupId: String,
+        startDate: LocalDate,
+        endDate: LocalDate
+    ): Result<List<GroupChallenge>> {
+        if (groupId.isBlank()) return Result.success(emptyList())
+        return try {
+            val rows = postgrest
+                .from(TABLE)
+                .select {
+                    filter {
+                        eq("group_id", groupId)
+                        // Solape inclusivo: existente.start <= nueva.end &&
+                        // existente.end >= nueva.start.
+                        lte("start_date", endDate.toString())
+                        gte("end_date", startDate.toString())
+                    }
+                    order(column = "start_date", order = Order.DESCENDING)
+                }
+                .decodeList<GroupChallengeDto>()
+
+            Result.success(rows.map { it.toDomain() })
+        } catch (e: Exception) {
+            Result.error(e, "Error al comprobar los retos del grupo")
+        }
+    }
+
+    override suspend fun getProgress(challengeId: String): Result<Int> {
+        if (challengeId.isBlank()) {
+            return Result.error(
+                IllegalArgumentException("challengeId vacío"),
+                "No se pudo cargar el progreso del reto"
+            )
+        }
+        return try {
+            val rows = postgrest
+                .from(TABLE_PROGRESS)
+                .select { filter { eq("challenge_id", challengeId) } }
+                .decodeList<ChallengeProgressDto>()
+
+            Result.success(rows.sumOf { it.completedTrainings })
+        } catch (e: Exception) {
+            Result.error(e, "No se pudo cargar el progreso del reto")
         }
     }
 
@@ -152,6 +201,7 @@ class GroupChallengeRepositoryImp : GroupChallengeRepository {
 
     private companion object {
         const val TABLE = "group_challenges"
+        const val TABLE_PROGRESS = "group_challenge_progress"
         const val RPC_GET_GROUP_PULSE = "get_group_pulse"
     }
 
@@ -224,6 +274,11 @@ class GroupChallengeRepositoryImp : GroupChallengeRepository {
             currentTrainings = currentTrainings
         )
     }
+
+    @Serializable
+    private data class ChallengeProgressDto(
+        @SerialName("completed_trainings") val completedTrainings: Int
+    )
 
     @Serializable
     private data class GroupChallengeInsertDto(

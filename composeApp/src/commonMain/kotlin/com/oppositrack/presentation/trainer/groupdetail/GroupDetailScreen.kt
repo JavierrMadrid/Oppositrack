@@ -1374,7 +1374,7 @@ private fun CreateChallengeDialog(
     var targetText by remember { mutableStateOf("") }
     var startDate by remember { mutableStateOf(today) }
     var endDate by remember {
-        mutableStateOf(LocalDate.fromEpochDays(today.toEpochDays() + 30))
+        mutableStateOf(LocalDate.fromEpochDays(today.toEpochDays() + 6))
     }
     var localError by remember { mutableStateOf<String?>(null) }
     var dateField by remember { mutableStateOf<ChallengeDateField?>(null) }
@@ -1402,8 +1402,8 @@ private fun CreateChallengeDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "Cuenta miembros que completan al menos un entrenamiento " +
-                        "dentro de las fechas. No compara marcas.",
+                    text = "Cuenta los entrenamientos completados por el grupo " +
+                        "durante los 7 días del reto. No compara marcas.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1456,7 +1456,7 @@ private fun CreateChallengeDialog(
                 )
 
                 Text(
-                    text = "Fechas del reto",
+                    text = "Fechas del reto (7 días)",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1514,8 +1514,9 @@ private fun CreateChallengeDialog(
                         title.isBlank() -> "El título del reto es obligatorio"
                         target == null || target <= 0 ->
                             "El objetivo debe ser mayor que cero"
-                        endDate < startDate ->
-                            "La fecha de fin no puede ser anterior a la de inicio"
+                        endDate.toEpochDays() - startDate.toEpochDays() != 6L ->
+                            "El reto debe durar 7 días: la fecha de fin debe ser " +
+                                "6 días después del inicio"
                         else -> null
                     }
                     if (localError == null) {
@@ -1554,6 +1555,8 @@ private fun CreateChallengeDialog(
             onDateSelected = { picked ->
                 if (field == ChallengeDateField.START) {
                     startDate = picked
+                    // Reto semanal: el fin sigue al inicio a 7 días.
+                    endDate = LocalDate.fromEpochDays(picked.toEpochDays() + 6)
                 } else {
                     endDate = picked
                 }

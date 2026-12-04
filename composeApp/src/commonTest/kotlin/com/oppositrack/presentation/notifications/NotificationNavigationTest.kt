@@ -11,9 +11,10 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 /**
- * Tests puros del mapeo notificación -> pantalla. Cubren los 12 tipos, con y
+ * Tests puros del mapeo notificación -> pantalla. Cubren los 14 tipos, con y
  * sin entidad relacionada, sin depender del reloj ni de la base de datos.
- * Las de ajuste (P-07) abren la pantalla de solicitudes, que es role-aware.
+ * Las de ajuste (P-07) abren la pantalla de solicitudes, que es role-aware; el
+ * reto completado (P-19) abre el pulso del grupo.
  */
 class NotificationNavigationTest {
 
@@ -136,6 +137,19 @@ class NotificationNavigationTest {
     }
 
     @Test
+    fun `challenge completed opens the group pulse`() {
+        assertEquals(
+            Screen.GroupPulse(groupId = "group-7"),
+            notification(NotificationType.CHALLENGE_COMPLETED, relatedEntityId = "group-7")
+                .toNavigationScreen()
+        )
+        assertNull(
+            notification(NotificationType.CHALLENGE_COMPLETED, relatedEntityId = null)
+                .toNavigationScreen()
+        )
+    }
+
+    @Test
     fun `subscription expiring notification has no destination`() {
         assertNull(
             notification(NotificationType.SUBSCRIPTION_EXPIRING, relatedEntityId = "subscription-1")
@@ -159,7 +173,7 @@ class NotificationNavigationTest {
 
     @Test
     fun `every notification type is covered by the mapping`() {
-        assertEquals(13, NotificationType.entries.size)
+        assertEquals(14, NotificationType.entries.size)
 
         NotificationType.entries.forEach { type ->
             val screen = notification(type, relatedEntityId = "entity-1").toNavigationScreen()

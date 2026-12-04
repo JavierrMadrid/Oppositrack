@@ -24,6 +24,10 @@ import kotlinx.datetime.toLocalDateTime
  *   [trainingRepository], que representan el cálculo SECURITY DEFINER del
  *   servidor (el fake sí ve a todos los miembros).
  *
+ * El progreso del reto (P-19) se puede fijar con [seedProgress] para simular
+ * la tabla `group_challenge_progress`; si no hay filas persistidas, el fake
+ * cuenta los entrenamientos COMPLETED de la ventana como haría el trigger.
+ *
  * La autorización se simula con [currentUserId]: si no es el entrenador ni un
  * miembro ACTIVE, devuelve "No perteneces a este grupo". [today] fija el día
  * del cálculo para tests deterministas.
@@ -35,6 +39,9 @@ class FakeGroupChallengeRepository(
 ) : GroupChallengeRepository {
 
     private val challenges = mutableListOf<GroupChallenge>()
+
+    /** Progreso persistido simulado: (challengeId, clientId) -> completados. */
+    private val progress = mutableMapOf<Pair<String, String>, Int>()
     private var nextId = 1
 
     /** Usuario de la sesión simulada para la autorización de la RPC. */
@@ -93,14 +100,23 @@ class FakeGroupChallengeRepository(
             .sortedByDescending { it.createdAt }
             .firstOrNull()
             ?.let { challenge ->
+                val persisted = progress
+                    .filterKeys { it.first == challenge.id }
+                    .values
+                    .sum()
+                val hasPersistedRows = progress.keys.any { it.first == challenge.id }
+                val currentTrainings = if (hasPersistedRows) {
+                    persisted
+                } else {
+                    // Sin filas persistidas, simula el backfill contando los
+                    // entrenamientos COMPLETED de la ventana.
+                    trainings
+                        .filter { it.clientId in memberIds }
+                        .count { it.isCompletedWithin(challenge.startDate, challenge.endDate) }
+                }
                 GroupChallengeProgress(
                     challenge = challenge,
-                    currentTrainings = trainings
-                        .filter { it.isCompletedWithin(challenge.startDate, challenge.endDate) }
-                        .map { it.clientId }
-                        .filter { it in memberIds }
-                        .toSet()
-                        .size
+                    currentTrainings = currentTrainings
                 )
             }
 
@@ -136,6 +152,23 @@ class FakeGroupChallengeRepository(
             .sortedByDescending { it.createdAt }
             .firstOrNull()
         return Result.success(active)
+    }
+
+    override suspend fun getOverlapping(
+        groupId: String,
+        startDate: LocalDate,
+        endDate: LocalDate
+    ): Result<List<GroupChallenge>> {
+        val overlapping = challenges.filter {
+            it.groupId == groupId && it.startDate <= endDate && it.endDate >= startDate
+        }
+        return Result.success(overlapping)
+    }
+
+    override suspend fun getProgress(challengeId: String): Result<Int> {
+        return Result.success(
+            progress.filterKeys { it.first == challengeId }.values.sum()
+        )
     }
 
     override suspend fun getById(challengeId: String): Result<GroupChallenge?> {
@@ -179,6 +212,7 @@ class FakeGroupChallengeRepository(
             return Result.error(it, "Error simulado al borrar el reto")
         }
         val removed = challenges.removeAll { it.id == challengeId }
+        progress.keys.removeAll { it.first == challengeId }
         return if (removed) {
             Result.success(Unit)
         } else {
@@ -212,10 +246,16 @@ class FakeGroupChallengeRepository(
         challenges.add(challenge)
     }
 
+    /** Simula una fila de `group_challenge_progress` (P-19). */
+    fun seedProgress(challengeId: String, clientId: String, completedTrainings: Int) {
+        progress[challengeId to clientId] = completedTrainings
+    }
+
     fun getAll(): List<GroupChallenge> = challenges.toList()
 
     fun clear() {
         challenges.clear()
+        progress.clear()
         nextId = 1
         currentUserId = null
         pulseOverride = null

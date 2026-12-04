@@ -224,7 +224,7 @@ fun TrainerGroupPulseCard(
                     if (challenge == null) {
                         Text(
                             text = "Sin reto activo. Propón un objetivo colectivo para " +
-                                "animar al grupo: cuenta miembros, no marcas.",
+                                "animar al grupo: cuenta entrenamientos completados, no marcas.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

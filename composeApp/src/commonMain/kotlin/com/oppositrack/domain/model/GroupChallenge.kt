@@ -6,8 +6,13 @@ import kotlinx.datetime.LocalDate
 /**
  * Reto colectivo de un grupo de entrenamiento (P-18).
  *
- * El reto mide cuántos entrenamientos distintos completan los miembros del
- * grupo dentro de [startDate]..[endDate] (ambos inclusive, en Europe/Madrid).
+ * El reto mide cuántos entrenamientos completan los miembros del grupo dentro
+ * de [startDate]..[endDate] (ambos inclusive, en Europe/Madrid). El progreso
+ * se persiste en `group_challenge_progress` y solo lo escribe el trigger de
+ * servidor (P-19); no se recalcula al abrir el pulso.
+ *
+ * Un reto es semanal: dura exactamente [WEEK_LENGTH_DAYS] días
+ * (`endDate = startDate + 6`) y no se solapa con otro reto del grupo.
  * No es un ranking de marcas: solo cuenta participación, sin publicar ni
  * comparar los resultados individuales.
  *
@@ -31,6 +36,9 @@ data class GroupChallenge(
     fun isActiveOn(date: LocalDate): Boolean = date >= startDate && date <= endDate
 
     companion object {
+        /** Duración de un reto semanal en días (ventana inclusiva). */
+        const val WEEK_LENGTH_DAYS = 7
+
         /** Longitud máxima del título, alineada con el CHECK de la tabla. */
         const val MAX_TITLE_LENGTH = 120
 

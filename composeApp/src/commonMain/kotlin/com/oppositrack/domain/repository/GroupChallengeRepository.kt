@@ -34,6 +34,26 @@ interface GroupChallengeRepository {
     suspend fun getActiveForGroup(groupId: String, onDate: LocalDate): Result<GroupChallenge?>
 
     /**
+     * Retos de [groupId] cuya ventana se cruza con [startDate]..[endDate].
+     * Se usa para impedir solapamientos antes de crear un reto semanal.
+     */
+    suspend fun getOverlapping(
+        groupId: String,
+        startDate: LocalDate,
+        endDate: LocalDate
+    ): Result<List<GroupChallenge>>
+
+    /**
+     * Total de entrenamientos completados persistidos para [challengeId].
+     *
+     * Es la lectura directa de `group_challenge_progress`: el pulso lo recibe
+     * dentro de la RPC y la UI del entrenador puede consultarlo sin recalcular
+     * desde trainings. La RLS permite leerlo al entrenador y a los miembros
+     * ACTIVOS del grupo.
+     */
+    suspend fun getProgress(challengeId: String): Result<Int>
+
+    /**
      * Reto por id, o null si no existe o no es visible para la sesión.
      * Se usa para validar la autoría antes de borrar.
      */

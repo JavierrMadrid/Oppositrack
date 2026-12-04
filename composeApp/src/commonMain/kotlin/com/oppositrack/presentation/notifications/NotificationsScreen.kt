@@ -355,6 +355,7 @@ private fun notificationIcon(type: NotificationType): ImageVector = when (type) 
     NotificationType.ADJUSTMENT_REQUESTED -> Icons.Default.Edit
     NotificationType.ADJUSTMENT_RESOLVED -> Icons.Default.CheckCircle
     NotificationType.CHECKLIST_REMINDER -> Icons.Default.CheckCircle
+    NotificationType.CHALLENGE_COMPLETED -> Icons.Default.EmojiEvents
     NotificationType.GENERAL -> Icons.Default.Info
 }
 
@@ -372,6 +373,7 @@ private fun notificationColor(type: NotificationType) = when (type) {
     NotificationType.ADJUSTMENT_REQUESTED -> MaterialTheme.colorScheme.tertiary
     NotificationType.ADJUSTMENT_RESOLVED -> MaterialTheme.colorScheme.secondary
     NotificationType.CHECKLIST_REMINDER -> MaterialTheme.colorScheme.primary
+    NotificationType.CHALLENGE_COMPLETED -> MaterialTheme.colorScheme.secondary
     NotificationType.GENERAL -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 

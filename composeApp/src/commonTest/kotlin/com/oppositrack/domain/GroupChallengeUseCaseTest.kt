@@ -117,18 +117,60 @@ class GroupChallengeUseCaseTest {
     }
 
     @Test
-    fun singleDayChallengeIsValid() = runBlocking {
+    fun sevenDayChallengeIsValid() = runBlocking {
         val result = createUseCase()(
             CreateGroupChallengeUseCase.Params(
                 groupId = GROUP_ID,
-                title = "Reto de un día",
+                title = "Reto semanal",
                 targetTrainings = 1,
                 startDate = START,
-                endDate = START
+                endDate = END
             )
         )
 
         assertTrue(result.isSuccess)
+    }
+
+    @Test
+    fun shorterThanAWeekIsRejected() = runBlocking {
+        assertCreateError(targetTrainings = 5, endDate = START.plusDays(5))
+    }
+
+    @Test
+    fun longerThanAWeekIsRejected() = runBlocking {
+        assertCreateError(targetTrainings = 5, endDate = START.plusDays(7))
+    }
+
+    @Test
+    fun overlappingChallengeIsRejected() = runBlocking {
+        challengeRepository.seed(challenge(start = START, end = END))
+
+        val result = createUseCase()(
+            defaultParams().copy(
+                startDate = START.plusDays(3),
+                endDate = START.plusDays(9)
+            )
+        )
+
+        assertTrue(result.isError)
+        val error = result as com.oppositrack.core.util.Result.Error
+        assertTrue(error.message!!.contains("reto", ignoreCase = true))
+        assertEquals(1, challengeRepository.getAll().size)
+    }
+
+    @Test
+    fun adjacentWeekIsAllowed() = runBlocking {
+        challengeRepository.seed(challenge(start = START, end = END))
+
+        val result = createUseCase()(
+            defaultParams().copy(
+                startDate = END.plusDays(1),
+                endDate = END.plusDays(7)
+            )
+        )
+
+        assertTrue(result.isSuccess)
+        assertEquals(2, challengeRepository.getAll().size)
     }
 
     @Test
@@ -319,6 +361,9 @@ class GroupChallengeUseCaseTest {
         assertTrue(challengeRepository.getAll().isEmpty())
     }
 
+    private fun LocalDate.plusDays(days: Int): LocalDate =
+        LocalDate.fromEpochDays(toEpochDays() + days)
+
     private fun defaultParams(groupId: String = GROUP_ID) = CreateGroupChallengeUseCase.Params(
         groupId = groupId,
         title = "Reto",
@@ -330,14 +375,16 @@ class GroupChallengeUseCaseTest {
     private fun challenge(
         id: String = "challenge-1",
         groupId: String = GROUP_ID,
-        createdBy: String = TRAINER_ID
+        createdBy: String = TRAINER_ID,
+        start: LocalDate = START,
+        end: LocalDate = END
     ): GroupChallenge = GroupChallenge(
         id = id,
         groupId = groupId,
         title = "Reto",
         targetTrainings = 5,
-        startDate = START,
-        endDate = END,
+        startDate = start,
+        endDate = end,
         createdBy = createdBy,
         createdAt = Instant.parse("2026-12-01T09:00:00Z"),
         updatedAt = Instant.parse("2026-12-01T09:00:00Z")
@@ -374,6 +421,6 @@ class GroupChallengeUseCaseTest {
         const val CLIENT_ID = "fake-client-1"
 
         val START = LocalDate(2026, 12, 1)
-        val END = LocalDate(2026, 12, 31)
+        val END = LocalDate(2026, 12, 7)
     }
 }

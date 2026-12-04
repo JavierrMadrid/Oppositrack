@@ -38,9 +38,12 @@ data class GroupPulseAggregate(
 /**
  * Progreso del reto colectivo activo.
  *
- * [currentTrainings] cuenta **miembros distintos** con al menos un
- * entrenamiento COMPLETED cuyo `completed_at` cae dentro de la ventana del
- * reto. Dos sesiones del mismo miembro el mismo día cuentan una sola vez.
+ * [currentTrainings] es la suma del progreso persistido en
+ * `group_challenge_progress`: número total de entrenamientos COMPLETED de los
+ * miembros dentro de la ventana del reto. El trigger de servidor (P-19) lo
+ * incrementa al completar cada sesión; el pulso no recalcula desde trainings.
+ * Dos sesiones del mismo miembro cuentan dos veces (el objetivo es de
+ * entrenamientos, no de miembros distintos).
  */
 data class GroupChallengeProgress(
     val challenge: GroupChallenge,

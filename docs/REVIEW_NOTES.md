@@ -32,6 +32,7 @@
 | 2026-12-04 | P-16: checklist de inscripción | Items por convocatoria, progreso por cliente y editor con diff que conserva el progreso de los items que sobreviven; recordatorio diario in-app + push. | Ver preguntas 2.21: cron real, borrado de items y recordatorios. |
 | 2026-12-04 | P-17: audio y vídeo | Bucket privado, adjuntos con duración y URLs firmadas (1 h), selector de archivos, reproducción de audio y borrado por autor/entrenador. | Ver preguntas 2.22: grabación in-app, caducidad y vídeo. |
 | 2026-12-04 | P-18: grupo como pertenencia | Pulso con agregados vía RPC SECURITY DEFINER (sin exponer miembros), reto colectivo y mensaje fijado; sin ranking. | Ver preguntas 2.23: retos solapados y notificaciones. |
+| 2026-12-04 | P-19: retos persistentes | Progreso almacenado por trigger al completar (sin dobles conteos), notificación al alcanzar el objetivo y retos de 7 días sin solapamiento. | Ver preguntas 2.24: carreras de solapamiento y privacidad del progreso por miembro. |
 
 ## 2. Preguntas abiertas para la revisión
 
@@ -285,6 +286,18 @@
 - **Pregunta:** ¿notificamos a los miembros cuando se alcanza el reto?
 - **Pregunta:** ¿el reto debe poder incluir marcas o solo participación
   (hoy solo cuenta entrenamientos completados)?
+
+### 2.24 Retos persistentes
+
+- El no solapamiento se valida en el caso de uso, no con constraint de
+  exclusión; una carrera podría crear dos retos solapados.
+- La política SELECT de progreso permite a un miembro leer filas con
+  `client_id` (la app solo usa el agregado).
+- El trigger es AFTER UPDATE: un INSERT directo ya COMPLETED no cuenta.
+- **Pregunta:** ¿cerramos la lectura por miembro (vista/RPC solo agregada)?
+- **Pregunta:** ¿los retos se reinician automáticamente cada semana o los crea
+  el entrenador?
+- **Pregunta:** ¿notificamos también cada avance o solo al completar el reto?
 
 ## 3. Bloqueos externos (no se pueden resolver desde el código)
 

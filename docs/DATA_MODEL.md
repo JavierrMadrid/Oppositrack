@@ -56,6 +56,8 @@ trainer_groups     1─N pinned_messages (group_id, nullable)
 
 trainer_groups     1─N group_challenges
 profiles (TRAINER) 1─N group_challenges (created_by)
+group_challenges   1─N group_challenge_progress
+profiles (CLIENT)  1─N group_challenge_progress (client_id)
 
 profiles (CLIENT)  1─N training_plans (client_id)
 profiles (TRAINER) 1─N training_plans (trainer_id)
@@ -364,7 +366,7 @@ La capa de datos pide a Storage una **URL firmada de 1 hora**
 
 ### `notifications`
 
-`user_id`, `type`, `title`, `message`, `related_entity_id`, `read` (booleano), `read_at`, `created_at`. Tipos: `TRAINING_ASSIGNED`, `TRAINING_UPDATED`, `TRAINING_COMPLETED`, `TRAINING_REMINDER`, `COMMENT_ADDED`, `GROUP_INVITATION`, `PROGRESS_MILESTONE`, `SUBSCRIPTION_EXPIRING`, `TEST_RESULT_ADDED`, `ADJUSTMENT_REQUESTED`, `ADJUSTMENT_RESOLVED`, `CHECKLIST_REMINDER`, `GENERAL`.
+`user_id`, `type`, `title`, `message`, `related_entity_id`, `read` (booleano), `read_at`, `created_at`. Tipos: `TRAINING_ASSIGNED`, `TRAINING_UPDATED`, `TRAINING_COMPLETED`, `TRAINING_REMINDER`, `COMMENT_ADDED`, `GROUP_INVITATION`, `PROGRESS_MILESTONE`, `SUBSCRIPTION_EXPIRING`, `TEST_RESULT_ADDED`, `ADJUSTMENT_REQUESTED`, `ADJUSTMENT_RESOLVED`, `CHECKLIST_REMINDER`, `CHALLENGE_COMPLETED`, `GENERAL`.
 
 La app filtra las de los últimos 30 días. El setup base actual usa `read`; la migración `migration-2026-12-02-fix-notifications-read-column.sql` normaliza bases antiguas que aún tengan `is_read`.
 
@@ -497,10 +499,12 @@ y se reintenta el UPDATE.
 
 ### `group_challenges`
 
-Reto colectivo de un grupo (P-18): un objetivo de entrenamientos completados
-por los miembros dentro de una ventana de fechas. **No hay ranking de marcas**;
-solo cuenta participación (miembros distintos con al menos un entrenamiento
-COMPLETED). El pulso diario lo consume el cliente y su entrenador.
+Reto colectivo **semanal** de un grupo (P-18/P-19): un objetivo de
+entrenamientos completados por los miembros dentro de una ventana de 7 días.
+**No hay ranking de marcas**; solo cuenta participación. El progreso se
+persiste en `group_challenge_progress` y lo actualiza el trigger
+`on_training_completed_for_challenge`; el pulso no recalcula desde
+`trainings`. El pulso diario lo consume el cliente y su entrenador.
 
 | Columna | Tipo | Notas |
 |---|---|---|
@@ -508,9 +512,9 @@ COMPLETED). El pulso diario lo consume el cliente y su entrenador.
 | `group_id` | `uuid` | FK a `trainer_groups(id)`, `on delete cascade`. Grupo del reto. |
 | `title` | `text` | Título visible; check `char_length(title) between 1 and 120`. |
 | `description` | `text` nullable | Descripción opcional; check `<= 500` caracteres. |
-| `target_trainings` | `integer` | Objetivo de miembros distintos con entrenamientos completados; check `> 0`. |
+| `target_trainings` | `integer` | Objetivo de entrenamientos completados (suma del progreso); check `> 0`. |
 | `start_date` | `date` | Primer día de la ventana, inclusive (Europe/Madrid). |
-| `end_date` | `date` | Último día de la ventana, inclusive; check `end_date >= start_date`. |
+| `end_date` | `date` | Último día de la ventana, inclusive. Reto semanal: `end_date = start_date + 6` (7 días) para altas nuevas. El CHECK se añadió `NOT VALID` para no romper retos antiguos. |
 | `created_by` | `uuid` | FK a `profiles(id)`, `on delete cascade`. Entrenador autor. |
 | `created_at`, `updated_at` | `timestamptz` | `updated_at` lo refresca el trigger `update_group_challenges_updated_at`. |
 
@@ -524,6 +528,42 @@ proyecto pasa a 30 tablas).
 - **INSERT**: solo `created_by = auth.uid()` y `is_group_trainer(group_id)`.
 - **UPDATE/DELETE**: solo `is_group_trainer(group_id)`; la autorización real
   queda en `trainer_groups.trainer_id = auth.uid()`.
+
+#### `group_challenge_progress`
+
+Progreso persistido del reto (P-19). Una fila por reto y cliente; la crea y
+actualiza el trigger al completar una training. **No se escribe desde el
+cliente.**
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | `uuid` | PK, `extensions.uuid_generate_v4()`. |
+| `challenge_id` | `uuid` | FK a `group_challenges(id)`, `on delete cascade`. |
+| `client_id` | `uuid` | FK a `profiles(id)`, `on delete cascade`. |
+| `completed_trainings` | `integer` | Entrenamientos COMPLETED del cliente en la ventana; `not null default 0`, check `>= 0`. |
+| `updated_at` | `timestamptz` | Lo refresca `update_group_challenge_progress_updated_at`. |
+
+Restricción única `(challenge_id, client_id)`, índice `(challenge_id)` e
+índice `(client_id)`.
+
+**RLS:**
+- **SELECT**: el entrenador del grupo o un miembro **ACTIVE**, vía
+  `can_view_group_challenge_progress(challenge_id)` (`SECURITY DEFINER`).
+- **INSERT/UPDATE/DELETE**: sin políticas ni grants para `authenticated`; solo
+  el trigger `SECURITY DEFINER` y `service_role`.
+
+**Trigger `on_training_completed_for_challenge`:** `AFTER UPDATE OF status,
+completed_at ON trainings`. Solo actúa cuando `NEW.status = 'COMPLETED'` y
+`OLD.status <> 'COMPLETED'` (evita dobles conteos si la misma training se
+actualiza dos veces), `NEW.group_id` no es null y el tipo no es `NOTE`.
+Calcula la fecha local Europe/Madrid de `completed_at`, bloquea el reto
+vigente (`FOR UPDATE`), hace upsert `+1` del progreso del cliente y, cuando
+la **suma total** del reto cruza exactamente `target_trainings`, inserta una
+notificación `CHALLENGE_COMPLETED` a los miembros ACTIVE del grupo con
+`related_entity_id = group_id`. El cruce exacto y el bloqueo del reto
+garantizan una sola notificación por reto; además hay un `NOT EXISTS` de
+deduplicación por mensaje. El backfill de la migración reconstruye el
+progreso desde trainings ya COMPLETED.
 
 El pulso diario se calcula en **servidor** con la RPC
 `get_group_pulse(p_group_id uuid)` (migración
@@ -540,9 +580,9 @@ contrario lanza `42501`. Devuelve solo un `jsonb` agregado:
 - `completed_today_count`: miembros distintos con algún COMPLETED cuyo
   `completed_at` cae hoy en Europe/Madrid.
 - `active_challenge`: reto vigente (id, título, descripción, objetivo, fechas
-  y `current_trainings` = miembros distintos con algún COMPLETED cuyo
-  `completed_at` cae en `[start_date, end_date]`, ambos inclusive, en
-  Europe/Madrid).
+  y `current_trainings` = suma de `group_challenge_progress.completed_trainings`
+  del reto). El progreso se persiste al completar cada training; no se
+  recalcula al abrir el pulso. Un miembro puede sumar varios entrenamientos.
 
 La RPC no devuelve nombres ni ids de otros miembros. `GetGroupPulseUseCase`
 resuelve aparte el nombre del grupo, el nombre del entrenador (best-effort) y el
@@ -771,6 +811,7 @@ primera carpeta de la ruta y tolera rutas malformadas.
 - Checklist de inscripción: `docs/sql/migration-2026-12-04-add-call-checklist.sql` (aplicada en remoto el 2026-12-04; crea `call_checklist_items` y `client_checklist_progress` y añade `CHECKLIST_REMINDER` a `notifications`, P-16).
 - Retos colectivos de grupo: `docs/sql/migration-2026-12-04-add-group-challenges.sql` (crea `group_challenges`, P-18).
 - Agregados del pulso de grupo: `docs/sql/migration-2026-12-04-add-group-pulse-rpc.sql` (RPC `get_group_pulse`, P-18).
+- Progreso persistente de retos: `docs/sql/migration-2026-12-04-add-challenge-progress.sql` (aplicada en remoto el 2026-12-04; crea `group_challenge_progress`, trigger de trainings, backfill, RPC actualizada y `CHALLENGE_COMPLETED`, P-19; el proyecto pasa a 31 tablas).
 - Orden completo y utilidades: `docs/sql/README.md`.
 
 ## Deuda y avisos

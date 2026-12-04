@@ -1505,8 +1505,10 @@ autorización real vive en RLS.
 **Estado**
 
 - Backend, dominio, contrato, persistencia **y UI** implementados.
-- Migración `migration-2026-12-04-add-group-challenges.sql`. El proyecto pasa
-  a 30 tablas.
+- Migración `migration-2026-12-04-add-group-challenges.sql`. El proyecto pasó
+  a 30 tablas; P-19 añade `group_challenge_progress` y lo deja en 31.
+- Desde P-19 el reto es semanal (7 días), no se solapa con otro del grupo y su
+  progreso se persiste en servidor. Ver §27.
 - Los agregados del pulso se calculan en servidor con la RPC
   `get_group_pulse` (`migration-2026-12-04-add-group-pulse-rpc.sql`): la RLS
   oculta a un miembro las membresías, perfiles y entrenamientos de los demás.
@@ -1613,10 +1615,10 @@ DeleteGroupChallengeUseCase.Params(challengeId: String)
 - `completedTodayCount`: miembros distintos con algún `COMPLETED` cuyo
   `completed_at` cae **hoy**. Un entrenamiento completado hoy cuenta aunque
   estuviera programado ayer; dos sesiones del mismo miembro cuentan una vez.
-- `GroupChallengeProgress.currentTrainings`: miembros distintos con algún
-  `COMPLETED` cuyo `completed_at` cae en `[start_date, end_date]`, ambos
-  inclusive. No se filtra por `group_id` del entrenamiento: cuenta la
-  actividad del miembro dentro del grupo.
+- `GroupChallengeProgress.currentTrainings`: suma de
+  `group_challenge_progress.completed_trainings` del reto (P-19). El trigger
+  suma cada entrenamiento COMPLETED dentro de `[start_date, end_date]`, ambos
+  inclusive; un miembro puede sumar varios y el pulso no recalcula.
 - La RPC no devuelve nombres ni ids de otros miembros. El caso de uso resuelve
   aparte `groupName`, `trainerName` (best-effort) y el mensaje fijado.
 
@@ -1624,7 +1626,11 @@ DeleteGroupChallengeUseCase.Params(challengeId: String)
 
 - Solo el entrenador del grupo crea y borra. El cliente no puede.
 - Título recortado de 1 a 120 caracteres; descripción opcional de hasta 500
-  (vacía queda `null`); `targetTrainings > 0`; `endDate >= startDate`.
+  (vacía queda `null`); `targetTrainings > 0`.
+- Reto semanal: exactamente 7 días (`endDate = startDate + 6`).
+- Sin solapamiento: el caso de uso consulta los retos del grupo cuya ventana
+  cruza con la nueva y rechaza con "Ya hay un reto del grupo entre esas
+  fechas; elige otra semana". El CHECK de 7 días es la última barrera en BD.
 - Borrar exige que el reto exista y que el grupo sea del entrenador de la
   sesión; RLS limita el DELETE al entrenador del grupo.
 
@@ -1649,13 +1655,15 @@ DeleteGroupChallengeUseCase.Params(challengeId: String)
   (miembros, hoy y completados), lectura por miembro y por entrenador, no
   miembro rechazado, sin reto, reto conseguido, mensaje fijado
   presente/ausente, nombre del entrenador best-effort y propagación de errores
-  de la RPC y del fijado. Incluye un test del fake que comprueba el conteo de
-  miembros distintos con entrenamientos.
+  de la RPC y del fijado. Incluye tests del fake para entrenamientos
+  completados (no miembros distintos) y para el progreso persistido leído por
+  el pulso.
 - `GroupChallengeUseCaseTest`: alta con recorte, descripción vacía a null,
-  reto de un día, validaciones de título/descripción/objetivo/fechas, cliente
-  y entrenador ajeno rechazados, grupo inexistente, error del repositorio,
-  borrado por entrenador, reto inexistente, cliente/entrenador ajeno, sesión
-  ausente y errores de lectura/borrado.
+  validaciones de título/descripción/objetivo/fechas, reto de 7 días aceptado,
+  ventanas de 6 y 8 días rechazadas, solapamiento rechazado y semana contigua
+  aceptada, cliente y entrenador ajeno rechazados, grupo inexistente, error
+  del repositorio, borrado por entrenador, reto inexistente,
+  cliente/entrenador ajeno, sesión ausente y errores de lectura/borrado.
 - `GroupPulseViewModelTest` (fakes, reloj fijo): pulso del miembro con reto y
   fijado, pulso sin reto ni fijado, reto conseguido (`fraction == 1`), error de
   carga y recuperación al refrescar.
@@ -1663,6 +1671,70 @@ DeleteGroupChallengeUseCase.Params(challengeId: String)
   entrenador, alta de reto y refresco, validaciones de título vacío, objetivo
   no positivo y fechas invertidas, borrado con confirmación, error de alta que
   mantiene el diálogo abierto, error de borrado y error de carga del pulso.
+
+### 27. Retos semanales persistentes (P-19)
+
+**Estado**
+
+- Backend, migración, dominio y contrato implementados; UI pendiente de UX
+  (solo notificación y ajustes menores sobre P-18).
+- Migración `migration-2026-12-04-add-challenge-progress.sql` aplicada en
+  remoto el 2026-12-04. El proyecto pasa a **31 tablas**.
+- El pulso deja de recalcular el reto al abrirse: `current_trainings` sale de
+  `group_challenge_progress`.
+
+**Qué cambia**
+
+- **Reto semanal:** dura exactamente 7 días (`end_date = start_date + 6`) y no
+  se solapa con otro reto del grupo. Se valida en
+  `CreateGroupChallengeUseCase`; el CHECK de la tabla es la última barrera.
+- **Progreso persistido:** `group_challenge_progress` guarda una fila por reto
+  y cliente con `completed_trainings`. La crea y actualiza el trigger
+  `on_training_completed_for_challenge` sobre `trainings`, no el cliente.
+- **Sin dobles conteos:** el trigger solo actúa cuando `NEW.status =
+  'COMPLETED'` y `OLD.status <> 'COMPLETED'`. Una segunda actualización de la
+  misma training no vuelve a sumar.
+- **Notificación:** al cruzar el objetivo se inserta una notificación
+  `CHALLENGE_COMPLETED` para cada miembro ACTIVE del grupo, con
+  `related_entity_id = group_id`. El cruce exacto (suma total del reto), el
+  bloqueo `FOR UPDATE` del reto y un `NOT EXISTS` de deduplicación garantizan
+  una sola notificación por reto.
+- **Backfill:** la migración reconstruye el progreso desde trainings ya
+  COMPLETED dentro de cada reto existente. No es testeable en `commonTest`;
+  se verificó en remoto con una transacción revertida.
+
+**Flujo**
+
+1. El cliente completa una training del grupo (`status = COMPLETED`).
+2. El trigger calcula la fecha local Europe/Madrid de `completed_at`, busca
+   los retos activos del grupo y hace upsert `+1` del progreso del cliente.
+3. Si la suma total del reto alcanza el objetivo, notifica a los miembros.
+4. `get_group_pulse` devuelve `current_trainings` como la suma persistida.
+5. Al pulsar la notificación, la app abre
+   `Screen.GroupPulse(groupId = related_entity_id)`.
+
+**Modelo y contrato**
+
+- `NotificationType.CHALLENGE_COMPLETED`; navegación a
+  `Screen.GroupPulse(groupId)` e icono de trofeo en la lista.
+- `GroupChallenge.WEEK_LENGTH_DAYS = 7` y validación semanal.
+- `GroupChallengeRepository` añade:
+  - `getOverlapping(groupId, startDate, endDate): Result<List<GroupChallenge>>`
+    para rechazar solapamientos antes de insertar;
+  - `getProgress(challengeId): Result<Int>` para leer la suma persistida.
+- RLS de `group_challenge_progress`: SELECT del entrenador del grupo o un
+  miembro ACTIVE; sin INSERT/UPDATE/DELETE para `authenticated`.
+
+**Tests**
+
+- `GroupChallengeUseCaseTest`: 7 días aceptado, 6/8 rechazados, solapamiento
+  rechazado, semana contigua aceptada.
+- `GroupPulseUseCaseTest`: el progreso persistido manda sobre el recuento de
+  trainings y un miembro puede sumar varios entrenamientos.
+- `NotificationNavigationTest`: `CHALLENGE_COMPLETED` abre el pulso del grupo
+  y sin `relatedEntityId` no navega.
+- `GroupDetailPulseViewModelTest`: el alta desde el diálogo usa la semana de
+  7 días y refresca el pulso.
 
 ## Limitaciones conocidas (Post-MVP)
 

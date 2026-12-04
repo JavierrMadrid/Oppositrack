@@ -4,7 +4,7 @@ Todos los scripts se ejecutan en **Supabase → SQL Editor** (o con `psql`). El 
 
 ## Estado actual
 
-El proyecto `akdxazcgujwvmgbrlqzh` tiene aplicado el esquema completo a 2026-12-04: 30 tablas, incluidas `test_goals`, `messages`, `opposition_calls`, `weekly_reviews`, `adjustment_requests`, `pinned_messages`, `training_plans`, `plan_weeks`, `plan_week_templates`, `opposition_call_scores`, `simulation_reports`, `simulation_priorities`, `call_checklist_items`, `client_checklist_progress` y `group_challenges`, con RLS activo en todas, bucket `profile-images`, trigger `on_auth_user_created`, 20 oposiciones y 92 pruebas físicas. La migración `migration-2026-12-02-add-exam-date-and-test-goals.sql` añade `profiles.exam_date` y `test_goals`, y **se aplicó en remoto el 2026-12-02**.
+El proyecto `akdxazcgujwvmgbrlqzh` tiene aplicado el esquema completo a 2026-12-04: 31 tablas, incluidas `test_goals`, `messages`, `opposition_calls`, `weekly_reviews`, `adjustment_requests`, `pinned_messages`, `training_plans`, `plan_weeks`, `plan_week_templates`, `opposition_call_scores`, `simulation_reports`, `simulation_priorities`, `call_checklist_items`, `client_checklist_progress`, `group_challenges` y `group_challenge_progress`, con RLS activo en todas, bucket `profile-images`, trigger `on_auth_user_created`, 20 oposiciones y 92 pruebas físicas. La migración `migration-2026-12-02-add-exam-date-and-test-goals.sql` añade `profiles.exam_date` y `test_goals`, y **se aplicó en remoto el 2026-12-02**.
 
 > `migration-2026-12-02-add-messages.sql` (chat entrenador-cliente, F-16) se aplicó en remoto el 2026-12-02 desde el SQL Editor.
 
@@ -41,6 +41,8 @@ El proyecto `akdxazcgujwvmgbrlqzh` tiene aplicado el esquema completo a 2026-12-
 > `migration-2026-12-04-add-group-challenges.sql` (reto colectivo de grupo, P-18) se aplicó en remoto el 2026-12-04 con la CLI de Supabase (`supabase db query --remote --file ... --yes`). El proyecto pasa a **30 tablas**. Verificado en remoto: RLS activo, 4 políticas (SELECT/INSERT/UPDATE/DELETE), checks de título, descripción, objetivo y fechas, e índices `(group_id, end_date)` y `(created_by)`.
 
 > `migration-2026-12-04-add-group-pulse-rpc.sql` (agregados del pulso de grupo, P-18) se aplicó en remoto el 2026-12-04 con la CLI de Supabase. Crea `get_group_pulse(uuid)` con `SECURITY DEFINER` y `search_path = ''`, valida que `auth.uid()` sea el entrenador del grupo o un miembro ACTIVE y devuelve solo contadores (miembros, sesiones de hoy, completados y reto activo), sin nombres ni ids de otros miembros. No añade tablas: el proyecto sigue en 30. Verificado con la RPC como miembro (2 miembros en `P18GRP`) y como no miembro (error 42501).
+
+> `migration-2026-12-04-add-challenge-progress.sql` (progreso persistente de retos, P-19) se aplicó en remoto el 2026-12-04 con la CLI de Supabase (`supabase db query --remote --file ... --yes`). Crea `group_challenge_progress` (31 tablas), su RLS de solo lectura, el trigger `on_training_completed_for_challenge` sobre `trainings`, el backfill desde trainings COMPLETED, la actualización de `get_group_pulse` para leer `current_trainings` de la tabla de progreso, `CHALLENGE_COMPLETED` en `notifications.type` y el CHECK semanal `end_date = start_date + 6` (NOT VALID para retos antiguos). Verificado en remoto con una transacción revertida: 1ª completion suma 1 sin notificar, 2ª cruza el objetivo y notifica a los 3 miembros, repetir la misma training no suma, una 3ª completion no duplica la notificación, el pulso como miembro devuelve el progreso persistido (3) y el backfill reconstruye el mismo total.
 
 ## Base de datos nueva
 
@@ -95,6 +97,7 @@ migration-2026-12-04-add-call-checklist.sql
 migration-2026-12-04-add-session-media.sql
 migration-2026-12-04-add-group-challenges.sql
 migration-2026-12-04-add-group-pulse-rpc.sql
+migration-2026-12-04-add-challenge-progress.sql
 seed-2026-03-01-pruebas-fisicas-oposiciones.sql
 ```
 
@@ -163,6 +166,7 @@ ORDER BY table_name, ordinal_position;
 | `migration-2026-12-04-add-session-media.sql` | Bucket privado `training-attachments` (25 MB; `audio/*`, `video/*`, `image/*`, `application/pdf`), columnas `attachments.duration_seconds`, `storage_path`, `file_type` y `test_result_id`, backfill de `storage_path`/`file_type`, funciones `SECURITY DEFINER` `can_access_training_media`/`_path` e `is_training_trainer`, y RLS de Storage y `attachments` por participante del training (P-17). |
 | `migration-2026-12-04-add-group-challenges.sql` | Tabla `group_challenges` (reto colectivo de grupo, P-18) con checks de título 1..120, descripción <= 500, objetivo > 0 y `end_date >= start_date`, índice `(group_id, end_date)` e índice por `created_by`, trigger `updated_at` y RLS de lectura para entrenador/miembros activos y escritura solo del entrenador del grupo. Aplicada en remoto el 2026-12-04; el proyecto pasa a 30 tablas. |
 | `migration-2026-12-04-add-group-pulse-rpc.sql` | RPC `get_group_pulse(p_group_id uuid)` `SECURITY DEFINER` (P-18) que valida entrenador o miembro ACTIVE y devuelve `member_count`, `training_today_count`, `completed_today_count` y el reto activo con `current_trainings`, calculados en `Europe/Madrid`. Sin nombres ni ids de otros miembros. Aplicada en remoto el 2026-12-04. |
+| `migration-2026-12-04-add-challenge-progress.sql` | Tabla `group_challenge_progress` (progreso persistente por reto y cliente, P-19) con único `(challenge_id, client_id)`, RLS de lectura para entrenador/miembros y escritura solo del trigger. Añade el trigger `on_training_completed_for_challenge` (suma 1 solo en el paso a COMPLETED y notifica `CHALLENGE_COMPLETED` al cruzar el objetivo), el backfill desde trainings, la RPC `get_group_pulse` leyendo el progreso persistido y el CHECK semanal `end_date = start_date + 6`. Aplicada en remoto el 2026-12-04; el proyecto pasa a 31 tablas. |
 | `seed-2026-03-01-pruebas-fisicas-oposiciones.sql` | Oposiciones y pruebas físicas adicionales. |
 
 ## Scripts de emergencia

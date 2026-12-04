@@ -36,7 +36,9 @@ import kotlinx.datetime.atStartOfDayIn
  *
  * El caso de uso ya no cuenta miembros ni entrenamientos en cliente: consume
  * [GroupPulseAggregate] del repositorio y solo resuelve nombre del grupo,
- * nombre del entrenador y mensaje fijado por separado.
+ * nombre del entrenador y mensaje fijado por separado. El progreso del reto
+ * (P-19) llega ya persistido en la RPC y el fake permite simularlo con
+ * `seedProgress`.
  */
 class GroupPulseUseCaseTest {
 
@@ -185,7 +187,7 @@ class GroupPulseUseCaseTest {
     }
 
     @Test
-    fun fakeComputesDistinctMembersForTheAggregate() = runBlocking {
+    fun fakeComputesCompletedTrainingsForTheAggregate() = runBlocking {
         trainingRepository.seed(training("a1", MEMBER_ID, TODAY, TrainingStatus.SCHEDULED))
         trainingRepository.seed(training("a2", MEMBER_ID, TODAY, TrainingStatus.COMPLETED, completedAt = TODAY_10))
         trainingRepository.seed(training("b1", OTHER_MEMBER_ID, TODAY, TrainingStatus.SCHEDULED))
@@ -198,6 +200,36 @@ class GroupPulseUseCaseTest {
         assertEquals(2, aggregate.trainingTodayCount)
         assertEquals(2, aggregate.completedTodayCount)
         assertEquals(2, assertNotNull(aggregate.activeChallenge).currentTrainings)
+    }
+
+    @Test
+    fun fakeCountsTrainingsNotDistinctMembers() = runBlocking {
+        trainingRepository.seed(
+            training("m1", MEMBER_ID, TODAY, TrainingStatus.COMPLETED, completedAt = TODAY_10)
+        )
+        trainingRepository.seed(
+            training("m2", MEMBER_ID, TODAY, TrainingStatus.COMPLETED, completedAt = TODAY_11)
+        )
+        challengeRepository.seed(challenge(start = CHALLENGE_START, end = CHALLENGE_END, target = 5))
+
+        val aggregate = challengeRepository.getGroupPulse(GROUP_ID).getOrNull()!!
+
+        assertEquals(1, aggregate.completedTodayCount)
+        assertEquals(2, assertNotNull(aggregate.activeChallenge).currentTrainings)
+    }
+
+    @Test
+    fun pulseReadsPersistedProgressInsteadOfRecountingTrainings() = runBlocking {
+        trainingRepository.seed(
+            training("m1", MEMBER_ID, TODAY, TrainingStatus.COMPLETED, completedAt = TODAY_10)
+        )
+        challengeRepository.seed(challenge(start = CHALLENGE_START, end = CHALLENGE_END, target = 10))
+        challengeRepository.seedProgress("challenge-1", MEMBER_ID, completedTrainings = 4)
+
+        val aggregate = challengeRepository.getGroupPulse(GROUP_ID).getOrNull()!!
+
+        assertEquals(4, assertNotNull(aggregate.activeChallenge).currentTrainings)
+        assertEquals(4, challengeRepository.getProgress("challenge-1").getOrNull())
     }
 
     // =========================================================================
