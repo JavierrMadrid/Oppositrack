@@ -120,6 +120,7 @@ class StatsMetricsTest {
 
     @Test
     fun `changes under the tolerance are flat`() {
+        // En tiempo la tolerancia es 0,5 %: 0,5 s sobre 100 s sigue siendo ruido.
         val flat = deltaBetween(previous = 100.0, current = 100.5, unit = TestUnit.TIME)
         assertTrue(flat.isFlat)
         assertEquals(0.0, flat.raw)
@@ -127,9 +128,20 @@ class StatsMetricsTest {
         val same = deltaBetween(previous = 10.0, current = 10.0, unit = TestUnit.REPETITIONS)
         assertTrue(same.isFlat)
 
-        // 1,5 % entra dentro del 2 % que la app considera estable.
-        val belowTrendThreshold = deltaBetween(previous = 100.0, current = 101.5, unit = TestUnit.TIME)
-        assertTrue(belowTrendThreshold.isFlat)
+        // 1,5 s sobre 100 s ya supera el 0,5 % y es un empeoramiento real.
+        val aboveTimeTolerance = deltaBetween(previous = 100.0, current = 101.5, unit = TestUnit.TIME)
+        assertFalse(aboveTimeTolerance.isFlat)
+        assertFalse(aboveTimeTolerance.isImprovement)
+    }
+
+    @Test
+    fun `ten seconds off a long time trial is an improvement`() {
+        // 14:08 (848 s) → 13:58 (838 s): el 2 % antiguo lo ocultaba como plano.
+        val delta = deltaBetween(previous = 848.0, current = 838.0, unit = TestUnit.TIME)
+
+        assertFalse(delta.isFlat)
+        assertTrue(delta.isImprovement)
+        assertEquals(-10.0, delta.raw)
     }
 
     @Test

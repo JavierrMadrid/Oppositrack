@@ -13,7 +13,7 @@
 - **Estado de código:** `androidApp:assembleDebug` y
   `compileKotlinIosSimulatorArm64` OK el 2026-12-04. Árbol limpio; 39 commits
   locales por delante de `origin/master`.
-- **Tests:** 1100 tests, 0 fallos (2026-12-04).
+- **Tests:** 1101 tests, 0 fallos (2026-12-04).
 
 ## 0. Cómo usar este documento (para agentes)
 
@@ -81,7 +81,7 @@ Detalle competitivo y modelo de negocio en
 | Notificaciones in-app + push Android | Completo en Android; iOS pendiente de APNs. |
 | Convocatorias | Completo; sin seed ni recordatorios. |
 | Onboarding de producto, logros locales | Completo; sin plan inicial ni retos. |
-| Tests de dominio/datos/ViewModel | 1100 tests rápidos con fakes. |
+| Tests de dominio/datos/ViewModel | 1101 tests rápidos con fakes. |
 | Build Android e iOS | Última verificación documentada: OK. |
 | RGPD | Política pública, exportación JSON, borrado de cuenta y consentimiento en el registro. |
 
@@ -351,6 +351,7 @@ negocio que cobrar; no antes.
 | 2026-12-04 | P-20 · widget y recordatorios (Android): widget RemoteViews con próximo entrenamiento/racha/examen y caché, recordatorio diario configurable con WorkManager; corregido el divisor no permitido en RemoteViews y el snapshot que elegía entrenamientos pasados. | 1055 tests, 0 fallos; Android OK; iOS compila (widget/recordatorios iOS bloqueados). Verificado en AVD: preview del widget renderiza, caché P20/examen y recordatorio programado. | P-21. |
 | 2026-12-04 | P-22 · compartir tarjeta/PDF y CSV como archivo: tarjeta renderizada a PNG con codificador propio, informe PDF 1.4 generado en commonMain y ShareFile con FileProvider/UIActivityViewController; los historiales adjuntan .csv en lugar de texto. | 1086 tests, 0 fallos; Android e iOS OK. Verificado en AVD: PNG 909×1176, PDF con acentos extraído con pdftotext y CSV sin prefijo. | P-23. |
 | 2026-12-04 | P-23 · dos paneles, accesibilidad y movimiento: maestro-detalle a ≥840 dp (calendario y clientes), claves de ViewModel por cliente, contraste WCAG AA con tests, 48 dp en controles personalizados, transiciones de 240/260 ms y reduce motion Android/iOS. | 1100 tests, 0 fallos; Android e iOS OK. Verificado en AVD: tablet 1066 dp con ambos paneles, cambio de cliente sin datos residuales, reduce motion y descripciones de calendario; corregido el FAB que tapaba compartir. | P-21. |
+| 2026-12-04 | Pulido de marca y estadísticas: logo de Oppositrack en el splash (anillo + chevron en Compose), retirada de la tarjeta «Mejoras consecutivas» y delta de tiempo con tolerancia del 0,5 % para que 14:08 → 13:58 cuente como mejora. | 1101 tests, 0 fallos; Android e iOS OK. | P-21. |
 
 > Añade una fila por tarea cerrada. No borres las anteriores: el historial es
 > el handoff para el siguiente agente.

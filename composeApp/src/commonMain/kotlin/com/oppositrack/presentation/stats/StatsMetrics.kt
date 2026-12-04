@@ -28,11 +28,20 @@ data class ResultDelta(
 fun TestUnit.lowerIsBetter(): Boolean = this == TestUnit.TIME
 
 /**
+ * Tolerancia relativa para las pruebas de tiempo.
+ *
+ * El 2 % del dominio es demasiado grueso en cronómetros: en una prueba de
+ * 14 minutos absorbería más de 16 s y mostraría "Sin cambios" aunque el
+ * atleta hubiera bajado 10 s. Para tiempos se usa 0,5 %, que sigue ignorando
+ * el ruido de décimas pero refleja mejoras reales.
+ */
+private const val TIME_TOLERANCE = 0.005
+
+/**
  * Calcula la diferencia entre dos registros de la misma prueba.
  *
  * @param tolerance porcentaje relativo por debajo del cual el cambio se
- *   considera estable. Se usa el 2 % del dominio para que el delta de la
- *   tarjeta no contradiga la tendencia calculada.
+ *   considera estable para las unidades que no son tiempo (2 % por defecto).
  */
 fun deltaBetween(
     previous: Double,
@@ -42,7 +51,8 @@ fun deltaBetween(
 ): ResultDelta {
     val raw = current - previous
     val reference = abs(previous)
-    val flatThreshold = if (reference > 0.0) reference * tolerance else 1e-9
+    val effectiveTolerance = if (unit == TestUnit.TIME) TIME_TOLERANCE else tolerance
+    val flatThreshold = if (reference > 0.0) reference * effectiveTolerance else 1e-9
 
     if (abs(raw) <= flatThreshold) {
         return ResultDelta(raw = 0.0, isImprovement = false, isFlat = true)

@@ -82,7 +82,9 @@ Estados: `SCHEDULED`, `IN_PROGRESS`, `COMPLETED`, `MISSED`, `CANCELLED`.
 - Estadísticas por prueba con filtros de semana, mes y año.
 - Resumen de pruebas con datos, resultados totales y tasa de aprobado.
 - Tarjeta por prueba con último resultado, delta vs. anterior, sparkline y avance
-  hacia el umbral de aprobado.
+  hacia el umbral de aprobado. En pruebas de tiempo el delta usa una tolerancia
+  del 0,5 % (no el 2 % general) para no ocultar mejoras de segundos en pruebas
+  largas: 14:08 → 13:58 se muestra como mejora.
 - Gráfica de evolución interactiva: tooltip con fecha y marca, umbral de
   aprobado diferenciado, objetivo personal opcional y vista a pantalla completa.
 - Objetivo personal por prueba (`test_goals`): una marca por cliente y prueba,
@@ -90,6 +92,9 @@ Estados: `SCHEDULED`, `IN_PROGRESS`, `COMPLETED`, `MISSED`, `CANCELLED`.
 - Mapa de constancia de 12 semanas basado en los resultados registrados.
 - Mejor resultado, peor resultado, media, aprobados/suspendidos y tasa de aprobado.
 - Tendencia: `IMPROVING`, `STABLE`, `DECLINING`, `INSUFFICIENT_DATA`.
+- La tarjeta «Mejoras consecutivas» se retiró: duplicaba la información de la
+  gráfica de evolución y del delta de la tarjeta. La tendencia sigue en el chip
+  de cada prueba y en la gráfica.
 - Historial paginado de resultados y de entrenamientos.
 
 ### 5. Entrenador: clientes e invitaciones

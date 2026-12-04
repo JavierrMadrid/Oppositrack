@@ -356,6 +356,21 @@
 - **Pregunta:** ¿los ViewModels por cliente deben desecharse al cambiar de
   selección para no acumular memoria?
 
+### 2.28 Delta y tendencia en pruebas de tiempo
+
+- El delta de la tarjeta usa una tolerancia relativa del 2 % para reps, metros y
+  puntos, pero del 0,5 % para tiempo. Con el 2 % anterior, 14:08 → 13:58 se
+  mostraba como «Sin cambios» (10 s < 17 s de umbral).
+- La regresión de tendencia mantiene su umbral del 2 %: mide dirección a largo
+  plazo, no el último salto. Por eso el delta puede ser «mejora» y la tendencia
+  «estable» sin contradecirse.
+- Se retiró la tarjeta «Mejoras consecutivas» porque la gráfica de evolución y
+  el chip de tendencia ya cubren esa información.
+- **Pregunta:** ¿la tolerancia de tiempo debería ser absoluta (1 s) en lugar de
+  relativa (0,5 %)? En pruebas de 50 m, 0,5 % son centésimas; en 1.000 m, ~1 s.
+- **Pregunta:** ¿queremos explicar el delta con signo («-10 s») o con lenguaje
+  («10 s más rápido»)?
+
 ## 3. Bloqueos externos (no se pueden resolver desde el código)
 
 | Bloqueo | Qué falta | Tarea afectada |
