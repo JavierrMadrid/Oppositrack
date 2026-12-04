@@ -460,10 +460,14 @@ fun MainScreen(
                         }
 
                         // Floating notification button — visible only when there are unread notifications.
-                        // En el maestro-detalle de Clientes taparía el chat y el desvincular
-                        // del detalle: el badge de la barra de navegación sigue mostrando el aviso.
+                        // Se oculta donde taparía acciones de la cabecera o del detalle:
+                        // Clientes en tablet (chat/desvincular), Estadísticas (compartir)
+                        // y Calendario (selector de mes). El badge de Perfil sigue
+                        // mostrando el aviso y da acceso a las notificaciones.
                         val hideNotificationFab =
-                            useTwoPane && state.selectedTab == BottomNavTab.CLIENTS
+                            (useTwoPane && state.selectedTab == BottomNavTab.CLIENTS) ||
+                                state.selectedTab == BottomNavTab.STATS ||
+                                state.selectedTab == BottomNavTab.CALENDAR
                         if (!hideNotificationFab) {
                             NotificationFab(
                                 unreadNotificationCount = state.unreadNotificationCount,
