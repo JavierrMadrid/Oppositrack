@@ -27,6 +27,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.oppositrack.presentation.components.AppDialog
+import com.oppositrack.presentation.components.AppDialogAction
+import com.oppositrack.presentation.components.AppTextField
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
 import com.oppositrack.presentation.theme.Sizes
@@ -154,22 +157,23 @@ private fun EditProfileContent(
                 text = "Información básica",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(bottom = 12.dp)
+                modifier = Modifier.padding(bottom = Spacing.md)
             )
-            OutlinedTextField(
+            AppTextField(
                 value = state.name,
                 onValueChange = { onEvent(EditProfileEvent.NameChanged(it)) },
-                label = { Text("Nombre *") },
+                label = "Nombre",
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Words,
                     imeAction = ImeAction.Next
                 ),
                 isError = state.name.isBlank(),
                 supportingText = if (state.name.isBlank()) {
-                    { Text("El nombre es obligatorio") }
-                } else null
+                    "El nombre es obligatorio"
+                } else {
+                    "Obligatorio"
+                }
             )
         }
 
@@ -189,20 +193,20 @@ private fun EditProfileContent(
                     text = "Datos físicos (opcional)",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(bottom = 12.dp)
+                    modifier = Modifier.padding(bottom = Spacing.md)
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.md)
                 ) {
-                    OutlinedTextField(
+                    AppTextField(
                         value = state.weight,
                         onValueChange = { value ->
                             if (value.isEmpty() || value.toFloatOrNull() != null || value.endsWith(".")) {
                                 onEvent(EditProfileEvent.WeightChanged(value))
                             }
                         },
-                        label = { Text("Peso (kg)") },
+                        label = "Peso (kg)",
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                         keyboardOptions = KeyboardOptions(
@@ -210,14 +214,14 @@ private fun EditProfileContent(
                             imeAction = ImeAction.Next
                         )
                     )
-                    OutlinedTextField(
+                    AppTextField(
                         value = state.height,
                         onValueChange = { value ->
                             if (value.isEmpty() || value.toFloatOrNull() != null || value.endsWith(".")) {
                                 onEvent(EditProfileEvent.HeightChanged(value))
                             }
                         },
-                        label = { Text("Altura (cm)") },
+                        label = "Altura (cm)",
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                         keyboardOptions = KeyboardOptions(
@@ -226,14 +230,13 @@ private fun EditProfileContent(
                         )
                     )
                 }
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
+                Spacer(modifier = Modifier.height(Spacing.sm))
+                AppTextField(
                     value = state.location,
                     onValueChange = { onEvent(EditProfileEvent.LocationChanged(it)) },
-                    label = { Text("Localidad") },
+                    label = "Localidad",
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    leadingIcon = { Icon(Icons.Default.LocationOn, contentDescription = null) },
+                    leadingIcon = Icons.Default.LocationOn,
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Words,
                         imeAction = ImeAction.Done
@@ -249,30 +252,27 @@ private fun EditProfileContent(
                     text = "Perfil profesional (opcional)",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(bottom = 12.dp)
+                    modifier = Modifier.padding(bottom = Spacing.md)
                 )
-                OutlinedTextField(
+                AppTextField(
                     value = state.description,
                     onValueChange = { onEvent(EditProfileEvent.DescriptionChanged(it)) },
-                    label = { Text("Descripción") },
-                    placeholder = { Text("Cuéntale a tus clientes sobre ti…") },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 100.dp),
+                    label = "Descripción",
+                    placeholder = "Cuéntale a tus clientes sobre ti…",
+                    minLines = 4,
                     maxLines = 6,
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Sentences,
                         imeAction = ImeAction.Next
                     )
                 )
-                Spacer(modifier = Modifier.height(12.dp))
-                OutlinedTextField(
+                Spacer(modifier = Modifier.height(Spacing.md))
+                AppTextField(
                     value = state.location,
                     onValueChange = { onEvent(EditProfileEvent.LocationChanged(it)) },
-                    label = { Text("Localidad") },
+                    label = "Localidad",
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    leadingIcon = { Icon(Icons.Default.LocationOn, contentDescription = null) },
+                    leadingIcon = Icons.Default.LocationOn,
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Words,
                         imeAction = ImeAction.Done
@@ -294,16 +294,14 @@ private fun EditProfileContent(
                 text = "Información adicional (opcional)",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(bottom = 12.dp)
+                modifier = Modifier.padding(bottom = Spacing.md)
             )
-            OutlinedTextField(
+            AppTextField(
                 value = state.additionalInfo,
                 onValueChange = { onEvent(EditProfileEvent.AdditionalInfoChanged(it)) },
-                label = { Text("Información adicional") },
-                placeholder = { Text("Lesiones, objetivos, notas para el entrenador…") },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 100.dp),
+                label = "Información adicional",
+                placeholder = "Lesiones, objetivos, notas para el entrenador…",
+                minLines = 4,
                 maxLines = 8,
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Sentences,
@@ -318,23 +316,27 @@ private fun EditProfileContent(
             enabled = state.canSave,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp),
+                .heightIn(min = Sizes.buttonMinHeight),
             shape = ButtonShape
         ) {
             if (state.isSaving) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(Sizes.iconMedium),
                     color = MaterialTheme.colorScheme.onPrimary,
                     strokeWidth = 2.dp
                 )
             } else {
-                Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(modifier = Modifier.width(8.dp))
+                Icon(
+                    imageVector = Icons.Default.Save,
+                    contentDescription = null,
+                    modifier = Modifier.size(Sizes.iconMedium)
+                )
+                Spacer(modifier = Modifier.width(Spacing.sm))
                 Text("Guardar cambios", fontWeight = FontWeight.SemiBold)
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Spacing.lg))
     }
 }
 
@@ -656,51 +658,39 @@ private fun AddSocialLinkDialog(
     var urlInput by remember { mutableStateOf("") }
     val isValidUrl = urlInput.trim().let { it.startsWith("http://") || it.startsWith("https://") }
 
-    AlertDialog(
+    AppDialog(
+        title = "Añadir red social",
+        subtitle = "Pega el enlace completo a tu perfil.",
+        icon = Icons.Default.Link,
         onDismissRequest = onDismiss,
-        title = { Text("Añadir red social") },
-        text = {
-            Column {
-                Text(
-                    text = "Pega el enlace a tu perfil",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = urlInput,
-                    onValueChange = { urlInput = it },
-                    label = { Text("URL") },
-                    placeholder = { Text("https://instagram.com/tuusuario") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    leadingIcon = {
-                        Icon(painter = socialIconPainter(urlInput), contentDescription = null)
-                    },
-                    isError = urlInput.isNotEmpty() && !isValidUrl,
-                    supportingText = if (urlInput.isNotEmpty() && !isValidUrl) {
-                        { Text("La URL debe empezar con https://") }
-                    } else null,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Uri,
-                        imeAction = ImeAction.Done
-                    )
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onAdd(urlInput.trim()) },
-                enabled = isValidUrl,
-                shape = ButtonShape
-            ) {
-                Text("Añadir")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
-        }
-    )
+        primaryAction = AppDialogAction(
+            label = "Añadir",
+            onClick = { onAdd(urlInput.trim()) },
+            enabled = isValidUrl
+        ),
+        secondaryAction = AppDialogAction(
+            label = "Cancelar",
+            onClick = onDismiss
+        )
+    ) {
+        AppTextField(
+            value = urlInput,
+            onValueChange = { urlInput = it },
+            label = "URL",
+            placeholder = "https://instagram.com/tuusuario",
+            singleLine = true,
+            isError = urlInput.isNotEmpty() && !isValidUrl,
+            supportingText = if (urlInput.isNotEmpty() && !isValidUrl) {
+                "La URL debe empezar por http:// o https://"
+            } else {
+                null
+            },
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Uri,
+                imeAction = ImeAction.Done
+            )
+        )
+    }
 }
 
 // ============================================================================

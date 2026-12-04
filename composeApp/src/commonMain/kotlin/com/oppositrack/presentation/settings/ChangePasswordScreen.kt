@@ -1,7 +1,9 @@
 package com.oppositrack.presentation.settings
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -14,7 +16,11 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.oppositrack.presentation.components.AppTextField
+import com.oppositrack.presentation.components.FormError
 import com.oppositrack.presentation.theme.ButtonShape
+import com.oppositrack.presentation.theme.Sizes
+import com.oppositrack.presentation.theme.Spacing
 import org.koin.compose.viewmodel.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,92 +56,121 @@ fun ChangePasswordScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .padding(horizontal = Spacing.xxl, vertical = Spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(Spacing.lg)
         ) {
             Text(
-                text = "Introduce tu contraseña actual y la nueva contraseña para actualizarla.",
+                text = "Introduce tu contraseña actual y elige una nueva. " +
+                    "Necesitas al menos 6 caracteres.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            OutlinedTextField(
+            Spacer(modifier = Modifier.height(Spacing.xs))
+
+            AppTextField(
                 value = state.currentPassword,
                 onValueChange = { viewModel.onEvent(ChangePasswordEvent.CurrentPasswordChanged(it)) },
-                label = { Text("Contraseña actual") },
+                label = "Contraseña actual",
                 singleLine = true,
-                visualTransformation = if (showCurrent) VisualTransformation.None else PasswordVisualTransformation(),
+                enabled = !state.isLoading,
+                visualTransformation = if (showCurrent) {
+                    VisualTransformation.None
+                } else {
+                    PasswordVisualTransformation()
+                },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                trailingIcon = {
+                trailingContent = {
                     IconButton(onClick = { showCurrent = !showCurrent }) {
                         Icon(
-                            imageVector = if (showCurrent) Icons.Default.VisibilityOff
-                            else Icons.Default.Visibility,
-                            contentDescription = if (showCurrent) "Ocultar contraseña"
-                            else "Mostrar contraseña"
+                            imageVector = if (showCurrent) {
+                                Icons.Default.VisibilityOff
+                            } else {
+                                Icons.Default.Visibility
+                            },
+                            contentDescription = if (showCurrent) {
+                                "Ocultar contraseña"
+                            } else {
+                                "Mostrar contraseña"
+                            }
                         )
                     }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !state.isLoading
+                }
             )
 
-            OutlinedTextField(
+            AppTextField(
                 value = state.newPassword,
                 onValueChange = { viewModel.onEvent(ChangePasswordEvent.NewPasswordChanged(it)) },
-                label = { Text("Nueva contraseña") },
+                label = "Nueva contraseña",
                 singleLine = true,
-                visualTransformation = if (showNew) VisualTransformation.None else PasswordVisualTransformation(),
+                enabled = !state.isLoading,
+                visualTransformation = if (showNew) {
+                    VisualTransformation.None
+                } else {
+                    PasswordVisualTransformation()
+                },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                trailingIcon = {
+                trailingContent = {
                     IconButton(onClick = { showNew = !showNew }) {
                         Icon(
-                            imageVector = if (showNew) Icons.Default.VisibilityOff
-                            else Icons.Default.Visibility,
-                            contentDescription = if (showNew) "Ocultar contraseña"
-                            else "Mostrar contraseña"
+                            imageVector = if (showNew) {
+                                Icons.Default.VisibilityOff
+                            } else {
+                                Icons.Default.Visibility
+                            },
+                            contentDescription = if (showNew) {
+                                "Ocultar contraseña"
+                            } else {
+                                "Mostrar contraseña"
+                            }
                         )
                     }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !state.isLoading
+                }
             )
 
-            OutlinedTextField(
+            AppTextField(
                 value = state.confirmPassword,
                 onValueChange = { viewModel.onEvent(ChangePasswordEvent.ConfirmPasswordChanged(it)) },
-                label = { Text("Confirmar nueva contraseña") },
+                label = "Confirmar nueva contraseña",
                 singleLine = true,
-                visualTransformation = if (showConfirm) VisualTransformation.None else PasswordVisualTransformation(),
+                enabled = !state.isLoading,
+                visualTransformation = if (showConfirm) {
+                    VisualTransformation.None
+                } else {
+                    PasswordVisualTransformation()
+                },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                trailingIcon = {
+                trailingContent = {
                     IconButton(onClick = { showConfirm = !showConfirm }) {
                         Icon(
-                            imageVector = if (showConfirm) Icons.Default.VisibilityOff
-                            else Icons.Default.Visibility,
-                            contentDescription = if (showConfirm) "Ocultar contraseña"
-                            else "Mostrar contraseña"
+                            imageVector = if (showConfirm) {
+                                Icons.Default.VisibilityOff
+                            } else {
+                                Icons.Default.Visibility
+                            },
+                            contentDescription = if (showConfirm) {
+                                "Ocultar contraseña"
+                            } else {
+                                "Mostrar contraseña"
+                            }
                         )
                     }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !state.isLoading,
-                isError = state.error != null
+                }
             )
 
-            if (state.error != null) {
-                Text(
-                    text = state.error!!,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
-                )
+            state.error?.let { message ->
+                FormError(text = message)
             }
+
+            Spacer(modifier = Modifier.height(Spacing.xs))
 
             Button(
                 onClick = { viewModel.onEvent(ChangePasswordEvent.Submit) },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp),
+                    .heightIn(min = Sizes.buttonMinHeight),
                 shape = ButtonShape,
                 enabled = state.currentPassword.isNotBlank() &&
                     state.newPassword.isNotBlank() &&
@@ -144,16 +179,24 @@ fun ChangePasswordScreen(
             ) {
                 if (state.isLoading) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        color = MaterialTheme.colorScheme.onPrimary
+                        modifier = Modifier.size(Sizes.iconMedium),
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        strokeWidth = 2.dp
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Text("Guardando...")
-                } else {
-                    Icon(Icons.Default.Check, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(Spacing.sm))
                     Text(
-                        "Cambiar contraseña",
+                        text = "Guardando…",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = null,
+                        modifier = Modifier.size(Sizes.iconMedium)
+                    )
+                    Spacer(Modifier.width(Spacing.sm))
+                    Text(
+                        text = "Cambiar contraseña",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )

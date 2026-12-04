@@ -27,7 +27,6 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SearchOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -69,6 +68,8 @@ import com.oppositrack.domain.model.SimulationScore
 import com.oppositrack.domain.model.TestScoreBreakdown
 import com.oppositrack.domain.model.TestScoreStatus
 import com.oppositrack.domain.model.TestUnit
+import com.oppositrack.presentation.components.AppDialog
+import com.oppositrack.presentation.components.AppDialogAction
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
 import com.oppositrack.presentation.theme.ChipShape
@@ -219,28 +220,27 @@ private fun SignReportConfirmDialog(
     onDismiss: () -> Unit
 ) {
     val recipient = clientName?.takeIf { it.isNotBlank() }?.let { " a $it" }.orEmpty()
-    AlertDialog(
+    AppDialog(
+        title = "Firmar el informe",
+        subtitle = "El informe del simulacro$recipient pasará a estar disponible para tu cliente.",
+        icon = Icons.Default.Grade,
         onDismissRequest = onDismiss,
-        title = { Text("Firmar el informe") },
-        text = {
-            Text(
-                "Vas a firmar el informe del simulacro" + recipient + ". " +
-                    "Tu cliente podrá ver las prioridades y dejará de ser un borrador. " +
-                    "Después no podrás cambiar las prioridades, pero sí convertirlas " +
-                    "en entrenamientos."
-            )
-        },
-        confirmButton = {
-            Button(onClick = onConfirm, shape = ButtonShape) {
-                Text("Firmar informe")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancelar")
-            }
-        }
-    )
+        primaryAction = AppDialogAction(
+            label = "Firmar informe",
+            onClick = onConfirm
+        ),
+        secondaryAction = AppDialogAction(
+            label = "Cancelar",
+            onClick = onDismiss
+        )
+    ) {
+        Text(
+            text = "Dejará de ser un borrador: ya no podrás cambiar las prioridades, " +
+                "pero sí convertirlas en entrenamientos.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }
 
 @Composable

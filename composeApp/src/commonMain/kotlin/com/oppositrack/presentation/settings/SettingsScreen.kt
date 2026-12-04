@@ -20,6 +20,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.oppositrack.presentation.components.AppDialog
+import com.oppositrack.presentation.components.AppDialogAction
+import com.oppositrack.presentation.components.AppTextField
+import com.oppositrack.presentation.components.FormError
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.util.rememberShareLauncher
 import org.koin.compose.viewmodel.koinViewModel
@@ -226,69 +230,45 @@ private fun DeleteAccountDialog(
     onConfirmationChanged: (String) -> Unit,
     onConfirm: () -> Unit
 ) {
-    AlertDialog(
+    AppDialog(
+        title = "Eliminar cuenta",
+        subtitle = "Esta acción es permanente y no se puede deshacer.",
+        icon = Icons.Default.Warning,
         onDismissRequest = { if (!state.isDeleting) onDismiss() },
-        icon = {
-            Icon(
-                imageVector = Icons.Default.Warning,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.error
-            )
-        },
-        title = { Text("Eliminar cuenta") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "Esta acción es permanente. Se borrarán tu perfil, " +
-                        "entrenamientos, resultados, mensajes, grupos y notificaciones. " +
-                        "No se puede deshacer."
-                )
-                Text(
-                    text = "Escribe ELIMINAR para confirmar.",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                OutlinedTextField(
-                    value = state.deleteConfirmation,
-                    onValueChange = onConfirmationChanged,
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    enabled = !state.isDeleting,
-                    placeholder = { Text("ELIMINAR") },
-                    isError = state.errorMessage != null,
-                    supportingText = state.errorMessage?.let { message ->
-                        { Text(message) }
-                    }
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = onConfirm,
-                enabled = state.canConfirmDelete
-            ) {
-                if (state.isDeleting) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Text(
-                        text = "Eliminar cuenta",
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                enabled = !state.isDeleting
-            ) {
-                Text("Cancelar")
-            }
-        }
-    )
+        dismissible = !state.isDeleting,
+        primaryAction = AppDialogAction(
+            label = if (state.isDeleting) "Eliminando…" else "Eliminar cuenta",
+            onClick = onConfirm,
+            enabled = state.canConfirmDelete,
+            loading = state.isDeleting,
+            destructive = true
+        ),
+        secondaryAction = AppDialogAction(
+            label = "Cancelar",
+            onClick = onDismiss,
+            enabled = !state.isDeleting
+        )
+    ) {
+        Text(
+            text = "Se borrarán tu perfil, entrenamientos, resultados, mensajes, " +
+                "grupos y notificaciones.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        AppTextField(
+            value = state.deleteConfirmation,
+            onValueChange = onConfirmationChanged,
+            label = "Confirmación",
+            placeholder = "ELIMINAR",
+            supportingText = "Escribe ELIMINAR para confirmar.",
+            enabled = !state.isDeleting,
+            singleLine = true,
+            isError = state.errorMessage != null
+        )
+
+        state.errorMessage?.let { FormError(text = it) }
+    }
 }
 
 @Composable

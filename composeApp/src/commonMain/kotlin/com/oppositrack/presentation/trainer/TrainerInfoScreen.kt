@@ -26,6 +26,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.TrainerGroup
 import com.oppositrack.domain.model.User
+import com.oppositrack.presentation.components.AppDialog
+import com.oppositrack.presentation.components.AppDialogAction
+import com.oppositrack.presentation.components.AppTextField
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
 import kotlinx.coroutines.launch
@@ -483,56 +486,37 @@ private fun JoinGroupDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    AppDialog(
+        title = "Unirme a un grupo",
+        subtitle = "Escribe el código de 6 caracteres que te ha dado tu entrenador.",
+        icon = Icons.Default.GroupAdd,
         onDismissRequest = onDismiss,
-        icon = {
-            Icon(
-                imageVector = Icons.Default.GroupAdd,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
-            )
-        },
-        title = { Text("Unirme a un grupo") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Introduce el código de invitación de 6 caracteres que te ha proporcionado tu entrenador.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(4.dp))
-                OutlinedTextField(
-                    value = code,
-                    onValueChange = onCodeChange,
-                    label = { Text("Código de grupo") },
-                    placeholder = { Text("Ej: ABC123") },
-                    singleLine = true,
-                    isError = error != null,
-                    supportingText = error?.let { { Text(it) } },
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Characters,
-                        imeAction = ImeAction.Done
-                    ),
-                    keyboardActions = KeyboardActions(onDone = { onConfirm() }),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = onConfirm,
-                shape = ButtonShape,
-                enabled = code.isNotBlank()
-            ) {
-                Text("Ver grupo")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancelar")
-            }
-        }
-    )
+        primaryAction = AppDialogAction(
+            label = "Ver grupo",
+            onClick = onConfirm,
+            enabled = code.isNotBlank()
+        ),
+        secondaryAction = AppDialogAction(
+            label = "Cancelar",
+            onClick = onDismiss
+        )
+    ) {
+        AppTextField(
+            value = code,
+            onValueChange = onCodeChange,
+            label = "Código de grupo",
+            placeholder = "Ej.: ABC123",
+            supportingText = error,
+            counter = "${code.length}/6",
+            isError = error != null,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Characters,
+                imeAction = ImeAction.Done
+            ),
+            keyboardActions = KeyboardActions(onDone = { onConfirm() })
+        )
+    }
 }
 
 @Composable

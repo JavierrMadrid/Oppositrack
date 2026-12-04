@@ -31,6 +31,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.oppositrack.domain.model.SubscriptionType
 import com.oppositrack.domain.model.UserRole
+import com.oppositrack.presentation.components.AppDialog
+import com.oppositrack.presentation.components.AppDialogAction
+import com.oppositrack.presentation.components.AppTextField
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
 import com.oppositrack.presentation.theme.Sizes
@@ -660,7 +663,7 @@ private fun ErrorContent(
 }
 
 /**
- * Get user initials from full name
+ * Vincula al cliente con su entrenador mediante un código de invitación.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -672,65 +675,42 @@ private fun TrainerInvitationDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    AppDialog(
+        title = "Código de invitación",
+        subtitle = "Introduce el código de 8 caracteres que te ha compartido tu " +
+            "entrenador para vincular vuestras cuentas.",
+        icon = Icons.Default.QrCodeScanner,
         onDismissRequest = { if (!isLoading) onDismiss() },
-        icon = {
-            Icon(
-                imageVector = Icons.Default.QrCodeScanner,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
-            )
-        },
-        title = { Text("Código de invitación") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Text(
-                    text = "Introduce el código de invitación de 8 caracteres que te ha compartido tu entrenador para vincularte con él.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(Spacing.xs))
-                OutlinedTextField(
-                    value = code,
-                    onValueChange = onCodeChange,
-                    label = { Text("Código de invitación") },
-                    placeholder = { Text("Ej: AB12CD34") },
-                    singleLine = true,
-                    isError = error != null,
-                    supportingText = error?.let { { Text(it) } },
-                    enabled = !isLoading,
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Characters,
-                        imeAction = ImeAction.Done
-                    ),
-                    keyboardActions = KeyboardActions(onDone = { onConfirm() }),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = onConfirm,
-                shape = ButtonShape,
-                enabled = code.isNotBlank() && !isLoading
-            ) {
-                if (isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(Sizes.iconSmall),
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Text("Aceptar")
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isLoading) {
-                Text("Cancelar")
-            }
-        }
-    )
+        dismissible = !isLoading,
+        primaryAction = AppDialogAction(
+            label = if (isLoading) "Comprobando…" else "Aceptar",
+            onClick = onConfirm,
+            enabled = code.isNotBlank(),
+            loading = isLoading
+        ),
+        secondaryAction = AppDialogAction(
+            label = "Cancelar",
+            onClick = onDismiss,
+            enabled = !isLoading
+        )
+    ) {
+        AppTextField(
+            value = code,
+            onValueChange = onCodeChange,
+            label = "Código de invitación",
+            placeholder = "Ej.: AB12CD34",
+            supportingText = error ?: "Te lo facilita tu entrenador.",
+            counter = code.length.toString() + "/8",
+            isError = error != null,
+            enabled = !isLoading,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Characters,
+                imeAction = ImeAction.Done
+            ),
+            keyboardActions = KeyboardActions(onDone = { onConfirm() })
+        )
+    }
 }
 
 private fun getInitials(name: String): String {

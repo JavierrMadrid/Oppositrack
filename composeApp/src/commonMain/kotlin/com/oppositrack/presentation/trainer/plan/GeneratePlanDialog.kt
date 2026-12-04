@@ -9,15 +9,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,9 +34,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.TrainingPlan
+import com.oppositrack.presentation.components.AppDialog
+import com.oppositrack.presentation.components.AppDialogAction
+import com.oppositrack.presentation.components.FormError
+import com.oppositrack.presentation.components.FormSection
 import com.oppositrack.presentation.theme.ButtonShape
 import com.oppositrack.presentation.theme.Sizes
 import com.oppositrack.presentation.theme.Spacing
@@ -103,140 +101,112 @@ fun GeneratePlanDialog(
         )
     }
 
-    AlertDialog(
+    AppDialog(
+        title = "Generar plan de entrenamiento",
+        subtitle = "Prepara un plan inverso hacia el examen. Podrás ajustar cada " +
+            "semana, sus bloques y sus plantillas.",
         onDismissRequest = { if (!state.isGenerating) onDismiss() },
-        title = { Text("Generar plan de entrenamiento") },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(Spacing.lg)
-            ) {
+        dismissible = !state.isGenerating,
+        primaryAction = AppDialogAction(
+            label = if (state.isGenerating) "Generando…" else "Generar plan",
+            onClick = { viewModel.onEvent(GeneratePlanEvent.Submit) },
+            enabled = state.canSubmit,
+            loading = state.isGenerating
+        ),
+        secondaryAction = AppDialogAction(
+            label = "Cancelar",
+            onClick = onDismiss,
+            enabled = !state.isGenerating
+        )
+    ) {
+        FormSection(label = "Fechas") {
+            PlanDateButton(
+                label = "Fecha de examen",
+                value = state.examDate,
+                placeholder = "Elegir fecha (obligatoria)",
+                enabled = !state.isGenerating,
+                onClick = { viewModel.onEvent(GeneratePlanEvent.OpenExamDatePicker) }
+            )
+
+            PlanDateButton(
+                label = "Inicio del plan",
+                value = state.startDate,
+                placeholder = "Elegir lunes de inicio",
+                enabled = !state.isGenerating,
+                onClick = { viewModel.onEvent(GeneratePlanEvent.OpenStartDatePicker) }
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Prepara un plan inverso hacia el examen. Podrás ajustar " +
-                        "cada semana, sus bloques y sus plantillas.",
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = "Duración automática",
+                    style = MaterialTheme.typography.bodyLarge
+                )
+                Text(
+                    text = if (state.autoWeeks) {
+                        "Calculada desde la fecha de examen (4–24 semanas)"
+                    } else {
+                        "Puedes cambiarla con los botones"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-
-                PlanDateButton(
-                    label = "Fecha de examen",
-                    value = state.examDate,
-                    placeholder = "Elegir fecha (obligatoria)",
-                    enabled = !state.isGenerating,
-                    onClick = { viewModel.onEvent(GeneratePlanEvent.OpenExamDatePicker) }
-                )
-
-                PlanDateButton(
-                    label = "Inicio del plan",
-                    value = state.startDate,
-                    placeholder = "Elegir lunes de inicio",
-                    enabled = !state.isGenerating,
-                    onClick = { viewModel.onEvent(GeneratePlanEvent.OpenStartDatePicker) }
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Duración automática",
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                        Text(
-                            text = if (state.autoWeeks) {
-                                "Calculada desde la fecha de examen (4–24 semanas)"
-                            } else {
-                                "Puedes cambiarla con los botones"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = state.autoWeeks,
-                        onCheckedChange = {
-                            viewModel.onEvent(GeneratePlanEvent.SetAutoWeeks(it))
-                        },
-                        enabled = !state.isGenerating
-                    )
-                }
-
-                if (!state.autoWeeks) {
-                    StepperRow(
-                        label = "Duración",
-                        value = state.totalWeeks,
-                        valueLabel = "${state.totalWeeks} semanas",
-                        min = GeneratePlanViewModel.MIN_WEEKS,
-                        max = GeneratePlanViewModel.MAX_WEEKS,
-                        enabled = !state.isGenerating,
-                        onDecrease = {
-                            viewModel.onEvent(GeneratePlanEvent.ChangeWeeks(state.totalWeeks - 1))
-                        },
-                        onIncrease = {
-                            viewModel.onEvent(GeneratePlanEvent.ChangeWeeks(state.totalWeeks + 1))
-                        }
-                    )
-                }
-
-                StepperRow(
-                    label = "Sesiones por semana",
-                    value = state.sessionsPerWeek,
-                    valueLabel = state.sessionsPerWeek.toString(),
-                    min = GeneratePlanViewModel.MIN_SESSIONS_PER_WEEK,
-                    max = GeneratePlanViewModel.MAX_SESSIONS_PER_WEEK,
-                    enabled = !state.isGenerating,
-                    onDecrease = {
-                        viewModel.onEvent(
-                            GeneratePlanEvent.ChangeSessionsPerWeek(state.sessionsPerWeek - 1)
-                        )
-                    },
-                    onIncrease = {
-                        viewModel.onEvent(
-                            GeneratePlanEvent.ChangeSessionsPerWeek(state.sessionsPerWeek + 1)
-                        )
-                    }
-                )
-
-                PlanSummaryCard(state = state)
-
-                state.error?.let { error ->
-                    Text(
-                        text = error,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = { viewModel.onEvent(GeneratePlanEvent.Submit) },
-                enabled = state.canSubmit,
-                shape = ButtonShape
-            ) {
-                if (state.isGenerating) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(Sizes.iconSmall),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                    Spacer(modifier = Modifier.width(Spacing.sm))
-                    Text("Generando…")
-                } else {
-                    Text("Generar plan")
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
+            Switch(
+                checked = state.autoWeeks,
+                onCheckedChange = {
+                    viewModel.onEvent(GeneratePlanEvent.SetAutoWeeks(it))
+                },
                 enabled = !state.isGenerating
-            ) {
-                Text("Cancelar")
-            }
+            )
         }
-    )
+
+        if (!state.autoWeeks) {
+            StepperRow(
+                label = "Duración",
+                value = state.totalWeeks,
+                valueLabel = "${state.totalWeeks} semanas",
+                min = GeneratePlanViewModel.MIN_WEEKS,
+                max = GeneratePlanViewModel.MAX_WEEKS,
+                enabled = !state.isGenerating,
+                onDecrease = {
+                    viewModel.onEvent(GeneratePlanEvent.ChangeWeeks(state.totalWeeks - 1))
+                },
+                onIncrease = {
+                    viewModel.onEvent(GeneratePlanEvent.ChangeWeeks(state.totalWeeks + 1))
+                }
+            )
+        }
+
+        StepperRow(
+            label = "Sesiones por semana",
+            value = state.sessionsPerWeek,
+            valueLabel = state.sessionsPerWeek.toString(),
+            min = GeneratePlanViewModel.MIN_SESSIONS_PER_WEEK,
+            max = GeneratePlanViewModel.MAX_SESSIONS_PER_WEEK,
+            enabled = !state.isGenerating,
+            onDecrease = {
+                viewModel.onEvent(
+                    GeneratePlanEvent.ChangeSessionsPerWeek(state.sessionsPerWeek - 1)
+                )
+            },
+            onIncrease = {
+                viewModel.onEvent(
+                    GeneratePlanEvent.ChangeSessionsPerWeek(state.sessionsPerWeek + 1)
+                )
+            }
+        )
+
+        PlanSummaryCard(state = state)
+
+        state.error?.let { error ->
+            FormError(text = error)
+        }
+    }
 }
 
 /**

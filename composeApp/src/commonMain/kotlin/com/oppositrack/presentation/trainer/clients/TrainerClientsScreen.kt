@@ -31,6 +31,9 @@ import com.oppositrack.presentation.adjustment.AdjustmentRequestsSummaryCard
 import com.oppositrack.domain.model.Opposition
 import com.oppositrack.domain.model.TrainerGroup
 import com.oppositrack.domain.model.User
+import com.oppositrack.presentation.components.AppDialog
+import com.oppositrack.presentation.components.AppDialogAction
+import com.oppositrack.presentation.components.AppTextField
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
 import com.oppositrack.presentation.theme.Spacing
@@ -588,164 +591,137 @@ private fun FilterDialog(
     var groupExpanded by remember { mutableStateOf(false) }
     var oppositionExpanded by remember { mutableStateOf(false) }
 
-    AlertDialog(
+    AppDialog(
+        title = "Filtrar clientes",
+        subtitle = "Afina la lista por grupo u oposición. El filtro se aplica al elegir.",
         onDismissRequest = onDismiss,
-        title = {
-            Text("Filtrar clientes")
-        },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+        primaryAction = AppDialogAction(
+            label = "Ver clientes",
+            onClick = onDismiss
+        )
+    ) {
+        ExposedDropdownMenuBox(
+            expanded = groupExpanded,
+            onExpandedChange = { groupExpanded = it }
+        ) {
+            AppTextField(
+                value = selectedGroup?.name ?: "Todos los grupos",
+                onValueChange = {},
+                readOnly = true,
+                label = "Grupo",
+                trailingContent = {
+                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = groupExpanded)
+                },
+                modifier = Modifier.menuAnchor(
+                    ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                    true
+                )
+            )
+
+            ExposedDropdownMenu(
+                expanded = groupExpanded,
+                onDismissRequest = { groupExpanded = false }
             ) {
-                // Group filter dropdown
-                Text(
-                    text = "Por Grupo",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
-
-                ExposedDropdownMenuBox(
-                    expanded = groupExpanded,
-                    onExpandedChange = { groupExpanded = it }
-                ) {
-                    OutlinedTextField(
-                        value = selectedGroup?.name ?: "Todos los grupos",
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Grupo") },
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = groupExpanded)
-                        },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
-                    )
-
-                    ExposedDropdownMenu(
-                        expanded = groupExpanded,
-                        onDismissRequest = { groupExpanded = false }
-                    ) {
-                        // "Todos" option
-                        DropdownMenuItem(
-                            text = { Text("Todos los grupos") },
-                            onClick = {
-                                onGroupSelected(null)
-                                groupExpanded = false
-                            },
-                            leadingIcon = {
-                                if (selectedGroup == null) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            }
-                        )
-
-                        HorizontalDivider()
-
-                        // Group options
-                        availableGroups.forEach { group ->
-                            DropdownMenuItem(
-                                text = { Text(group.name) },
-                                onClick = {
-                                    onGroupSelected(group)
-                                    groupExpanded = false
-                                },
-                                leadingIcon = {
-                                    if (selectedGroup?.id == group.id) {
-                                        Icon(
-                                            imageVector = Icons.Default.Check,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
+                DropdownMenuItem(
+                    text = { Text("Todos los grupos") },
+                    onClick = {
+                        onGroupSelected(null)
+                        groupExpanded = false
+                    },
+                    leadingIcon = {
+                        if (selectedGroup == null) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
-                }
-
-                // Opposition filter dropdown
-                Text(
-                    text = "Por Oposición",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = 8.dp)
                 )
 
-                ExposedDropdownMenuBox(
-                    expanded = oppositionExpanded,
-                    onExpandedChange = { oppositionExpanded = it }
-                ) {
-                    OutlinedTextField(
-                        value = selectedOpposition?.name ?: "Todas las oposiciones",
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Oposición") },
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = oppositionExpanded)
+                HorizontalDivider()
+
+                availableGroups.forEach { group ->
+                    DropdownMenuItem(
+                        text = { Text(group.name) },
+                        onClick = {
+                            onGroupSelected(group)
+                            groupExpanded = false
                         },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
-                    )
-
-                    ExposedDropdownMenu(
-                        expanded = oppositionExpanded,
-                        onDismissRequest = { oppositionExpanded = false }
-                    ) {
-                        // "Todas" option
-                        DropdownMenuItem(
-                            text = { Text("Todas las oposiciones") },
-                            onClick = {
-                                onOppositionSelected(null)
-                                oppositionExpanded = false
-                            },
-                            leadingIcon = {
-                                if (selectedOpposition == null) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                }
+                        leadingIcon = {
+                            if (selectedGroup?.id == group.id) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
                             }
-                        )
-
-                        HorizontalDivider()
-
-                        // Opposition options
-                        availableOppositions.forEach { opposition ->
-                            DropdownMenuItem(
-                                text = { Text(opposition.name) },
-                                onClick = {
-                                    onOppositionSelected(opposition)
-                                    oppositionExpanded = false
-                                },
-                                leadingIcon = {
-                                    if (selectedOpposition?.id == opposition.id) {
-                                        Icon(
-                                            imageVector = Icons.Default.Check,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
-                            )
                         }
-                    }
+                    )
                 }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cerrar")
             }
         }
-    )
+
+        ExposedDropdownMenuBox(
+            expanded = oppositionExpanded,
+            onExpandedChange = { oppositionExpanded = it }
+        ) {
+            AppTextField(
+                value = selectedOpposition?.name ?: "Todas las oposiciones",
+                onValueChange = {},
+                readOnly = true,
+                label = "Oposición",
+                trailingContent = {
+                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = oppositionExpanded)
+                },
+                modifier = Modifier.menuAnchor(
+                    ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                    true
+                )
+            )
+
+            ExposedDropdownMenu(
+                expanded = oppositionExpanded,
+                onDismissRequest = { oppositionExpanded = false }
+            ) {
+                DropdownMenuItem(
+                    text = { Text("Todas las oposiciones") },
+                    onClick = {
+                        onOppositionSelected(null)
+                        oppositionExpanded = false
+                    },
+                    leadingIcon = {
+                        if (selectedOpposition == null) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                )
+
+                HorizontalDivider()
+
+                availableOppositions.forEach { opposition ->
+                    DropdownMenuItem(
+                        text = { Text(opposition.name) },
+                        onClick = {
+                            onOppositionSelected(opposition)
+                            oppositionExpanded = false
+                        },
+                        leadingIcon = {
+                            if (selectedOpposition?.id == opposition.id) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    )
+                }
+            }
+        }
+    }
 }

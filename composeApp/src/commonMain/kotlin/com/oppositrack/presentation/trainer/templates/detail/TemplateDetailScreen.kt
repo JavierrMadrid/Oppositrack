@@ -8,7 +8,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,8 +18,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.*
 import androidx.compose.foundation.shape.CircleShape
+import com.oppositrack.presentation.components.AppDialog
+import com.oppositrack.presentation.components.AppDialogAction
+import com.oppositrack.presentation.components.AppTextField
+import com.oppositrack.presentation.components.FormSection
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
+import com.oppositrack.presentation.theme.Spacing
 import com.oppositrack.presentation.theme.TextFieldShape
 import kotlinx.datetime.*
 import kotlinx.datetime.number
@@ -741,119 +745,91 @@ private fun ExerciseRow(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddExerciseDialog(
     state: TemplateDetailState,
     onEvent: (TemplateDetailEvent) -> Unit,
     onDismiss: () -> Unit
 ) {
-    BasicAlertDialog(
-        onDismissRequest = onDismiss
+    val isEditing = state.editingExerciseIndex != null
+
+    AppDialog(
+        title = if (isEditing) "Editar ejercicio" else "Añadir ejercicio",
+        subtitle = "Solo el nombre es obligatorio. Series, repeticiones y descanso " +
+            "son opcionales.",
+        onDismissRequest = onDismiss,
+        primaryAction = AppDialogAction(
+            label = if (isEditing) "Guardar" else "Añadir",
+            onClick = { onEvent(TemplateDetailEvent.AddExercise) },
+            enabled = state.selectedExerciseName.isNotBlank()
+        ),
+        secondaryAction = AppDialogAction(
+            label = "Cancelar",
+            onClick = onDismiss
+        )
     ) {
-        Surface(
-            shape = MaterialTheme.shapes.large,
-            tonalElevation = 6.dp
+        FormSection(label = "Ejercicio") {
+            AppTextField(
+                value = state.selectedExerciseName,
+                onValueChange = { onEvent(TemplateDetailEvent.ExerciseNameChanged(it)) },
+                label = "Nombre del ejercicio",
+                placeholder = "Ej.: dominadas, carrera de 1000 m, press banca…",
+                singleLine = true
+            )
+        }
+
+        FormSection(
+            label = "Series y repeticiones",
+            helpingText = "Opcional. Déjalo vacío si el ejercicio se mide de otra forma."
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
-                Text(
-                    text = if (state.editingExerciseIndex != null) "Editar Ejercicio" else "Añadir Ejercicio",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+                AppTextField(
+                    value = state.selectedSets?.toString() ?: "",
+                    onValueChange = {
+                        onEvent(TemplateDetailEvent.SetsChanged(it.toIntOrNull()))
+                    },
+                    label = "Series",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
                 )
 
-                // Exercise name — free text input
-                OutlinedTextField(
-                    value = state.selectedExerciseName,
-                    onValueChange = { onEvent(TemplateDetailEvent.ExerciseNameChanged(it)) },
-                    label = { Text("Nombre del ejercicio") },
-                    placeholder = { Text("Ej: Dominadas, Carrera 1000m, Press banca...") },
-                    shape = TextFieldShape,
-                    modifier = Modifier.fillMaxWidth(),
+                AppTextField(
+                    value = state.selectedRepetitions?.toString() ?: "",
+                    onValueChange = {
+                        onEvent(TemplateDetailEvent.RepetitionsChanged(it.toIntOrNull()))
+                    },
+                    label = "Reps",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            if (state.mode == DetailMode.TEMPLATE) {
+                AppTextField(
+                    value = state.selectedRestTime?.toString() ?: "",
+                    onValueChange = {
+                        onEvent(TemplateDetailEvent.RestTimeChanged(it.toIntOrNull()))
+                    },
+                    label = "Descanso",
+                    supportingText = "Segundos entre series",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true
                 )
-
-                // Optional fields in 2 columns
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedTextField(
-                        value = state.selectedSets?.toString() ?: "",
-                        onValueChange = {
-                            onEvent(TemplateDetailEvent.SetsChanged(it.toIntOrNull()))
-                        },
-                        label = { Text("Series") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        shape = TextFieldShape,
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    OutlinedTextField(
-                        value = state.selectedRepetitions?.toString() ?: "",
-                        onValueChange = {
-                            onEvent(TemplateDetailEvent.RepetitionsChanged(it.toIntOrNull()))
-                        },
-                        label = { Text("Reps") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        shape = TextFieldShape,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                // Rest time (only for templates)
-                if (state.mode == DetailMode.TEMPLATE) {
-                    OutlinedTextField(
-                        value = state.selectedRestTime?.toString() ?: "",
-                        onValueChange = {
-                            onEvent(TemplateDetailEvent.RestTimeChanged(it.toIntOrNull()))
-                        },
-                        label = { Text("Descanso (s)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        shape = TextFieldShape,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                OutlinedTextField(
-                    value = state.selectedNotes,
-                    onValueChange = { onEvent(TemplateDetailEvent.NotesChanged(it)) },
-                    label = { Text("Notas (opcional)") },
-                    shape = TextFieldShape,
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 2
-                )
-
-                // Dialog Actions
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TextButton(onClick = onDismiss) {
-                        Text("Cancelar")
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(
-                        onClick = { onEvent(TemplateDetailEvent.AddExercise) },
-                        enabled = state.selectedExerciseName.isNotBlank(),
-                        shape = ButtonShape
-                    ) {
-                        Icon(
-                            imageVector = if (state.editingExerciseIndex != null) Icons.Default.Check else Icons.Default.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(if (state.editingExerciseIndex != null) "Guardar" else "Añadir")
-                    }
-                }
             }
         }
+
+        AppTextField(
+            value = state.selectedNotes,
+            onValueChange = { onEvent(TemplateDetailEvent.NotesChanged(it)) },
+            label = "Notas",
+            supportingText = "Opcional",
+            minLines = 2,
+            maxLines = 4
+        )
     }
 }

@@ -32,6 +32,7 @@ import androidx.compose.material.icons.automirrored.rounded.LibraryBooks
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.outlined.Policy
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.Person
@@ -52,6 +53,11 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.UserRole
 import com.oppositrack.presentation.calendar.CalendarScreen
+import com.oppositrack.presentation.components.AppDialog
+import com.oppositrack.presentation.components.AppDialogAction
+import com.oppositrack.presentation.components.FormError
+import com.oppositrack.presentation.components.FormLink
+import com.oppositrack.presentation.components.FormLinkGroup
 import com.oppositrack.presentation.components.SkeletonCard
 import com.oppositrack.presentation.components.SkeletonCircle
 import com.oppositrack.presentation.components.SkeletonText
@@ -507,55 +513,57 @@ private fun LegalConsentDialog(
     onNavigateToPrivacy: (() -> Unit)?,
     onLogout: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = { /* Obligatorio aceptar o cerrar sesión. */ },
-        title = { Text("Términos y privacidad") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    "Para continuar, confirma que has leído y aceptas los términos y la " +
-                        "política de privacidad, incluido el tratamiento de tus datos " +
-                        "físicos para el seguimiento de tu entrenamiento."
+    val links = buildList {
+        onNavigateToTerms?.let {
+            add(
+                FormLink(
+                    title = "Términos del servicio",
+                    supportingText = "Condiciones de uso de Oppositrack",
+                    onClick = it
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (onNavigateToTerms != null) {
-                        TextButton(onClick = onNavigateToTerms) {
-                            Text("Términos")
-                        }
-                    }
-                    if (onNavigateToPrivacy != null) {
-                        TextButton(onClick = onNavigateToPrivacy) {
-                            Text("Privacidad")
-                        }
-                    }
-                }
-                if (errorMessage != null) {
-                    Text(
-                        text = errorMessage,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onAccept, enabled = !isAccepting) {
-                if (isAccepting) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Text("Acepto y continúo")
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onLogout, enabled = !isAccepting) {
-                Text("Cerrar sesión")
-            }
+            )
         }
-    )
+        onNavigateToPrivacy?.let {
+            add(
+                FormLink(
+                    title = "Política de privacidad",
+                    supportingText = "Cómo tratamos tus datos físicos",
+                    onClick = it
+                )
+            )
+        }
+    }
+
+    AppDialog(
+        title = "Términos y privacidad",
+        subtitle = "Un último paso antes de empezar a entrenar.",
+        icon = Icons.Outlined.Policy,
+        onDismissRequest = { /* Obligatorio aceptar o cerrar sesión. */ },
+        dismissible = false,
+        primaryAction = AppDialogAction(
+            label = if (isAccepting) "Aceptando…" else "Acepto y continúo",
+            onClick = onAccept,
+            enabled = !isAccepting,
+            loading = isAccepting
+        ),
+        secondaryAction = AppDialogAction(
+            label = "Cerrar sesión",
+            onClick = onLogout,
+            enabled = !isAccepting
+        )
+    ) {
+        Text(
+            text = "Confirma que has leído y aceptas los términos y la política de " +
+                "privacidad, incluido el tratamiento de tus datos físicos para el " +
+                "seguimiento de tu entrenamiento.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        FormLinkGroup(links = links)
+
+        errorMessage?.let { FormError(text = it) }
+    }
 }
 
 /**

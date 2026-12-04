@@ -1,5 +1,6 @@
 package com.oppositrack.presentation.trainer.plan
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,9 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -67,6 +66,10 @@ import com.oppositrack.domain.model.TrainingPlan
 import com.oppositrack.domain.model.TrainingTemplate
 import com.oppositrack.domain.model.displayName
 import com.oppositrack.domain.usecase.plan.SetWeekTemplatesUseCase
+import com.oppositrack.presentation.components.AppDialog
+import com.oppositrack.presentation.components.AppDialogAction
+import com.oppositrack.presentation.components.FormError
+import com.oppositrack.presentation.components.FormSection
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
 import com.oppositrack.presentation.theme.Sizes
@@ -648,77 +651,88 @@ private fun TemplatePickerDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    AppDialog(
+        title = "Plantillas de la semana",
+        eyebrow = "Semana ${week.weekNumber}",
+        subtitle = "Elige hasta ${SetWeekTemplatesUseCase.MAX_TEMPLATES_PER_WEEK} " +
+            "plantillas para las sesiones de esta semana.",
         onDismissRequest = { if (!isSaving) onDismiss() },
-        title = { Text("Plantillas · Semana ${week.weekNumber}") },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+        dismissible = !isSaving,
+        primaryAction = AppDialogAction(
+            label = "Guardar",
+            onClick = onConfirm,
+            enabled = !isSaving && !isLoading && templatesError == null,
+            loading = isSaving
+        ),
+        secondaryAction = AppDialogAction(
+            label = "Cancelar",
+            onClick = onDismiss,
+            enabled = !isSaving
+        )
+    ) {
+        when {
+            isLoading -> Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(Sizes.iconSmall),
+                    strokeWidth = 2.dp
+                )
                 Text(
-                    text = "Elige hasta ${SetWeekTemplatesUseCase.MAX_TEMPLATES_PER_WEEK} " +
-                        "plantillas para las sesiones de esta semana.",
+                    text = "Cargando plantillas…",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
 
-                when {
-                    isLoading -> Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(Sizes.iconSmall),
-                            strokeWidth = 2.dp
-                        )
-                        Text(
-                            text = "Cargando plantillas…",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+            templatesError != null -> {
+                FormError(text = templatesError)
+                TextButton(
+                    onClick = onRetryTemplates,
+                    modifier = Modifier.heightIn(min = Sizes.touchTarget)
+                ) {
+                    Text("Reintentar")
+                }
+            }
 
-                    templatesError != null -> {
-                        Text(
-                            text = templatesError,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                        TextButton(
-                            onClick = onRetryTemplates,
-                            modifier = Modifier.heightIn(min = Sizes.touchTarget)
-                        ) {
-                            Text("Reintentar")
-                        }
-                    }
+            templates.isEmpty() -> Text(
+                text = "Todavía no tienes plantillas. Créalas desde Plantillas " +
+                    "para poder asignarlas a las semanas.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
-                    templates.isEmpty() -> Text(
-                        text = "Todavía no tienes plantillas. Créalas desde " +
-                            "Plantillas para poder asignarlas a las semanas.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    else -> {
-                        Text(
-                            text = "${selectedIds.size} de " +
-                                "${SetWeekTemplatesUseCase.MAX_TEMPLATES_PER_WEEK} seleccionadas",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        templates.forEach { template ->
+            else -> FormSection(
+                label = "Plantillas",
+                helpingText = "${selectedIds.size} de " +
+                    "${SetWeekTemplatesUseCase.MAX_TEMPLATES_PER_WEEK} seleccionadas"
+            ) {
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(Sizes.hairline, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Column {
+                        templates.forEachIndexed { index, template ->
+                            if (index > 0) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = Spacing.md),
+                                    color = MaterialTheme.colorScheme.outlineVariant
+                                )
+                            }
                             val checked = template.id in selectedIds
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = Sizes.touchTarget)
                                     .toggleable(
                                         value = checked,
                                         enabled = !isSaving,
                                         role = Role.Checkbox,
                                         onValueChange = { onToggle(template.id) }
-                                    ),
+                                    )
+                                    .heightIn(min = Sizes.touchTarget)
+                                    .padding(horizontal = Spacing.md, vertical = Spacing.xs),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Checkbox(
@@ -742,41 +756,11 @@ private fun TemplatePickerDialog(
                         }
                     }
                 }
-
-                error?.let { message ->
-                    Text(
-                        text = message,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = onConfirm,
-                enabled = !isSaving && !isLoading && templatesError == null,
-                shape = ButtonShape
-            ) {
-                if (isSaving) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(Sizes.iconSmall),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                    Spacer(modifier = Modifier.width(Spacing.xs))
-                    Text("Guardando…")
-                } else {
-                    Text("Guardar")
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isSaving) {
-                Text("Cancelar")
             }
         }
-    )
+
+        error?.let { FormError(text = it) }
+    }
 }
 
 /**

@@ -3,9 +3,7 @@ package com.oppositrack.presentation.trainer.groups
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -20,7 +18,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.Opposition
 import com.oppositrack.domain.model.TrainerGroup
+import com.oppositrack.presentation.components.AppDialog
+import com.oppositrack.presentation.components.AppDialogAction
+import com.oppositrack.presentation.components.AppTextField
+import com.oppositrack.presentation.components.FormError
+import com.oppositrack.presentation.components.FormSection
 import com.oppositrack.presentation.theme.ButtonShape
+import com.oppositrack.presentation.theme.Spacing
 import org.koin.compose.koinInject
 
 /**
@@ -438,161 +442,130 @@ private fun CreateGroupDialog(
         else availableOppositions.filter { it.name.contains(oppositionSearch, ignoreCase = true) }
     }
 
-    AlertDialog(
+    AppDialog(
+        title = "Crear grupo",
+        subtitle = "Agrupa a tus clientes y comparte un único código de invitación.",
         onDismissRequest = { if (!isCreating) onDismiss() },
-        title = { Text("Crear Grupo") },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                if (error != null) {
-                    Text(
-                        text = error,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
+        dismissible = !isCreating,
+        primaryAction = AppDialogAction(
+            label = if (isCreating) "Creando…" else "Crear grupo",
+            onClick = onConfirm,
+            enabled = !isCreating && name.isNotBlank(),
+            loading = isCreating
+        ),
+        secondaryAction = AppDialogAction(
+            label = "Cancelar",
+            onClick = onDismiss,
+            enabled = !isCreating
+        )
+    ) {
+        FormSection(label = "Datos del grupo") {
+            AppTextField(
+                value = name,
+                onValueChange = onNameChange,
+                label = "Nombre",
+                placeholder = "Ej.: Grupo A",
+                supportingText = "Visible para los miembros",
+                singleLine = true,
+                enabled = !isCreating
+            )
+
+            AppTextField(
+                value = description,
+                onValueChange = onDescriptionChange,
+                label = "Descripción",
+                placeholder = "Para qué sirve el grupo",
+                supportingText = "Opcional",
+                enabled = !isCreating,
+                minLines = 2,
+                maxLines = 3
+            )
+
+            AppTextField(
+                value = maxMembers,
+                onValueChange = onMaxMembersChange,
+                label = "Límite de miembros",
+                placeholder = "Ej.: 15",
+                supportingText = "Opcional",
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                enabled = !isCreating
+            )
+        }
+
+        ExposedDropdownMenuBox(
+            expanded = expandedOpposition && !isCreating,
+            onExpandedChange = { if (!isCreating) expandedOpposition = it }
+        ) {
+            AppTextField(
+                value = selectedOpposition?.name ?: "Sin oposición asignada",
+                onValueChange = {},
+                readOnly = true,
+                enabled = !isCreating,
+                label = "Oposición",
+                supportingText = "Opcional. Si la asignas, solo podrás añadir " +
+                    "clientes con esa oposición.",
+                trailingContent = {
+                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedOpposition)
+                },
+                modifier = Modifier.menuAnchor(
+                    ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                    true
+                )
+            )
+
+            ExposedDropdownMenu(
+                expanded = expandedOpposition,
+                onDismissRequest = {
+                    expandedOpposition = false
+                    oppositionSearch = ""
                 }
-
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = onNameChange,
-                    label = { Text("Nombre *") },
-                    placeholder = { Text("Ej: Grupo A") },
-                    modifier = Modifier.fillMaxWidth(),
+            ) {
+                AppTextField(
+                    value = oppositionSearch,
+                    onValueChange = { oppositionSearch = it },
+                    placeholder = "Buscar oposición…",
+                    leadingIcon = Icons.Default.Search,
                     singleLine = true,
-                    enabled = !isCreating
-                )
-
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = onDescriptionChange,
-                    label = { Text("Descripción (opcional)") },
-                    placeholder = { Text("Descripción del grupo") },
-                    modifier = Modifier.fillMaxWidth(),
-                    maxLines = 3,
-                    enabled = !isCreating
-                )
-
-                OutlinedTextField(
-                    value = maxMembers,
-                    onValueChange = onMaxMembersChange,
-                    label = { Text("Límite de miembros (opcional)") },
-                    placeholder = { Text("Ej: 15") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    enabled = !isCreating
-                )
-
-                HorizontalDivider()
-
-                Text(
-                    text = "Oposición del grupo",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = "Opcional. Si se asigna, solo podrás añadir clientes con esa oposición.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                ExposedDropdownMenuBox(
-                    expanded = expandedOpposition && !isCreating,
-                    onExpandedChange = { if (!isCreating) expandedOpposition = it }
-                ) {
-                    OutlinedTextField(
-                        value = selectedOpposition?.name ?: "Sin oposición asignada",
-                        onValueChange = {},
-                        readOnly = true,
-                        enabled = !isCreating,
-                        label = { Text("Oposición (opcional)") },
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedOpposition)
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
+                    modifier = Modifier.padding(
+                        horizontal = Spacing.sm,
+                        vertical = Spacing.xs
                     )
-                    ExposedDropdownMenu(
-                        expanded = expandedOpposition,
-                        onDismissRequest = {
+                )
+                HorizontalDivider()
+                DropdownMenuItem(
+                    text = { Text("Sin oposición asignada") },
+                    onClick = {
+                        onOppositionChange(null)
+                        expandedOpposition = false
+                        oppositionSearch = ""
+                    }
+                )
+                filteredOppositions.forEach { opposition ->
+                    DropdownMenuItem(
+                        text = { Text(opposition.name) },
+                        onClick = {
+                            onOppositionChange(opposition.id)
                             expandedOpposition = false
                             oppositionSearch = ""
                         }
-                    ) {
-                        // Search field
-                        OutlinedTextField(
-                            value = oppositionSearch,
-                            onValueChange = { oppositionSearch = it },
-                            placeholder = { Text("Buscar oposición...") },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Default.Search,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                            singleLine = true
-                        )
-                        HorizontalDivider()
-                        DropdownMenuItem(
-                            text = { Text("Sin oposición asignada") },
-                            onClick = {
-                                onOppositionChange(null)
-                                expandedOpposition = false
-                                oppositionSearch = ""
-                            }
-                        )
-                        filteredOppositions.forEach { opposition ->
-                            DropdownMenuItem(
-                                text = { Text(opposition.name) },
-                                onClick = {
-                                    onOppositionChange(opposition.id)
-                                    expandedOpposition = false
-                                    oppositionSearch = ""
-                                }
-                            )
-                        }
-                        if (filteredOppositions.isEmpty()) {
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        "Sin resultados",
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                },
-                                onClick = {},
-                                enabled = false
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = onConfirm,
-                enabled = !isCreating && name.isNotBlank()
-            ) {
-                if (isCreating) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        color = MaterialTheme.colorScheme.onPrimary
                     )
-                } else {
-                    Text("Crear")
                 }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isCreating) {
-                Text("Cancelar")
+                if (filteredOppositions.isEmpty()) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                "Sin resultados",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        onClick = {},
+                        enabled = false
+                    )
+                }
             }
         }
-    )
+
+        error?.let { FormError(text = it) }
+    }
 }

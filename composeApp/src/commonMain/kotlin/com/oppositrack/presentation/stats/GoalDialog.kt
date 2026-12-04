@@ -1,15 +1,9 @@
 package com.oppositrack.presentation.stats
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -17,13 +11,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import com.oppositrack.domain.model.TestGoal
 import com.oppositrack.domain.model.TestUnit
-import com.oppositrack.presentation.theme.Spacing
+import com.oppositrack.presentation.components.AppDialog
+import com.oppositrack.presentation.components.AppDialogAction
+import com.oppositrack.presentation.components.AppTextField
+import com.oppositrack.presentation.components.FormError
 
 /**
  * Diálogo para definir el objetivo personal de una prueba (F-02).
@@ -31,6 +26,11 @@ import com.oppositrack.presentation.theme.Spacing
  * El objetivo es una marca propia y opcional, distinta del mínimo para
  * aprobar. El campo acepta `mm:ss` o segundos en pruebas de tiempo y la
  * unidad base en el resto. Guardar solo se habilita con un valor válido.
+ *
+ * La jerarquía es la del resto de formularios: título con la prueba, una línea
+ * de contexto, el campo con su unidad al final y las acciones apiladas.
+ * Eliminar el objetivo queda como acción destructiva secundaria dentro del
+ * cuerpo, separada de Guardar para no pulsarla por error.
  */
 @Composable
 internal fun GoalDialog(
@@ -52,110 +52,78 @@ internal fun GoalDialog(
     val hasInput = input.isNotBlank()
     val isTime = unit == TestUnit.TIME
 
-    AlertDialog(
+    AppDialog(
+        title = "Objetivo para $testName",
+        subtitle = "Marca personal que quieres alcanzar. Es independiente del mínimo para aprobar.",
+        icon = Icons.Outlined.Flag,
         onDismissRequest = { if (!isSaving) onDismiss() },
-        icon = {
-            Icon(
-                imageVector = Icons.Outlined.Flag,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.secondary
-            )
-        },
-        title = {
+        dismissible = !isSaving,
+        primaryAction = AppDialogAction(
+            label = if (isSaving) "Guardando…" else "Guardar",
+            onClick = { parsed?.let(onSave) },
+            enabled = parsed != null,
+            loading = isSaving
+        ),
+        secondaryAction = AppDialogAction(
+            label = "Cancelar",
+            onClick = onDismiss,
+            enabled = !isSaving
+        )
+    ) {
+        currentGoal?.let { goal ->
             Text(
-                text = "Objetivo para $testName",
-                style = MaterialTheme.typography.titleLarge
+                text = "Objetivo actual: ${formatStatValue(goal.targetValue, unit)}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        }
+
+        AppTextField(
+            value = input,
+            onValueChange = { text ->
+                input = text
+                if (error != null) onDismissError()
+            },
+            label = "Marca objetivo",
+            supportingText = when {
+                hasInput && parsed == null ->
+                    "Introduce un valor mayor que cero. Ejemplo: ${goalExample(unit)}"
+                isTime && parsed != null ->
+                    "Se guardará como ${formatStatValue(parsed, unit)}"
+                else -> "Ejemplo: ${goalExample(unit)}"
+            },
+            isError = hasInput && parsed == null,
+            enabled = !isSaving,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = if (isTime) KeyboardType.Text else KeyboardType.Decimal,
+                imeAction = ImeAction.Done
+            ),
+            trailingContent = {
                 Text(
-                    text = "Marca personal que quieres alcanzar. Es independiente del mínimo para aprobar.",
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = goalUnitLabel(unit),
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-
-                currentGoal?.let { goal ->
-                    Text(
-                        text = "Objetivo actual: ${formatStatValue(goal.targetValue, unit)}",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = { text ->
-                        input = text
-                        if (error != null) onDismissError()
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Marca objetivo") },
-                    trailingIcon = {
-                        Text(
-                            text = goalUnitLabel(unit),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    },
-                    singleLine = true,
-                    enabled = !isSaving,
-                    isError = hasInput && parsed == null,
-                    supportingText = {
-                        Text(
-                            text = when {
-                                hasInput && parsed == null ->
-                                    "Introduce un valor mayor que cero. Ejemplo: ${goalExample(unit)}"
-                                isTime && parsed != null ->
-                                    "Se guardará como ${formatStatValue(parsed, unit)}"
-                                else -> "Ejemplo: ${goalExample(unit)}"
-                            },
-                            textAlign = TextAlign.Start
-                        )
-                    },
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = if (isTime) KeyboardType.Text else KeyboardType.Decimal,
-                        imeAction = ImeAction.Done
-                    )
-                )
-
-                if (error != null) {
-                    Text(
-                        text = error,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-
-                if (currentGoal != null) {
-                    TextButton(
-                        onClick = onDelete,
-                        enabled = !isSaving
-                    ) {
-                        Text(
-                            text = "Eliminar objetivo",
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
             }
-        },
-        confirmButton = {
+        )
+
+        if (error != null) {
+            FormError(text = error)
+        }
+
+        if (currentGoal != null) {
             TextButton(
-                onClick = { parsed?.let(onSave) },
-                enabled = parsed != null && !isSaving
-            ) {
-                Text(if (isSaving) "Guardando…" else "Guardar")
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
+                onClick = onDelete,
                 enabled = !isSaving
             ) {
-                Text("Cancelar")
+                Text(
+                    text = "Eliminar objetivo",
+                    color = MaterialTheme.colorScheme.error
+                )
             }
         }
-    )
+    }
 }
 
 /**

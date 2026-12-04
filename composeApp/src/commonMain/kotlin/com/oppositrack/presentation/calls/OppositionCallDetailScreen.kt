@@ -20,9 +20,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
@@ -50,7 +48,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -79,6 +76,10 @@ import com.oppositrack.domain.model.OppositionCall
 import com.oppositrack.domain.model.PhysicalTest
 import com.oppositrack.domain.model.ScoreGender
 import com.oppositrack.domain.usecase.call.SaveCallScoringUseCase
+import com.oppositrack.presentation.components.AppDialog
+import com.oppositrack.presentation.components.AppDialogAction
+import com.oppositrack.presentation.components.AppTextField
+import com.oppositrack.presentation.components.FormSection
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
 import com.oppositrack.presentation.theme.ChipShape
@@ -1249,198 +1250,174 @@ private fun ScoreBandDialog(
         )
     }
 
-    AlertDialog(
+    val selectedTest = tests.firstOrNull { it.id == form.physicalTestId }
+
+    AppDialog(
+        title = if (form.isEditing) "Editar banda" else "Nueva banda",
+        subtitle = "Define la prueba, el rango de edad y los puntos que otorga este corte del baremo.",
         onDismissRequest = { onEvent(OppositionCallDetailEvent.CloseBandForm) },
-        title = { Text(if (form.isEditing) "Editar banda" else "Nueva banda") },
-        text = {
-            Column(
-                modifier = Modifier
-                    .verticalScroll(rememberScrollState())
-                    .padding(top = Spacing.xs),
-                verticalArrangement = Arrangement.spacedBy(Spacing.md)
-            ) {
-                if (form.errors.duplicate != null) {
-                    InfoNote(text = form.errors.duplicate, isWarning = true)
-                }
+        primaryAction = AppDialogAction(
+            label = if (form.isEditing) "Guardar" else "Añadir",
+            onClick = { onEvent(OppositionCallDetailEvent.SaveBand) }
+        ),
+        secondaryAction = AppDialogAction(
+            label = "Cancelar",
+            onClick = { onEvent(OppositionCallDetailEvent.CloseBandForm) }
+        )
+    ) {
+        form.errors.duplicate?.let { error ->
+            InfoNote(text = error, isWarning = true)
+        }
 
-                if (tests.isEmpty()) {
-                    InfoNote(
-                        text = "La oposición no tiene pruebas físicas configuradas.",
-                        isWarning = true
-                    )
-                } else {
-                    TestSelector(
-                        tests = tests,
-                        selectedTestId = form.physicalTestId,
-                        onSelect = {
-                            onEvent(OppositionCallDetailEvent.BandTestChanged(it))
-                        },
-                        error = form.errors.physicalTestId
-                    )
-                }
+        if (tests.isEmpty()) {
+            InfoNote(
+                text = "La oposición no tiene pruebas físicas configuradas.",
+                isWarning = true
+            )
+        } else {
+            TestSelector(
+                tests = tests,
+                selectedTestId = form.physicalTestId,
+                onSelect = {
+                    onEvent(OppositionCallDetailEvent.BandTestChanged(it))
+                },
+                error = form.errors.physicalTestId
+            )
+        }
 
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    Text(
-                        text = "Género *",
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        GENDER_OPTIONS.forEach { gender ->
-                            FilterChip(
-                                selected = form.gender == gender,
-                                onClick = {
-                                    onEvent(
-                                        OppositionCallDetailEvent.BandGenderChanged(gender)
-                                    )
-                                },
-                                label = { Text(scoreGenderLabel(gender)) }
-                            )
-                        }
-                    }
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    OutlinedTextField(
-                        value = form.ageMin,
-                        onValueChange = {
-                            onEvent(OppositionCallDetailEvent.BandAgeMinChanged(it))
+        FormSection(label = "Género") {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                GENDER_OPTIONS.forEach { gender ->
+                    FilterChip(
+                        selected = form.gender == gender,
+                        onClick = {
+                            onEvent(OppositionCallDetailEvent.BandGenderChanged(gender))
                         },
-                        label = { Text("Edad mínima") },
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Number,
-                            imeAction = ImeAction.Next
-                        ),
-                        singleLine = true,
-                        isError = form.errors.ageMin != null,
-                        supportingText = form.errors.ageMin?.let { error ->
-                            { Text(error) }
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = form.ageMax,
-                        onValueChange = {
-                            onEvent(OppositionCallDetailEvent.BandAgeMaxChanged(it))
-                        },
-                        label = { Text("Edad máxima") },
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Number,
-                            imeAction = ImeAction.Next
-                        ),
-                        singleLine = true,
-                        isError = form.errors.ageMax != null,
-                        supportingText = form.errors.ageMax?.let { error ->
-                            { Text(error) }
-                        },
-                        modifier = Modifier.weight(1f)
+                        label = { Text(scoreGenderLabel(gender)) },
+                        shape = ChipShape
                     )
                 }
+            }
+        }
 
-                val selectedTest = tests.firstOrNull { it.id == form.physicalTestId }
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    OutlinedTextField(
-                        value = form.cutValue,
-                        onValueChange = {
-                            onEvent(OppositionCallDetailEvent.BandCutValueChanged(it))
-                        },
-                        label = { Text("Corte *") },
-                        placeholder = { Text("0") },
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Decimal,
-                            imeAction = ImeAction.Next
-                        ),
-                        singleLine = true,
-                        isError = form.errors.cutValue != null,
-                        supportingText = {
-                            Text(
-                                form.errors.cutValue
-                                    ?: "En ${cutUnitLabel(selectedTest?.measurementUnit)}"
-                            )
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = form.coefficient,
-                        onValueChange = {
-                            onEvent(OppositionCallDetailEvent.BandCoefficientChanged(it))
-                        },
-                        label = { Text("Coeficiente *") },
-                        placeholder = { Text("0") },
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Decimal,
-                            imeAction = ImeAction.Next
-                        ),
-                        singleLine = true,
-                        isError = form.errors.coefficient != null,
-                        supportingText = {
-                            Text(
-                                form.errors.coefficient
-                                    ?: "Puntos por unidad"
-                            )
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                OutlinedTextField(
-                    value = form.maxPoints,
+        FormSection(label = "Rango de edad") {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                AppTextField(
+                    value = form.ageMin,
                     onValueChange = {
-                        onEvent(OppositionCallDetailEvent.BandMaxPointsChanged(it))
+                        onEvent(OppositionCallDetailEvent.BandAgeMinChanged(it))
                     },
-                    label = { Text("Máximo de puntos (opcional)") },
+                    label = "Edad mínima",
+                    supportingText = form.errors.ageMin,
+                    isError = form.errors.ageMin != null,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Next
+                    ),
+                    modifier = Modifier.weight(1f)
+                )
+                AppTextField(
+                    value = form.ageMax,
+                    onValueChange = {
+                        onEvent(OppositionCallDetailEvent.BandAgeMaxChanged(it))
+                    },
+                    label = "Edad máxima",
+                    supportingText = form.errors.ageMax,
+                    isError = form.errors.ageMax != null,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Next
+                    ),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        FormSection(label = "Puntuación") {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                AppTextField(
+                    value = form.cutValue,
+                    onValueChange = {
+                        onEvent(OppositionCallDetailEvent.BandCutValueChanged(it))
+                    },
+                    label = "Corte",
+                    placeholder = "0",
+                    supportingText = form.errors.cutValue
+                        ?: "En ${cutUnitLabel(selectedTest?.measurementUnit)}",
+                    isError = form.errors.cutValue != null,
+                    singleLine = true,
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Decimal,
                         imeAction = ImeAction.Next
                     ),
-                    singleLine = true,
-                    isError = form.errors.maxPoints != null,
-                    supportingText = form.errors.maxPoints?.let { error ->
-                        { Text(error) }
-                    },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.weight(1f)
                 )
-
-                OutlinedTextField(
-                    value = form.source,
+                AppTextField(
+                    value = form.coefficient,
                     onValueChange = {
-                        onEvent(OppositionCallDetailEvent.BandSourceChanged(it))
+                        onEvent(OppositionCallDetailEvent.BandCoefficientChanged(it))
                     },
-                    label = { Text("Fuente (opcional)") },
-                    placeholder = { Text("BOE, boletín autonómico, web oficial…") },
+                    label = "Coeficiente",
+                    placeholder = "0",
+                    supportingText = form.errors.coefficient ?: "Puntos por unidad",
+                    isError = form.errors.coefficient != null,
+                    singleLine = true,
                     keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Sentences,
+                        keyboardType = KeyboardType.Decimal,
                         imeAction = ImeAction.Next
                     ),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.weight(1f)
                 )
+            }
 
-                DateField(
-                    label = "Fecha de la fuente (opcional)",
-                    value = form.sourceDate,
-                    placeholder = "Sin fecha",
-                    enabled = true,
-                    onClick = { showDatePicker = true },
-                    onClear = {
-                        onEvent(OppositionCallDetailEvent.BandSourceDateChanged(null))
-                    }
+            AppTextField(
+                value = form.maxPoints,
+                onValueChange = {
+                    onEvent(OppositionCallDetailEvent.BandMaxPointsChanged(it))
+                },
+                label = "Máximo de puntos",
+                supportingText = form.errors.maxPoints ?: "Opcional",
+                isError = form.errors.maxPoints != null,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Decimal,
+                    imeAction = ImeAction.Next
                 )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onEvent(OppositionCallDetailEvent.SaveBand) },
-                shape = ButtonShape
-            ) {
-                Text(if (form.isEditing) "Guardar" else "Añadir")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = { onEvent(OppositionCallDetailEvent.CloseBandForm) }) {
-                Text("Cancelar")
-            }
+            )
         }
-    )
+
+        FormSection(
+            label = "Fuente",
+            helpingText = "Opcional. Sirve para citar la publicación oficial del baremo."
+        ) {
+            AppTextField(
+                value = form.source,
+                onValueChange = {
+                    onEvent(OppositionCallDetailEvent.BandSourceChanged(it))
+                },
+                label = "Referencia",
+                placeholder = "BOE, boletín autonómico, web oficial…",
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences,
+                    imeAction = ImeAction.Next
+                )
+            )
+
+            DateField(
+                label = "Fecha de la fuente",
+                value = form.sourceDate,
+                placeholder = "Sin fecha",
+                enabled = true,
+                onClick = { showDatePicker = true },
+                onClear = {
+                    onEvent(OppositionCallDetailEvent.BandSourceDateChanged(null))
+                }
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1458,21 +1435,23 @@ private fun TestSelector(
         expanded = expanded,
         onExpandedChange = { expanded = it }
     ) {
-        OutlinedTextField(
+        AppTextField(
             value = selected?.let { "${it.name} · ${testUnitLabel(it.measurementUnit)}" }
                 .orEmpty(),
             onValueChange = {},
             readOnly = true,
-            label = { Text("Prueba *") },
-            placeholder = { Text("Elige una prueba") },
-            trailingIcon = {
+            label = "Prueba",
+            placeholder = "Elige una prueba",
+            trailingContent = {
                 ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
             },
             isError = error != null,
-            supportingText = error?.let { message -> { Text(message) } },
-            modifier = Modifier
-                .fillMaxWidth()
-                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
+            supportingText = error,
+            singleLine = true,
+            modifier = Modifier.menuAnchor(
+                ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                true
+            )
         )
 
         ExposedDropdownMenu(

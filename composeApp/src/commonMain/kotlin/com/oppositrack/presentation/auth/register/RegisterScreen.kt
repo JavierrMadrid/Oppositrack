@@ -1,7 +1,11 @@
 package com.oppositrack.presentation.auth.register
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -12,15 +16,24 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import com.oppositrack.domain.model.UserRole
+import com.oppositrack.presentation.components.AppTextField
+import com.oppositrack.presentation.components.FormError
+import com.oppositrack.presentation.components.FormSection
+import com.oppositrack.presentation.theme.ButtonShape
+import com.oppositrack.presentation.theme.CardShape
+import com.oppositrack.presentation.theme.Sizes
+import com.oppositrack.presentation.theme.Spacing
+
+/** El formulario no se estira en tablet: se mantiene a una columna legible. */
+private val RegisterFormMaxWidth = 440.dp
 
 /**
  * Register screen UI
@@ -40,7 +53,9 @@ fun RegisterScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (state.awaitingEmailVerification) "Verifica tu correo" else "Registro") },
+                title = {
+                    Text(if (state.awaitingEmailVerification) "Verifica tu correo" else "Registro")
+                },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(
@@ -59,18 +74,18 @@ fun RegisterScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(paddingValues)
-                    .padding(32.dp),
+                    .padding(Spacing.xxxl),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Email,
                     contentDescription = null,
-                    modifier = Modifier.size(80.dp),
+                    modifier = Modifier.size(Sizes.iconExtraLarge),
                     tint = MaterialTheme.colorScheme.primary
                 )
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(Spacing.xxl))
 
                 Text(
                     text = "Revisa tu correo",
@@ -78,23 +93,30 @@ fun RegisterScreen(
                     textAlign = TextAlign.Center
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Spacing.md))
 
                 Text(
-                    text = "Hemos enviado un enlace de verificación a ${state.email}. " +
-                        "Haz clic en el enlace para activar tu cuenta.",
+                    text = "Hemos enviado un enlace de verificación a " +
+                        "«${state.email}». Ábrelo para activar tu cuenta.",
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(Spacing.xxxl))
 
                 Button(
                     onClick = onNavigateBack,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .widthIn(max = RegisterFormMaxWidth)
+                        .fillMaxWidth()
+                        .heightIn(min = Sizes.buttonMinHeight),
+                    shape = ButtonShape
                 ) {
-                    Text("Ir a Inicio de Sesión")
+                    Text(
+                        text = "Ir a inicio de sesión",
+                        style = MaterialTheme.typography.titleMedium
+                    )
                 }
             }
             return@Scaffold
@@ -104,243 +126,281 @@ fun RegisterScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(24.dp)
-                .verticalScroll(rememberScrollState()),
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Spacing.xxl, vertical = Spacing.xxxl),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                text = "Crear Cuenta",
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.padding(bottom = 24.dp)
-            )
-
-            // Name field
-            OutlinedTextField(
-                value = state.name,
-                onValueChange = { onEvent(RegisterEvent.NameChanged(it)) },
-                label = { Text("Nombre completo") },
-                modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Text,
-                    imeAction = ImeAction.Next
-                ),
-                singleLine = true,
-                enabled = !state.isLoading,
-                isError = state.nameError != null,
-                supportingText = state.nameError?.let { { Text(it) } }
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Email field
-            OutlinedTextField(
-                value = state.email,
-                onValueChange = { onEvent(RegisterEvent.EmailChanged(it)) },
-                label = { Text("Email") },
-                modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Email,
-                    imeAction = ImeAction.Next
-                ),
-                singleLine = true,
-                enabled = !state.isLoading,
-                isError = state.emailError != null,
-                supportingText = state.emailError?.let { { Text(it) } }
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Password field
-            OutlinedTextField(
-                value = state.password,
-                onValueChange = { onEvent(RegisterEvent.PasswordChanged(it)) },
-                label = { Text("Contraseña") },
-                modifier = Modifier.fillMaxWidth(),
-                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Password,
-                    imeAction = ImeAction.Next
-                ),
-                singleLine = true,
-                enabled = !state.isLoading,
-                isError = state.passwordError != null,
-                supportingText = state.passwordError?.let { { Text(it) } },
-                trailingIcon = {
-                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                        Icon(
-                            imageVector = if (passwordVisible) Icons.Default.VisibilityOff
-                            else Icons.Default.Visibility,
-                            contentDescription = if (passwordVisible) "Ocultar contraseña"
-                            else "Mostrar contraseña"
-                        )
-                    }
-                }
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Confirm password field
-            OutlinedTextField(
-                value = state.confirmPassword,
-                onValueChange = { onEvent(RegisterEvent.ConfirmPasswordChanged(it)) },
-                label = { Text("Confirmar contraseña") },
-                modifier = Modifier.fillMaxWidth(),
-                visualTransformation = if (confirmPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Password,
-                    imeAction = ImeAction.Done
-                ),
-                keyboardActions = KeyboardActions(
-                    onDone = { if (!state.isLoading) onEvent(RegisterEvent.RegisterClicked) }
-                ),
-                singleLine = true,
-                enabled = !state.isLoading,
-                isError = state.confirmPasswordError != null,
-                supportingText = state.confirmPasswordError?.let { { Text(it) } },
-                trailingIcon = {
-                    IconButton(onClick = { confirmPasswordVisible = !confirmPasswordVisible }) {
-                        Icon(
-                            imageVector = if (confirmPasswordVisible) Icons.Default.VisibilityOff
-                            else Icons.Default.Visibility,
-                            contentDescription = if (confirmPasswordVisible) "Ocultar contraseña"
-                            else "Mostrar contraseña"
-                        )
-                    }
-                }
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Role selection
-            Text(
-                text = "Tipo de cuenta",
-                style = MaterialTheme.typography.labelLarge,
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 8.dp)
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .widthIn(max = RegisterFormMaxWidth)
+                    .fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Spacing.lg)
             ) {
-                FilterChip(
-                    selected = state.selectedRole == UserRole.CLIENT,
-                    onClick = { onEvent(RegisterEvent.RoleSelected(UserRole.CLIENT)) },
-                    label = { Text("Cliente") },
-                    enabled = !state.isLoading,
-                    modifier = Modifier.weight(1f)
-                )
-                FilterChip(
-                    selected = state.selectedRole == UserRole.TRAINER,
-                    onClick = { onEvent(RegisterEvent.RoleSelected(UserRole.TRAINER)) },
-                    label = { Text("Entrenador") },
-                    enabled = !state.isLoading,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            if (state.selectedRole == UserRole.CLIENT) {
-                Spacer(modifier = Modifier.height(16.dp))
-
-                OutlinedTextField(
-                    value = state.invitationCode,
-                    onValueChange = {
-                        onEvent(RegisterEvent.InvitationCodeChanged(it))
-                    },
-                    label = { Text("Código de invitación (opcional)") },
-                    placeholder = { Text("8 para entrenador · 6 para grupo") },
-                    singleLine = true,
-                    enabled = !state.isLoading,
-                    isError = state.invitationCodeError != null,
-                    supportingText = {
-                        Text(
-                            state.invitationCodeError
-                                ?: "Si tu entrenador te ha dado un código, pégalo aquí."
-                        )
-                    },
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Ascii,
-                        imeAction = ImeAction.Done
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top
-            ) {
-                Checkbox(
-                    checked = state.acceptedLegal,
-                    onCheckedChange = {
-                        onEvent(RegisterEvent.LegalAcceptedChanged(it))
-                    },
-                    enabled = !state.isLoading
-                )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "He leído y acepto los términos y la política de privacidad, " +
-                            "incluido el tratamiento de mis datos físicos para el seguimiento " +
-                            "de mi entrenamiento.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row {
-                        TextButton(
-                            onClick = onNavigateToTerms,
-                            enabled = !state.isLoading,
-                            contentPadding = PaddingValues(horizontal = 4.dp)
-                        ) {
-                            Text("Términos", style = MaterialTheme.typography.labelMedium)
-                        }
-                        TextButton(
-                            onClick = onNavigateToPrivacy,
-                            enabled = !state.isLoading,
-                            contentPadding = PaddingValues(horizontal = 4.dp)
-                        ) {
-                            Text("Privacidad", style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Register button
-            Button(
-                onClick = { onEvent(RegisterEvent.RegisterClicked) },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !state.isLoading
-            ) {
-                if (state.isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(24.dp),
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                } else {
-                    Text("Crear Cuenta")
-                }
-            }
-
-            // Error message
-            state.errorMessage?.let { error ->
-                Spacer(modifier = Modifier.height(16.dp))
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer
-                    )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xs)
                 ) {
                     Text(
-                        text = error,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.padding(16.dp)
+                        text = "Crear cuenta",
+                        style = MaterialTheme.typography.headlineMedium
+                    )
+                    Text(
+                        text = "Prepara tu oposición con un plan que se adapta a ti.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
                     )
                 }
-            }
 
+                Spacer(modifier = Modifier.height(Spacing.sm))
+
+                AppTextField(
+                    value = state.name,
+                    onValueChange = { onEvent(RegisterEvent.NameChanged(it)) },
+                    label = "Nombre completo",
+                    supportingText = state.nameError,
+                    isError = state.nameError != null,
+                    enabled = !state.isLoading,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Text,
+                        imeAction = ImeAction.Next
+                    )
+                )
+
+                AppTextField(
+                    value = state.email,
+                    onValueChange = { onEvent(RegisterEvent.EmailChanged(it)) },
+                    label = "Email",
+                    supportingText = state.emailError,
+                    isError = state.emailError != null,
+                    enabled = !state.isLoading,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Email,
+                        imeAction = ImeAction.Next
+                    )
+                )
+
+                AppTextField(
+                    value = state.password,
+                    onValueChange = { onEvent(RegisterEvent.PasswordChanged(it)) },
+                    label = "Contraseña",
+                    supportingText = state.passwordError,
+                    isError = state.passwordError != null,
+                    enabled = !state.isLoading,
+                    singleLine = true,
+                    visualTransformation = if (passwordVisible) {
+                        VisualTransformation.None
+                    } else {
+                        PasswordVisualTransformation()
+                    },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        imeAction = ImeAction.Next
+                    ),
+                    trailingContent = {
+                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                            Icon(
+                                imageVector = if (passwordVisible) {
+                                    Icons.Default.VisibilityOff
+                                } else {
+                                    Icons.Default.Visibility
+                                },
+                                contentDescription = if (passwordVisible) {
+                                    "Ocultar contraseña"
+                                } else {
+                                    "Mostrar contraseña"
+                                }
+                            )
+                        }
+                    }
+                )
+
+                AppTextField(
+                    value = state.confirmPassword,
+                    onValueChange = { onEvent(RegisterEvent.ConfirmPasswordChanged(it)) },
+                    label = "Confirmar contraseña",
+                    supportingText = state.confirmPasswordError,
+                    isError = state.confirmPasswordError != null,
+                    enabled = !state.isLoading,
+                    singleLine = true,
+                    visualTransformation = if (confirmPasswordVisible) {
+                        VisualTransformation.None
+                    } else {
+                        PasswordVisualTransformation()
+                    },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = { if (!state.isLoading) onEvent(RegisterEvent.RegisterClicked) }
+                    ),
+                    trailingContent = {
+                        IconButton(onClick = { confirmPasswordVisible = !confirmPasswordVisible }) {
+                            Icon(
+                                imageVector = if (confirmPasswordVisible) {
+                                    Icons.Default.VisibilityOff
+                                } else {
+                                    Icons.Default.Visibility
+                                },
+                                contentDescription = if (confirmPasswordVisible) {
+                                    "Ocultar contraseña"
+                                } else {
+                                    "Mostrar contraseña"
+                                }
+                            )
+                        }
+                    }
+                )
+
+                FormSection(label = "Tipo de cuenta") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                    ) {
+                        FilterChip(
+                            selected = state.selectedRole == UserRole.CLIENT,
+                            onClick = { onEvent(RegisterEvent.RoleSelected(UserRole.CLIENT)) },
+                            label = { Text("Cliente") },
+                            enabled = !state.isLoading,
+                            modifier = Modifier.weight(1f)
+                        )
+                        FilterChip(
+                            selected = state.selectedRole == UserRole.TRAINER,
+                            onClick = { onEvent(RegisterEvent.RoleSelected(UserRole.TRAINER)) },
+                            label = { Text("Entrenador") },
+                            enabled = !state.isLoading,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                if (state.selectedRole == UserRole.CLIENT) {
+                    AppTextField(
+                        value = state.invitationCode,
+                        onValueChange = { onEvent(RegisterEvent.InvitationCodeChanged(it)) },
+                        label = "Código de invitación",
+                        placeholder = "8 para entrenador · 6 para grupo",
+                        supportingText = state.invitationCodeError
+                            ?: "Si tu entrenador te ha dado un código, pégalo aquí.",
+                        isError = state.invitationCodeError != null,
+                        enabled = !state.isLoading,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Ascii,
+                            imeAction = ImeAction.Done
+                        )
+                    )
+                }
+
+                // Consentimiento legal: un solo bloque legible, con el check y
+                // los enlaces dentro de la misma tarjeta.
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = CardShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(
+                        Sizes.hairline,
+                        MaterialTheme.colorScheme.outlineVariant
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier.padding(Spacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .toggleable(
+                                    value = state.acceptedLegal,
+                                    enabled = !state.isLoading,
+                                    role = Role.Checkbox,
+                                    onValueChange = {
+                                        onEvent(RegisterEvent.LegalAcceptedChanged(it))
+                                    }
+                                ),
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Checkbox(
+                                checked = state.acceptedLegal,
+                                onCheckedChange = null,
+                                enabled = !state.isLoading
+                            )
+                            Text(
+                                text = "He leído y acepto los términos y la política de " +
+                                    "privacidad, incluido el tratamiento de mis datos físicos " +
+                                    "para el seguimiento de mi entrenamiento.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        // Los enlaces arrancan bajo el texto, no bajo el check:
+                        // el checkbox ocupa un objetivo táctil de 48 dp.
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = Sizes.touchTarget + Spacing.sm),
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+                        ) {
+                            TextButton(
+                                onClick = onNavigateToTerms,
+                                enabled = !state.isLoading,
+                                contentPadding = PaddingValues(horizontal = Spacing.sm)
+                            ) {
+                                Text(
+                                    text = "Términos",
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+                            TextButton(
+                                onClick = onNavigateToPrivacy,
+                                enabled = !state.isLoading,
+                                contentPadding = PaddingValues(horizontal = Spacing.sm)
+                            ) {
+                                Text(
+                                    text = "Privacidad",
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(Spacing.xs))
+
+                state.errorMessage?.let { error ->
+                    FormError(text = error)
+                }
+
+                Button(
+                    onClick = { onEvent(RegisterEvent.RegisterClicked) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = Sizes.buttonMinHeight),
+                    enabled = !state.isLoading,
+                    shape = ButtonShape
+                ) {
+                    if (state.isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(Sizes.iconLarge),
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text(
+                            text = "Crear cuenta",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                }
+
+            }
         }
     }
 }

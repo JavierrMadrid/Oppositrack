@@ -2,6 +2,7 @@ package com.oppositrack.presentation.training.edit
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -28,13 +29,19 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.TemplateCategory
 import com.oppositrack.domain.model.TemplateDifficulty
 import com.oppositrack.domain.model.displayName
+import com.oppositrack.presentation.components.AppDialog
+import com.oppositrack.presentation.components.AppDialogAction
+import com.oppositrack.presentation.components.AppTextField
+import com.oppositrack.presentation.components.FormSection
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
+import com.oppositrack.presentation.theme.Spacing
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.koinInject
@@ -673,28 +680,37 @@ private fun ExerciseDialog(
     var setsText by remember(state.selectedSets) { mutableStateOf(state.selectedSets?.toString() ?: "") }
     var repsText by remember(state.selectedRepetitions) { mutableStateOf(state.selectedRepetitions?.toString() ?: "") }
 
-    AlertDialog(
+    AppDialog(
+        title = if (state.editingExerciseIndex != null) "Editar ejercicio" else "Añadir ejercicio",
+        subtitle = "Ponle nombre y, si quieres, añade series, repeticiones y notas.",
+        icon = Icons.Default.FitnessCenter,
         onDismissRequest = onDismiss,
-        title = {
-            Text(if (state.editingExerciseIndex != null) "Editar Ejercicio" else "Añadir Ejercicio")
-        },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.verticalScroll(rememberScrollState())
-            ) {
-                // Exercise name (free text)
-                OutlinedTextField(
-                    value = state.selectedExerciseName,
-                    onValueChange = onExerciseNameChange,
-                    label = { Text("Nombre del ejercicio") },
-                    placeholder = { Text("Ej: Dominadas, Carrera 1000m, Press banca...") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
+        primaryAction = AppDialogAction(
+            label = if (state.editingExerciseIndex != null) "Guardar" else "Añadir",
+            onClick = onSave,
+            enabled = state.selectedExerciseName.isNotBlank()
+        ),
+        secondaryAction = AppDialogAction(
+            label = "Cancelar",
+            onClick = onDismiss
+        )
+    ) {
+        FormSection(label = "Ejercicio") {
+            AppTextField(
+                value = state.selectedExerciseName,
+                onValueChange = onExerciseNameChange,
+                label = "Nombre del ejercicio",
+                placeholder = "Ej.: Dominadas, Carrera 1000 m, Press banca…",
+                singleLine = true
+            )
+        }
 
-                // Sets
-                OutlinedTextField(
+        FormSection(label = "Series y repeticiones") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+            ) {
+                AppTextField(
                     value = setsText,
                     onValueChange = { newValue ->
                         setsText = newValue
@@ -706,13 +722,14 @@ private fun ExerciseDialog(
                             }
                         }
                     },
-                    label = { Text("Series (opcional)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                    label = "Series",
+                    supportingText = "Opcional",
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
 
-                // Repetitions
-                OutlinedTextField(
+                AppTextField(
                     value = repsText,
                     onValueChange = { newValue ->
                         repsText = newValue
@@ -724,37 +741,25 @@ private fun ExerciseDialog(
                             }
                         }
                     },
-                    label = { Text("Repeticiones (opcional)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                    label = "Repeticiones",
+                    supportingText = "Opcional",
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
-
-                // Notes
-                OutlinedTextField(
-                    value = state.selectedNotes,
-                    onValueChange = onNotesChange,
-                    label = { Text("Notas (opcional)") },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(100.dp),
-                    maxLines = 3
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = onSave,
-                enabled = state.selectedExerciseName.isNotBlank()
-            ) {
-                Text(if (state.editingExerciseIndex != null) "Guardar" else "Añadir")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancelar")
             }
         }
-    )
+
+        AppTextField(
+            value = state.selectedNotes,
+            onValueChange = onNotesChange,
+            label = "Notas",
+            supportingText = "Opcional",
+            placeholder = "Ej.: agarre amplio, ritmo constante",
+            minLines = 3,
+            maxLines = 4
+        )
+    }
 }
 
 @Composable

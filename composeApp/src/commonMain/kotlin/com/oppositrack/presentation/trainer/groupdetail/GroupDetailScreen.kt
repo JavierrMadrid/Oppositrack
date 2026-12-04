@@ -1,11 +1,11 @@
 package com.oppositrack.presentation.trainer.groupdetail
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Assignment
@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -23,12 +24,19 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.Opposition
 import com.oppositrack.domain.model.User
+import com.oppositrack.presentation.components.AppDialog
+import com.oppositrack.presentation.components.AppDialogAction
+import com.oppositrack.presentation.components.AppTextField
+import com.oppositrack.presentation.components.FormError
+import com.oppositrack.presentation.components.FormSection
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.group.pulse.TrainerGroupPulseCard
 import com.oppositrack.presentation.pinned.PinMessageDialog
 import com.oppositrack.presentation.pinned.TrainerPinnedMessageCard
 import com.oppositrack.presentation.pinned.UnpinPinnedMessageDialog
 import com.oppositrack.presentation.theme.ButtonShape
+import com.oppositrack.presentation.theme.Sizes
+import com.oppositrack.presentation.theme.Spacing
 import com.oppositrack.presentation.util.formatDayMonthShort
 import com.oppositrack.presentation.util.formatWeekRange
 import kotlin.time.Instant
@@ -878,193 +886,170 @@ private fun EditGroupDialog(
         else availableOppositions.filter { it.name.contains(oppositionSearch, ignoreCase = true) }
     }
 
-    AlertDialog(
+    AppDialog(
+        title = "Editar grupo",
+        subtitle = "Cambia el nombre, el aforo o la oposición del grupo.",
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = "Editar Grupo",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Nombre del grupo") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = { description = it },
-                    label = { Text("Descripción (opcional)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 2,
-                    maxLines = 4
-                )
-
-                OutlinedTextField(
-                    value = maxMembers,
-                    onValueChange = { if (it.isEmpty() || it.toIntOrNull() != null) maxMembers = it },
-                    label = { Text("Máximo de miembros (opcional)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-
-                HorizontalDivider()
-
-                Text(
-                    text = "Oposición del grupo",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                if (!canChangeOpposition) {
-                    // Show warning when group has members
-                    Surface(
-                        color = MaterialTheme.colorScheme.tertiaryContainer,
-                        shape = MaterialTheme.shapes.small
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Lock,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.onTertiaryContainer
-                            )
-                            Text(
-                                text = "No se puede cambiar la oposición mientras el grupo tenga miembros.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer
-                            )
-                        }
-                    }
-                } else {
-                    Text(
-                        text = "Si se asigna, solo podrás añadir clientes con esa misma oposición.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+        primaryAction = AppDialogAction(
+            label = "Guardar cambios",
+            onClick = {
+                if (name.isNotBlank()) {
+                    val clearOpp = canChangeOpposition &&
+                        initialOppositionId != null &&
+                        selectedOppositionId == null
+                    onConfirm(
+                        name,
+                        description.ifBlank { null },
+                        maxMembers.toIntOrNull(),
+                        if (canChangeOpposition) selectedOppositionId else initialOppositionId,
+                        clearOpp
                     )
                 }
+            },
+            enabled = name.isNotBlank()
+        ),
+        secondaryAction = AppDialogAction(
+            label = "Cancelar",
+            onClick = onDismiss
+        )
+    ) {
+        FormSection(label = "Datos del grupo") {
+            AppTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = "Nombre",
+                singleLine = true
+            )
 
-                // Opposition selector with search (disabled if cannot change)
-                ExposedDropdownMenuBox(
-                    expanded = expandedOpposition && canChangeOpposition,
-                    onExpandedChange = { if (canChangeOpposition) expandedOpposition = it }
+            AppTextField(
+                value = description,
+                onValueChange = { description = it },
+                label = "Descripción",
+                supportingText = "Opcional",
+                minLines = 2,
+                maxLines = 4
+            )
+
+            AppTextField(
+                value = maxMembers,
+                onValueChange = { if (it.isEmpty() || it.toIntOrNull() != null) maxMembers = it },
+                label = "Máximo de miembros",
+                supportingText = "Opcional",
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+            )
+        }
+
+        if (!canChangeOpposition) {
+            // Con miembros dentro, la oposición queda bloqueada.
+            Surface(
+                color = MaterialTheme.colorScheme.tertiaryContainer,
+                shape = MaterialTheme.shapes.small
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(Spacing.md),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedTextField(
-                        value = selectedOpposition?.name ?: "Sin oposición asignada",
-                        onValueChange = {},
-                        readOnly = true,
-                        enabled = canChangeOpposition,
-                        label = { Text("Oposición (opcional)") },
-                        trailingIcon = {
-                            if (canChangeOpposition) {
-                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedOpposition)
-                            } else {
-                                Icon(Icons.Default.Lock, contentDescription = null)
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, canChangeOpposition)
+                    Icon(
+                        imageVector = Icons.Default.Lock,
+                        contentDescription = null,
+                        modifier = Modifier.size(Sizes.iconSmall),
+                        tint = MaterialTheme.colorScheme.onTertiaryContainer
                     )
+                    Text(
+                        text = "No se puede cambiar la oposición mientras el grupo tenga miembros.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                    )
+                }
+            }
+        }
+
+        ExposedDropdownMenuBox(
+            expanded = expandedOpposition && canChangeOpposition,
+            onExpandedChange = { if (canChangeOpposition) expandedOpposition = it }
+        ) {
+            AppTextField(
+                value = selectedOpposition?.name ?: "Sin oposición asignada",
+                onValueChange = {},
+                readOnly = true,
+                enabled = canChangeOpposition,
+                label = "Oposición",
+                supportingText = if (canChangeOpposition) {
+                    "Si la asignas, solo podrás añadir clientes con esa misma oposición."
+                } else {
+                    null
+                },
+                trailingContent = {
                     if (canChangeOpposition) {
-                        ExposedDropdownMenu(
-                            expanded = expandedOpposition,
-                            onDismissRequest = {
+                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedOpposition)
+                    } else {
+                        Icon(imageVector = Icons.Default.Lock, contentDescription = null)
+                    }
+                },
+                modifier = Modifier.menuAnchor(
+                    ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                    canChangeOpposition
+                )
+            )
+            if (canChangeOpposition) {
+                ExposedDropdownMenu(
+                    expanded = expandedOpposition,
+                    onDismissRequest = {
+                        expandedOpposition = false
+                        oppositionSearch = ""
+                    }
+                ) {
+                    // Búsqueda dentro del desplegable
+                    AppTextField(
+                        value = oppositionSearch,
+                        onValueChange = { oppositionSearch = it },
+                        placeholder = "Buscar oposición…",
+                        leadingIcon = Icons.Default.Search,
+                        singleLine = true,
+                        modifier = Modifier.padding(
+                            horizontal = Spacing.sm,
+                            vertical = Spacing.xs
+                        )
+                    )
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text("Sin oposición asignada") },
+                        onClick = {
+                            selectedOppositionId = null
+                            expandedOpposition = false
+                            oppositionSearch = ""
+                        }
+                    )
+                    filteredOppositions.forEach { opposition ->
+                        DropdownMenuItem(
+                            text = { Text(opposition.name) },
+                            onClick = {
+                                selectedOppositionId = opposition.id
                                 expandedOpposition = false
                                 oppositionSearch = ""
                             }
-                        ) {
-                            // Search field inside dropdown
-                            OutlinedTextField(
-                                value = oppositionSearch,
-                                onValueChange = { oppositionSearch = it },
-                                placeholder = { Text("Buscar oposición...") },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp))
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                                singleLine = true
-                            )
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text("Sin oposición asignada") },
-                                onClick = {
-                                    selectedOppositionId = null
-                                    expandedOpposition = false
-                                    oppositionSearch = ""
-                                }
-                            )
-                            filteredOppositions.forEach { opposition ->
-                                DropdownMenuItem(
-                                    text = { Text(opposition.name) },
-                                    onClick = {
-                                        selectedOppositionId = opposition.id
-                                        expandedOpposition = false
-                                        oppositionSearch = ""
-                                    }
+                        )
+                    }
+                    if (filteredOppositions.isEmpty()) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    "Sin resultados",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                            }
-                            if (filteredOppositions.isEmpty()) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            "Sin resultados",
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    },
-                                    onClick = {},
-                                    enabled = false
-                                )
-                            }
-                        }
+                            },
+                            onClick = {},
+                            enabled = false
+                        )
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    if (name.isNotBlank()) {
-                        val clearOpp = canChangeOpposition && initialOppositionId != null && selectedOppositionId == null
-                        onConfirm(
-                            name,
-                            description.ifBlank { null },
-                            maxMembers.toIntOrNull(),
-                            if (canChangeOpposition) selectedOppositionId else initialOppositionId,
-                            clearOpp
-                        )
-                    }
-                },
-                enabled = name.isNotBlank()
-            ) {
-                Text("Guardar")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancelar")
-            }
         }
-    )
+    }
 }
 
 /**
@@ -1078,131 +1063,107 @@ private fun AddMemberDialog(
     onDismiss: () -> Unit,
     onAddMember: (String) -> Unit
 ) {
-    AlertDialog(
+    AppDialog(
+        title = "Añadir miembros",
+        subtitle = if (groupOppositionName != null) {
+            "Solo aparecen clientes con la oposición $groupOppositionName. Toca uno para sumarlo al grupo."
+        } else {
+            "Toca un cliente para sumarlo al grupo."
+        },
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = "Añadir Miembros",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                // Info about opposition filter
-                if (groupOppositionName != null) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        shape = MaterialTheme.shapes.small,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Info,
-                                contentDescription = null,
-                                modifier = Modifier.size(14.dp),
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                            Text(
-                                text = "Solo se muestran clientes con oposición: $groupOppositionName",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(280.dp)
-                ) {
-                    when {
-                        isLoading -> {
-                            CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                        }
-
-                        availableClients.isEmpty() -> {
-                            Column(
-                                modifier = Modifier.align(Alignment.Center),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.People,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(48.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                                )
-                                Text(
-                                    text = if (groupOppositionName != null)
-                                        "No hay clientes con la oposición \"$groupOppositionName\" disponibles"
-                                    else
-                                        "Todos tus clientes ya son miembros",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        }
-
-                        else -> {
-                            LazyColumn(
-                                modifier = Modifier.fillMaxSize(),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                items(availableClients) { client ->
-                                    Card(
-                                        onClick = { onAddMember(client.id) },
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(16.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Column(
-                                                modifier = Modifier.weight(1f),
-                                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                                            ) {
-                                                Text(
-                                                    text = client.name,
-                                                    style = MaterialTheme.typography.titleSmall,
-                                                    fontWeight = FontWeight.Medium
-                                                )
-                                                Text(
-                                                    text = client.email,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                            Icon(
-                                                imageVector = Icons.Default.Add,
-                                                contentDescription = "Añadir",
-                                                tint = MaterialTheme.colorScheme.primary
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+        primaryAction = AppDialogAction(
+            label = "Listo",
+            onClick = onDismiss
+        )
+    ) {
+        when {
+            isLoading -> Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(Sizes.iconSmall),
+                    strokeWidth = 2.dp
+                )
+                Text(
+                    text = "Cargando clientes…",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cerrar")
+
+            availableClients.isEmpty() -> Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = Spacing.xxl),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.People,
+                    contentDescription = null,
+                    modifier = Modifier.size(Sizes.touchTarget),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = if (groupOppositionName != null) {
+                        "No hay clientes con la oposición \"$groupOppositionName\" disponibles"
+                    } else {
+                        "Todos tus clientes ya son miembros"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            }
+
+            else -> FormSection(
+                label = "Clientes disponibles",
+                helpingText = "${availableClients.size} sin añadir"
+            ) {
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(Sizes.hairline, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    LazyColumn(modifier = Modifier.height(280.dp)) {
+                        items(availableClients) { client ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(role = Role.Button) { onAddMember(client.id) }
+                                    .padding(horizontal = Spacing.md, vertical = Spacing.sm),
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+                                ) {
+                                    Text(
+                                        text = client.name,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        text = client.email,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = "Añadir a ${client.name}",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
-    )
+    }
 }
 
 /**
@@ -1386,168 +1347,121 @@ private fun CreateChallengeDialog(
         it !== titleError && it !== targetError && it !== datesError
     }
 
-    AlertDialog(
+    AppDialog(
+        title = "Nuevo reto del grupo",
+        eyebrow = "Reto colectivo",
+        subtitle = "Cuenta los entrenamientos completados por el grupo durante los " +
+            "7 días del reto. No compara marcas.",
         onDismissRequest = { if (!isSaving) onDismiss() },
-        icon = {
-            Icon(
-                imageVector = Icons.Default.EmojiEvents,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
-            )
-        },
-        title = { Text("Nuevo reto del grupo") },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    text = "Cuenta los entrenamientos completados por el grupo " +
-                        "durante los 7 días del reto. No compara marcas.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = {
-                        title = it.take(120)
-                        localError = null
-                    },
-                    label = { Text("Título") },
-                    placeholder = { Text("Ej: 30 días sin fallar") },
-                    singleLine = true,
-                    enabled = !isSaving,
-                    isError = titleError != null,
-                    supportingText = titleError?.let { { Text(it) } },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = {
-                        description = it.take(500)
-                        localError = null
-                    },
-                    label = { Text("Descripción (opcional)") },
-                    minLines = 2,
-                    maxLines = 4,
-                    enabled = !isSaving,
-                    supportingText = {
-                        Text("${description.length}/500")
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = targetText,
-                    onValueChange = {
-                        targetText = it.filter(Char::isDigit).take(5)
-                        localError = null
-                    },
-                    label = { Text("Objetivo de entrenamientos") },
-                    placeholder = { Text("Ej: 30") },
-                    singleLine = true,
-                    enabled = !isSaving,
-                    isError = targetError != null,
-                    supportingText = targetError?.let { { Text(it) } },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Text(
-                    text = "Fechas del reto (7 días)",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    DateFieldButton(
-                        label = "Inicio",
-                        date = startDate,
-                        enabled = !isSaving,
-                        modifier = Modifier.weight(1f),
-                        onClick = { dateField = ChallengeDateField.START }
-                    )
-                    DateFieldButton(
-                        label = "Fin",
-                        date = endDate,
-                        enabled = !isSaving,
-                        modifier = Modifier.weight(1f),
-                        onClick = { dateField = ChallengeDateField.END }
+        dismissible = !isSaving,
+        primaryAction = AppDialogAction(
+            label = "Crear reto",
+            onClick = {
+                val target = targetText.toIntOrNull()
+                localError = when {
+                    title.isBlank() -> "El título del reto es obligatorio"
+                    target == null || target <= 0 ->
+                        "El objetivo debe ser mayor que cero"
+                    endDate.toEpochDays() - startDate.toEpochDays() != 6L ->
+                        "El reto debe durar 7 días: la fecha de fin debe ser " +
+                            "6 días después del inicio"
+                    else -> null
+                }
+                if (localError == null) {
+                    onConfirm(
+                        title.trim(),
+                        description.trim().takeIf { it.isNotEmpty() },
+                        target!!,
+                        startDate,
+                        endDate
                     )
                 }
-
-                datesError?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-
-                otherError?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-
-                error?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val target = targetText.toIntOrNull()
-                    localError = when {
-                        title.isBlank() -> "El título del reto es obligatorio"
-                        target == null || target <= 0 ->
-                            "El objetivo debe ser mayor que cero"
-                        endDate.toEpochDays() - startDate.toEpochDays() != 6L ->
-                            "El reto debe durar 7 días: la fecha de fin debe ser " +
-                                "6 días después del inicio"
-                        else -> null
-                    }
-                    if (localError == null) {
-                        onConfirm(
-                            title.trim(),
-                            description.trim().takeIf { it.isNotEmpty() },
-                            target!!,
-                            startDate,
-                            endDate
-                        )
-                    }
+            },
+            enabled = !isSaving,
+            loading = isSaving
+        ),
+        secondaryAction = AppDialogAction(
+            label = "Cancelar",
+            onClick = onDismiss,
+            enabled = !isSaving
+        )
+    ) {
+        FormSection(label = "Reto") {
+            AppTextField(
+                value = title,
+                onValueChange = {
+                    title = it.take(120)
+                    localError = null
                 },
+                label = "Título",
+                placeholder = "Ej.: 30 días sin fallar",
+                supportingText = titleError,
+                counter = "${title.length}/120",
+                isError = titleError != null,
+                singleLine = true,
+                enabled = !isSaving
+            )
+
+            AppTextField(
+                value = description,
+                onValueChange = {
+                    description = it.take(500)
+                    localError = null
+                },
+                label = "Descripción",
+                supportingText = "Opcional",
+                counter = "${description.length}/500",
                 enabled = !isSaving,
-                shape = ButtonShape
-            ) {
-                if (isSaving) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                }
-                Text("Crear reto")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isSaving) {
-                Text("Cancelar")
-            }
+                minLines = 2,
+                maxLines = 4
+            )
+
+            AppTextField(
+                value = targetText,
+                onValueChange = {
+                    targetText = it.filter(Char::isDigit).take(5)
+                    localError = null
+                },
+                label = "Objetivo de entrenamientos",
+                placeholder = "Ej.: 30",
+                supportingText = targetError ?: "Entrenamientos que debe completar el grupo",
+                isError = targetError != null,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                enabled = !isSaving
+            )
         }
-    )
+
+        FormSection(
+            label = "Fechas",
+            helpingText = "El reto dura 7 días. Al cambiar el inicio, el fin se ajusta solo."
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+            ) {
+                DateFieldButton(
+                    label = "Inicio",
+                    date = startDate,
+                    enabled = !isSaving,
+                    modifier = Modifier.weight(1f),
+                    onClick = { dateField = ChallengeDateField.START }
+                )
+                DateFieldButton(
+                    label = "Fin",
+                    date = endDate,
+                    enabled = !isSaving,
+                    modifier = Modifier.weight(1f),
+                    onClick = { dateField = ChallengeDateField.END }
+                )
+            }
+
+            datesError?.let { FormError(text = it) }
+        }
+
+        otherError?.let { FormError(text = it) }
+        error?.let { FormError(text = it) }
+    }
 
     dateField?.let { field ->
         ChallengeDatePickerDialog(

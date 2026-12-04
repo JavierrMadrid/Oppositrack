@@ -114,6 +114,40 @@ en Compose (nítida en Android e iOS) en lugar de un icono Material genérico.
 - `GroupCard` (gestión de grupos): los grupos inactivos usan superficie
   atenuada, elevación 0 y chip "Inactivo"; el detalle muestra su estado.
 
+## Diálogos y formularios
+
+Los formularios no usan el `AlertDialog` de Material: el texto, las opciones y
+los botones se agolpaban en la tarjeta y cada pantalla inventaba su ritmo. El
+lenguaje común vive en `presentation/components`:
+
+- `AppDialog`: cabecera con antetítulo, título y descripción; icono opcional en
+  cápsula; cuerpo desplazable y acciones apiladas. La principal es un botón lleno
+  a ancho completo (52 dp); la secundaria, una acción de texto debajo. Máximo
+  440 dp de ancho. La X solo aparece si el diálogo se puede cerrar.
+- `AppDialogAction`: etiqueta, estado, carga y variante destructiva. Mientras
+  carga, el botón se deshabilita y muestra el progreso junto a la etiqueta.
+- `AppTextField`: campo con etiqueta flotante, contenedor
+  `surfaceContainerHigh`, borde `outlineVariant` y radio 14 dp. La ayuda y el
+  contador comparten la línea inferior ("Opcional" a la izquierda, "0/500" a la
+  derecha).
+- `FormSection` / `FormFieldLabel`: etiqueta de sección y agrupación con 8 dp.
+- `FormOptionGroup`: selección única en filas, no en chips sueltos. Una opción
+  por fila, alto estable, check a la derecha y `primaryContainer` en la activa.
+- `FormLinkGroup` / `FormLink`: filas de navegación con título, descripción y
+  chevron (documentos legales, ayudas).
+- `FormError`: icono + texto de error, siempre junto al control.
+
+Reglas:
+
+1. Un formulario en diálogo se hace con `AppDialog`; una confirmación simple
+   (sí/no, borrar) puede seguir siendo `AlertDialog`.
+2. Una sola acción primaria por diálogo, llena y a ancho completo; el resto son
+   acciones de texto.
+3. No dejes etiquetas sueltas ni el contador debajo del campo: usa
+   `FormSection` y `AppTextField(counter = ...)`.
+4. Mientras se guarda, `dismissible = false` y la acción va en `loading`.
+5. Los errores de formulario van con `FormError`, no como párrafo rojo.
+
 ## Patrones de pantalla
 
 - **Inicio**: saludo + cuenta atrás del examen (si existe) + héroe del
@@ -180,5 +214,16 @@ Aplicado al tema global, `ModernCard`, tarjetas de entrenamiento, Inicio
 (`SessionCard`, `SessionFeedbackDialog`, `DuplicateTrainingDatePickerDialog`),
 diálogo de resultado, edición de perfil y Estadísticas (`ProgressChart`,
 `Sparkline`, `ActivityHeatmap` y `GoalDialog`).
+
+Los formularios de diálogo comparten ya `AppDialog` y los campos de
+`FormComponents`: pedir y resolver un ajuste, objetivo, sensaciones,
+convocatorias (alta, bandas y checklist), firmar el informe, generar un plan,
+grupos del entrenador (crear, editar y añadir miembros), reto colectivo, unirse
+a un grupo, plantillas de la semana, filtros de clientes y del calendario,
+añadir ejercicio, mensaje fijado, añadir red social, código de invitación,
+eliminar cuenta, cambio de contraseña y login/registro.
+Las confirmaciones de una sola pregunta (borrar, desvincular, publicar) siguen
+usando `AlertDialog`, que es el patrón correcto para una decisión binaria.
+
 Las pantallas no auditadas heredan paleta y tipografía, pero pueden conservar
 espaciados o componentes antiguos.

@@ -53,6 +53,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -84,6 +85,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.Opposition
 import com.oppositrack.domain.model.OppositionCall
+import com.oppositrack.presentation.components.AppDialog
+import com.oppositrack.presentation.components.AppDialogAction
+import com.oppositrack.presentation.components.AppTextField
+import com.oppositrack.presentation.components.FormError
+import com.oppositrack.presentation.components.FormSection
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
 import com.oppositrack.presentation.theme.ChipShape
@@ -741,134 +747,103 @@ private fun CallFormDialog(
         )
     }
 
-    AlertDialog(
+    AppDialog(
+        title = "Nueva convocatoria",
+        subtitle = "Añade la fecha del examen y, si ya se conocen, las fechas del plazo de inscripción.",
         onDismissRequest = { if (!state.isSaving) onEvent(OppositionCallsEvent.CloseForm) },
-        title = { Text("Nueva convocatoria") },
-        text = {
-            Column(
-                modifier = Modifier
-                    .verticalScroll(rememberScrollState())
-                    .padding(top = Spacing.xs),
-                verticalArrangement = Arrangement.spacedBy(Spacing.md)
-            ) {
-                if (state.formError != null) {
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer
-                    ) {
-                        Text(
-                            text = state.formError,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(Spacing.sm)
-                        )
-                    }
-                }
-
-                OutlinedTextField(
-                    value = state.title,
-                    onValueChange = { onEvent(OppositionCallsEvent.TitleChanged(it)) },
-                    label = { Text("Título *") },
-                    placeholder = { Text("Ej: Convocatoria 2027") },
-                    singleLine = true,
-                    enabled = !state.isSaving,
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Sentences,
-                        imeAction = ImeAction.Next
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                DateField(
-                    label = "Fecha de la convocatoria *",
-                    value = state.callDate,
-                    placeholder = "Elegir fecha",
-                    enabled = !state.isSaving,
-                    onClick = { pickerTarget = CallDateField.CALL }
-                )
-
-                Text(
-                    text = "Plazo de inscripción (opcional)",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                DateField(
-                    label = "Inicio de inscripción",
-                    value = state.registrationStart,
-                    placeholder = "Sin fecha",
-                    enabled = !state.isSaving,
-                    onClick = { pickerTarget = CallDateField.REGISTRATION_START },
-                    onClear = {
-                        onEvent(OppositionCallsEvent.RegistrationStartChanged(null))
-                    }
-                )
-
-                DateField(
-                    label = "Fin de inscripción",
-                    value = state.registrationEnd,
-                    placeholder = "Sin fecha",
-                    enabled = !state.isSaving,
-                    onClick = { pickerTarget = CallDateField.REGISTRATION_END },
-                    onClear = {
-                        onEvent(OppositionCallsEvent.RegistrationEndChanged(null))
-                    }
-                )
-
-                OutlinedTextField(
-                    value = state.sourceUrl,
-                    onValueChange = { onEvent(OppositionCallsEvent.SourceUrlChanged(it)) },
-                    label = { Text("Enlace a la fuente (opcional)") },
-                    placeholder = { Text("https://www.boe.es/...") },
-                    singleLine = true,
-                    enabled = !state.isSaving,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Uri,
-                        imeAction = ImeAction.Next
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = state.notes,
-                    onValueChange = { onEvent(OppositionCallsEvent.NotesChanged(it)) },
-                    label = { Text("Notas (opcional)") },
-                    enabled = !state.isSaving,
-                    minLines = 3,
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Sentences,
-                        imeAction = ImeAction.Default
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onEvent(OppositionCallsEvent.SaveCall) },
-                shape = ButtonShape,
-                enabled = state.canSave
-            ) {
-                if (state.isSaving) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(Sizes.iconSmall),
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        strokeWidth = Sizes.hairline * 2
-                    )
-                } else {
-                    Text("Guardar")
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = { onEvent(OppositionCallsEvent.CloseForm) },
-                enabled = !state.isSaving
-            ) {
-                Text("Cancelar")
-            }
+        dismissible = !state.isSaving,
+        primaryAction = AppDialogAction(
+            label = if (state.isSaving) "Guardando…" else "Guardar",
+            onClick = { onEvent(OppositionCallsEvent.SaveCall) },
+            enabled = state.canSave,
+            loading = state.isSaving
+        ),
+        secondaryAction = AppDialogAction(
+            label = "Cancelar",
+            onClick = { onEvent(OppositionCallsEvent.CloseForm) },
+            enabled = !state.isSaving
+        )
+    ) {
+        state.formError?.let { message ->
+            FormError(text = message)
         }
-    )
+
+        AppTextField(
+            value = state.title,
+            onValueChange = { onEvent(OppositionCallsEvent.TitleChanged(it)) },
+            label = "Título",
+            placeholder = "Ej.: Convocatoria 2027",
+            enabled = !state.isSaving,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Sentences,
+                imeAction = ImeAction.Next
+            )
+        )
+
+        DateField(
+            label = "Fecha de la convocatoria",
+            value = state.callDate,
+            placeholder = "Elegir fecha",
+            enabled = !state.isSaving,
+            onClick = { pickerTarget = CallDateField.CALL }
+        )
+
+        FormSection(
+            label = "Plazo de inscripción",
+            helpingText = "Opcional. Puedes rellenarlo cuando se publique."
+        ) {
+            DateField(
+                label = "Inicio de inscripción",
+                value = state.registrationStart,
+                placeholder = "Sin fecha",
+                enabled = !state.isSaving,
+                onClick = { pickerTarget = CallDateField.REGISTRATION_START },
+                onClear = {
+                    onEvent(OppositionCallsEvent.RegistrationStartChanged(null))
+                }
+            )
+
+            DateField(
+                label = "Fin de inscripción",
+                value = state.registrationEnd,
+                placeholder = "Sin fecha",
+                enabled = !state.isSaving,
+                onClick = { pickerTarget = CallDateField.REGISTRATION_END },
+                onClear = {
+                    onEvent(OppositionCallsEvent.RegistrationEndChanged(null))
+                }
+            )
+        }
+
+        AppTextField(
+            value = state.sourceUrl,
+            onValueChange = { onEvent(OppositionCallsEvent.SourceUrlChanged(it)) },
+            label = "Enlace a la fuente",
+            placeholder = "https://www.boe.es/…",
+            supportingText = "Opcional",
+            enabled = !state.isSaving,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Uri,
+                imeAction = ImeAction.Next
+            )
+        )
+
+        AppTextField(
+            value = state.notes,
+            onValueChange = { onEvent(OppositionCallsEvent.NotesChanged(it)) },
+            label = "Notas",
+            supportingText = "Opcional",
+            enabled = !state.isSaving,
+            minLines = 3,
+            maxLines = 6,
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Sentences,
+                imeAction = ImeAction.Default
+            )
+        )
+    }
 }
 
 /**
@@ -905,6 +880,26 @@ internal fun DateField(
                         contentDescription = null
                     )
                 },
+                shape = TextFieldShape,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    disabledTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                    disabledBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                    focusedLabelColor = MaterialTheme.colorScheme.primary,
+                    unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    focusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unfocusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .clearAndSetSemantics {}

@@ -37,6 +37,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.Opposition
 import com.oppositrack.domain.model.TrainerGroup
 import com.oppositrack.domain.model.User
+import com.oppositrack.presentation.components.AppDialog
+import com.oppositrack.presentation.components.AppDialogAction
+import com.oppositrack.presentation.components.AppTextField
 import com.oppositrack.presentation.components.NoteCard
 import com.oppositrack.presentation.components.SkeletonBox
 import com.oppositrack.presentation.components.SkeletonCard
@@ -780,8 +783,8 @@ private fun TrainerCalendarMaster(
 
         HorizontalDivider(modifier = Modifier.padding(vertical = Spacing.sm))
 
-        // Los filtros de tipo viven en el diálogo de filtros.
-        // Filter chips (if filters active)
+        // Chips de filtros activos. El selector de tipo vive en el diálogo de
+        // filtros, no en la cabecera del calendario.
         val hasActiveFilters = state.trainingFilterType != TrainingFilterType.ALL ||
                                state.selectedGroup != null ||
                                state.selectedClient != null ||
@@ -795,6 +798,8 @@ private fun TrainerCalendarMaster(
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
+                // Resumen del tipo elegido en el diálogo; se puede quitar
+                // desde aquí sin volver a abrirlo.
                 if (state.trainingFilterType != TrainingFilterType.ALL) {
                     FilterChip(
                         selected = true,
@@ -1082,203 +1087,193 @@ private fun TrainerCalendarFilterDialog(
     var expandedClient by remember { mutableStateOf(false) }
     var expandedOpposition by remember { mutableStateOf(false) }
 
-
-    AlertDialog(
+    AppDialog(
+        title = "Filtros",
+        subtitle = "Elige el tipo de entrenamiento y afina por grupo, cliente u oposición.",
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = "Filtros",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(Spacing.md)
-            ) {
-                Text(
-                    text = "Tipo de entrenamiento",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Medium
-                )
-
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    TrainingFilterType.entries.forEachIndexed { index, type ->
-                        SegmentedButton(
-                            selected = state.trainingFilterType == type,
-                            onClick = {
-                                onTypeSelected(type)
-                                expandedGroup = false
-                                expandedClient = false
-                            },
-                            shape = SegmentedButtonDefaults.itemShape(
-                                index = index,
-                                count = TrainingFilterType.entries.size
-                            )
-                        ) {
-                            Text(
-                                text = when (type) {
-                                    TrainingFilterType.ALL -> "Todos (${state.allCount})"
-                                    TrainingFilterType.INDIVIDUAL -> "Individuales (${state.individualCount})"
-                                    TrainingFilterType.GROUP -> "Grupos (${state.groupCount})"
-                                },
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        }
-                    }
-                }
-
-                // Filter by Group - Deshabilitado si tipo = INDIVIDUAL
-                val groupFilterEnabled = state.trainingFilterType != TrainingFilterType.INDIVIDUAL
-
-                ExposedDropdownMenuBox(
-                    expanded = expandedGroup && groupFilterEnabled,
-                    onExpandedChange = { if (groupFilterEnabled) expandedGroup = it }
-                ) {
-                    OutlinedTextField(
-                        value = state.selectedGroup?.name ?: "Todos los grupos",
-                        onValueChange = {},
-                        readOnly = true,
-                        enabled = groupFilterEnabled,
-                        label = { Text("Grupo") },
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedGroup)
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true),
-                        supportingText = if (!groupFilterEnabled) {
-                            { Text("No disponible con filtro 'Individuales'", style = MaterialTheme.typography.bodySmall) }
-                        } else null
-                    )
-
-                    ExposedDropdownMenu(
-                        expanded = expandedGroup,
-                        onDismissRequest = { expandedGroup = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("Todos los grupos") },
-                            onClick = {
-                                onGroupSelected(null)
-                                expandedGroup = false
-                            }
-                        )
-                        state.availableGroups.forEach { group ->
-                            DropdownMenuItem(
-                                text = { Text(group.name) },
-                                onClick = {
-                                    onGroupSelected(group)
-                                    expandedGroup = false
-                                }
-                            )
-                        }
-                    }
-                }
-
-                // Filter by Client - Deshabilitado si tipo = GROUP
-                val clientFilterEnabled = state.trainingFilterType != TrainingFilterType.GROUP
-
-                ExposedDropdownMenuBox(
-                    expanded = expandedClient && clientFilterEnabled,
-                    onExpandedChange = { if (clientFilterEnabled) expandedClient = it }
-                ) {
-                    OutlinedTextField(
-                        value = state.selectedClient?.name ?: "Todos los clientes",
-                        onValueChange = {},
-                        readOnly = true,
-                        enabled = clientFilterEnabled,
-                        label = { Text("Cliente") },
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedClient)
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true),
-                        supportingText = if (!clientFilterEnabled) {
-                            { Text("No disponible con filtro 'Grupos'", style = MaterialTheme.typography.bodySmall) }
-                        } else null
-                    )
-
-                    ExposedDropdownMenu(
-                        expanded = expandedClient,
-                        onDismissRequest = { expandedClient = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("Todos los clientes") },
-                            onClick = {
-                                onClientSelected(null)
-                                expandedClient = false
-                            }
-                        )
-                        state.availableClients.forEach { client ->
-                            DropdownMenuItem(
-                                text = { Text(client.name) },
-                                onClick = {
-                                    onClientSelected(client)
-                                    expandedClient = false
-                                }
-                            )
-                        }
-                    }
-                }
-
-                // Filter by Opposition
-                ExposedDropdownMenuBox(
-                    expanded = expandedOpposition,
-                    onExpandedChange = { expandedOpposition = it }
-                ) {
-                    OutlinedTextField(
-                        value = state.selectedOpposition?.name ?: "Todas las oposiciones",
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Oposición") },
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedOpposition)
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
-                    )
-
-                    ExposedDropdownMenu(
-                        expanded = expandedOpposition,
-                        onDismissRequest = { expandedOpposition = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("Todas las oposiciones") },
-                            onClick = {
-                                onOppositionSelected(null)
-                                expandedOpposition = false
-                            }
-                        )
-                        state.availableOppositions.forEach { opposition ->
-                            DropdownMenuItem(
-                                text = { Text(opposition.name) },
-                                onClick = {
-                                    onOppositionSelected(opposition)
-                                    expandedOpposition = false
-                                }
-                            )
-                        }
-                    }
-                }
+        primaryAction = AppDialogAction(label = "Ver calendario", onClick = onDismiss),
+        secondaryAction = AppDialogAction(
+            label = "Limpiar filtros",
+            onClick = {
+                onClearFilters()
+                onDismiss()
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cerrar")
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = {
-                    onClearFilters()
-                    onDismiss()
+        )
+    ) {
+        Text(
+            text = "Tipo de entrenamiento",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Medium
+        )
+
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            TrainingFilterType.entries.forEachIndexed { index, type ->
+                SegmentedButton(
+                    selected = state.trainingFilterType == type,
+                    onClick = {
+                        onTypeSelected(type)
+                        // Al cambiar de tipo se cierran los desplegables que
+                        // hayan quedado abiertos y dejen de ser válidos.
+                        expandedGroup = false
+                        expandedClient = false
+                    },
+                    shape = SegmentedButtonDefaults.itemShape(
+                        index = index,
+                        count = TrainingFilterType.entries.size
+                    )
+                ) {
+                    Text(
+                        text = when (type) {
+                            TrainingFilterType.ALL -> "Todos (${state.allCount})"
+                            TrainingFilterType.INDIVIDUAL -> "Individuales (${state.individualCount})"
+                            TrainingFilterType.GROUP -> "Grupos (${state.groupCount})"
+                        },
+                        style = MaterialTheme.typography.labelSmall
+                    )
                 }
-            ) {
-                Text("Limpiar filtros")
             }
         }
-    )
+
+        val groupFilterEnabled = state.trainingFilterType != TrainingFilterType.INDIVIDUAL
+
+        ExposedDropdownMenuBox(
+            expanded = expandedGroup && groupFilterEnabled,
+            onExpandedChange = { if (groupFilterEnabled) expandedGroup = it }
+        ) {
+            AppTextField(
+                value = state.selectedGroup?.name ?: "Todos los grupos",
+                onValueChange = {},
+                readOnly = true,
+                enabled = groupFilterEnabled,
+                label = "Grupo",
+                supportingText = if (!groupFilterEnabled) {
+                    "No disponible con filtro «Individuales»"
+                } else {
+                    null
+                },
+                trailingContent = {
+                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedGroup)
+                },
+                singleLine = true,
+                modifier = Modifier.menuAnchor(
+                    ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                    true
+                )
+            )
+
+            ExposedDropdownMenu(
+                expanded = expandedGroup,
+                onDismissRequest = { expandedGroup = false }
+            ) {
+                DropdownMenuItem(
+                    text = { Text("Todos los grupos") },
+                    onClick = {
+                        onGroupSelected(null)
+                        expandedGroup = false
+                    }
+                )
+                state.availableGroups.forEach { group ->
+                    DropdownMenuItem(
+                        text = { Text(group.name) },
+                        onClick = {
+                            onGroupSelected(group)
+                            expandedGroup = false
+                        }
+                    )
+                }
+            }
+        }
+
+        val clientFilterEnabled = state.trainingFilterType != TrainingFilterType.GROUP
+
+        ExposedDropdownMenuBox(
+            expanded = expandedClient && clientFilterEnabled,
+            onExpandedChange = { if (clientFilterEnabled) expandedClient = it }
+        ) {
+            AppTextField(
+                value = state.selectedClient?.name ?: "Todos los clientes",
+                onValueChange = {},
+                readOnly = true,
+                enabled = clientFilterEnabled,
+                label = "Cliente",
+                supportingText = if (!clientFilterEnabled) {
+                    "No disponible con filtro «Grupos»"
+                } else {
+                    null
+                },
+                trailingContent = {
+                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedClient)
+                },
+                singleLine = true,
+                modifier = Modifier.menuAnchor(
+                    ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                    true
+                )
+            )
+
+            ExposedDropdownMenu(
+                expanded = expandedClient,
+                onDismissRequest = { expandedClient = false }
+            ) {
+                DropdownMenuItem(
+                    text = { Text("Todos los clientes") },
+                    onClick = {
+                        onClientSelected(null)
+                        expandedClient = false
+                    }
+                )
+                state.availableClients.forEach { client ->
+                    DropdownMenuItem(
+                        text = { Text(client.name) },
+                        onClick = {
+                            onClientSelected(client)
+                            expandedClient = false
+                        }
+                    )
+                }
+            }
+        }
+
+        ExposedDropdownMenuBox(
+            expanded = expandedOpposition,
+            onExpandedChange = { expandedOpposition = it }
+        ) {
+            AppTextField(
+                value = state.selectedOpposition?.name ?: "Todas las oposiciones",
+                onValueChange = {},
+                readOnly = true,
+                label = "Oposición",
+                trailingContent = {
+                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedOpposition)
+                },
+                singleLine = true,
+                modifier = Modifier.menuAnchor(
+                    ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                    true
+                )
+            )
+
+            ExposedDropdownMenu(
+                expanded = expandedOpposition,
+                onDismissRequest = { expandedOpposition = false }
+            ) {
+                DropdownMenuItem(
+                    text = { Text("Todas las oposiciones") },
+                    onClick = {
+                        onOppositionSelected(null)
+                        expandedOpposition = false
+                    }
+                )
+                state.availableOppositions.forEach { opposition ->
+                    DropdownMenuItem(
+                        text = { Text(opposition.name) },
+                        onClick = {
+                            onOppositionSelected(opposition)
+                            expandedOpposition = false
+                        }
+                    )
+                }
+            }
+        }
+    }
 }

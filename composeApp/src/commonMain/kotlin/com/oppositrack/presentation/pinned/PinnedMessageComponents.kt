@@ -20,7 +20,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,6 +34,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.oppositrack.domain.model.PinnedMessage
+import com.oppositrack.presentation.components.AppDialog
+import com.oppositrack.presentation.components.AppDialogAction
+import com.oppositrack.presentation.components.AppTextField
+import com.oppositrack.presentation.components.FormError
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
 import com.oppositrack.presentation.theme.Sizes
@@ -344,81 +347,41 @@ fun PinMessageDialog(
     var content by remember { mutableStateOf(initialContent) }
     val trimmed = content.trim()
 
-    AlertDialog(
+    AppDialog(
+        title = title,
+        subtitle = "Aparecerá destacado en su Inicio. Puedes cambiarlo o quitarlo cuando quieras.",
+        icon = Icons.Default.PushPin,
         onDismissRequest = { if (!isSaving) onDismiss() },
-        icon = {
-            Icon(
-                imageVector = Icons.Default.PushPin,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
-            )
-        },
-        title = { Text(title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                OutlinedTextField(
-                    value = content,
-                    onValueChange = { newValue ->
-                        content = newValue.take(PinnedMessage.MAX_CONTENT_LENGTH)
-                    },
-                    label = { Text("Mensaje") },
-                    placeholder = {
-                        Text("Ej.: esta semana prioriza descansar y no fuerces el hombro")
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 4,
-                    maxLines = 8,
-                    enabled = !isSaving,
-                    isError = error != null,
-                    supportingText = {
-                        Text("${content.length} / ${PinnedMessage.MAX_CONTENT_LENGTH}")
-                    },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default)
-                )
+        dismissible = !isSaving,
+        primaryAction = AppDialogAction(
+            label = if (isSaving) "Guardando…" else "Guardar",
+            onClick = { onSave(trimmed) },
+            enabled = trimmed.isNotEmpty() && !isSaving,
+            loading = isSaving
+        ),
+        secondaryAction = AppDialogAction(
+            label = "Cancelar",
+            onClick = onDismiss,
+            enabled = !isSaving
+        )
+    ) {
+        AppTextField(
+            value = content,
+            onValueChange = { newValue ->
+                content = newValue.take(PinnedMessage.MAX_CONTENT_LENGTH)
+            },
+            label = "Mensaje",
+            placeholder = "Ej.: esta semana prioriza descansar y no fuerces el hombro",
+            counter = "${content.length} / ${PinnedMessage.MAX_CONTENT_LENGTH}",
+            minLines = 4,
+            maxLines = 8,
+            enabled = !isSaving,
+            isError = error != null,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default)
+        )
 
-                if (error != null) {
-                    Text(
-                        text = error,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                } else {
-                    Text(
-                        text = "Lo verá destacado en su Inicio. Puedes cambiarlo o quitarlo " +
-                            "cuando quieras.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onSave(trimmed) },
-                enabled = trimmed.isNotEmpty() && !isSaving,
-                modifier = Modifier.heightIn(min = Sizes.touchTarget),
-                shape = ButtonShape
-            ) {
-                if (isSaving) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(Sizes.iconSmall),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                    Spacer(modifier = Modifier.width(Spacing.sm))
-                }
-                Text(if (isSaving) "Guardando…" else "Guardar")
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                enabled = !isSaving
-            ) {
-                Text("Cancelar")
-            }
-        }
-    )
+        error?.let { FormError(text = it) }
+    }
 }
 
 /**

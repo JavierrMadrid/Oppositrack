@@ -1,5 +1,6 @@
 package com.oppositrack.presentation.auth.login
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -20,10 +21,19 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.oppositrack.presentation.components.AppTextField
+import com.oppositrack.presentation.components.FormError
+import com.oppositrack.presentation.theme.ButtonShape
+import com.oppositrack.presentation.theme.CardShape
+import com.oppositrack.presentation.theme.Sizes
+import com.oppositrack.presentation.theme.Spacing
 import com.oppositrack.presentation.util.rememberGoogleSignInLauncher
 import oppositrack.composeapp.generated.resources.Res
 import oppositrack.composeapp.generated.resources.ic_google
 import org.jetbrains.compose.resources.painterResource
+
+/** El formulario no se estira en tablet: se mantiene a una columna legible. */
+private val LoginFormMaxWidth = 440.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,186 +58,209 @@ fun LoginScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(24.dp)
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Spacing.xxl, vertical = Spacing.xxxl),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Banner de verificación de correo (viene del registro)
-            state.verificationEmail?.let { email ->
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 24.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Email,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(24.dp)
+            Column(
+                modifier = Modifier
+                    .widthIn(max = LoginFormMaxWidth)
+                    .fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Spacing.lg)
+            ) {
+                // Banner de verificación de correo (viene del registro)
+                state.verificationEmail?.let { email ->
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = CardShape,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        border = BorderStroke(
+                            Sizes.hairline,
+                            MaterialTheme.colorScheme.outlineVariant
                         )
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = "Verifica tu correo electrónico",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(Spacing.lg),
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Email,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(Sizes.iconLarge)
                             )
-                            Text(
-                                text = "Hemos enviado un enlace de verificación a $email. Revisa tu bandeja de entrada y haz clic en el enlace para activar tu cuenta.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                                Text(
+                                    text = "Verifica tu correo electrónico",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                Text(
+                                    text = "Hemos enviado un enlace de verificación a $email. " +
+                                        "Revisa tu bandeja de entrada y ábrelo para activar tu cuenta.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
                         }
                     }
                 }
-            }
 
-            Text(
-                text = "Iniciar Sesión",
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.padding(bottom = 32.dp)
-            )
-
-            // Email field
-            OutlinedTextField(
-                value = state.email,
-                onValueChange = { onEvent(LoginEvent.EmailChanged(it)) },
-                label = { Text("Email") },
-                modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Email,
-                    imeAction = ImeAction.Next
-                ),
-                singleLine = true,
-                isError = state.emailError != null,
-                supportingText = state.emailError?.let { { Text(it) } },
-                enabled = !state.anyLoading
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Password field
-            OutlinedTextField(
-                value = state.password,
-                onValueChange = { onEvent(LoginEvent.PasswordChanged(it)) },
-                label = { Text("Contraseña") },
-                modifier = Modifier.fillMaxWidth(),
-                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Password,
-                    imeAction = ImeAction.Done
-                ),
-                keyboardActions = KeyboardActions(
-                    onDone = { onEvent(LoginEvent.LoginClicked) }
-                ),
-                singleLine = true,
-                isError = state.passwordError != null,
-                supportingText = state.passwordError?.let { { Text(it) } },
-                trailingIcon = {
-                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                        Icon(
-                            imageVector = if (passwordVisible) Icons.Default.VisibilityOff
-                            else Icons.Default.Visibility,
-                            contentDescription = if (passwordVisible) "Ocultar contraseña"
-                            else "Mostrar contraseña"
-                        )
-                    }
-                },
-                enabled = !state.anyLoading
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Login button
-            Button(
-                onClick = { onEvent(LoginEvent.LoginClicked) },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !state.anyLoading
-            ) {
-                if (state.isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(24.dp),
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                } else {
-                    Text("Iniciar Sesión")
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Divider "o"
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                HorizontalDivider(modifier = Modifier.weight(1f))
-                Text(
-                    text = "  o  ",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                HorizontalDivider(modifier = Modifier.weight(1f))
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Google Sign-In button
-            OutlinedButton(
-                onClick = { googleSignInLauncher() },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !state.anyLoading
-            ) {
-                if (state.isGoogleLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Image(
-                        painter = painterResource(Res.drawable.ic_google),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Continuar con Google")
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Register button
-            TextButton(
-                onClick = onNavigateToRegister,
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !state.anyLoading
-            ) {
-                Text("¿No tienes cuenta? Regístrate")
-            }
-
-            // Error message
-            state.errorMessage?.let { error ->
-                Spacer(modifier = Modifier.height(16.dp))
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer
-                    )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xs)
                 ) {
                     Text(
-                        text = error,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.padding(16.dp)
+                        text = "Iniciar sesión",
+                        style = MaterialTheme.typography.headlineMedium
+                    )
+                    Text(
+                        text = "Entra en tu cuenta y sigue con tu preparación.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+
+                Spacer(modifier = Modifier.height(Spacing.sm))
+
+                AppTextField(
+                    value = state.email,
+                    onValueChange = { onEvent(LoginEvent.EmailChanged(it)) },
+                    label = "Email",
+                    supportingText = state.emailError,
+                    isError = state.emailError != null,
+                    enabled = !state.anyLoading,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Email,
+                        imeAction = ImeAction.Next
+                    )
+                )
+
+                AppTextField(
+                    value = state.password,
+                    onValueChange = { onEvent(LoginEvent.PasswordChanged(it)) },
+                    label = "Contraseña",
+                    supportingText = state.passwordError,
+                    isError = state.passwordError != null,
+                    enabled = !state.anyLoading,
+                    singleLine = true,
+                    visualTransformation = if (passwordVisible) {
+                        VisualTransformation.None
+                    } else {
+                        PasswordVisualTransformation()
+                    },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = { onEvent(LoginEvent.LoginClicked) }
+                    ),
+                    trailingContent = {
+                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                            Icon(
+                                imageVector = if (passwordVisible) {
+                                    Icons.Default.VisibilityOff
+                                } else {
+                                    Icons.Default.Visibility
+                                },
+                                contentDescription = if (passwordVisible) {
+                                    "Ocultar contraseña"
+                                } else {
+                                    "Mostrar contraseña"
+                                }
+                            )
+                        }
+                    }
+                )
+
+                Spacer(modifier = Modifier.height(Spacing.xs))
+
+                state.errorMessage?.let { error ->
+                    FormError(text = error)
+                }
+
+                Button(
+                    onClick = { onEvent(LoginEvent.LoginClicked) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = Sizes.buttonMinHeight),
+                    enabled = !state.anyLoading,
+                    shape = ButtonShape
+                ) {
+                    if (state.isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(Sizes.iconLarge),
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text(
+                            text = "Iniciar sesión",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    HorizontalDivider(modifier = Modifier.weight(1f))
+                    Text(
+                        text = "o",
+                        modifier = Modifier.padding(horizontal = Spacing.md),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    HorizontalDivider(modifier = Modifier.weight(1f))
+                }
+
+                OutlinedButton(
+                    onClick = { googleSignInLauncher() },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = Sizes.buttonMinHeight),
+                    enabled = !state.anyLoading,
+                    shape = ButtonShape
+                ) {
+                    if (state.isGoogleLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(Sizes.iconMedium),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Image(
+                            painter = painterResource(Res.drawable.ic_google),
+                            contentDescription = null,
+                            modifier = Modifier.size(Sizes.iconMedium)
+                        )
+                        Spacer(modifier = Modifier.width(Spacing.sm))
+                        Text(
+                            text = "Continuar con Google",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                }
+
+                TextButton(
+                    onClick = onNavigateToRegister,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = Sizes.touchTarget),
+                    enabled = !state.anyLoading
+                ) {
+                    Text(
+                        text = "¿No tienes cuenta? Regístrate",
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+
             }
         }
     }

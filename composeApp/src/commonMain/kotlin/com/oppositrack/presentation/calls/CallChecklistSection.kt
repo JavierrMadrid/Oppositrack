@@ -19,10 +19,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -45,7 +43,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -73,6 +70,11 @@ import com.oppositrack.domain.model.ChecklistItemProgress
 import com.oppositrack.domain.model.ChecklistKind
 import com.oppositrack.domain.usecase.call.CreateChecklistReminderUseCase
 import com.oppositrack.domain.usecase.call.SaveCallChecklistUseCase
+import com.oppositrack.presentation.components.AppDialog
+import com.oppositrack.presentation.components.AppDialogAction
+import com.oppositrack.presentation.components.AppTextField
+import com.oppositrack.presentation.components.FormError
+import com.oppositrack.presentation.components.FormSection
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
 import com.oppositrack.presentation.theme.ChipShape
@@ -808,145 +810,119 @@ internal fun ChecklistItemDialog(
         )
     }
 
-    AlertDialog(
+    AppDialog(
+        title = if (form.isEditing) "Editar item" else "Nuevo item",
+        subtitle = "Un documento o trámite que tus clientes deben completar antes del examen.",
         onDismissRequest = { onEvent(OppositionCallDetailEvent.CloseChecklistForm) },
-        title = { Text(if (form.isEditing) "Editar item" else "Nuevo item") },
-        text = {
-            Column(
-                modifier = Modifier
-                    .verticalScroll(rememberScrollState())
-                    .padding(top = Spacing.xs),
-                verticalArrangement = Arrangement.spacedBy(Spacing.md)
+        primaryAction = AppDialogAction(
+            label = if (form.isEditing) "Guardar" else "Añadir",
+            onClick = { onEvent(OppositionCallDetailEvent.SaveChecklistItem) }
+        ),
+        secondaryAction = AppDialogAction(
+            label = "Cancelar",
+            onClick = { onEvent(OppositionCallDetailEvent.CloseChecklistForm) }
+        )
+    ) {
+        AppTextField(
+            value = form.title,
+            onValueChange = {
+                onEvent(OppositionCallDetailEvent.ChecklistTitleChanged(it))
+            },
+            label = "Título",
+            placeholder = "Ej.: DNI en vigor",
+            supportingText = form.errors.title,
+            isError = form.errors.title != null,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Sentences,
+                imeAction = ImeAction.Next
+            )
+        )
+
+        AppTextField(
+            value = form.description,
+            onValueChange = {
+                onEvent(OppositionCallDetailEvent.ChecklistDescriptionChanged(it))
+            },
+            label = "Descripción",
+            placeholder = "Ej.: copia y original, cita para la revisión…",
+            supportingText = form.errors.description ?: "Opcional",
+            counter = "${form.description.length}/" +
+                SaveCallChecklistUseCase.MAX_DESCRIPTION_LENGTH,
+            isError = form.errors.description != null,
+            minLines = 2,
+            maxLines = 4,
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Sentences,
+                imeAction = ImeAction.Default
+            )
+        )
+
+        FormSection(label = "Tipo") {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs)
             ) {
-                OutlinedTextField(
-                    value = form.title,
-                    onValueChange = {
-                        onEvent(OppositionCallDetailEvent.ChecklistTitleChanged(it))
-                    },
-                    label = { Text("Título *") },
-                    placeholder = { Text("Ej.: DNI en vigor") },
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Sentences,
-                        imeAction = ImeAction.Next
-                    ),
-                    singleLine = true,
-                    isError = form.errors.title != null,
-                    supportingText = form.errors.title?.let { error ->
-                        { Text(error) }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = form.description,
-                    onValueChange = {
-                        onEvent(OppositionCallDetailEvent.ChecklistDescriptionChanged(it))
-                    },
-                    label = { Text("Descripción (opcional)") },
-                    placeholder = { Text("Ej.: copia y original, cita para la revisión…") },
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Sentences,
-                        imeAction = ImeAction.Default
-                    ),
-                    minLines = 2,
-                    maxLines = 4,
-                    isError = form.errors.description != null,
-                    supportingText = {
-                        Text(
-                            form.errors.description
-                                ?: "${form.description.length}/" +
-                                SaveCallChecklistUseCase.MAX_DESCRIPTION_LENGTH
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    Text(
-                        text = "Tipo",
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                        verticalArrangement = Arrangement.spacedBy(Spacing.xs)
-                    ) {
-                        ChecklistKind.entries.forEach { kind ->
-                            FilterChip(
-                                selected = form.kind == kind,
-                                onClick = {
-                                    onEvent(OppositionCallDetailEvent.ChecklistKindChanged(kind))
-                                },
-                                label = { Text(checklistKindLabel(kind)) }
-                            )
-                        }
-                    }
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    DateField(
-                        label = "Fecha límite (opcional)",
-                        value = form.dueDate,
-                        placeholder = "Sin plazo",
-                        enabled = true,
-                        onClick = { showDatePicker = true },
-                        onClear = {
-                            onEvent(OppositionCallDetailEvent.ChecklistDueDateChanged(null))
-                        }
-                    )
-                    if (form.errors.dueDate != null) {
-                        Text(
-                            text = form.errors.dueDate,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    } else if (callDate != null) {
-                        Text(
-                            text = "El plazo no puede ser posterior al " +
-                                formatCallDateShort(callDate) + ".",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.md)
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Obligatorio",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "Cuenta para el recordatorio de plazos próximos.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = form.isRequired,
-                        onCheckedChange = {
-                            onEvent(OppositionCallDetailEvent.ChecklistRequiredChanged(it))
-                        }
+                ChecklistKind.entries.forEach { kind ->
+                    FilterChip(
+                        selected = form.kind == kind,
+                        onClick = {
+                            onEvent(OppositionCallDetailEvent.ChecklistKindChanged(kind))
+                        },
+                        label = { Text(checklistKindLabel(kind)) },
+                        shape = ChipShape
                     )
                 }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onEvent(OppositionCallDetailEvent.SaveChecklistItem) },
-                shape = ButtonShape
-            ) {
-                Text(if (form.isEditing) "Guardar" else "Añadir")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = { onEvent(OppositionCallDetailEvent.CloseChecklistForm) }) {
-                Text("Cancelar")
             }
         }
-    )
+
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            DateField(
+                label = "Fecha límite (opcional)",
+                value = form.dueDate,
+                placeholder = "Sin plazo",
+                enabled = true,
+                onClick = { showDatePicker = true },
+                onClear = {
+                    onEvent(OppositionCallDetailEvent.ChecklistDueDateChanged(null))
+                }
+            )
+            val dueDateError = form.errors.dueDate
+            if (dueDateError != null) {
+                FormError(text = dueDateError)
+            } else if (callDate != null) {
+                Text(
+                    text = "El plazo no puede ser posterior al " +
+                        formatCallDateShort(callDate) + ".",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Obligatorio",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Cuenta para el recordatorio de plazos próximos.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Switch(
+                checked = form.isRequired,
+                onCheckedChange = {
+                    onEvent(OppositionCallDetailEvent.ChecklistRequiredChanged(it))
+                }
+            )
+        }
+    }
 }

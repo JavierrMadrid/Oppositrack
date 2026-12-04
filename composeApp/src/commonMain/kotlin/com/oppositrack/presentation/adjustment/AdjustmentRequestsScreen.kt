@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Inbox
@@ -31,7 +29,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -55,6 +52,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.AdjustmentRequest
 import com.oppositrack.domain.model.AdjustmentRequestWithContext
 import com.oppositrack.domain.model.AdjustmentStatus
+import com.oppositrack.presentation.components.AppDialog
+import com.oppositrack.presentation.components.AppDialogAction
+import com.oppositrack.presentation.components.AppTextField
+import com.oppositrack.presentation.components.FormError
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
 import com.oppositrack.presentation.theme.Sizes
@@ -439,94 +440,55 @@ private fun ResolveAdjustmentDialog(
 ) {
     val request = item.request
     val isResolving = status == AdjustmentStatus.RESOLVED
+    val client = request.clientName ?: "Tu cliente"
 
-    AlertDialog(
+    AppDialog(
+        title = if (isResolving) "Resolver solicitud" else "Descartar solicitud",
+        subtitle = "$client · ${request.reason.label}",
+        icon = if (isResolving) Icons.Default.Schedule else Icons.Default.WarningAmber,
         onDismissRequest = { if (!isSubmitting) onDismiss() },
-        icon = {
-            Icon(
-                imageVector = if (isResolving) Icons.Default.Schedule else Icons.Default.WarningAmber,
-                contentDescription = null
+        dismissible = !isSubmitting,
+        primaryAction = AppDialogAction(
+            label = if (isResolving) "Resolver" else "Descartar",
+            onClick = onConfirm,
+            enabled = !isSubmitting,
+            loading = isSubmitting,
+            destructive = !isResolving
+        ),
+        secondaryAction = AppDialogAction(
+            label = "Cancelar",
+            onClick = onDismiss,
+            enabled = !isSubmitting
+        )
+    ) {
+        // P-11 · el entrenador decide con los mismos datos que ve en la
+        // tarjeta, sin cerrar el diálogo ni abrir la ficha.
+        AdjustmentContextSummary(context = item.context)
+
+        if (!isResolving) {
+            Text(
+                text = "Tu cliente verá que la solicitud se ha descartado. " +
+                    "Puedes explicarle el motivo en la nota.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        },
-        title = {
-            Text(if (isResolving) "Resolver solicitud" else "Descartar solicitud")
-        },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(Spacing.md)
-            ) {
-                Text(
-                    text = (request.clientName ?: "Tu cliente") + " · " + request.reason.label,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                // P-11 · el entrenador decide con los mismos datos que ve en
-                // la tarjeta, sin cerrar el diálogo ni abrir la ficha.
-                AdjustmentContextSummary(context = item.context)
-
-                if (!isResolving) {
-                    Text(
-                        text = "Tu cliente verá que la solicitud se ha descartado. Puedes explicarle el motivo en la nota.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = onNoteChange,
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !isSubmitting,
-                    label = { Text("Nota para tu cliente (opcional)") },
-                    supportingText = {
-                        Text("${note.length}/${AdjustmentRequestsViewModel.MAX_NOTE_LENGTH}")
-                    },
-                    minLines = 3,
-                    maxLines = 6
-                )
-
-                if (error != null) {
-                    Text(
-                        text = error,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = onConfirm,
-                enabled = !isSubmitting,
-                shape = ButtonShape,
-                colors = if (isResolving) {
-                    ButtonDefaults.buttonColors()
-                } else {
-                    ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError
-                    )
-                }
-            ) {
-                if (isSubmitting) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(Sizes.iconSmall),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                } else {
-                    Text(if (isResolving) "Resolver" else "Descartar")
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isSubmitting) {
-                Text("Cancelar")
-            }
         }
-    )
+
+        AppTextField(
+            value = note,
+            onValueChange = onNoteChange,
+            label = "Nota para tu cliente",
+            supportingText = "Opcional",
+            counter = "${note.length}/${AdjustmentRequestsViewModel.MAX_NOTE_LENGTH}",
+            enabled = !isSubmitting,
+            minLines = 3,
+            maxLines = 6
+        )
+
+        if (error != null) {
+            FormError(text = error)
+        }
+    }
 }
 
 @Composable
