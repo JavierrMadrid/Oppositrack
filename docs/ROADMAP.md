@@ -8,10 +8,12 @@
 
 - **Última actualización:** 2026-12-04.
 - **Fase actual:** Fase 4 · Profundidad y retención (en curso).
-- **Siguiente tarea:** P-21 · Offline.
-- **Estado de código:** `androidApp:assembleDebug` OK el 2026-12-03. Hay
-  cambios sin commitear en el working tree; no revertirlos sin revisar.
-- **Tests:** 1055 tests, 0 fallos (2026-12-04).
+- **Siguiente tarea:** P-21 · Offline (requiere decidir alcance y tecnología).
+  P-22 y P-23 están hechas; la Fase 5 depende de pagos y cuentas de tienda.
+- **Estado de código:** `androidApp:assembleDebug` y
+  `compileKotlinIosSimulatorArm64` OK el 2026-12-04. Árbol limpio; 39 commits
+  locales por delante de `origin/master`.
+- **Tests:** 1100 tests, 0 fallos (2026-12-04).
 
 ## 0. Cómo usar este documento (para agentes)
 
@@ -79,7 +81,7 @@ Detalle competitivo y modelo de negocio en
 | Notificaciones in-app + push Android | Completo en Android; iOS pendiente de APNs. |
 | Convocatorias | Completo; sin seed ni recordatorios. |
 | Onboarding de producto, logros locales | Completo; sin plan inicial ni retos. |
-| Tests de dominio/datos/ViewModel | 1055 tests rápidos con fakes. |
+| Tests de dominio/datos/ViewModel | 1100 tests rápidos con fakes. |
 | Build Android e iOS | Última verificación documentada: OK. |
 | RGPD | Política pública, exportación JSON, borrado de cuenta y consentimiento en el registro. |
 
@@ -192,8 +194,8 @@ más se acerca al valor de un preparador humano.
 | P-19 | Retos semanales persistentes | Retos con progreso y notificación; no se recalculan solo al abrir. **Hecho 2026-12-04**: verificado en AVD; trigger al completar, progreso 2/2 persistido y notificación "Reto completado". | F-23. |
 | P-20 | Widget y recordatorios | Widget con próximo entrenamiento, racha y cuenta atrás; recordatorios locales configurables. **Hecho 2026-12-04 (Android)**: widget con RemoteViews y caché, recordatorio diario con WorkManager; iOS bloqueado por WidgetKit/Mac. | Integración nativa. |
 | P-21 | Offline | Lectura del plan y registro de sesiones sin conexión, con cola de sincronización. | SQLDelight/Room + sync. |
-| P-22 | Share imagen/PDF | Tarjeta de progreso renderizada e informe PDF; el CSV deja de compartirse como texto. | F-24, F-27. |
-| P-23 | Accesibilidad, movimiento y dos paneles | V-06, V-07 y V-05 (maestro-detalle en tablet). | Nada. |
+| P-22 | Share imagen/PDF | Tarjeta de progreso renderizada e informe PDF; el CSV deja de compartirse como texto. **Hecho 2026-12-04**: PNG real (909×1176), informe PDF 1.4 con acentos y CSV adjunto; verificado en AVD. | F-24, F-27. |
+| P-23 | Accesibilidad, movimiento y dos paneles | V-06, V-07 y V-05 (maestro-detalle en tablet). **Hecho 2026-12-04**: dos paneles a ≥840 dp en calendario y clientes, contraste WCAG AA con tests, 48 dp en controles personalizados, transiciones de 240/260 ms y reduce motion Android/iOS; verificado en AVD móvil y tablet. | Nada. |
 
 ### Fase 5 · Publicación y escala (paralelizable)
 
@@ -249,7 +251,7 @@ solo si los entrenadores lo piden.
 | F-14 | Copiar semana completa | P-12. |
 | F-15 | Endpoint batch de alertas | Fase 4, rendimiento. |
 | F-16 | Paginación e indicador de escritura del chat | Fase 4. |
-| F-17 | Informe mensual PDF | P-22. |
+| F-17 | Informe mensual PDF | P-22 ya genera un PDF de progreso; el informe mensual con entrenamientos sigue pendiente. |
 | F-18 | Comparativa de grupo | Opcional y con consentimiento; no por defecto. |
 | F-19 | Asistencia a sesiones | Evaluar; no está en el foco actual. |
 | F-20 | Co-entrenador | Futuro, cuando haya gimnasios. |
@@ -347,6 +349,8 @@ negocio que cobrar; no antes.
 | 2026-12-04 | P-18 · grupo como pertenencia: pulso con "X de N entrenan hoy", reto colectivo y mensaje fijado, sin ranking; RPC agregada para contar miembros sin exponer identidades. | 1022 tests, 0 fallos; Android e iOS OK; verificado en AVD: cliente y entrenador ven 1 de 2, reto 1/5 y el entrenador lo elimina. | P-19. |
 | 2026-12-04 | P-19 · retos persistentes: tabla de progreso, trigger al completar (sin dobles conteos), notificación CHALLENGE_COMPLETED y pulso con progreso almacenado; retos de 7 días sin solapamiento. | 1029 tests, 0 fallos; Android e iOS OK; verificado en AVD: 2 completados, progreso 2/2 y notificación. | P-20. |
 | 2026-12-04 | P-20 · widget y recordatorios (Android): widget RemoteViews con próximo entrenamiento/racha/examen y caché, recordatorio diario configurable con WorkManager; corregido el divisor no permitido en RemoteViews y el snapshot que elegía entrenamientos pasados. | 1055 tests, 0 fallos; Android OK; iOS compila (widget/recordatorios iOS bloqueados). Verificado en AVD: preview del widget renderiza, caché P20/examen y recordatorio programado. | P-21. |
+| 2026-12-04 | P-22 · compartir tarjeta/PDF y CSV como archivo: tarjeta renderizada a PNG con codificador propio, informe PDF 1.4 generado en commonMain y ShareFile con FileProvider/UIActivityViewController; los historiales adjuntan .csv en lugar de texto. | 1086 tests, 0 fallos; Android e iOS OK. Verificado en AVD: PNG 909×1176, PDF con acentos extraído con pdftotext y CSV sin prefijo. | P-23. |
+| 2026-12-04 | P-23 · dos paneles, accesibilidad y movimiento: maestro-detalle a ≥840 dp (calendario y clientes), claves de ViewModel por cliente, contraste WCAG AA con tests, 48 dp en controles personalizados, transiciones de 240/260 ms y reduce motion Android/iOS. | 1100 tests, 0 fallos; Android e iOS OK. Verificado en AVD: tablet 1066 dp con ambos paneles, cambio de cliente sin datos residuales, reduce motion y descripciones de calendario; corregido el FAB que tapaba compartir. | P-21. |
 
 > Añade una fila por tarea cerrada. No borres las anteriores: el historial es
 > el handoff para el siguiente agente.

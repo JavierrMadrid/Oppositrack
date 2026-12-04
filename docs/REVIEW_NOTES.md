@@ -34,6 +34,8 @@
 | 2026-12-04 | P-18: grupo como pertenencia | Pulso con agregados vía RPC SECURITY DEFINER (sin exponer miembros), reto colectivo y mensaje fijado; sin ranking. | Ver preguntas 2.23: retos solapados y notificaciones. |
 | 2026-12-04 | P-19: retos persistentes | Progreso almacenado por trigger al completar (sin dobles conteos), notificación al alcanzar el objetivo y retos de 7 días sin solapamiento. | Ver preguntas 2.24: carreras de solapamiento y privacidad del progreso por miembro. |
 | 2026-12-04 | P-20: widget y recordatorios | Widget Android con RemoteViews alimentado por caché; recordatorio diario con WorkManager. iOS bloqueado por WidgetKit/Mac. | Ver preguntas 2.25: iOS, precisión de WorkManager y frescura de la caché. |
+| 2026-12-04 | P-22: compartir tarjeta/PDF | PNG con encoder propio y `GraphicsLayer`, PDF 1.4 en commonMain y `ShareFile` con FileProvider/UIActivityViewController; CSV adjunto. | Ver preguntas 2.26: tamaño del PNG, iPad, PDF mensual y BOM del CSV. |
+| 2026-12-04 | P-23: paneles, a11y y motion | Dos paneles a ≥840 dp, claves de ViewModel por cliente, contraste WCAG con tests, 48 dp y reduce motion Android/iOS. | Ver preguntas 2.27: atrás en tablet, retención de ViewModels y celda de 44 dp. |
 
 ## 2. Preguntas abiertas para la revisión
 
@@ -313,6 +315,47 @@
 - **Pregunta:** ¿el recordatorio debe ser una hora fija o depender del
   entrenamiento del día?
 
+### 2.26 Compartir progreso y archivos
+
+- El PNG usa deflate «stored»: no hay compresión y una tarjeta grande pesa
+  varios MB. La alternativa es un expect/actual con zlib/Skia o un deflate
+  Huffman fijo.
+- `GraphicsLayer.toImageBitmap()` puede fallar en Android muy antiguo; se
+  captura la excepción y se muestra un error, pero no hay fallback a un
+  bitmap nativo.
+- El PDF es de progreso (agregados y marcas), no el informe mensual con
+  entrenamientos de F-17.
+- En iPad, `UIActivityViewController` necesita
+  `popoverPresentationController`; hoy se asume iPhone.
+- El CSV se escribe en UTF-8 sin BOM. Excel en Windows puede abrir mal los
+  acentos al hacer doble clic; se podría añadir BOM o documentar la
+  importación.
+- **Pregunta:** ¿merece la pena comprimir el PNG a costa de un expect/actual?
+- **Pregunta:** ¿el informe PDF debe incluir entrenamientos y periodo mensual
+  (F-17) o basta el progreso deportivo?
+- **Pregunta:** ¿compartimos también la tarjeta como texto para clientes que
+  no quieran imagen?
+
+### 2.27 Dos paneles, accesibilidad y movimiento
+
+- El umbral de dos paneles es 840 dp de ventana, aunque el rail reste ancho al
+  contenido. En 840–900 dp el detalle queda justo; se validó a 1066 dp.
+- En tablet, el atrás del sistema no limpia la selección del cliente: no hay
+  `BackHandler` común. Se limpia al cambiar de cliente/pestaña o desvincular.
+- Las instancias de ViewModel por cliente se retienen en el store de Main
+  durante la sesión; no se refrescan si cambian desde otra pantalla.
+- `MonthlyCalendarScreen.DayCell` mide ~44 dp en pantallas de 320 dp. Forzar
+  48 dp exige 336 dp para 7 columnas y rompería la rejilla.
+- El FAB global de notificaciones se oculta en Estadísticas y Calendario para
+  no tapar compartir ni el selector de mes; el badge de Perfil sigue visible.
+- Reduce motion se lee del sistema; si el usuario cambia el ajuste con la app
+  abierta, Android lo aplica en vivo y iOS al recibir la notificación.
+- **Pregunta:** ¿queremos un botón explícito para cerrar el detalle en tablet?
+- **Pregunta:** ¿la selección de cliente debe sobrevivir al cambio de pestaña
+  o limpiarse siempre?
+- **Pregunta:** ¿los ViewModels por cliente deben desecharse al cambiar de
+  selección para no acumular memoria?
+
 ## 3. Bloqueos externos (no se pueden resolver desde el código)
 
 | Bloqueo | Qué falta | Tarea afectada |
@@ -338,5 +381,12 @@
   relacionadas desaparecieron.
 - **Push Android:** notificación real recibida en AVD.
 - **Chat Realtime:** mensaje recibido sin refrescar en AVD.
-- **Suite:** 443 tests, 0 fallos; `assembleDebug` y
+- **P-22:** en AVD se generó un PNG 909×1176 válido, un PDF 1.4 del que
+  `pdftotext` extrajo acentos correctos y un CSV adjunto sin prefijo. El
+  arreglo del FAB se comprobó con una notificación sin leer.
+- **P-23:** en AVD tablet (1600×2560 a 240 dpi, 1066 dp) se vieron los dos
+  paneles en calendario y clientes, se cambió de cliente sin datos residuales
+  y se comprobaron las descripciones del calendario. Con
+  `animator_duration_scale=0` los cambios de pestaña siguieron funcionando.
+- **Suite:** 1100 tests, 0 fallos; `assembleDebug` y
   `compileKotlinIosSimulatorArm64` OK.

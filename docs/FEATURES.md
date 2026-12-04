@@ -1788,6 +1788,120 @@ DeleteGroupChallengeUseCase.Params(challengeId: String)
 - `WidgetFormatTest`: textos del widget y del recordatorio (singular/plural,
   estados vacíos y entrenamiento ya pasado).
 
+### 29. Compartir progreso, informe PDF y CSV como archivo (P-22)
+
+**Tarjeta de progreso**
+
+- El icono de compartir de Estadísticas abre una vista previa con la tarjeta
+  tal como se compartirá. Incluye oposición (o «Mi progreso»), pruebas con
+  datos, resultados, % de aprobados, tendencias y hasta tres mejores marcas.
+- No incluye edad, peso, lesiones, correo ni identificadores: solo agregados y
+  marcas deportivas.
+- La tarjeta se captura con `GraphicsLayer` y se codifica a PNG real con un
+  encoder propio en commonMain (RGBA8, CRC-32, Adler-32 y deflate «stored»).
+  El archivo se llama `progreso-oppositrack-YYYY-MM-DD.png`.
+- En el AVD se generó un PNG de 909×1176 y ~4,1 MB, válido según `file` y
+  comprobado con Python.
+
+**Informe PDF**
+
+- El diálogo ofrece «Informe PDF». Se genera en commonMain un PDF 1.4 A4 con
+  Helvetica, codificación WinAnsi (acentos y signos españoles), tablas con
+  cabeceras repetidas al paginar y pie «página X de Y».
+- Contenido: resumen, progreso por prueba (mejor, última, tendencia, objetivo)
+  y hasta 20 resultados recientes con fecha, prueba, valor y apto/no apto.
+- Se comparte como `informe-progreso-oppositrack-YYYY-MM-DD.pdf`. Verificado
+  en AVD y con `pdftotext`: acentos correctos y sin errores de sintaxis.
+
+**CSV como archivo**
+
+- Los historiales de entrenamientos y resultados comparten un adjunto
+  `entrenamientos-oppositrack-YYYY-MM-DD.csv` y
+  `resultados-oppositrack-YYYY-MM-DD.csv`, con MIME `text/csv`.
+- Ya no se pega el CSV como texto ni se añade el prefijo «CSV de …».
+- En Android se escribe en `cacheDir/exports` y se expone con
+  `FileProvider` (`${applicationId}.fileprovider`); en iOS se escribe en
+  `NSTemporaryDirectory()` y se comparte la `NSURL`.
+- Se limpian las exportaciones anteriores antes de escribir una nueva.
+
+**Tests**
+
+- `ProgressShareDataTest`: datos de tarjeta/informe, límites y ausencia de PII.
+- `PngEncoderTest`: firma, chunks, CRC y Adler.
+- `ProgressReportPdfTest`: estructura, xref, acentos y paginación.
+- `ShareFileTest` y nombres de CSV en `CsvExportTest`.
+
+**Límites**
+
+- El PNG usa deflate sin compresión; una tarjeta grande pesa varios MB.
+- `GraphicsLayer.toImageBitmap()` puede no estar soportado en Android muy
+  antiguo; el error se captura y se muestra un mensaje accionable.
+- El PDF es un informe de progreso, no el informe mensual con entrenamientos
+  de F-17. En iPad, `UIActivityViewController` necesitaría configurar el
+  `popoverPresentationController`.
+
+### 30. Dos paneles, accesibilidad y movimiento (P-23)
+
+**Maestro-detalle en tablet (V-05)**
+
+- `TwoPaneLayout` usa un umbral de 840 dp: maestro de 360–420 dp con divisor
+  hairline y detalle a la derecha. Por debajo, la pantalla conserva su columna
+  única.
+- Calendario cliente y entrenador: cabecera, filtros y `WeekStrip` en el
+  maestro; fecha, entrenamientos/notas, estados vacío/error y FAB en el
+  detalle. El swipe de días sigue funcionando.
+- Clientes (entrenador): lista a la izquierda y detalle embebido a la derecha
+  sin navegar. Sin selección se muestra «Selecciona un cliente»; al
+  desvincular se limpia la selección y se refresca la lista.
+- Las claves de ViewModel incluyen el id del cliente
+  (`client-detail-<id>`, `client-stats-<id>`); sin ellas, Koin reutilizaba
+  la instancia y el panel derecho mostraba datos del cliente anterior.
+- El contenido puede crecer hasta 1200 dp solo en dos paneles. El FAB global
+  de notificaciones se oculta donde taparía acciones (Clientes en tablet,
+  Estadísticas y Calendario).
+
+**Accesibilidad (V-06)**
+
+- `presentation/accessibility/Contrast.kt` implementa la luminancia relativa
+  y la ratio WCAG 2.2. `ThemeContrastTest` comprueba 12 pares rol/on-rol por
+  tema con ≥4,5:1; el más ajustado es `onPrimary/primary` claro (5,17:1).
+- Los textos secundarios translúcidos (`onSurfaceVariant.copy(alpha = 0.7f)`
+  y similares) pasan a opacos; también se corrigieron la hora/ticks del chat,
+  el mes del `WeekStrip`, marcas sin resultado y etiquetas de gráficas.
+- La paleta de colores de notas tiene 48 dp de área táctil, scroll horizontal
+  y semántica `selectable` con `Role.RadioButton`.
+- Se añadieron encabezados semánticos en Inicio, Calendario, Estadísticas,
+  Perfil, Clientes, Plantillas y calendario mensual, y un resumen accesible de
+  la barra segmentada de estadísticas.
+
+**Movimiento (V-07)**
+
+- `Motion.kt` fija `TabTransitionMillis = 240` y `CompletionMillis = 260`.
+- Las pestañas entran/salen con fade + slide horizontal según su orden. Al
+  completar una sesión, el diálogo muestra un check con `scaleIn + fadeIn`; al
+  marcar un ejercicio, el check da un pulso de escala.
+- `rememberReduceMotionEnabled()` lee la escala de animaciones en Android
+  (con `ContentObserver` para cambios en vivo) y
+  `UIAccessibilityIsReduceMotionEnabled` en iOS (con observador de la
+  notificación). Con reduce motion las duraciones son 0 y las transiciones
+  se aplican de inmediato.
+
+**Tests**
+
+- `TwoPaneLayoutTest` (umbral 839/840 y ancho del maestro).
+- `ViewModelKeysTest` (estabilidad y unicidad de claves).
+- `MotionTest` (duraciones, reduce motion y dirección de tabs).
+- `ThemeContrastTest` (fórmula WCAG y pares del tema).
+
+**Límites**
+
+- En tablet, el botón atrás del sistema no limpia la selección del cliente;
+  se limpia al cambiar de cliente/pestaña o al desvincular.
+- Las instancias de ViewModel por cliente quedan vivas en el store de Main
+  durante la sesión.
+- `MonthlyCalendarScreen.DayCell` mide ~44 dp en pantallas de 320 dp; forzar
+  48 dp rompería la rejilla de 7 columnas.
+
 ## Limitaciones conocidas (Post-MVP)
 
 - Pagos: pestaña placeholder, sin pasarela.
@@ -1797,3 +1911,9 @@ DeleteGroupChallengeUseCase.Params(challengeId: String)
   en Xcode/macOS y compartir la caché por App Group.
 - Recordatorios locales iOS: bloqueados. Requieren UNUserNotificationCenter,
   permiso de notificaciones y un target/máquina macOS para probarlos.
+- PNG de progreso sin compresión: puede pesar varios MB. El PDF es de progreso,
+  no el informe mensual con entrenamientos (F-17). En iPad falta configurar el
+  popover de la hoja de compartir.
+- Maestro-detalle: el atrás del sistema no limpia la selección y los
+  ViewModels por cliente se retienen durante la sesión. La celda del calendario
+  mensual queda en ~44 dp en pantallas de 320 dp.

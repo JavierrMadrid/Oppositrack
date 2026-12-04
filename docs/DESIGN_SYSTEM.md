@@ -137,6 +137,25 @@ mipmaps heredados.
 - **Convocatorias**: lista de fechas con plazo de inscripción; el cliente puede
   usarla como fecha de examen y el entrenador añadir/borrar.
 
+## Adaptabilidad, movimiento y accesibilidad
+
+- **Anchos:** navigation rail a ≥600 dp; maestro-detalle a ≥840 dp con maestro
+  de 360–420 dp. El contenido de una columna se limita a 900 dp; los dos
+  paneles pueden llegar a 1200 dp.
+- **Movimiento:** transiciones de pestañas de 240 ms (fade + slide) y gesto de
+  sesión completada de 260 ms (scale + fade). Nada de animaciones infinitas.
+- **Reduce motion:** `rememberReduceMotionEnabled()` lee el ajuste del
+  sistema y deja las duraciones en 0. Cualquier animación nueva debe usarlo.
+- **Contraste:** texto normal ≥4,5:1 (WCAG 2.2 AA). Los textos secundarios usan
+  `onSurfaceVariant` opaco, no transparencias. `ThemeContrastTest` protege los
+  pares rol/on-rol del tema.
+- **Toques:** mínimo 48×48 dp en controles personalizados; para círculos
+  pequeños, amplía el área interactiva sin agrandar el elemento visual.
+- **Semántica:** iconos que son la única etiqueta necesitan
+  `contentDescription`; los decorativos van a `null`. Usa `heading()` en
+  títulos de pantalla y describe las visualizaciones (gráficas, barras) con un
+  resumen textual.
+
 ## Reglas para nuevas pantallas
 
 1. Usa `ModernCard` para secciones; no añadas sombras.

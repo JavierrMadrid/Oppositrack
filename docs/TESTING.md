@@ -2,7 +2,7 @@
 
 Oppositrack usa **fakes in-memory**. Los tests no tocan Supabase, no consumen red y no dependen de credenciales externas. Eso los hace rápidos y reproducibles, pero no validan SQL real ni RLS.
 
-Estado actual: **1055 tests, 0 fallos** en `:composeApp:testAndroidHostTest`.
+Estado actual: **1100 tests, 0 fallos** en `:composeApp:testAndroidHostTest`.
 
 ## Estrategia
 
@@ -11,8 +11,8 @@ Estado actual: **1055 tests, 0 fallos** en `:composeApp:testAndroidHostTest`.
 | Utilidades | `kotlin.test` | `Result<T>`, modelos, reglas de negocio puras. |
 | Casos de uso | Fakes de repositorio | Validaciones y flujos de dominio. |
 | Repositorios fake | Fakes in-memory | Contratos de repositorio y flujos completos. |
-| ViewModels | Pendiente | No hay suite estable de ViewModels; se recomienda añadirla con `runTest` y `StandardTestDispatcher`. |
-| UI | Pendiente | No hay Compose UI tests ni screenshots. |
+| ViewModels | `runTest` + fakes | Estados, eventos, errores, filtros y paginación con dispatchers de test. |
+| UI | Pendiente | No hay Compose UI tests ni screenshots; la accesibilidad visual se valida en AVD. |
 
 No hay tests de integración contra Postgres, Supabase local ni un proyecto de test. Las migraciones y RLS se validan manualmente.
 
