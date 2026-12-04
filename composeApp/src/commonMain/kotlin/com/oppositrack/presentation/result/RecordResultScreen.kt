@@ -331,7 +331,9 @@ private fun RecordHeroCard(state: RecordResultState) {
                 color = if (state.hasResult) {
                     MaterialTheme.colorScheme.onPrimaryContainer
                 } else {
-                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.45f)
+                    // V-06 · el placeholder también es texto: con alpha 0.45
+                    // se quedaba en ~2.7:1 (claro) / ~3.8:1 (oscuro).
+                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
                 },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -629,7 +631,8 @@ private fun GoalProgressSection(
 
 @Composable
 private fun deltaColor(delta: ResultDelta): Color = when {
-    delta.isFlat -> MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
+    // V-06 · opaco lo suficiente para cumplir 4.5:1 en claro (0.6 daba 4.08).
+    delta.isFlat -> MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
     delta.isImprovement -> MaterialTheme.colorScheme.tertiary
     else -> MaterialTheme.colorScheme.error
 }

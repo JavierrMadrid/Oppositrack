@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -152,7 +153,9 @@ private fun HomeScreenClient(
                     Text(
                         text = "¡Hola, ${state.userName.split(" ").firstOrNull() ?: state.userName}!",
                         style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        // V-06 · encabezado de pantalla para lectores de pantalla.
+                        modifier = Modifier.semantics { heading() }
                     )
                     Text(
                         text = "¿Listo para entrenar hoy?",

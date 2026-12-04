@@ -177,8 +177,10 @@ private fun DayItem(
             style = MaterialTheme.typography.labelSmall,
             fontSize = 10.sp,
             color = when {
-                isSelected -> MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
-                else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                // V-06 · opaco: sobre el fondo primario el alpha 0.8 daba ~3.9:1
+                // y sobre surfaceVariant el 0.7 daba ~3.4:1.
+                isSelected -> MaterialTheme.colorScheme.onPrimary
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
             },
             textAlign = TextAlign.Center
         )

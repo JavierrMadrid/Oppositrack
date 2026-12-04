@@ -63,6 +63,9 @@ fun LineChart(
     val gridColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
     val targetColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.6f)
     val passingThresholdColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f) // Blue color for passing threshold
+    // V-06 · la línea puede ser translúcida, pero su etiqueta es texto: en
+    // claro el alpha 0.8 dejaba el umbral en ~3.6:1.
+    val passingThresholdTextColor = MaterialTheme.colorScheme.primary
     val labelColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
 
     Canvas(
@@ -156,7 +159,7 @@ fun LineChart(
                 text = thresholdLabel,
                 style = TextStyle(
                     fontSize = 11.sp,
-                    color = passingThresholdColor,
+                    color = passingThresholdTextColor,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
                 )
             )

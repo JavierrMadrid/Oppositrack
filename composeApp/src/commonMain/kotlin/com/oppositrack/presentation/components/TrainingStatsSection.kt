@@ -34,6 +34,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -206,7 +208,7 @@ private fun SummaryBlock(
             Text(
                 text = emptyLabel,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
             SegmentedBar(segments = segments, total = total)
@@ -236,10 +238,16 @@ private fun SegmentedBar(
     val track = MaterialTheme.colorScheme.surfaceVariant
     val visible = segments.filter { it.value > 0 }
 
+    // V-06 · la barra es solo visual: se resume para lectores de pantalla.
+    val barDescription = visible.joinToString(", ") { "${it.value} ${it.label}" }
+
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
             .height(StatsDefaults.barHeight)
+            .semantics {
+                contentDescription = "$total entrenamientos: $barDescription"
+            }
     ) {
         if (total <= 0 || visible.isEmpty()) {
             drawRoundRect(

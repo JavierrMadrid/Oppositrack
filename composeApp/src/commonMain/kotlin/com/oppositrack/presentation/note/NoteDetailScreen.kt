@@ -2,8 +2,10 @@ package com.oppositrack.presentation.note
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -15,10 +17,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.presentation.theme.ButtonShape
+import com.oppositrack.presentation.theme.Sizes
+import com.oppositrack.presentation.theme.Spacing
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -129,12 +136,16 @@ fun NoteDetailScreen(
                             fontWeight = FontWeight.SemiBold
                         )
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
                         ) {
-                            NOTE_COLORS.forEach { hex ->
+                            NOTE_COLORS.forEachIndexed { index, hex ->
                                 NoteColorCircle(
                                     hex = hex,
+                                    index = index,
+                                    count = NOTE_COLORS.size,
                                     isSelected = state.selectedColor == hex,
                                     onClick = { viewModel.onEvent(NoteDetailEvent.SelectColor(hex)) }
                                 )
@@ -206,31 +217,48 @@ fun NoteDetailScreen(
 @Composable
 private fun NoteColorCircle(
     hex: String,
+    index: Int,
+    count: Int,
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
     val color = hex.parseNoteHexColor() ?: Color.Gray
 
+    // V-06 · 48 dp de objetivo táctil; el círculo visual se mantiene en 36 dp.
     Box(
         modifier = Modifier
-            .size(36.dp)
+            .size(Sizes.touchTarget)
             .clip(CircleShape)
-            .background(color)
-            .border(
-                width = if (isSelected) 3.dp else 0.dp,
-                color = MaterialTheme.colorScheme.onSurface,
-                shape = CircleShape
+            .selectable(
+                selected = isSelected,
+                role = Role.RadioButton,
+                onClick = onClick
             )
-            .clickable(onClick = onClick),
+            .semantics {
+                contentDescription = "Color ${index + 1} de $count"
+            },
         contentAlignment = Alignment.Center
     ) {
-        if (isSelected) {
-            Icon(
-                imageVector = Icons.Default.Check,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(18.dp)
-            )
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(color)
+                .border(
+                    width = if (isSelected) 3.dp else 0.dp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    shape = CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            if (isSelected) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
     }
 }

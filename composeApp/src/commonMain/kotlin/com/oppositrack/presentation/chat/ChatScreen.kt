@@ -348,7 +348,10 @@ private fun MessageBubble(
                         Text(
                             text = time,
                             style = MaterialTheme.typography.labelSmall,
-                            color = contentColor.copy(alpha = 0.7f)
+                            // V-06 · opaco: sobre burbuja primaria el alpha 0.7
+                            // dejaba el contraste en ~3.3:1. El tamaño labelSmall
+                            // ya mantiene el tono secundario.
+                            color = contentColor
                         )
                         if (isMine) {
                             Icon(
@@ -359,7 +362,7 @@ private fun MessageBubble(
                                 },
                                 contentDescription = null,
                                 modifier = Modifier.size(Sizes.iconSmall),
-                                tint = contentColor.copy(alpha = 0.7f)
+                                tint = contentColor
                             )
                         }
                     }

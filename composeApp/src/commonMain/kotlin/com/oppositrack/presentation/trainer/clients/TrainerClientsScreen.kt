@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -95,7 +96,12 @@ fun TrainerClientsScreen(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             TopAppBar(
-                title = { Text("Mis Clientes") },
+                title = {
+                    Text(
+                        "Mis Clientes",
+                        modifier = Modifier.semantics { heading() }
+                    )
+                },
                 windowInsets = WindowInsets(0),
                 navigationIcon = {
                     onNavigateBack?.let {

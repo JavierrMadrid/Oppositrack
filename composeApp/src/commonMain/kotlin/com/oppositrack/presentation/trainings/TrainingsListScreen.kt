@@ -502,7 +502,7 @@ private fun EmptyStateContent(
             Text(
                 text = "Crea tu primer entrenamiento usando el botón +",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
 

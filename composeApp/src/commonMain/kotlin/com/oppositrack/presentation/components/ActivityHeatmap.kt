@@ -81,7 +81,7 @@ fun ActivityHeatmap(
     val totalWidth = HeatmapDefaults.labelWidth + gridWidth
     val totalHeight = HeatmapDefaults.labelRowHeight + Spacing.xs + gridHeight
     val dayStyle = MaterialTheme.typography.labelSmall.copy(
-        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+        color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     val monthStyle = MaterialTheme.typography.labelSmall.copy(
         color = MaterialTheme.colorScheme.onSurfaceVariant

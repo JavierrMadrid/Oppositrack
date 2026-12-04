@@ -286,7 +286,7 @@ private fun ResultStatus(
                     Text(
                         text = it,
                         style = MaterialTheme.typography.bodySmall,
-                        color = content.copy(alpha = 0.8f)
+                        color = content
                     )
                 }
             }
