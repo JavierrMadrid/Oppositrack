@@ -8,10 +8,10 @@
 
 - **Última actualización:** 2026-12-04.
 - **Fase actual:** Fase 4 · Profundidad y retención (en curso).
-- **Siguiente tarea:** P-17 · Feedback con audio o vídeo corto.
+- **Siguiente tarea:** P-18 · Grupo como pertenencia.
 - **Estado de código:** `androidApp:assembleDebug` OK el 2026-12-03. Hay
   cambios sin commitear en el working tree; no revertirlos sin revisar.
-- **Tests:** 939 tests, 0 fallos (2026-12-04).
+- **Tests:** 965 tests, 0 fallos (2026-12-04).
 
 ## 0. Cómo usar este documento (para agentes)
 
@@ -75,10 +75,11 @@ Detalle competitivo y modelo de negocio en
 | Entrenador: clientes, grupos, plantillas, asignación, alertas | Completo. |
 | Presencia del entrenador | Sello, check-in de 3 toques, revisión semanal y feedback anclado a sesiones y marcas. |
 | Chat 1:1 con Realtime | Completo; sin paginación ni indicador de escritura. |
+| Notas de voz y vídeo en sesiones | Completo con selector de archivos (v1); grabación in-app pendiente. |
 | Notificaciones in-app + push Android | Completo en Android; iOS pendiente de APNs. |
 | Convocatorias | Completo; sin seed ni recordatorios. |
 | Onboarding de producto, logros locales | Completo; sin plan inicial ni retos. |
-| Tests de dominio/datos/ViewModel | 939 tests rápidos con fakes. |
+| Tests de dominio/datos/ViewModel | 965 tests rápidos con fakes. |
 | Build Android e iOS | Última verificación documentada: OK. |
 | RGPD | Política pública, exportación JSON, borrado de cuenta y consentimiento en el registro. |
 
@@ -186,7 +187,7 @@ más se acerca al valor de un preparador humano.
 
 | ID | Tarea | Criterio de aceptación | Depende de |
 |---|---|---|---|
-| P-17 | Feedback con audio o vídeo corto | El cliente adjunta una nota de voz o vídeo de 15-30 s a una sesión; el entrenador responde con audio/texto. | P-06, Storage. |
+| P-17 | Feedback con audio o vídeo corto | El cliente adjunta una nota de voz o vídeo de 15-30 s a una sesión; el entrenador responde con audio/texto. **Hecho 2026-12-04**: verificado en AVD con selector de audio, subida al bucket privado, reproducción y borrado por el entrenador; grabación in-app queda pendiente. | P-06, Storage. |
 | P-18 | Grupo como pertenencia | "Hoy entrenan 8 de tu grupo", reto colectivo y mensaje fijado, sin ranking de marcas por defecto. | Grupos, P-08. |
 | P-19 | Retos semanales persistentes | Retos con progreso y notificación; no se recalculan solo al abrir. | F-23. |
 | P-20 | Widget y recordatorios | Widget con próximo entrenamiento, racha y cuenta atrás; recordatorios locales configurables. | Integración nativa. |
@@ -342,6 +343,7 @@ negocio que cobrar; no antes.
 | 2026-12-04 | P-14 · nota estimada: cálculo de puntos por prueba con el baremo (TIME vs reps, coeficiente, máximo), nota 0-10 solo con simulacro completo, delta al corte, puntos que faltan, peor prueba y fallback apto/no apto. | 861 tests, 0 fallos; Android e iOS OK; verificado en AVD con nota 7,0/10, +7 puntos y peor prueba. | P-15. |
 | 2026-12-04 | P-15 · informe post-simulacro: 2 prioridades generadas desde la nota, firma del entrenador y conversión con un tap en un TRAINER_ASSIGNED; lectura firmada para el cliente. | 890 tests, 0 fallos; Android e iOS OK; verificado en AVD: generar, firmar, convertir la prioridad 1 y leer el cliente en solo lectura. | P-16. |
 | 2026-12-04 | P-16 · checklist de inscripción: items por convocatoria, progreso por cliente, editor con diff que conserva progreso y recordatorio diario con push. | 939 tests, 0 fallos; Android e iOS OK; verificado en AVD: toggle del cliente, recordatorio y edición del entrenador sin perder el progreso de Tasas. | P-17. |
+| 2026-12-04 | P-17 · audio y vídeo: bucket privado, adjuntos con duración y URLs firmadas, selector de archivos, reproducción de audio in-app y borrado por autor/entrenador. | 965 tests, 0 fallos; Android e iOS OK; verificado en AVD: subida de WAV, reproducción y borrado con Storage limpio. | P-18. |
 
 > Añade una fila por tarea cerrada. No borres las anteriores: el historial es
 > el handoff para el siguiente agente.

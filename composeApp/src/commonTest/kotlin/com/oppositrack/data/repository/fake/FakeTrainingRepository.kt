@@ -39,6 +39,13 @@ class FakeTrainingRepository : TrainingRepository {
     var createTrainingsBatchCalls = 0
     var failCreateTrainingsBatch: Throwable? = null
 
+    /**
+     * P-17 · usuario de la sesión simulada. Se usa para autorizar el borrado
+     * como lo haría la RLS (uploader o entrenador del training).
+     */
+    var currentUserId: String? = null
+    var failAddAttachment: Throwable? = null
+
     init {
         setupSampleData()
     }
@@ -431,25 +438,60 @@ class FakeTrainingRepository : TrainingRepository {
         uploadedBy: String,
         fileName: String,
         fileData: ByteArray,
-        fileType: AttachmentType
+        fileType: AttachmentType,
+        mimeType: String?,
+        durationSeconds: Int?
     ): Result<Attachment> {
+        failAddAttachment?.let { return Result.error(it, "Error al añadir adjunto") }
+
         trainings.find { it.id == trainingId }
             ?: return Result.error(Exception("Training not found"), "Entrenamiento no encontrado")
 
+        val id = generateAttachmentId()
+        val storagePath = "$trainingId/$id.${fileName.substringAfterLast('.', "bin")}"
         val newAttachment = Attachment(
-            id = generateAttachmentId(),
+            id = id,
             trainingId = trainingId,
             testResultId = null,
             uploadedBy = uploadedBy,
             fileName = fileName,
-            fileUrl = "fake://storage/$trainingId/$fileName",
+            fileUrl = "fake-signed://$storagePath",
             fileType = fileType,
             fileSize = fileData.size.toLong(),
-            mimeType = getMimeType(fileName),
+            mimeType = mimeType ?: getMimeType(fileName),
+            durationSeconds = durationSeconds,
+            storagePath = storagePath,
             createdAt = Clock.System.now()
         )
         attachments.add(newAttachment)
         return Result.success(newAttachment)
+    }
+
+    override suspend fun getAttachments(trainingId: String): Result<List<Attachment>> {
+        return Result.success(attachments.filter { it.trainingId == trainingId })
+    }
+
+    override suspend fun deleteAttachment(attachmentId: String): Result<Unit> {
+        val attachment = attachments.find { it.id == attachmentId }
+            ?: return Result.error(
+                NoSuchElementException("Attachment not found"),
+                "No se encontró el adjunto o no tienes permiso para borrarlo"
+            )
+
+        val training = trainings.find { it.id == attachment.trainingId }
+        val currentUser = currentUserId
+        val isUploader = currentUser != null && attachment.uploadedBy == currentUser
+        val isTrainer = currentUser != null && training?.trainerId == currentUser
+
+        if (currentUser != null && !isUploader && !isTrainer) {
+            return Result.error(
+                IllegalStateException("Attachment not owned by user"),
+                "No tienes permiso para borrar este adjunto"
+            )
+        }
+
+        attachments.remove(attachment)
+        return Result.success(Unit)
     }
 
     // =========================================================================
@@ -599,6 +641,8 @@ class FakeTrainingRepository : TrainingRepository {
         nextAttachmentId = 1
         getTrainingsForClientsCalls = 0
         failGetTrainingsForClients = null
+        currentUserId = null
+        failAddAttachment = null
     }
 
     /** P-11 · inserta un entrenamiento tal cual, con su estado y RPE. */

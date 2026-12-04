@@ -208,15 +208,41 @@ interface TrainingRepository {
     ): Result<Comment>
 
     /**
-     * Add attachment to training
+     * Sube un adjunto a la sesión (P-17).
+     *
+     * El fichero va al bucket privado `training-attachments` con la ruta
+     * `{trainingId}/{uuid}.{ext}`. Se guardan [mimeType], [durationSeconds] y
+     * `storage_path`; el [Attachment.fileUrl] devuelto ya es una URL firmada
+     * temporal (1 h), nunca una URL pública.
+     *
+     * [mimeType] permite validar y fijar el Content-Type del objeto; si es null
+     * se deduce de la extensión. [durationSeconds] es la duración conocida del
+     * audio o vídeo (1..60 s) o null si el cliente no la conoce.
      */
     suspend fun addAttachment(
         trainingId: String,
         uploadedBy: String,
         fileName: String,
         fileData: ByteArray,
-        fileType: AttachmentType
+        fileType: AttachmentType,
+        mimeType: String? = null,
+        durationSeconds: Int? = null
     ): Result<Attachment>
+
+    /**
+     * Adjuntos de una sesión con [Attachment.fileUrl] resuelta a URL firmada
+     * (1 h). Lista vacía si la sesión no tiene adjuntos o no es visible.
+     */
+    suspend fun getAttachments(trainingId: String): Result<List<Attachment>>
+
+    /**
+     * Borra un adjunto (fila y objeto de Storage).
+     *
+     * La RLS solo permite al uploader o al entrenador del training; si la fila
+     * no es visible o no se puede borrar, devuelve error. El borrado del objeto
+     * es best-effort después de borrar la fila.
+     */
+    suspend fun deleteAttachment(attachmentId: String): Result<Unit>
 
     /**
      * Observe trainings for real-time updates (for clients).

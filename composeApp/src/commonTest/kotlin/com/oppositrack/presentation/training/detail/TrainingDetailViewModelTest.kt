@@ -11,8 +11,10 @@ import com.oppositrack.domain.model.UserRole
 import com.oppositrack.domain.repository.AuthRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.training.AddCommentUseCase
+import com.oppositrack.domain.usecase.training.AddSessionMediaUseCase
 import com.oppositrack.domain.usecase.training.CompleteTrainingUseCase
 import com.oppositrack.domain.usecase.training.CreateTrainingUseCase
+import com.oppositrack.domain.usecase.training.DeleteSessionMediaUseCase
 import com.oppositrack.domain.usecase.training.DeleteTrainingUseCase
 import com.oppositrack.domain.usecase.training.DuplicateTrainingUseCase
 import com.oppositrack.domain.usecase.training.GetTrainingDetailUseCase
@@ -311,6 +313,10 @@ class TrainingDetailViewModelTest {
                 createTrainingUseCase = CreateTrainingUseCase(trainingRepository)
             ),
             addCommentUseCase = AddCommentUseCase(trainingRepository),
+            addSessionMediaUseCase = AddSessionMediaUseCase(trainingRepository),
+            deleteSessionMediaUseCase = DeleteSessionMediaUseCase(trainingRepository),
+            trainingRepository = trainingRepository,
+            userRepository = userRepository,
             oppositionRepository = FakeOppositionRepository(),
             testResultRepository = testResultRepository,
             trainingId = TRAINING_ID,

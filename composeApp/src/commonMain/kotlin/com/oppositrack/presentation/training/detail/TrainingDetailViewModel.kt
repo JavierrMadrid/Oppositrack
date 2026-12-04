@@ -3,6 +3,8 @@ package com.oppositrack.presentation.training.detail
 import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
+import com.oppositrack.domain.model.Attachment
+import com.oppositrack.domain.model.AttachmentType
 import com.oppositrack.domain.model.Comment
 import com.oppositrack.domain.model.Gender
 import com.oppositrack.domain.model.PassingCriteria
@@ -15,9 +17,13 @@ import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.domain.model.UserRole
 import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.repository.TestResultRepository
+import com.oppositrack.domain.repository.TrainingRepository
+import com.oppositrack.domain.repository.UserRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.training.AddCommentUseCase
+import com.oppositrack.domain.usecase.training.AddSessionMediaUseCase
 import com.oppositrack.domain.usecase.training.CompleteTrainingUseCase
+import com.oppositrack.domain.usecase.training.DeleteSessionMediaUseCase
 import com.oppositrack.domain.usecase.training.DeleteTrainingUseCase
 import com.oppositrack.domain.usecase.training.DuplicateTrainingUseCase
 import com.oppositrack.domain.usecase.training.GetTrainingDetailUseCase
@@ -53,6 +59,10 @@ class TrainingDetailViewModel(
     private val updateTrainingFeedbackUseCase: UpdateTrainingFeedbackUseCase,
     private val duplicateTrainingUseCase: DuplicateTrainingUseCase,
     private val addCommentUseCase: AddCommentUseCase,
+    private val addSessionMediaUseCase: AddSessionMediaUseCase,
+    private val deleteSessionMediaUseCase: DeleteSessionMediaUseCase,
+    private val trainingRepository: TrainingRepository,
+    private val userRepository: UserRepository,
     private val oppositionRepository: OppositionRepository,
     private val testResultRepository: TestResultRepository,
     private val trainingId: String,
@@ -145,6 +155,22 @@ class TrainingDetailViewModel(
                 copy(commentText = event.text, commentError = null)
             }
             TrainingDetailEvent.SendComment -> sendComment()
+
+            // ── P-17 · notas de voz y vídeo ─────────────────────────────────
+            is TrainingDetailEvent.UploadAttachment -> uploadAttachment(event)
+            is TrainingDetailEvent.DeleteAttachment -> deleteAttachment(event.attachmentId)
+            is TrainingDetailEvent.ToggleAttachmentPlayback -> toggleAttachmentPlayback(
+                event.attachmentId
+            )
+            TrainingDetailEvent.AttachmentPlaybackFinished -> updateState {
+                copy(playingAttachmentId = null)
+            }
+            is TrainingDetailEvent.ReportAttachmentError -> updateState {
+                copy(playingAttachmentId = null, attachmentError = event.message)
+            }
+            TrainingDetailEvent.ClearAttachmentError -> updateState {
+                copy(attachmentError = null)
+            }
         }
     }
 
@@ -172,7 +198,8 @@ class TrainingDetailViewModel(
                         copy(
                             userGender = user?.gender,
                             currentUserId = user?.id,
-                            currentUserRole = user?.role
+                            currentUserRole = user?.role,
+                            currentUserName = user?.name
                         )
                     }
                 },
@@ -190,6 +217,7 @@ class TrainingDetailViewModel(
                         copy(
                             training = training,
                             isLoading = false,
+                            attachments = training.attachments.sortedByDescending { it.createdAt },
                             elapsedSeconds = if (sessionActive) {
                                 elapsedSince(training.startedAt)
                             } else {
@@ -197,6 +225,9 @@ class TrainingDetailViewModel(
                             }
                         )
                     }
+
+                    // P-17 · renueva las URLs firmadas (1 h) y los nombres de autor.
+                    refreshAttachments()
 
                     // A session started earlier (or on another device) keeps ticking.
                     if (sessionActive) startSessionTicker()
@@ -822,6 +853,227 @@ class TrainingDetailViewModel(
             )
         }
     }
+
+    // =========================================================================
+    // P-17 · NOTAS DE VOZ Y VÍDEO
+    // =========================================================================
+
+    /** Duración y tamaño validados también en dominio; aquí se avisa antes. */
+    private fun validateAttachment(fileName: String, mimeType: String, size: Int, duration: Int?): String? {
+        val normalizedMime = mimeType.substringBefore(';').trim().lowercase()
+        val durationRange = AddSessionMediaUseCase.MIN_DURATION_SECONDS..
+            AddSessionMediaUseCase.MAX_DURATION_SECONDS
+        return when {
+            fileName.isBlank() -> "El archivo no tiene nombre"
+            size <= 0 -> "El archivo está vacío"
+            size.toLong() > AddSessionMediaUseCase.MAX_SIZE_BYTES ->
+                "El archivo no puede superar los 25 MB"
+            !normalizedMime.startsWith("audio/") && !normalizedMime.startsWith("video/") ->
+                "Solo se pueden adjuntar notas de voz o vídeos"
+            duration != null && duration !in durationRange ->
+                "La duración debe estar entre 1 y 60 segundos"
+            else -> null
+        }
+    }
+
+    /**
+     * Sube el archivo elegido en el selector del sistema.
+     *
+     * El estado se mantiene mientras el caso de uso habla con Storage; la
+     * pantalla pinta una barra indeterminada porque el contrato del
+     * repositorio no expone progreso por bytes.
+     */
+    private fun uploadAttachment(event: TrainingDetailEvent.UploadAttachment) {
+        if (state.value.isUploadingAttachment) return
+
+        if (!state.value.canAttachMedia) {
+            updateState {
+                copy(attachmentError = "No puedes adjuntar archivos en esta sesión")
+            }
+            return
+        }
+
+        val userId = state.value.currentUserId
+        if (userId.isNullOrBlank()) {
+            updateState {
+                copy(
+                    attachmentError = "No se pudo identificar tu usuario. Vuelve a iniciar sesión."
+                )
+            }
+            return
+        }
+
+        val validationError = validateAttachment(
+            fileName = event.fileName,
+            mimeType = event.mimeType,
+            size = event.fileData.size,
+            duration = event.durationSeconds
+        )
+        if (validationError != null) {
+            updateState { copy(attachmentError = validationError) }
+            return
+        }
+
+        updateState {
+            copy(
+                isUploadingAttachment = true,
+                uploadingAttachmentName = event.fileName,
+                attachmentError = null
+            )
+        }
+
+        launch {
+            addSessionMediaUseCase(
+                AddSessionMediaUseCase.Params(
+                    trainingId = trainingId,
+                    uploadedBy = userId,
+                    fileName = event.fileName,
+                    mimeType = event.mimeType,
+                    fileData = event.fileData,
+                    durationSeconds = event.durationSeconds
+                )
+            ).handleResult(
+                onSuccess = { attachment ->
+                    updateState {
+                        val merged = (attachments + attachment)
+                            .distinctBy { it.id }
+                            .sortedByDescending { it.createdAt }
+                        copy(
+                            training = training?.copy(attachments = merged),
+                            attachments = merged,
+                            attachmentAuthorNames = attachmentAuthorNames +
+                                (attachment.uploadedBy to (currentUserName ?: "Tú")),
+                            isUploadingAttachment = false,
+                            uploadingAttachmentName = null,
+                            attachmentError = null
+                        )
+                    }
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isUploadingAttachment = false,
+                            uploadingAttachmentName = null,
+                            attachmentError = message
+                                ?: "No se pudo subir el archivo. Inténtalo de nuevo."
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    /** Borra un adjunto propio o de la sesión (el entrenador puede borrar todos). */
+    private fun deleteAttachment(attachmentId: String) {
+        val attachment = state.value.attachments.firstOrNull { it.id == attachmentId } ?: return
+        if (state.value.isDeletingAttachment(attachmentId)) return
+
+        if (!state.value.canDeleteAttachment(attachment)) {
+            updateState {
+                copy(attachmentError = "No tienes permiso para borrar este adjunto")
+            }
+            return
+        }
+
+        updateState {
+            copy(
+                deletingAttachmentIds = deletingAttachmentIds + attachmentId,
+                attachmentError = null
+            )
+        }
+
+        launch {
+            deleteSessionMediaUseCase(
+                DeleteSessionMediaUseCase.Params(attachmentId = attachmentId)
+            ).handleResult(
+                onSuccess = {
+                    updateState {
+                        val remaining = attachments.filterNot { it.id == attachmentId }
+                        copy(
+                            training = training?.copy(attachments = remaining),
+                            attachments = remaining,
+                            deletingAttachmentIds = deletingAttachmentIds - attachmentId,
+                            playingAttachmentId = if (playingAttachmentId == attachmentId) {
+                                null
+                            } else {
+                                playingAttachmentId
+                            }
+                        )
+                    }
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            deletingAttachmentIds = deletingAttachmentIds - attachmentId,
+                            attachmentError = message ?: "No se pudo borrar el adjunto"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    /** Alterna reproducción/pausa de una nota de voz (el vídeo se abre fuera). */
+    private fun toggleAttachmentPlayback(attachmentId: String) {
+        val attachment = state.value.attachments.firstOrNull { it.id == attachmentId } ?: return
+        if (attachment.fileType != AttachmentType.AUDIO) return
+
+        updateState {
+            copy(
+                playingAttachmentId = if (playingAttachmentId == attachmentId) null else attachmentId,
+                attachmentError = null
+            )
+        }
+    }
+
+    /**
+     * Vuelve a pedir los adjuntos al repositorio para renovar las URLs firmadas
+     * y resolver los nombres de autor en una sola consulta batch.
+     */
+    private fun refreshAttachments() {
+        updateState { copy(isLoadingAttachments = true) }
+        launch {
+            trainingRepository.getAttachments(trainingId).handleResult(
+                onSuccess = { list ->
+                    val sorted = list.sortedByDescending { it.createdAt }
+                    updateState {
+                        copy(
+                            training = training?.copy(attachments = sorted),
+                            attachments = sorted,
+                            isLoadingAttachments = false
+                        )
+                    }
+                    loadAttachmentAuthors(sorted.map { it.uploadedBy })
+                },
+                onError = { _, _ ->
+                    // Si Storage falla, se conserva lo que ya traía el detalle.
+                    updateState { copy(isLoadingAttachments = false) }
+                    loadAttachmentAuthors(state.value.attachments.map { it.uploadedBy })
+                }
+            )
+        }
+    }
+
+    private fun loadAttachmentAuthors(userIds: List<String>) {
+        val ids = userIds.filter { it.isNotBlank() }.distinct()
+        if (ids.isEmpty()) return
+
+        launch {
+            userRepository.getUsersByIds(ids).handleResult(
+                onSuccess = { users ->
+                    updateState {
+                        copy(
+                            attachmentAuthorNames = attachmentAuthorNames +
+                                users.associate { it.id to it.name }
+                        )
+                    }
+                },
+                onError = { _, _ ->
+                    // Sin nombres se cae a "Tú"/"Entrenador" en la tarjeta.
+                }
+            )
+        }
+    }
 }
 
 /**
@@ -834,6 +1086,7 @@ data class TrainingDetailState(
     val userGender: Gender? = null,
     val currentUserId: String? = null,
     val currentUserRole: UserRole? = null,
+    val currentUserName: String? = null,
     val exerciseTests: Map<String, PhysicalTest> = emptyMap(), // physicalTestId -> PhysicalTest
     val isEditMode: Boolean = false,
     val isLoading: Boolean = true,
@@ -873,7 +1126,17 @@ data class TrainingDetailState(
     // ── P-06 · comentarios anclados ──────────────────────────────────────
     val commentText: String = "",
     val isSendingComment: Boolean = false,
-    val commentError: String? = null
+    val commentError: String? = null,
+
+    // ── P-17 · notas de voz y vídeo ──────────────────────────────────────
+    val attachments: List<Attachment> = emptyList(),
+    val attachmentAuthorNames: Map<String, String> = emptyMap(),
+    val isLoadingAttachments: Boolean = false,
+    val isUploadingAttachment: Boolean = false,
+    val uploadingAttachmentName: String? = null,
+    val deletingAttachmentIds: Set<String> = emptySet(),
+    val playingAttachmentId: String? = null,
+    val attachmentError: String? = null
 ) : UiState {
 
     /** Comentarios anclados a esta sesión, del más antiguo al más reciente. */
@@ -890,6 +1153,29 @@ data class TrainingDetailState(
             // la relación exacta y devuelve error si no aplica.
             return currentUserRole == UserRole.TRAINER
         }
+
+    /** P-17 · cliente y entrenador de la sesión pueden adjuntar audio/vídeo. */
+    val canAttachMedia: Boolean
+        get() {
+            val training = training ?: return false
+            val userId = currentUserId ?: return false
+            return userId == training.clientId || userId == training.trainerId
+        }
+
+    /** P-17 · solo el uploader o el entrenador de la sesión pueden borrar. */
+    fun canDeleteAttachment(attachment: Attachment): Boolean {
+        val training = training ?: return false
+        val userId = currentUserId ?: return false
+        if (attachment.uploadedBy == userId) return true
+        return userId == training.trainerId
+    }
+
+    fun isDeletingAttachment(attachmentId: String): Boolean =
+        attachmentId in deletingAttachmentIds
+
+    /** P-17 · adjuntos visibles aunque la carga inicial aún no haya terminado. */
+    val hasAttachments: Boolean
+        get() = attachments.isNotEmpty()
 
     /** Texto por encima del máximo del dominio: se avisa en el formulario. */
     val isCommentTooLong: Boolean
@@ -1028,4 +1314,17 @@ sealed class TrainingDetailEvent : UiEvent {
     // P-06 · comentarios anclados
     data class UpdateCommentText(val text: String) : TrainingDetailEvent()
     data object SendComment : TrainingDetailEvent()
+
+    // P-17 · notas de voz y vídeo
+    data class UploadAttachment(
+        val fileName: String,
+        val mimeType: String,
+        val fileData: ByteArray,
+        val durationSeconds: Int? = null
+    ) : TrainingDetailEvent()
+    data class DeleteAttachment(val attachmentId: String) : TrainingDetailEvent()
+    data class ToggleAttachmentPlayback(val attachmentId: String) : TrainingDetailEvent()
+    data object AttachmentPlaybackFinished : TrainingDetailEvent()
+    data class ReportAttachmentError(val message: String) : TrainingDetailEvent()
+    data object ClearAttachmentError : TrainingDetailEvent()
 }

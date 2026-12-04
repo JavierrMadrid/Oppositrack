@@ -36,6 +36,8 @@ El proyecto `akdxazcgujwvmgbrlqzh` tiene aplicado el esquema completo a 2026-12-
 
 > `migration-2026-12-04-add-call-checklist.sql` (checklist de inscripción, P-16) se aplicó en remoto el 2026-12-04 con la CLI de Supabase (`supabase db query --remote --file ... --yes`). El proyecto pasa a 29 tablas. Incluye `call_checklist_items`, `client_checklist_progress`, RLS de creador/cliente y entrenador, y `CHECKLIST_REMINDER` en `notifications.type`.
 
+> `migration-2026-12-04-add-session-media.sql` (media de sesión, P-17) crea el bucket privado `training-attachments` (25 MB; audio, vídeo, imagen y PDF), añade `attachments.duration_seconds`, `storage_path`, `file_type` y `test_result_id`, rellena `storage_path` desde `file_url` cuando es posible y define RLS de Storage y de `attachments` por participante del training. Mantiene 29 tablas.
+
 ## Base de datos nueva
 
 Ejecuta en este orden:
@@ -86,6 +88,7 @@ migration-2026-12-04-add-training-plans.sql
 migration-2026-12-04-add-call-scoring.sql
 migration-2026-12-04-add-simulation-reports.sql
 migration-2026-12-04-add-call-checklist.sql
+migration-2026-12-04-add-session-media.sql
 seed-2026-03-01-pruebas-fisicas-oposiciones.sql
 ```
 
@@ -151,6 +154,7 @@ ORDER BY table_name, ordinal_position;
 | `migration-2026-12-04-add-call-scoring.sql` | Tabla `opposition_call_scores` (cortes y coeficientes de una convocatoria por prueba, género y banda de edad, P-13), CHECKs de género/edad/corte/coeficiente/máximo de puntos, índices por `call_id` y `physical_test_id`, trigger `updated_at` y RLS de lectura autenticada y escritura solo del entrenador creador de la convocatoria. Aplicada en remoto el 2026-12-04. |
 | `migration-2026-12-04-add-simulation-reports.sql` | Tablas `simulation_reports` y `simulation_priorities` (informe post-simulacro con dos prioridades, P-15), único por `simulation_group_id`, checks de estado/orden, índices por cliente/entrenador/prueba/entrenamiento, funciones `SECURITY DEFINER` y RLS de entrenador del cliente y cliente solo con informe `SIGNED`; amplía `profiles_select` y `trainings_select` con el entrenador de grupo. Aplicada en remoto el 2026-12-04. |
 | `migration-2026-12-04-add-call-checklist.sql` | Tablas `call_checklist_items` y `client_checklist_progress` (documentos, tasas y plazos de una convocatoria con estado por cliente, P-16), checks de tipo/título/descripción/orden, índice `(call_id, sort_order)`, único `(client_id, item_id)`, triggers `updated_at`, RLS de lectura autenticada y escritura del creador de la convocatoria, progreso del cliente/entrenador y `CHECKLIST_REMINDER` en `notifications.type`. Aplicada en remoto el 2026-12-04. |
+| `migration-2026-12-04-add-session-media.sql` | Bucket privado `training-attachments` (25 MB; `audio/*`, `video/*`, `image/*`, `application/pdf`), columnas `attachments.duration_seconds`, `storage_path`, `file_type` y `test_result_id`, backfill de `storage_path`/`file_type`, funciones `SECURITY DEFINER` `can_access_training_media`/`_path` e `is_training_trainer`, y RLS de Storage y `attachments` por participante del training (P-17). |
 | `seed-2026-03-01-pruebas-fisicas-oposiciones.sql` | Oposiciones y pruebas físicas adicionales. |
 
 ## Scripts de emergencia

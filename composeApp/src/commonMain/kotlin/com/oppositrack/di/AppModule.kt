@@ -61,6 +61,8 @@ import com.oppositrack.domain.usecase.training.GetTrainingDetailUseCase
 import com.oppositrack.domain.usecase.training.CompleteTrainingUseCase
 import com.oppositrack.domain.usecase.training.AddCommentUseCase
 import com.oppositrack.domain.usecase.training.AddResultCommentUseCase
+import com.oppositrack.domain.usecase.training.AddSessionMediaUseCase
+import com.oppositrack.domain.usecase.training.DeleteSessionMediaUseCase
 import com.oppositrack.domain.usecase.training.GetCommentsForResultUseCase
 import com.oppositrack.domain.usecase.training.GetRecentTrainerFeedbackUseCase
 import com.oppositrack.domain.usecase.training.UpdateTrainingUseCase
@@ -262,6 +264,9 @@ val domainModule = module {
     // F-08 · soporte de modo sesión
     singleOf(::StartTrainingSessionUseCase)
     singleOf(::SetExerciseCompletedUseCase)
+    // P-17 · notas de voz y vídeos cortos anclados a una sesión
+    singleOf(::AddSessionMediaUseCase)
+    singleOf(::DeleteSessionMediaUseCase)
 
     // Progress Use Cases
     singleOf(::RecordTestResultUseCase)
@@ -553,6 +558,10 @@ val presentationModule = module {
             updateTrainingFeedbackUseCase = get(),
             duplicateTrainingUseCase = get(),
             addCommentUseCase = get(),
+            addSessionMediaUseCase = get(),
+            deleteSessionMediaUseCase = get(),
+            trainingRepository = get(),
+            userRepository = get(),
             oppositionRepository = get(),
             testResultRepository = get(),
             trainingId = trainingId,

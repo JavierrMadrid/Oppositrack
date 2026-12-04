@@ -1385,6 +1385,120 @@ CreateChecklistReminderUseCase()   // sin parámetros; usa la sesión
 - `NotificationNavigationTest` cubre que `CHECKLIST_REMINDER` abre el detalle
   de la convocatoria.
 
+### 25. Feedback con audio o vídeo corto (P-17)
+
+**Qué cubre.** El cliente puede anclar una nota de voz o un vídeo corto a una
+sesión; el entrenador puede responder con audio o con texto. El texto ya
+existía con los comentarios anclados de P-06. Aquí se describe el contrato de
+backend/dominio y la **UI del detalle de sesión** que lo consume.
+
+**Modelo**
+
+- `Attachment` incorpora `durationSeconds: Int?` y `storagePath: String?`.
+- `AttachmentType` gana `AUDIO`. Tipos válidos: `AUDIO`, `VIDEO`, `IMAGE`,
+  `PDF`, `OTHER`.
+- `Attachment.fileUrl` es siempre una URL lista para consumir: en filas nuevas
+  es una **URL firmada de 1 hora** generada al leer; nunca se usa
+  `publicUrl`.
+
+**Casos de uso**
+
+
+```kotlin
+AddSessionMediaUseCase(
+    trainingRepository
+)(AddSessionMediaUseCase.Params(
+    trainingId = "...",
+    uploadedBy = "...",           // auth.uid()
+    fileName = "nota de voz.m4a",
+    mimeType = "audio/mp4",       // audio/* o video/*
+    fileData = bytes,
+    durationSeconds = 24          // 1..60 o null
+))
+
+DeleteSessionMediaUseCase(trainingRepository)(
+    DeleteSessionMediaUseCase.Params(attachmentId = "...")
+)
+```
+
+
+`AddSessionMediaUseCase` valida antes de tocar Storage: MIME de audio o vídeo
+(ignora parámetros `; codecs=...`), contenido no vacío, tamaño máximo de
+**25 MB** y duración **1..60 s** cuando se conoce. Deduce el tipo del MIME y lo
+delega al repositorio. `DeleteSessionMediaUseCase` valida el id y delega; la
+autorización real vive en RLS.
+
+**Datos y Storage**
+
+- Bucket **privado** `training-attachments`: 25 MB, MIME `audio/*`,
+  `video/*`, `image/*` y `application/pdf`.
+- Ruta del objeto: `{trainingId}/{uuid}.{ext}`. El nombre original se conserva
+  solo en `file_name`; la ruta se guarda en `storage_path`.
+- `addAttachment(...)` sube al bucket, guarda `storage_path` y `file_url`
+  (= ruta privada) y devuelve el adjunto con URL firmada.
+- `getAttachments(trainingId)` y el detalle de sesión
+  (`getTrainingById`) resuelven todas las firmas en una sola llamada
+  (`createSignedUrls`, 1 h). Si Storage falla, se conserva la ruta para no
+  romper el detalle.
+- `deleteAttachment(attachmentId)` lee la fila, la borra y después elimina el
+  objeto (best-effort). La RLS permite borrar al uploader o al entrenador del
+  training.
+- Políticas de `storage.objects` (SELECT/INSERT/DELETE) y de `attachments`
+  se resuelven con `can_access_training_media(training_id)` y
+  `can_access_training_media_path(name)` (`SECURITY DEFINER`); el borrado de
+  la fila usa además `is_training_trainer(training_id)`.
+
+**UI en el detalle de sesión**
+
+- El detalle del entrenamiento muestra la tarjeta «Adjuntos» después de los
+  comentarios. Lista cada adjunto con icono de tipo, nombre,
+  tipo legible («Nota de voz», «Vídeo», «Imagen», «PDF»), duración en mm:ss
+  cuando `durationSeconds != null` y autor («Tú», nombre real o
+  «Entrenador»/«Cliente» si aún no se ha resuelto).
+- Cliente y entrenador ven dos botones, «Adjuntar audio» y «Adjuntar vídeo»,
+  que abren el selector **del sistema** filtrado por `audio/*` o
+  `video/*`. No hay grabación con micrófono/cámara en v1: queda como
+  **pregunta abierta** (permisos, duración y compresión en Android e iOS).
+  Mientras se sube, la tarjeta muestra una barra indeterminada y el nombre del
+  archivo; los botones se deshabilitan. El contrato del repositorio no expone
+  progreso por bytes, así que la barra no representa un porcentaje real.
+- Validación antes de subir, con el mismo criterio que
+  `AddSessionMediaUseCase`: archivo no vacío, máximo 25 MB, MIME de audio o
+  vídeo y duración 1..60 s. Los errores aparecen dentro de la tarjeta con un
+  botón para descartarlos; los mensajes son los del dominio («Solo se pueden
+  adjuntar notas de voz o vídeos», «El archivo no puede superar los 25 MB»,
+  «La duración debe estar entre 1 y 60 segundos»).
+- **Audio in-app**: Android usa `MediaPlayer` y iOS `AVPlayer` (APIs del
+  sistema, sin dependencias nuevas) mediante el patrón `expect/actual` del
+  proyecto. El botón alterna reproducir/detener; al terminar, el estado vuelve
+  a «detenido». La URL que se reproduce es la `fileUrl` firmada del adjunto.
+- **Vídeo, imágenes y PDF**: se abren con la app externa del sistema a partir
+  de la URL firmada (reproductor de vídeo, visor de imágenes o de PDF). No hay
+  reproductor de vídeo ni visor de documentos embebidos en v1.
+- El botón de borrar solo aparece para el uploader o el entrenador de la
+  sesión; antes de borrar se pide confirmación. Aun así la RLS es la que manda
+  y un fallo de permisos se muestra en la tarjeta.
+- Al reabrir el detalle se vuelven a pedir los adjuntos a
+  `getAttachments(trainingId)` para renovar las firmas de 1 hora y resolver
+  los nombres de autor en una sola consulta batch.
+- La tarjeta no se pinta si el usuario no participa en la sesión y no hay
+  adjuntos. Estados cubiertos: carga inicial (spinner), vacío («Aún no hay
+  notas de voz ni vídeos…»), subida, borrado por adjunto, error y contenido.
+
+**Tests**
+
+- `SessionMediaUseCaseTest` (fakes in-memory): alta de audio y vídeo, MIME
+  normalizado, duración desconocida, rechazo de imagen/PDF/MIME desconocido,
+  rechazo de fichero vacío y > 25 MB, duración fuera de rango, training
+  inexistente, propagación de error del repositorio, listado por sesión y
+  borrado propio, por entrenador, ajeno y de un id inexistente.
+- `TrainingDetailAttachmentsViewModelTest`: carga de adjuntos con nombre de
+  autor, subida correcta (URL firmada, autor, duración y lista local), error
+  del repositorio, rechazo de archivos de más de 25 MB y de MIME que no es
+  audio/vídeo, borrado propio, borrado ajeno bloqueado por permisos, borrado
+  por el entrenador, refresco que recoge adjuntos añadidos después de la
+  primera carga y alternancia de reproducción/detención del audio.
+
 ## Limitaciones conocidas (Post-MVP)
 
 - Pagos: pestaña placeholder, sin pasarela.

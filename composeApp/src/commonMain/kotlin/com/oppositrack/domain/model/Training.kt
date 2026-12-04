@@ -172,7 +172,13 @@ data class Comment(
 )
 
 /**
- * File attachment (images, videos, PDFs)
+ * Archivo adjunto a una sesión (P-17).
+ *
+ * [fileUrl] es la URL lista para consumir: la capa de datos genera una **URL
+ * firmada** temporal a partir de [storagePath], en lugar de exponer el bucket
+ * privado. Para filas antiguas sin [storagePath] se conserva la URL guardada.
+ *
+ * [durationSeconds] solo aplica a audio y vídeo cortos (1..60 s).
  */
 @Serializable
 data class Attachment(
@@ -185,6 +191,8 @@ data class Attachment(
     val fileType: AttachmentType,
     val fileSize: Long? = null,  // en bytes
     val mimeType: String? = null,
+    val durationSeconds: Int? = null,
+    val storagePath: String? = null,
     val createdAt: Instant
 )
 
@@ -192,6 +200,7 @@ data class Attachment(
 enum class AttachmentType {
     IMAGE,
     VIDEO,
+    AUDIO,
     PDF,
     OTHER
 }

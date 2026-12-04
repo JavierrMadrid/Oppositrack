@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.oppositrack.domain.model.Attachment
 import com.oppositrack.domain.model.Comment
 import com.oppositrack.domain.model.Gender
 import com.oppositrack.domain.model.PassingCriteria
@@ -67,6 +68,10 @@ import com.oppositrack.presentation.components.trainerSealText
 import com.oppositrack.presentation.theme.ButtonShape
 import com.oppositrack.presentation.theme.Sizes
 import com.oppositrack.presentation.theme.Spacing
+import com.oppositrack.presentation.util.MediaKind
+import com.oppositrack.presentation.util.rememberAudioPlayer
+import com.oppositrack.presentation.util.rememberMediaPickerLauncher
+import com.oppositrack.presentation.util.rememberUrlOpener
 import kotlinx.datetime.TimeZone
 import kotlinx.coroutines.launch
 import kotlinx.datetime.number
@@ -112,6 +117,40 @@ fun TrainingDetailScreen(
 
     // P-07 · diálogo "Pedir ajuste" del cliente sobre esta sesión
     var showAdjustmentRequest by remember { mutableStateOf(false) }
+
+    // P-17 · selector de audio/vídeo, reproductor y apertura externa
+    var attachmentPendingDelete by remember { mutableStateOf<Attachment?>(null) }
+    val audioPlayer = rememberAudioPlayer(
+        onCompleted = { viewModel.onEvent(TrainingDetailEvent.AttachmentPlaybackFinished) },
+        onError = { viewModel.onEvent(TrainingDetailEvent.ReportAttachmentError(it)) }
+    )
+    val openUrl = rememberUrlOpener(
+        onError = { viewModel.onEvent(TrainingDetailEvent.ReportAttachmentError(it)) }
+    )
+    val mediaPicker = rememberMediaPickerLauncher(
+        onPicked = { picked ->
+            viewModel.onEvent(
+                TrainingDetailEvent.UploadAttachment(
+                    fileName = picked.fileName,
+                    mimeType = picked.mimeType,
+                    fileData = picked.fileData,
+                    durationSeconds = picked.durationSeconds
+                )
+            )
+        },
+        onError = { viewModel.onEvent(TrainingDetailEvent.ReportAttachmentError(it)) }
+    )
+
+    // El ViewModel decide qué suena; esta composición solo obedece.
+    LaunchedEffect(state.playingAttachmentId) {
+        val playingId = state.playingAttachmentId
+        val attachment = state.attachments.firstOrNull { it.id == playingId }
+        if (attachment == null) {
+            audioPlayer.stop()
+        } else {
+            audioPlayer.play(attachment.fileUrl)
+        }
+    }
 
     // Refresh data when returning from EditTrainingScreen
     LaunchedEffect(Unit) {
@@ -239,6 +278,9 @@ fun TrainingDetailScreen(
                         onRecordResult = onNavigateToRecordResult,
                         onNavigateToFullSimulationSummary = onNavigateToFullSimulationSummary,
                         onRequestAdjustment = { showAdjustmentRequest = true },
+                        onAttachMedia = mediaPicker,
+                        onOpenAttachment = { openUrl(it.fileUrl) },
+                        onRequestDeleteAttachment = { attachmentPendingDelete = it },
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -362,6 +404,38 @@ fun TrainingDetailScreen(
             }
         )
     }
+
+    // P-17 · confirmación de borrado de un adjunto
+    attachmentPendingDelete?.let { attachment ->
+        AlertDialog(
+            onDismissRequest = { attachmentPendingDelete = null },
+            title = { Text("Eliminar adjunto") },
+            text = {
+                Text(
+                    "¿Quieres eliminar «${attachment.fileName}»?\n\n" +
+                        "Esta acción no se puede deshacer."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        attachmentPendingDelete = null
+                        viewModel.onEvent(TrainingDetailEvent.DeleteAttachment(attachment.id))
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Eliminar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { attachmentPendingDelete = null }) {
+                    Text("Cancelar")
+                }
+            }
+        )
+    }
 }
 
 /**
@@ -374,6 +448,9 @@ private fun TrainingDetailContent(
     onRecordResult: ((String, String, String, String) -> Unit)?,
     onNavigateToFullSimulationSummary: ((String, String) -> Unit)?,
     onRequestAdjustment: () -> Unit,
+    onAttachMedia: (MediaKind) -> Unit,
+    onOpenAttachment: (Attachment) -> Unit,
+    onRequestDeleteAttachment: (Attachment) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val training = state.training ?: return
@@ -575,6 +652,28 @@ private fun TrainingDetailContent(
             onTextChange = { onEvent(TrainingDetailEvent.UpdateCommentText(it)) },
             onSend = { onEvent(TrainingDetailEvent.SendComment) }
         )
+
+        // P-17 · notas de voz y vídeo de la sesión
+        if (state.hasAttachments || state.canAttachMedia || state.isUploadingAttachment) {
+            AttachmentsCard(
+                attachments = state.attachments,
+                authorNames = state.attachmentAuthorNames,
+                training = training,
+                currentUserId = state.currentUserId,
+                canAttach = state.canAttachMedia,
+                isLoading = state.isLoadingAttachments,
+                isUploading = state.isUploadingAttachment,
+                uploadingFileName = state.uploadingAttachmentName,
+                deletingIds = state.deletingAttachmentIds,
+                playingAttachmentId = state.playingAttachmentId,
+                error = state.attachmentError,
+                onAttach = onAttachMedia,
+                onPlayAudio = { onEvent(TrainingDetailEvent.ToggleAttachmentPlayback(it.id)) },
+                onOpen = onOpenAttachment,
+                onDelete = onRequestDeleteAttachment,
+                onDismissError = { onEvent(TrainingDetailEvent.ClearAttachmentError) }
+            )
+        }
 
         // Exercises Card (if any)
         if (training.exercises.isNotEmpty()) {

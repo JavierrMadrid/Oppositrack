@@ -135,6 +135,11 @@ Modelos principales:
 - `CallChecklistItem`, `ChecklistItemProgress` y `ChecklistKind` (checklist de
   inscripción de una convocatoria, P-16): documentos, tasas y plazos con estado
   hecho/pendiente por cliente.
+- `Attachment` (media de sesión, P-17): adjunto anclado a una sesión con
+  `durationSeconds` y `storagePath`; `fileUrl` llega ya firmada (1 h) desde la
+  capa de datos. `AttachmentType` incluye `AUDIO`. El bucket
+  `training-attachments` es privado y se autoriza por participante del
+  training.
 
 Interfaces de repositorio (23):
 
@@ -146,7 +151,7 @@ Casos de uso por feature:
 |---|---|
 | Auth | `LoginUseCase`, `RegisterUseCase`, `GetCurrentUserUseCase`, `SignInWithGoogleUseCase` |
 | User | `UpdateProfileUseCase`, `GetUserByIdUseCase`, `UpdateUserOppositionUseCase`, `UpdateExamDateUseCase` |
-| Training | `GetMyTrainingsUseCase`, `CreateTrainingUseCase`, `UpdateTrainingUseCase`, `CompleteTrainingUseCase`, `DeleteTrainingUseCase`, `AddCommentUseCase`, `AddResultCommentUseCase`, `GetCommentsForResultUseCase`, `GetRecentTrainerFeedbackUseCase`, `StartTrainingSessionUseCase`, `SetExerciseCompletedUseCase`, `UpdateTrainingFeedbackUseCase`, `DuplicateTrainingUseCase` |
+| Training | `GetMyTrainingsUseCase`, `CreateTrainingUseCase`, `UpdateTrainingUseCase`, `CompleteTrainingUseCase`, `DeleteTrainingUseCase`, `AddCommentUseCase`, `AddResultCommentUseCase`, `GetCommentsForResultUseCase`, `GetRecentTrainerFeedbackUseCase`, `StartTrainingSessionUseCase`, `SetExerciseCompletedUseCase`, `AddSessionMediaUseCase`, `DeleteSessionMediaUseCase`, `UpdateTrainingFeedbackUseCase`, `DuplicateTrainingUseCase` |
 | Progress | `RecordTestResultUseCase`, `GetMyProgressUseCase`, `GetProgressForTestUseCase`, `GetHistoricalResultsUseCase`, `GetStatsOverviewUseCase` |
 | Goal | `GetTestGoalsUseCase`, `SetTestGoalUseCase`, `DeleteTestGoalUseCase` |
 | Opposition | `GetAllOppositionsUseCase`, `SearchOppositionsUseCase`, `GetPhysicalTestsForOppositionUseCase` |

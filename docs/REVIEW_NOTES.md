@@ -30,6 +30,7 @@
 | 2026-12-04 | P-14: nota estimada | Puntos por prueba con el baremo, nota 0-10 solo con simulacro completo, delta/puntos que faltan, peor prueba y fallback apto/no apto. | Ver preguntas 2.19: nota solo completa, clientId para el entrenador y unidades. |
 | 2026-12-04 | P-15: informe post-simulacro | 2 prioridades desde la nota, firma del entrenador e informe visible para el cliente; conversión en TRAINER_ASSIGNED el próximo lunes a las 18:00. | Ver preguntas 2.20: número de prioridades, fecha de conversión y visibilidad. |
 | 2026-12-04 | P-16: checklist de inscripción | Items por convocatoria, progreso por cliente y editor con diff que conserva el progreso de los items que sobreviven; recordatorio diario in-app + push. | Ver preguntas 2.21: cron real, borrado de items y recordatorios. |
+| 2026-12-04 | P-17: audio y vídeo | Bucket privado, adjuntos con duración y URLs firmadas (1 h), selector de archivos, reproducción de audio y borrado por autor/entrenador. | Ver preguntas 2.22: grabación in-app, caducidad y vídeo. |
 
 ## 2. Preguntas abiertas para la revisión
 
@@ -260,6 +261,19 @@
   convocatorias?
 - **Pregunta:** ¿el entrenador debe ver el progreso de cada cliente en su ficha
   (hoy el repositorio lo permite, pero no hay UI)?
+
+### 2.22 Audio y vídeo
+
+- v1 usa selector de archivos, no grabación in-app. El requisito original
+  hablaba de nota de voz/vídeo de 15-30 s; el backend acepta 1-60 s.
+- Las URLs firmadas caducan en 1 h; el detalle las renueva al reabrir, pero una
+  reproducción larga podría caducar.
+- El vídeo se abre con el reproductor externo; el audio se reproduce in-app.
+- **Pregunta:** ¿implementamos grabación con micrófono/cámara (permisos,
+  compresión, duración) en Android e iOS?
+- **Pregunta:** ¿las URLs deben durar más o renovarse durante la reproducción?
+- **Pregunta:** ¿el vídeo debe reproducirse in-app (Media3/AVPlayer) o vale el
+  reproductor del sistema?
 
 ## 3. Bloqueos externos (no se pueden resolver desde el código)
 

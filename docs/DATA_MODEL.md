@@ -324,8 +324,40 @@ RLS de `comments`:
   comentar a sus clientes.
 - **UPDATE/DELETE**: solo el autor (`author_id = auth.uid()`).
 
-Los adjuntos siguen anclados solo a una sesión (`training_id`, `uploaded_by`,
-`file_name`, `file_url`, `file_size`, `mime_type`); su UI aún no existe.
+#### Adjuntos de sesión (P-17)
+
+Un adjunto se ancla hoy solo a una sesión (`training_id` obligatorio). El
+bucket `training-attachments` es privado; la app nunca guarda URLs públicas.
+La ruta del objeto es `{trainingId}/{uuid}.{ext}` y se persiste en
+`storage_path`.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | `uuid` | PK. |
+| `training_id` | `uuid` | FK a `trainings(id)`, `on delete cascade`. Ancla de sesión. |
+| `test_result_id` | `uuid` nullable | FK a `test_results(id)`, `on delete cascade`. Reservada para media anclada a una marca. |
+| `uploaded_by` | `uuid` | FK a `profiles(id)`, `on delete cascade`. Autor de la subida. |
+| `file_name` | `text` | Nombre original visible (p. ej. `nota de voz.m4a`). |
+| `file_url` | `text` | Ruta de Storage en filas nuevas; URL antigua en filas heredadas. |
+| `storage_path` | `text` nullable | Ruta privada `{trainingId}/{uuid}.{ext}`. Fuente de la URL firmada. |
+| `file_type` | `text` nullable | `IMAGE`, `VIDEO`, `AUDIO`, `PDF` u `OTHER` (check). |
+| `file_size` | `bigint` | Bytes. La app limita a 25 MB. |
+| `mime_type` | `text` | `audio/*`, `video/*`, `image/*` o `application/pdf`. |
+| `duration_seconds` | `integer` nullable | 1..60 para audio/vídeo; null si se desconoce (check). |
+| `created_at` | `timestamptz` | Fecha de subida. |
+
+RLS de `attachments`:
+- **SELECT**: cliente o entrenador del training, resuelto con la función
+  `SECURITY DEFINER` `can_access_training_media(training_id)` (delega en
+  `is_training_visible`).
+- **INSERT**: `uploaded_by = auth.uid()` y acceso al training.
+- **DELETE**: el uploader o el entrenador del training
+  (`is_training_trainer(training_id)`).
+
+La capa de datos pide a Storage una **URL firmada de 1 hora**
+(`createSignedUrls`) al leer los adjuntos y la devuelve en
+`Attachment.fileUrl`. El borrado elimina primero la fila y después el objeto
+(best-effort).
 
 ### `notifications`
 
@@ -660,6 +692,11 @@ Las políticas evolucionaron con migraciones; la fuente de verdad son los archiv
 |---|---|---|
 | `profile-images` | Lectura pública; escritura solo del propietario | Foto `<userId>.jpg`, máximo 5 MB |
 | `legal` | Lectura pública | Páginas estáticas de privacidad y términos, servidas por la Edge Function `legal` |
+| `training-attachments` | Privado; SELECT/INSERT/DELETE solo del cliente o entrenador del training | Audio, vídeo, imagen y PDF; 25 MB; ruta `{trainingId}/{uuid}.{ext}`; acceso con URL firmada de 1 h |
+
+Políticas de `storage.objects` para `training-attachments`: se autorizan con
+`can_access_training_media_path(name)`, que extrae el `trainingId` de la
+primera carpeta de la ruta y tolera rutas malformadas.
 
 ## Migraciones y seeds
 
@@ -683,4 +720,4 @@ Las políticas evolucionaron con migraciones; la fuente de verdad son los archiv
 - El seed de pruebas físicas usa valores del rango 18-27 años; hay que revisar convocatorias y tramos de edad antes de producción.
 - No hay entorno de Supabase local ni tests contra Postgres real. Los tests usan fakes.
 - Las políticas RLS se probaron manualmente; no hay tests automatizados de RLS.
-- La tabla remota `attachments` no tiene `file_type` ni `test_result_id`, que el DTO `AttachmentData` espera; la app ya no carga adjuntos en listados/detalle hasta alinear esquema y modelo.
+- La migración `migration-2026-12-04-add-session-media.sql` alinea `attachments` con el DTO (`file_type`, `test_result_id`, `duration_seconds`, `storage_path`) y crea el bucket privado `training-attachments`. La grabación in-app de audio/vídeo sigue siendo una decisión abierta: para v1 la UI usa selector de archivos.

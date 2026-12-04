@@ -11,6 +11,7 @@ import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Count
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.storage.storage
+import io.ktor.http.ContentType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,9 +27,13 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
+
+private const val ATTACHMENTS_BUCKET = "training-attachments"
+private val ATTACHMENT_URL_TTL = 1.hours
 
 /**
  * Implementation of TrainingRepository using Supabase
@@ -884,32 +889,35 @@ class TrainingRepositoryImp(
         uploadedBy: String,
         fileName: String,
         fileData: ByteArray,
-        fileType: AttachmentType
+        fileType: AttachmentType,
+        mimeType: String?,
+        durationSeconds: Int?
     ): Result<Attachment> {
         return try {
-            // Upload file to Supabase Storage
-            val bucket = "training-attachments"
-            val filePath = "$trainingId/$fileName"
+            val resolvedMime = mimeType?.takeIf { it.isNotBlank() } ?: getMimeType(fileName)
+            // Ruta opaca y única: nunca se reutiliza el nombre del cliente.
+            val storagePath = "$trainingId/${Uuid.random()}.${resolveExtension(fileName, resolvedMime)}"
 
             supabase.storage
-                .from(bucket)
-                .upload(filePath, fileData)
+                .from(ATTACHMENTS_BUCKET)
+                .upload(storagePath, fileData) {
+                    runCatching { ContentType.parse(resolvedMime) }
+                        .getOrNull()
+                        ?.let { contentType = it }
+                }
 
-            // Get public URL
-            val fileUrl = supabase.storage
-                .from(bucket)
-                .publicUrl(filePath)
-
-            // Create attachment record
+            // En la fila se guarda la ruta privada, no una URL pública.
             val newAttachment = AttachmentInsert(
                 trainingId = trainingId,
                 testResultId = null,
                 uploadedBy = uploadedBy,
                 fileName = fileName,
-                fileUrl = fileUrl,
+                fileUrl = storagePath,
                 fileType = fileType.name,
                 fileSize = fileData.size.toLong(),
-                mimeType = getMimeType(fileName)
+                mimeType = resolvedMime,
+                durationSeconds = durationSeconds,
+                storagePath = storagePath
             )
 
             val attachmentData = postgrest
@@ -919,9 +927,60 @@ class TrainingRepositoryImp(
                 }
                 .decodeSingle<AttachmentData>()
 
-            Result.success(attachmentData.toDomain())
+            val signedUrl = createSignedUrlOrNull(storagePath) ?: storagePath
+            Result.success(attachmentData.toDomain(fileUrl = signedUrl))
         } catch (e: Exception) {
             Result.error(e, "Error al añadir adjunto")
+        }
+    }
+
+    override suspend fun getAttachments(trainingId: String): Result<List<Attachment>> {
+        return try {
+            Result.success(loadAttachments(trainingId))
+        } catch (e: Exception) {
+            Result.error(e, "Error al cargar adjuntos")
+        }
+    }
+
+    override suspend fun deleteAttachment(attachmentId: String): Result<Unit> {
+        return try {
+            val row = postgrest
+                .from("attachments")
+                .select {
+                    filter { eq("id", attachmentId) }
+                }
+                .decodeSingleOrNull<AttachmentData>()
+                ?: return Result.error(
+                    NoSuchElementException("Attachment not found"),
+                    "No se encontró el adjunto o no tienes permiso para borrarlo"
+                )
+
+            // select() devuelve las filas realmente borradas: si la RLS no lo
+            // permite, la lista llega vacía y NO se toca Storage.
+            val deleted = postgrest
+                .from("attachments")
+                .delete {
+                    filter { eq("id", attachmentId) }
+                    select()
+                }
+                .decodeSingleOrNull<AttachmentData>()
+                ?: return Result.error(
+                    IllegalStateException("Attachment not deleted"),
+                    "No tienes permiso para borrar este adjunto"
+                )
+
+            // La fila ya no existe; si Storage falla queda un objeto huérfano
+            // pero el contrato visible para el usuario se ha cumplido.
+            val path = deleted.storagePath ?: extractStoragePath(deleted.fileUrl)
+            if (path != null) {
+                runCatching {
+                    supabase.storage.from(ATTACHMENTS_BUCKET).delete(path)
+                }
+            }
+
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.error(e, "Error al eliminar adjunto")
         }
     }
 
@@ -986,16 +1045,106 @@ class TrainingRepositoryImp(
     // =========================================================================
 
     /**
-     * Loads exercises and comments for a single training (2 sequential DB calls).
+     * Loads exercises, comments and attachments for a single training
+     * (3 sequential DB calls). Attachments are returned with fresh signed URLs
+     * (1 h) because the bucket is private.
      * Use [loadTrainingsWithDetailsBatch] when loading multiple trainings.
-     *
-     * Los adjuntos no se cargan: la tabla remota no tiene las columnas que espera
-     * el DTO y ninguna pantalla los muestra todavía.
      */
     private suspend fun loadTrainingWithDetails(trainingData: TrainingData): Training {
         val exercises = loadExercises(trainingData.id)
         val comments = loadComments(trainingData.id)
-        return trainingData.toDomain(exercises, comments, emptyList())
+        val attachments = loadAttachments(trainingData.id)
+        return trainingData.toDomain(exercises, comments, attachments)
+    }
+
+    /**
+     * Adjuntos de una sesión con URL firmada. Se piden todas las firmas en una
+     * sola llamada; si Storage falla se conserva la ruta/URL almacenada para no
+     * romper el detalle de la sesión.
+     */
+    private suspend fun loadAttachments(trainingId: String): List<Attachment> {
+        val rows = postgrest
+            .from("attachments")
+            .select {
+                filter { eq("training_id", trainingId) }
+                order(column = "created_at", order = Order.ASCENDING)
+            }
+            .decodeList<AttachmentData>()
+
+        if (rows.isEmpty()) return emptyList()
+
+        val paths = rows
+            .mapNotNull { row -> row.storagePath ?: extractStoragePath(row.fileUrl) }
+            .distinct()
+
+        val signedUrls = if (paths.isEmpty()) {
+            emptyMap()
+        } else {
+            runCatching {
+                supabase.storage
+                    .from(ATTACHMENTS_BUCKET)
+                    .createSignedUrls(ATTACHMENT_URL_TTL, paths)
+                    .mapNotNull { signed ->
+                        signed.signedURL
+                            .takeIf { it.isNotBlank() }
+                            ?.let { url -> signed.path to url }
+                    }
+                    .toMap()
+            }.getOrDefault(emptyMap())
+        }
+
+        return rows.map { row ->
+            val path = row.storagePath ?: extractStoragePath(row.fileUrl)
+            val resolved = path?.let { signedUrls[it] }
+                ?: row.fileUrl
+            row.toDomain(fileUrl = resolved)
+        }
+    }
+
+    private suspend fun createSignedUrlOrNull(storagePath: String): String? {
+        return runCatching {
+            supabase.storage
+                .from(ATTACHMENTS_BUCKET)
+                .createSignedUrl(storagePath, ATTACHMENT_URL_TTL)
+        }.getOrNull()
+    }
+
+    /** Extrae la ruta de una URL de Storage antigua o devuelve null. */
+    private fun extractStoragePath(fileUrl: String): String? {
+        if (fileUrl.isBlank()) return null
+        val marker = "/$ATTACHMENTS_BUCKET/"
+        val path = if (fileUrl.contains(marker)) {
+            fileUrl.substringAfter(marker)
+        } else if (!fileUrl.contains("://")) {
+            fileUrl
+        } else {
+            return null
+        }
+        return path.substringBefore('?').takeIf { it.isNotBlank() }
+    }
+
+    private fun resolveExtension(fileName: String, mimeType: String): String {
+        val fromName = fileName
+            .substringAfterLast('.', "")
+            .lowercase()
+            .filter { it.isLetterOrDigit() }
+        if (fromName.isNotEmpty() && fromName.length <= 10) return fromName
+
+        return when (mimeType.lowercase().substringBefore(';').trim()) {
+            "audio/mp4", "audio/m4a", "audio/x-m4a" -> "m4a"
+            "audio/mpeg" -> "mp3"
+            "audio/aac" -> "aac"
+            "audio/wav", "audio/x-wav" -> "wav"
+            "audio/ogg" -> "ogg"
+            "audio/opus" -> "opus"
+            "video/mp4" -> "mp4"
+            "video/quicktime" -> "mov"
+            "video/webm" -> "webm"
+            "image/jpeg" -> "jpg"
+            "image/png" -> "png"
+            "application/pdf" -> "pdf"
+            else -> "bin"
+        }
     }
 
     /**
@@ -1173,6 +1322,13 @@ class TrainingRepositoryImp(
             "gif" -> "image/gif"
             "mp4" -> "video/mp4"
             "mov" -> "video/quicktime"
+            "webm" -> "video/webm"
+            "m4a" -> "audio/mp4"
+            "mp3" -> "audio/mpeg"
+            "aac" -> "audio/aac"
+            "wav" -> "audio/wav"
+            "ogg" -> "audio/ogg"
+            "opus" -> "audio/opus"
             "pdf" -> "application/pdf"
             else -> "application/octet-stream"
         }
@@ -1381,12 +1537,14 @@ class TrainingRepositoryImp(
         @SerialName("uploaded_by") val uploadedBy: String,
         @SerialName("file_name") val fileName: String,
         @SerialName("file_url") val fileUrl: String,
-        @SerialName("file_type") val fileType: String,
+        @SerialName("file_type") val fileType: String? = null,
         @SerialName("file_size") val fileSize: Long? = null,
         @SerialName("mime_type") val mimeType: String? = null,
+        @SerialName("duration_seconds") val durationSeconds: Int? = null,
+        @SerialName("storage_path") val storagePath: String? = null,
         @SerialName("created_at") val createdAt: String
     ) {
-        fun toDomain(): Attachment {
+        fun toDomain(fileUrl: String = this.fileUrl): Attachment {
             return Attachment(
                 id = id,
                 trainingId = trainingId,
@@ -1394,11 +1552,25 @@ class TrainingRepositoryImp(
                 uploadedBy = uploadedBy,
                 fileName = fileName,
                 fileUrl = fileUrl,
-                fileType = AttachmentType.valueOf(fileType),
+                fileType = fileType?.let { AttachmentType.valueOf(it) }
+                    ?: inferAttachmentType(mimeType),
                 fileSize = fileSize,
                 mimeType = mimeType,
+                durationSeconds = durationSeconds,
+                storagePath = storagePath,
                 createdAt = Instant.parse(createdAt)
             )
+        }
+
+        private fun inferAttachmentType(mimeType: String?): AttachmentType {
+            return when {
+                mimeType == null -> AttachmentType.OTHER
+                mimeType.startsWith("audio/") -> AttachmentType.AUDIO
+                mimeType.startsWith("video/") -> AttachmentType.VIDEO
+                mimeType.startsWith("image/") -> AttachmentType.IMAGE
+                mimeType == "application/pdf" -> AttachmentType.PDF
+                else -> AttachmentType.OTHER
+            }
         }
     }
 
@@ -1411,7 +1583,9 @@ class TrainingRepositoryImp(
         @SerialName("file_url") val fileUrl: String,
         @SerialName("file_type") val fileType: String,
         @SerialName("file_size") val fileSize: Long?,
-        @SerialName("mime_type") val mimeType: String?
+        @SerialName("mime_type") val mimeType: String?,
+        @SerialName("duration_seconds") val durationSeconds: Int?,
+        @SerialName("storage_path") val storagePath: String?
     )
 
     @Serializable
