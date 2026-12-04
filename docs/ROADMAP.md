@@ -8,10 +8,10 @@
 
 - **Última actualización:** 2026-12-04.
 - **Fase actual:** Fase 2 · Plan con autor (en curso).
-- **Siguiente tarea:** P-11 · Cola de ajustes con contexto.
+- **Siguiente tarea:** P-12 · Asignación masiva por semanas.
 - **Estado de código:** `androidApp:assembleDebug` OK el 2026-12-03. Hay
   cambios sin commitear en el working tree; no revertirlos sin revisar.
-- **Tests:** 710 tests, 0 fallos (2026-12-04).
+- **Tests:** 750 tests, 0 fallos (2026-12-04).
 
 ## 0. Cómo usar este documento (para agentes)
 
@@ -78,7 +78,7 @@ Detalle competitivo y modelo de negocio en
 | Notificaciones in-app + push Android | Completo en Android; iOS pendiente de APNs. |
 | Convocatorias | Completo; sin seed ni recordatorios. |
 | Onboarding de producto, logros locales | Completo; sin plan inicial ni retos. |
-| Tests de dominio/datos/ViewModel | 710 tests rápidos con fakes. |
+| Tests de dominio/datos/ViewModel | 750 tests rápidos con fakes. |
 | Build Android e iOS | Última verificación documentada: OK. |
 | RGPD | Política pública, exportación JSON, borrado de cuenta y consentimiento en el registro. |
 
@@ -86,7 +86,7 @@ Detalle competitivo y modelo de negocio en
 
 | Tema | Qué falta |
 |---|---|
-| Plan con autor | Cola de ajustes con contexto; el plan inverso y la semana publicada ya están hechos. |
+| Plan con autor | Asignación masiva por semanas; el plan inverso, la semana publicada y la cola con contexto ya están hechos. |
 | Baremo | Modelo de cortes/coeficientes, nota estimada y puntos que faltan. |
 | Simulacro | Informe con prioridades y conversión a entrenamientos. |
 | Convocatorias | Seed, checklist de inscripción y recordatorios. |
@@ -162,7 +162,7 @@ minutos, no una conversación de WhatsApp.
 |---|---|---|---|
 | P-09 | Plan inverso desde la fecha de examen | El entrenador genera un borrador de semanas/bloques a partir de la fecha y las plantillas; es editable y no se publica solo. **Hecho 2026-12-04**: verificado en AVD; plan DRAFT de 15 semanas, edición de bloque/foco y cambio de plantillas. | Fecha de examen, plantillas. |
 | P-10 | Semana publicada | El cliente ve "Semana X de Y · preparada por [entrenador]"; el entrenador publica o despublica. **Hecho 2026-12-04**: verificado en AVD; publicar, tarjeta del cliente con semana/bloque/sesiones y despublicar. | P-09, P-02. |
-| P-11 | Cola de ajustes con contexto | Cada solicitud muestra adherencia, RPE medio, última marca y días disponibles antes de decidir. | P-07, datos de progreso. |
+| P-11 | Cola de ajustes con contexto | Cada solicitud muestra adherencia, RPE medio, última marca y días disponibles antes de decidir. **Hecho 2026-12-04**: verificado en AVD con adherencia 67% (2/3), RPE 6.5, última marca, examen en 101 días y sesión ancla, en la cola y en el diálogo de resolución. | P-07, datos de progreso. |
 | P-12 | Asignación masiva por semanas | Asignar una plantilla a un grupo durante N semanas en menos de 5 minutos, con opción de duplicar la semana anterior. | Plantillas y grupos. |
 
 **Salida:** el cliente percibe un macrociclo sin que exista un motor adaptativo;
@@ -335,6 +335,7 @@ negocio que cobrar; no antes.
 | 2026-12-04 | P-08 · comentario fijado: tabla `pinned_messages` por cliente o grupo, tarjeta de gestión en ficha y detalle de grupo, y tarjetas destacadas en Inicio (directa y de grupo). | 630 tests, 0 fallos; Android e iOS OK; verificado en AVD con fijado directo y de grupo, edición/desfijado y visualización en Inicio. | P-09. |
 | 2026-12-04 | P-09 · plan inverso: tablas `training_plans`, `plan_weeks` y `plan_week_templates`, generación de 15 semanas con bloques BASE/BUILD/PEAK/TAPER, edición de bloque/foco/notas y plantillas, siempre en borrador. | 676 tests, 0 fallos; Android e iOS OK; verificado en AVD: generación, edición semanal y cambio de plantillas; el cliente no ve el borrador. | P-10. |
 | 2026-12-04 | P-10 · semana publicada: publicar/despublicar el plan (DRAFT ↔ PUBLISHED) con edición bloqueada al publicar, y tarjeta del cliente "Semana X de Y · preparada por [entrenador]" con bloque y sesiones. | 710 tests, 0 fallos; Android e iOS OK; verificado en AVD: publicar, tarjeta del cliente y despublicar. | P-11. |
+| 2026-12-04 | P-11 · cola de ajustes con contexto: adherencia de 14 días, RPE medio, última marca, días hasta el examen y sesión ancla, calculados en lote y visibles en la cola y al resolver. | 750 tests, 0 fallos; Android e iOS OK; verificado en AVD con 2/3 de adherencia, RPE 6.5, marca de 50 m, examen en 101 días y ancla. | P-12. |
 
 > Añade una fila por tarea cerrada. No borres las anteriores: el historial es
 > el handoff para el siguiente agente.

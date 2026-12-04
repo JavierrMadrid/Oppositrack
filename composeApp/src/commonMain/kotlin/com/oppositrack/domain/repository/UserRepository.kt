@@ -85,6 +85,15 @@ interface UserRepository {
     suspend fun updateTrainer(userId: String, trainerId: String?): Result<User>
 
     /**
+     * Carga en lote los perfiles indicados en una sola consulta (id IN (...)).
+     *
+     * Lista vacía → lista vacía. Los perfiles que no existan se omiten. Se usa
+     * para resolver fecha de examen y oposición de varios clientes sin N+1
+     * (P-11).
+     */
+    suspend fun getUsersByIds(userIds: List<String>): Result<List<User>>
+
+    /**
      * Get all clients for a specific trainer (TRAINER only)
      *
      * Returns all users where user.trainerId == trainerId

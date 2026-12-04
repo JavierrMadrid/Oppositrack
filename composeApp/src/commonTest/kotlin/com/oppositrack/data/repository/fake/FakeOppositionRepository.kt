@@ -21,6 +21,10 @@ class FakeOppositionRepository : OppositionRepository {
     private val tests = mutableListOf<PhysicalTest>()
     private var nextTestId = 1
 
+    /** P-11 · llamadas batch y error simulado, para probar la carga sin N+1. */
+    var getPhysicalTestsByIdsCalls = 0
+    var failGetPhysicalTestsByIds: Throwable? = null
+
     init {
         setupSampleData()
     }
@@ -67,8 +71,13 @@ class FakeOppositionRepository : OppositionRepository {
             listOf(opposition()).filter { it.name.contains(query, ignoreCase = true) }
         )
 
-    override suspend fun getPhysicalTestsByIds(ids: List<String>): Result<Map<String, PhysicalTest>> =
-        Result.success(tests.filter { it.id in ids }.associateBy { it.id })
+    override suspend fun getPhysicalTestsByIds(ids: List<String>): Result<Map<String, PhysicalTest>> {
+        getPhysicalTestsByIdsCalls++
+        failGetPhysicalTestsByIds?.let {
+            return Result.error(it, "Error simulado al cargar pruebas físicas")
+        }
+        return Result.success(tests.filter { it.id in ids }.associateBy { it.id })
+    }
 
     // =========================================================================
     // TEST HELPERS
@@ -99,6 +108,8 @@ class FakeOppositionRepository : OppositionRepository {
     fun clear() {
         tests.clear()
         nextTestId = 1
+        getPhysicalTestsByIdsCalls = 0
+        failGetPhysicalTestsByIds = null
     }
 
     fun reset() {

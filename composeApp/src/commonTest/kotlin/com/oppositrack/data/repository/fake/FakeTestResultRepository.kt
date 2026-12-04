@@ -22,6 +22,10 @@ class FakeTestResultRepository : TestResultRepository {
     // Auto-increment ID generator
     private var nextId = 1
 
+    /** P-11 · llamadas batch y error simulado, para probar la carga sin N+1. */
+    var getTestResultsForClientsCalls = 0
+    var failGetTestResultsForClients: Throwable? = null
+
     init {
         setupSampleData()
     }
@@ -99,6 +103,10 @@ class FakeTestResultRepository : TestResultRepository {
     override suspend fun getTestResultsForClients(
         clientIds: List<String>
     ): Result<Map<String, List<TestResult>>> {
+        getTestResultsForClientsCalls++
+        failGetTestResultsForClients?.let {
+            return Result.error(it, "Error simulado al cargar resultados de clientes")
+        }
         if (clientIds.isEmpty()) return Result.success(emptyMap())
 
         val grouped = testResults
@@ -317,11 +325,18 @@ class FakeTestResultRepository : TestResultRepository {
         )
     }
 
+    /** P-11 · inserta un resultado tal cual, con su fecha de registro. */
+    fun seed(result: TestResult) {
+        testResults.add(result)
+    }
+
     /** Remove all data — useful for complete test isolation. */
     fun clear() {
         testResults.clear()
         physicalTests.clear()
         nextId = 1
+        getTestResultsForClientsCalls = 0
+        failGetTestResultsForClients = null
     }
 
     /** Reset to the initial sample data. */

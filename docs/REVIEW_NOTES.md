@@ -24,6 +24,7 @@
 | 2026-12-04 | P-08: comentario fijado | Tabla `pinned_messages` con un destino (cliente o grupo); el entrenador fija/edita/desfija desde la ficha o el grupo, y el cliente ve el fijado directo y el de su grupo destacados en Inicio. | Ver preguntas 2.13: varios grupos, prioridad y notificación al fijar. |
 | 2026-12-04 | P-09: plan inverso | Plan DRAFT con semanas/bloques y plantillas generado desde la fecha de examen; distribución 40/30/20/10, edición semanal y sin publicación automática. | Ver preguntas 2.14: reparto de bloques, plan único, transacción y plantillas. |
 | 2026-12-04 | P-10: semana publicada | Publicar/despublicar el plan; el cliente ve "Semana X de Y · preparada por [entrenador]" con bloque y sesiones. El plan publicado es de solo lectura para el entrenador. | Ver preguntas 2.15: aviso al publicar, edición en caliente y archivo. |
+| 2026-12-04 | P-11: contexto de ajustes | La cola muestra adherencia de 14 días, RPE medio, última marca, días hasta el examen y sesión ancla, calculados en lote. | Ver preguntas 2.16: definición de días disponibles, adherencia con grupos y rendimiento del historial. |
 
 ## 2. Preguntas abiertas para la revisión
 
@@ -175,6 +176,20 @@
   activo es único y no hay UI de archivar)?
 - **Pregunta:** ¿el cliente necesita una pantalla con el plan completo o
   basta la tarjeta de la semana actual?
+
+### 2.16 Contexto de la cola de ajustes
+
+- "Días disponibles" se ha interpretado como días hasta el examen, no como
+  disponibilidad semanal del cliente (no existe ese dato). **Pregunta:** ¿es lo
+  que queremos o hace falta un calendario de disponibilidad?
+- La adherencia usa 14 días y entrenamientos no cancelados; el RPE medio solo
+  de completados con RPE. **Pregunta:** ¿la ventana debe ser 7 días, 14 o la
+  semana del plan?
+- La RLS de `profiles` no expone clientes de grupo que no sean clientes
+  personales; en esos casos los días hasta el examen quedan vacíos. Es una
+  deuda de visibilidad, no un fallo de la cola.
+- El cálculo carga todo el historial de entrenamientos de los clientes
+  implicados; con años de datos conviene una consulta por rango de fechas.
 
 ## 3. Bloqueos externos (no se pueden resolver desde el código)
 

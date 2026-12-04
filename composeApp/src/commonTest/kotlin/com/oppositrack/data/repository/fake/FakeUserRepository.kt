@@ -21,6 +21,11 @@ class FakeUserRepository : UserRepository {
     // Simulated storage for profile images
     private val uploadedImages = mutableMapOf<String, ByteArray>()
 
+    /** P-11 · número de llamadas batch, para comprobar que no hay N+1. */
+    var getUsersByIdsCalls = 0
+
+    var failGetUsersByIds: Throwable? = null
+
     init {
         setupSampleData()
     }
@@ -57,6 +62,15 @@ class FakeUserRepository : UserRepository {
             .filter { it.trainerId == trainerId }
             .sortedBy { it.name }
         return Result.success(clients)
+    }
+
+    override suspend fun getUsersByIds(userIds: List<String>): Result<List<User>> {
+        getUsersByIdsCalls++
+        failGetUsersByIds?.let {
+            return Result.error(it, "Error simulado al cargar usuarios")
+        }
+        val ids = userIds.filter { it.isNotBlank() }.distinct()
+        return Result.success(ids.mapNotNull { users[it] })
     }
 
     // =========================================================================
@@ -249,6 +263,8 @@ class FakeUserRepository : UserRepository {
     fun clear() {
         users.clear()
         uploadedImages.clear()
+        getUsersByIdsCalls = 0
+        failGetUsersByIds = null
     }
 
     fun reset() {

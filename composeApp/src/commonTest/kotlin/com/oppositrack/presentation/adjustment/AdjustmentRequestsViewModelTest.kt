@@ -3,15 +3,22 @@ package com.oppositrack.presentation.adjustment
 import com.oppositrack.data.repository.fake.FakeAdjustmentRequestRepository
 import com.oppositrack.data.repository.fake.FakeAuthRepository
 import com.oppositrack.data.repository.fake.FakeNotificationRepository
+import com.oppositrack.data.repository.fake.FakeOppositionRepository
+import com.oppositrack.data.repository.fake.FakeTestResultRepository
+import com.oppositrack.data.repository.fake.FakeTrainingRepository
 import com.oppositrack.data.repository.fake.FakeUserRepository
 import com.oppositrack.domain.model.AdjustmentReason
 import com.oppositrack.domain.model.AdjustmentRequest
 import com.oppositrack.domain.model.AdjustmentStatus
 import com.oppositrack.domain.model.NotificationType
+import com.oppositrack.domain.model.TestResult
+import com.oppositrack.domain.model.Training
+import com.oppositrack.domain.model.TrainingStatus
+import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.domain.model.UserRole
 import com.oppositrack.domain.usecase.adjustment.CancelAdjustmentRequestUseCase
 import com.oppositrack.domain.usecase.adjustment.GetAdjustmentsForClientUseCase
-import com.oppositrack.domain.usecase.adjustment.GetPendingAdjustmentsForTrainerUseCase
+import com.oppositrack.domain.usecase.adjustment.GetPendingAdjustmentsWithContextUseCase
 import com.oppositrack.domain.usecase.adjustment.ResolveAdjustmentRequestUseCase
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import kotlin.test.AfterTest
@@ -33,6 +40,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
@@ -50,8 +58,12 @@ class AdjustmentRequestsViewModelTest {
     private lateinit var adjustmentRepository: FakeAdjustmentRequestRepository
     private lateinit var notificationRepository: FakeNotificationRepository
     private lateinit var userRepository: FakeUserRepository
+    private lateinit var trainingRepository: FakeTrainingRepository
+    private lateinit var testResultRepository: FakeTestResultRepository
+    private lateinit var oppositionRepository: FakeOppositionRepository
 
-    private val now: Instant = Clock.System.now()
+    /** P-11 · reloj fijo: la ventana de 14 días y el examen son deterministas. */
+    private val now: Instant = Instant.parse("2026-12-04T12:00:00Z")
 
     @BeforeTest
     fun setup() {
@@ -59,6 +71,14 @@ class AdjustmentRequestsViewModelTest {
         adjustmentRepository = FakeAdjustmentRequestRepository()
         notificationRepository = FakeNotificationRepository()
         userRepository = FakeUserRepository()
+        trainingRepository = FakeTrainingRepository()
+        testResultRepository = FakeTestResultRepository()
+        oppositionRepository = FakeOppositionRepository()
+
+        // Aislar los datos de ejemplo de los fakes usados por el contexto.
+        trainingRepository.clear()
+        testResultRepository.clear()
+        oppositionRepository.reset()
     }
 
     @AfterTest
@@ -67,6 +87,9 @@ class AdjustmentRequestsViewModelTest {
         adjustmentRepository.clear()
         notificationRepository.clear()
         userRepository.clear()
+        trainingRepository.clear()
+        testResultRepository.clear()
+        oppositionRepository.clear()
     }
 
     // =========================================================================
@@ -87,9 +110,95 @@ class AdjustmentRequestsViewModelTest {
         assertEquals(UserRole.TRAINER, state.role)
         assertTrue(state.isTrainer)
         assertFalse(state.isClient)
-        assertEquals(listOf("req-1", "req-2"), state.pending.map { it.id })
+        assertEquals(listOf("req-1", "req-2"), state.pending.map { it.request.id })
         assertEquals(2, state.pendingCount)
         assertTrue(state.history.isEmpty())
+    }
+
+    @Test
+    fun `trainer queue carries each client's progress context`() = runTest(dispatcher) {
+        // Cliente con examen, entrenamientos y una marca reciente.
+        userRepository.addUser(
+            userRepository.getAllUsers().first { it.id == CLIENT_ID }
+                .copy(examDate = LocalDate(2026, 12, 10))
+        )
+        seedRequest(id = "req-new", trainingId = "anchor", createdAt = now)
+        // Cliente sin examen, entrenamientos ni marcas: contexto todo null.
+        seedRequest(
+            id = "req-old",
+            clientId = "fake-client-1",
+            trainingId = null,
+            createdAt = now - 1.days
+        )
+
+        seedTraining(
+            id = "anchor",
+            scheduledDate = now,
+            status = TrainingStatus.SCHEDULED,
+            title = "Series 400 m"
+        )
+        seedTraining(
+            id = "t2",
+            scheduledDate = now - 1.days,
+            status = TrainingStatus.COMPLETED,
+            rpe = 7
+        )
+        seedTraining(
+            id = "t3",
+            scheduledDate = now - 2.days,
+            status = TrainingStatus.COMPLETED,
+            rpe = 8
+        )
+        seedResult()
+
+        val viewModel = createViewModel(TRAINER_ID)
+        val state = awaitState(viewModel) { !it.isLoading }
+
+        assertNull(state.error)
+        assertEquals(listOf("req-new", "req-old"), state.pending.map { it.request.id })
+
+        val full = state.pending.first { it.request.id == "req-new" }.context
+        assertEquals(67, full.adherencePercent)
+        assertEquals(2, full.completedTrainings14d)
+        assertEquals(3, full.scheduledTrainings14d)
+        assertEquals(7.5, full.averageRpe)
+        assertEquals("Flexiones", assertNotNull(full.lastResult).physicalTestName)
+        assertEquals(6, full.daysToExam)
+        assertEquals("Series 400 m", full.trainingTitle)
+        assertEquals(now, full.trainingDate)
+
+        val empty = state.pending.first { it.request.id == "req-old" }.context
+        assertNull(empty.adherencePercent)
+        assertNull(empty.averageRpe)
+        assertNull(empty.lastResult)
+        assertNull(empty.daysToExam)
+        assertNull(empty.trainingTitle)
+        assertNull(empty.trainingDate)
+    }
+
+    @Test
+    fun `resolve dialog receives the context of the selected request`() = runTest(dispatcher) {
+        userRepository.addUser(
+            userRepository.getAllUsers().first { it.id == CLIENT_ID }
+                .copy(examDate = LocalDate(2026, 12, 10))
+        )
+        seedRequest(id = "req-1")
+        seedTraining(id = "t1", status = TrainingStatus.COMPLETED, rpe = 7)
+
+        val viewModel = createViewModel(TRAINER_ID)
+        val loaded = awaitState(viewModel) { !it.isLoading && it.pending.size == 1 }
+
+        viewModel.onEvent(
+            AdjustmentRequestsEvent.StartResolve(
+                loaded.pending.single(),
+                AdjustmentStatus.RESOLVED
+            )
+        )
+
+        val dialog = assertNotNull(viewModel.state.value.resolveRequest)
+        assertEquals(100, dialog.context.adherencePercent)
+        assertEquals(7.0, dialog.context.averageRpe)
+        assertEquals(6, dialog.context.daysToExam)
     }
 
     @Test
@@ -345,7 +454,7 @@ class AdjustmentRequestsViewModelTest {
         status: AdjustmentStatus = AdjustmentStatus.PENDING,
         reason: AdjustmentReason = AdjustmentReason.PAIN,
         message: String? = "Me duele la rodilla",
-        trainingId: String? = TRAINING_ID,
+        trainingId: String? = null,
         resolutionNote: String? = null,
         createdAt: Instant = now,
         resolvedAt: Instant? = null
@@ -367,6 +476,55 @@ class AdjustmentRequestsViewModelTest {
         )
     }
 
+    private fun seedTraining(
+        id: String,
+        clientId: String = CLIENT_ID,
+        scheduledDate: Instant = now,
+        status: TrainingStatus = TrainingStatus.COMPLETED,
+        rpe: Int? = null,
+        title: String = "Sesión $id"
+    ) {
+        trainingRepository.seed(
+            Training(
+                id = id,
+                clientId = clientId,
+                trainerId = TRAINER_ID,
+                trainingType = TrainingType.FREE,
+                title = title,
+                scheduledDate = scheduledDate,
+                status = status,
+                createdAt = now,
+                updatedAt = now,
+                rpe = rpe
+            )
+        )
+    }
+
+    private fun seedResult(
+        id: String = "result-1",
+        clientId: String = CLIENT_ID,
+        physicalTestId: String = "fake-physical-test-2",
+        value: Double = 45.0,
+        passed: Boolean = true,
+        recordedDate: Instant = now - 2.days
+    ) {
+        testResultRepository.seed(
+            TestResult(
+                id = id,
+                clientId = clientId,
+                physicalTestId = physicalTestId,
+                value = value,
+                passed = passed,
+                recordedDate = recordedDate,
+                createdAt = recordedDate
+            )
+        )
+    }
+
+    private class FixedClock(private val instant: Instant) : Clock {
+        override fun now(): Instant = instant
+    }
+
     private fun currentUser(userId: String?): GetCurrentUserUseCase =
         GetCurrentUserUseCase(
             authRepository = FakeAuthRepository(userId),
@@ -376,9 +534,14 @@ class AdjustmentRequestsViewModelTest {
     private fun createViewModel(sessionUserId: String?): AdjustmentRequestsViewModel =
         AdjustmentRequestsViewModel(
             getCurrentUserUseCase = currentUser(sessionUserId),
-            getPendingAdjustmentsForTrainerUseCase = GetPendingAdjustmentsForTrainerUseCase(
+            getPendingAdjustmentsWithContextUseCase = GetPendingAdjustmentsWithContextUseCase(
                 getCurrentUserUseCase = currentUser(sessionUserId),
-                adjustmentRequestRepository = adjustmentRepository
+                adjustmentRequestRepository = adjustmentRepository,
+                trainingRepository = trainingRepository,
+                testResultRepository = testResultRepository,
+                userRepository = userRepository,
+                oppositionRepository = oppositionRepository,
+                clock = FixedClock(now)
             ),
             getAdjustmentsForClientUseCase = GetAdjustmentsForClientUseCase(
                 getCurrentUserUseCase = currentUser(sessionUserId),
@@ -411,6 +574,5 @@ class AdjustmentRequestsViewModelTest {
     private companion object {
         const val TRAINER_ID = "fake-trainer-1"
         const val CLIENT_ID = "fake-client-2"
-        const val TRAINING_ID = "fake-training-1"
     }
 }

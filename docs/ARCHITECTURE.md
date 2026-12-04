@@ -102,6 +102,10 @@ Modelos principales:
   con `FeedbackAnchorType` (`TRAINING`/`TEST_RESULT`), P-06.
 - `AdjustmentRequest`, `AdjustmentReason` y `AdjustmentStatus` (solicitud
   de ajuste cliente → entrenador, P-07).
+- `AdjustmentRequestContext`, `LastResultSummary` y
+  `AdjustmentRequestWithContext` (contexto de la cola del entrenador:
+  adherencia, RPE medio, última marca, días hasta el examen y sesión ancla,
+  P-11).
 - `PinnedMessage` (mensaje fijado por cliente o grupo, P-08).
 - `TrainingPlan`, `PlanWeek`, `PlanWeekTemplate`, `PlanStatus` y
   `TrainingBlock` (plan de entrenamiento por semanas, P-09/P-10). El plan nace
@@ -130,7 +134,7 @@ Casos de uso por feature:
 | Trainer | `GetTrainerClientsUseCase`, `CreateTrainerInvitationUseCase`, `JoinTrainerByCodeUseCase`, `UnlinkFromTrainerUseCase`, `RemoveClientUseCase` |
 | Template | `GetTrainerTemplatesUseCase`, `CreateTemplateUseCase`, `AssignTemplateUseCase`, `CreateTrainingFromTemplateUseCase`, ... |
 | Notification | `GetMyNotificationsUseCase`, `MarkNotificationReadUseCase`, `DeleteAllNotificationsUseCase`, ... |
-| Adjustment (P-07) | `CreateAdjustmentRequestUseCase`, `GetPendingAdjustmentsForTrainerUseCase`, `GetAdjustmentsForClientUseCase`, `ResolveAdjustmentRequestUseCase`, `CancelAdjustmentRequestUseCase` |
+| Adjustment (P-07/P-11) | `CreateAdjustmentRequestUseCase`, `GetPendingAdjustmentsForTrainerUseCase`, `GetPendingAdjustmentsWithContextUseCase`, `GetAdjustmentsForClientUseCase`, `ResolveAdjustmentRequestUseCase`, `CancelAdjustmentRequestUseCase` |
 | Pinned message (P-08) | `GetPinnedMessagesForClientUseCase`, `GetPinnedMessagesForTrainerClientUseCase`, `GetPinnedMessageForGroupUseCase`, `PinClientMessageUseCase`, `PinGroupMessageUseCase`, `UnpinMessageUseCase` |
 | Plan (P-09/P-10) | `GeneratePlanDraftUseCase`, `GetActivePlanUseCase`, `UpdatePlanWeekUseCase`, `SetWeekTemplatesUseCase`, `DeletePlanDraftUseCase`, `PublishPlanUseCase`, `UnpublishPlanUseCase`, `GetPublishedPlanForClientUseCase` |
 | Chat (F-16) | `GetChatMessagesUseCase`, `ObserveChatMessagesUseCase`, `SendChatMessageUseCase`, `MarkChatReadUseCase`, `GetChatUnreadCountUseCase` |
@@ -147,6 +151,7 @@ Patrones destacados:
 - **Consultas batch** también en estadísticas (`GetStatsOverviewUseCase`), resumen de simulacro, miembros de grupos y resultados de varios clientes.
 - **Paginación en servidor** en los historiales de entrenamientos y resultados (`range` + `count=exact`), con filtros server-side y exportación CSV completa solo al pulsar compartir.
 - **Carga por lotes de pruebas físicas** en `OppositionRepositoryImp` para evitar una query por oposición.
+- **Contexto de la cola de ajustes** (`GetPendingAdjustmentsWithContextUseCase`, P-11): carga perfiles (`UserRepository.getUsersByIds`), entrenamientos, resultados y pruebas físicas en lote por cliente. El número de consultas no crece con el de solicitudes.
 - **Caché in-memory con TTL** por repositorio (ver tabla abajo).
 - **Flujos reactivos** con `MutableSharedFlow` en `UserRepositoryImp` y `TrainingRepositoryImp` para notificar cambios sin duplicar datos.
 

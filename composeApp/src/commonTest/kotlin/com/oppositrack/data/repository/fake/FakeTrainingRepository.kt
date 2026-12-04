@@ -31,6 +31,10 @@ class FakeTrainingRepository : TrainingRepository {
     /** P-06 · fuerza un error al publicar comentarios en los tests de UI. */
     var failAddComment: Boolean = false
 
+    /** P-11 · llamadas batch y error simulado, para probar la carga sin N+1. */
+    var getTrainingsForClientsCalls = 0
+    var failGetTrainingsForClients: Throwable? = null
+
     init {
         setupSampleData()
     }
@@ -69,6 +73,10 @@ class FakeTrainingRepository : TrainingRepository {
     }
 
     override suspend fun getTrainingsForClients(clientIds: List<String>): Result<List<Training>> {
+        getTrainingsForClientsCalls++
+        failGetTrainingsForClients?.let {
+            return Result.error(it, "Error simulado al cargar entrenamientos de clientes")
+        }
         val filtered = trainings
             .filter { it.clientId in clientIds }
             .sortedByDescending { it.scheduledDate }
@@ -529,6 +537,13 @@ class FakeTrainingRepository : TrainingRepository {
         nextExerciseId = 1
         nextCommentId = 1
         nextAttachmentId = 1
+        getTrainingsForClientsCalls = 0
+        failGetTrainingsForClients = null
+    }
+
+    /** P-11 · inserta un entrenamiento tal cual, con su estado y RPE. */
+    fun seed(training: Training) {
+        trainings.add(training)
     }
 
     fun reset() {

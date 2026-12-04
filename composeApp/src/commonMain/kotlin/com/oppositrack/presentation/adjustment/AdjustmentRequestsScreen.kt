@@ -15,9 +15,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Schedule
@@ -52,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.AdjustmentRequest
+import com.oppositrack.domain.model.AdjustmentRequestWithContext
 import com.oppositrack.domain.model.AdjustmentStatus
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.ButtonShape
@@ -158,13 +160,13 @@ fun AdjustmentRequestsScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        items(state.pending, key = { it.id }) { request ->
+                        items(state.pending, key = { it.request.id }) { item ->
                             PendingAdjustmentCard(
-                                request = request,
+                                item = item,
                                 onResolve = {
                                     viewModel.onEvent(
                                         AdjustmentRequestsEvent.StartResolve(
-                                            request = request,
+                                            item = item,
                                             status = AdjustmentStatus.RESOLVED
                                         )
                                     )
@@ -172,7 +174,7 @@ fun AdjustmentRequestsScreen(
                                 onDismissRequest = {
                                     viewModel.onEvent(
                                         AdjustmentRequestsEvent.StartResolve(
-                                            request = request,
+                                            item = item,
                                             status = AdjustmentStatus.DISMISSED
                                         )
                                     )
@@ -203,10 +205,10 @@ fun AdjustmentRequestsScreen(
     }
 
     // Diálogo de respuesta del entrenador (resolver o descartar)
-    state.resolveRequest?.let { request ->
+    state.resolveRequest?.let { item ->
         val status = state.resolveStatus ?: return@let
         ResolveAdjustmentDialog(
-            request = request,
+            item = item,
             status = status,
             note = state.resolutionNote,
             isSubmitting = state.isResponding,
@@ -234,13 +236,18 @@ fun AdjustmentRequestsScreen(
 // TARJETAS
 // =============================================================================
 
-/** Solicitud pendiente en la cola del entrenador, con sus dos acciones. */
+/**
+ * Solicitud pendiente en la cola del entrenador, con el contexto del cliente
+ * (P-11) y sus dos acciones.
+ */
 @Composable
 private fun PendingAdjustmentCard(
-    request: AdjustmentRequest,
+    item: AdjustmentRequestWithContext,
     onResolve: () -> Unit,
     onDismissRequest: () -> Unit
 ) {
+    val request = item.request
+
     ModernCard {
         Row(
             modifier = Modifier
@@ -283,24 +290,9 @@ private fun PendingAdjustmentCard(
             )
         }
 
-        if (request.trainingId != null) {
-            Spacer(modifier = Modifier.height(Spacing.sm))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.CalendarToday,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(Sizes.iconSmall)
-                )
-                Text(
-                    text = "Sobre una sesión concreta",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+        if (item.context.hasVisibleContext()) {
+            Spacer(modifier = Modifier.height(Spacing.md))
+            AdjustmentContextSection(context = item.context)
         }
 
         Spacer(modifier = Modifier.height(Spacing.md))
@@ -436,7 +428,7 @@ private fun HistoryAdjustmentCard(
 
 @Composable
 private fun ResolveAdjustmentDialog(
-    request: AdjustmentRequest,
+    item: AdjustmentRequestWithContext,
     status: AdjustmentStatus,
     note: String,
     isSubmitting: Boolean,
@@ -445,6 +437,7 @@ private fun ResolveAdjustmentDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val request = item.request
     val isResolving = status == AdjustmentStatus.RESOLVED
 
     AlertDialog(
@@ -459,12 +452,19 @@ private fun ResolveAdjustmentDialog(
             Text(if (isResolving) "Resolver solicitud" else "Descartar solicitud")
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md)
+            ) {
                 Text(
                     text = (request.clientName ?: "Tu cliente") + " · " + request.reason.label,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                // P-11 · el entrenador decide con los mismos datos que ve en
+                // la tarjeta, sin cerrar el diálogo ni abrir la ficha.
+                AdjustmentContextSummary(context = item.context)
 
                 if (!isResolving) {
                     Text(

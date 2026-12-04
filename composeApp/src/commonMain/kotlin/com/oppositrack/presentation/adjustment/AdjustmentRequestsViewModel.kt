@@ -5,11 +5,12 @@ import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
 import com.oppositrack.core.util.Result
 import com.oppositrack.domain.model.AdjustmentRequest
+import com.oppositrack.domain.model.AdjustmentRequestWithContext
 import com.oppositrack.domain.model.AdjustmentStatus
 import com.oppositrack.domain.model.UserRole
 import com.oppositrack.domain.usecase.adjustment.CancelAdjustmentRequestUseCase
 import com.oppositrack.domain.usecase.adjustment.GetAdjustmentsForClientUseCase
-import com.oppositrack.domain.usecase.adjustment.GetPendingAdjustmentsForTrainerUseCase
+import com.oppositrack.domain.usecase.adjustment.GetPendingAdjustmentsWithContextUseCase
 import com.oppositrack.domain.usecase.adjustment.ResolveAdjustmentRequestUseCase
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 
@@ -28,7 +29,7 @@ import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
  */
 class AdjustmentRequestsViewModel(
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
-    private val getPendingAdjustmentsForTrainerUseCase: GetPendingAdjustmentsForTrainerUseCase,
+    private val getPendingAdjustmentsWithContextUseCase: GetPendingAdjustmentsWithContextUseCase,
     private val getAdjustmentsForClientUseCase: GetAdjustmentsForClientUseCase,
     private val resolveAdjustmentRequestUseCase: ResolveAdjustmentRequestUseCase,
     private val cancelAdjustmentRequestUseCase: CancelAdjustmentRequestUseCase
@@ -43,7 +44,7 @@ class AdjustmentRequestsViewModel(
     override fun onEvent(event: AdjustmentRequestsEvent) {
         when (event) {
             AdjustmentRequestsEvent.Refresh -> load()
-            is AdjustmentRequestsEvent.StartResolve -> startResolve(event.request, event.status)
+            is AdjustmentRequestsEvent.StartResolve -> startResolve(event.item, event.status)
             is AdjustmentRequestsEvent.ResolutionNoteChanged -> {
                 // Mismo límite que valida el caso de uso: la UI no deja
                 // escribir más de lo que se puede guardar.
@@ -108,7 +109,9 @@ class AdjustmentRequestsViewModel(
     }
 
     private suspend fun loadPendingQueue() {
-        when (val result = getPendingAdjustmentsForTrainerUseCase()) {
+        // P-11 · la cola llega con el contexto de cada cliente ya calculado en
+        // lote por el dominio; la UI no consulta entrenamientos ni marcas.
+        when (val result = getPendingAdjustmentsWithContextUseCase()) {
             is Result.Success -> updateState {
                 copy(pending = result.data, isLoading = false, error = null)
             }
@@ -135,11 +138,11 @@ class AdjustmentRequestsViewModel(
     // ENTRENADOR · RESOLVER / DESCARTAR
     // =========================================================================
 
-    private fun startResolve(request: AdjustmentRequest, status: AdjustmentStatus) {
+    private fun startResolve(item: AdjustmentRequestWithContext, status: AdjustmentStatus) {
         if (status != AdjustmentStatus.RESOLVED && status != AdjustmentStatus.DISMISSED) return
         updateState {
             copy(
-                resolveRequest = request,
+                resolveRequest = item,
                 resolveStatus = status,
                 resolutionNote = "",
                 resolveError = null,
@@ -150,7 +153,8 @@ class AdjustmentRequestsViewModel(
 
     private fun confirmResolve() {
         val current = state.value
-        val request = current.resolveRequest ?: return
+        val item = current.resolveRequest ?: return
+        val request = item.request
         val status = current.resolveStatus ?: return
         if (current.isResponding) return
 
@@ -168,7 +172,7 @@ class AdjustmentRequestsViewModel(
             when (result) {
                 is Result.Success -> updateState {
                     copy(
-                        pending = pending.filterNot { it.id == request.id },
+                        pending = pending.filterNot { it.request.id == request.id },
                         isResponding = false,
                         resolveRequest = null,
                         resolveStatus = null,
@@ -250,14 +254,14 @@ data class AdjustmentRequestsState(
     val isLoading: Boolean = true,
     val error: String? = null,
 
-    /** Cola del entrenador (solo PENDING). */
-    val pending: List<AdjustmentRequest> = emptyList(),
+    /** Cola del entrenador (solo PENDING), con el contexto de cada cliente. */
+    val pending: List<AdjustmentRequestWithContext> = emptyList(),
 
     /** Historial del cliente (todos los estados). */
     val history: List<AdjustmentRequest> = emptyList(),
 
     // Diálogo de resolución / descarte (entrenador)
-    val resolveRequest: AdjustmentRequest? = null,
+    val resolveRequest: AdjustmentRequestWithContext? = null,
     val resolveStatus: AdjustmentStatus? = null,
     val resolutionNote: String = "",
     val isResponding: Boolean = false,
@@ -289,7 +293,7 @@ data class AdjustmentRequestsState(
 sealed class AdjustmentRequestsEvent : UiEvent {
     data object Refresh : AdjustmentRequestsEvent()
     data class StartResolve(
-        val request: AdjustmentRequest,
+        val item: AdjustmentRequestWithContext,
         val status: AdjustmentStatus
     ) : AdjustmentRequestsEvent()
 

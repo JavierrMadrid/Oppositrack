@@ -193,6 +193,53 @@ class UserRepositoryImp : UserRepository {
         }
     }
 
+    override suspend fun getUsersByIds(userIds: List<String>): Result<List<User>> {
+        val ids = userIds.filter { it.isNotBlank() }.distinct()
+        if (ids.isEmpty()) return Result.success(emptyList())
+        return try {
+            val profilesData = postgrest
+                .from("profiles")
+                .select {
+                    filter {
+                        isIn("id", ids)
+                    }
+                }
+                .decodeList<ProfileData>()
+
+            // Nombres de oposición en una sola consulta adicional (no N+1).
+            val oppositionIds = profilesData.mapNotNull { it.oppositionId }.distinct()
+            val oppositionNames: Map<String, String> = if (oppositionIds.isNotEmpty()) {
+                try {
+                    postgrest
+                        .from("opposition_types")
+                        .select {
+                            filter {
+                                isIn("id", oppositionIds)
+                            }
+                        }
+                        .decodeList<OppositionNameData>()
+                        .associate { it.id to it.name }
+                } catch (_: Exception) {
+                    emptyMap()
+                }
+            } else {
+                emptyMap()
+            }
+            oppositionNames.forEach { (id, name) -> oppositionNameCache[id] = name }
+
+            val now = Clock.System.now()
+            val users = profilesData.map { profile ->
+                profile.toDomain(oppositionNames[profile.oppositionId]).also { user ->
+                    userCache[user.id] = user
+                    userCacheTime[user.id] = now
+                }
+            }
+            Result.success(users)
+        } catch (e: Exception) {
+            Result.error(e, "Error al cargar usuarios")
+        }
+    }
+
     // =========================================================================
     // UPDATE OPERATIONS
     // =========================================================================

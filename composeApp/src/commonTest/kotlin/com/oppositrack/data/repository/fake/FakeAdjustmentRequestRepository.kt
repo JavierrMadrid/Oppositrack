@@ -24,6 +24,9 @@ class FakeAdjustmentRequestRepository : AdjustmentRequestRepository {
 
     var failCreate: Throwable? = null
     var failGetPending: Throwable? = null
+
+    /** P-11 · llamadas realizadas a la cola, para verificar que no hay N+1. */
+    var getPendingForTrainerCalls = 0
     var failGetForClient: Throwable? = null
     var failResolve: Throwable? = null
     var failCancel: Throwable? = null
@@ -57,6 +60,7 @@ class FakeAdjustmentRequestRepository : AdjustmentRequestRepository {
     override suspend fun getPendingForTrainer(
         trainerId: String
     ): Result<List<AdjustmentRequest>> {
+        getPendingForTrainerCalls++
         failGetPending?.let {
             return Result.error(it, "Error simulado al cargar la cola del entrenador")
         }
@@ -149,6 +153,7 @@ class FakeAdjustmentRequestRepository : AdjustmentRequestRepository {
         nextId = 1
         failCreate = null
         failGetPending = null
+        getPendingForTrainerCalls = 0
         failGetForClient = null
         failResolve = null
         failCancel = null

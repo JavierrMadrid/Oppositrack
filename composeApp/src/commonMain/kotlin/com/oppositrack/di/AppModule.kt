@@ -314,6 +314,18 @@ val domainModule = module {
     singleOf(::GetAdjustmentsForClientUseCase)
     singleOf(::ResolveAdjustmentRequestUseCase)
     singleOf(::CancelAdjustmentRequestUseCase)
+    // P-11 · cola con contexto. Se construye a mano para que el Clock use su
+    // valor por defecto (Clock.System) sin registrarlo en el grafo.
+    single {
+        GetPendingAdjustmentsWithContextUseCase(
+            getCurrentUserUseCase = get(),
+            adjustmentRequestRepository = get(),
+            trainingRepository = get(),
+            testResultRepository = get(),
+            userRepository = get(),
+            oppositionRepository = get()
+        )
+    }
 
     // Training plan Use Cases (P-09/P-10)
     singleOf(::GeneratePlanDraftUseCase)

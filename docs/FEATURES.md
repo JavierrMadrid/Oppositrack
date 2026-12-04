@@ -274,13 +274,29 @@ El entrenador puede comentar una sesión (`TRAINING`) o una marca
   clientes, junto a las alertas, con contador de pendientes y botón "Ver
   solicitudes". El contador se refresca al volver a la pestaña sin recargar la
   lista de clientes.
+- P-11 · cada tarjeta de la cola incluye una caja "Contexto del cliente" con
+  los datos de progreso que el entrenador necesita para decidir sin abrir la
+  ficha. El contrato lo calcula el dominio en lote; la presentación solo lo
+  formatea:
+  - adherencia: "Adherencia 67% (2/3)" y barra lineal con el porcentaje;
+  - RPE medio: "RPE medio 7.5", siempre con un decimal;
+  - última marca: "Última marca · Flexiones" y debajo
+    "45 reps · Apto · 2 dic 2026" (valor con unidad, Apto/No apto y fecha);
+  - examen: "Examen en 101 días", "Examen hoy" o "Examen hace 4 días" si ya
+    pasó;
+  - sesión ancla: "Sesión ancla · Series 400 m" y su fecha y hora.
+  Los campos null no dejan huecos: cada línea se pinta solo si hay dato y, si
+  no queda ninguno, la caja no aparece. El contexto se muestra también, en
+  versión compacta, en el diálogo de resolver y descartar para decidir junto a
+  la nota.
 - Una sola pantalla `AdjustmentRequestsScreen` (ruta
   `Screen.AdjustmentRequests`), con dos caras según el rol de la sesión:
-  - Título "Solicitudes de ajuste" (entrenador). Cola de PENDING con nombre
-    del cliente, motivo, mensaje, fecha y aviso de que se refiere a una sesión
-    concreta. "Resolver" y "Descartar" abren un diálogo con nota opcional
-    (máx. 500) y error inline; al responder, la solicitud sale de la cola y se
-    confirma con un snackbar.
+  - Título "Solicitudes de ajuste" (entrenador). Cola de PENDING cargada con
+    `GetPendingAdjustmentsWithContextUseCase`, con nombre del cliente, motivo,
+    mensaje, fecha y el contexto de P-11. "Resolver" y "Descartar" abren un
+    diálogo con el resumen compacto del contexto, nota opcional (máx. 500) y
+    error inline; al responder, la solicitud sale de la cola y se confirma con
+    un snackbar.
   - Título "Mis solicitudes" (cliente). Historial de las 20 últimas con estado
     Pendiente/Resuelta/Descartada/Cancelada, nota y fecha de resolución.
     "Cancelar solicitud" (con confirmación) solo en las pendientes.
@@ -304,6 +320,29 @@ El entrenador puede comentar una sesión (`TRAINING`) o una marca
 - Casos de uso: `CreateAdjustmentRequestUseCase`,
   `GetPendingAdjustmentsForTrainerUseCase`, `GetAdjustmentsForClientUseCase`,
   `ResolveAdjustmentRequestUseCase` y `CancelAdjustmentRequestUseCase`.
+- P-11 · `GetPendingAdjustmentsWithContextUseCase` devuelve
+  `List<AdjustmentRequestWithContext>` (orden descendente por fecha de
+  creación). Cada elemento envuelve la solicitud y un
+  `AdjustmentRequestContext`:
+  - `adherencePercent: Int?`: entrenamientos `COMPLETED` / programados en
+    los últimos 14 días. El denominador son los entrenamientos con
+    `scheduled_date` en `[hoy-13, hoy]`, en Europe/Madrid, excluyendo notas
+    (`NOTE`) y `CANCELLED`. Redondeo entero. Null si el denominador es 0.
+  - `averageRpe: Double?`: media de `rpe` de los `COMPLETED` de esa ventana
+    con RPE no nulo, redondeada a 1 decimal. Null si no hay datos.
+  - `lastResult: LastResultSummary?`: última marca del cliente por
+    `recorded_date` con `physicalTestName`, `value`, `unit`, `passed` y
+    `recordedDate`. Null si no hay marcas o la prueba ya no existe.
+  - `daysToExam: Int?`: `profiles.exam_date - hoy` en Europe/Madrid. Null
+    sin fecha; puede ser negativo si el examen ya pasó (la UI decide cómo
+    mostrarlo).
+  - `trainingTitle` / `trainingDate`: sesión ancla de la solicitud, si tiene
+    `training_id`; null si no hay ancla o ya no existe.
+  - `completedTrainings14d` / `scheduledTrainings14d`: numerador y
+    denominador de `adherencePercent`, para que la UI pueda explicarlo.
+- La cola con contexto carga en lote por cliente (perfiles, entrenamientos,
+  resultados y pruebas físicas de las últimas marcas) y no hace N+1.
+  `GetPendingAdjustmentsForTrainerUseCase` se mantiene por compatibilidad.
 
 **Reglas**
 
