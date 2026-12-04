@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.EventNote
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -23,11 +24,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.components.TrainingCard
-import com.oppositrack.presentation.components.TrainingStatsSection
-import com.oppositrack.presentation.home.TrainingStatsFilter
 import com.oppositrack.presentation.pinned.GroupPinnedInfoCard
 import com.oppositrack.presentation.pinned.PinMessageDialog
-import com.oppositrack.presentation.pinned.TrainerPinnedMessageCard
 import com.oppositrack.presentation.pinned.UnpinPinnedMessageDialog
 import com.oppositrack.presentation.stats.EmptyStateContent
 import com.oppositrack.presentation.stats.StatsContent
@@ -37,17 +35,12 @@ import com.oppositrack.presentation.theme.ButtonShape
 import com.oppositrack.presentation.theme.Sizes
 import com.oppositrack.presentation.theme.Spacing
 import com.oppositrack.presentation.trainer.plan.GeneratePlanDialog
-import com.oppositrack.presentation.trainer.plan.TrainingPlanSummaryCard
 import com.oppositrack.presentation.util.clientDetailViewModelKey
 import com.oppositrack.presentation.util.clientStatsViewModelKey
 import com.oppositrack.presentation.util.formatReviewDate
 import com.oppositrack.presentation.util.formatReviewWeekLabel
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.number
-import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
-import kotlin.time.Clock
 
 /**
  * Client Detail screen for TRAINER role
@@ -385,32 +378,6 @@ private fun InfoTab(
     onGeneratePlan: () -> Unit = {},
     onRetryPlan: () -> Unit = {}
 ) {
-    // Filtro y rango de las gráficas: estado local de la pantalla, porque los
-    // entrenamientos ya vienen cargados en [ClientDetailState.allTrainings].
-    val today = remember {
-        Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
-    }
-    var selectedFilter by remember { mutableStateOf(TrainingStatsFilter.LAST_7_DAYS) }
-    var selectedMonth by remember { mutableStateOf(today.month.number) }
-    var selectedYear by remember { mutableStateOf(today.year) }
-
-    val typeCounts = remember(state.allTrainings, selectedFilter, selectedMonth, selectedYear) {
-        calculateTrainingTypeStats(
-            trainings = state.allTrainings,
-            filter = selectedFilter,
-            selectedMonth = selectedMonth,
-            selectedYear = selectedYear
-        )
-    }
-    val testCounts = remember(state.allTrainings, selectedFilter, selectedMonth, selectedYear) {
-        calculateTestTypeStats(
-            trainings = state.allTrainings,
-            filter = selectedFilter,
-            selectedMonth = selectedMonth,
-            selectedYear = selectedYear
-        )
-    }
-
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -497,23 +464,11 @@ private fun InfoTab(
             }
         }
 
-        // P-09 · plan de entrenamiento del cliente (borrador editable)
-        item {
-            TrainingPlanSummaryCard(
-                plan = state.plan,
-                isLoading = state.isLoadingPlan,
-                error = state.planError,
-                onRetry = onRetryPlan,
-                onOpen = onOpenPlan,
-                onGenerate = onGeneratePlan
-            )
-        }
-
-        // Weekly training progress card
+        // Esta semana: progreso y revisión semanal en un solo bloque compacto.
         item {
             ModernCard {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(Spacing.md)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -521,7 +476,7 @@ private fun InfoTab(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Progreso Semanal",
+                            text = "Esta semana",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -537,7 +492,7 @@ private fun InfoTab(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                             Text(
                                 text = "${state.completedTrainings} / ${state.totalTrainings}",
                                 style = MaterialTheme.typography.headlineMedium,
@@ -545,7 +500,7 @@ private fun InfoTab(
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = "entrenamientos completados esta semana",
+                                text = "entrenamientos completados",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -553,7 +508,7 @@ private fun InfoTab(
 
                         CircularProgressIndicator(
                             progress = { state.progressPercentage / 100f },
-                            modifier = Modifier.size(60.dp),
+                            modifier = Modifier.size(56.dp),
                             strokeWidth = 6.dp
                         )
                     }
@@ -561,51 +516,32 @@ private fun InfoTab(
             }
         }
 
-        // P-05 · revisión semanal de la semana en curso
+        // Plan, revisión y mensaje fijado: tres acciones de gestión en una
+        // sola tarjeta, con filas compactas en lugar de tres tarjetas grandes.
         item {
-            WeeklyReviewCard(
+            ClientManagementCard(
                 state = state,
-                onMarkReviewed = onMarkWeekReviewed,
-                onRequestUnmark = onRequestUnmarkReview,
-                onRetry = onRetryWeekReview
+                onOpenPlan = onOpenPlan,
+                onGeneratePlan = onGeneratePlan,
+                onRetryPlan = onRetryPlan,
+                onMarkWeekReviewed = onMarkWeekReviewed,
+                onRequestUnmarkReview = onRequestUnmarkReview,
+                onRetryWeekReview = onRetryWeekReview,
+                onOpenPinDialog = onOpenPinDialog,
+                onRefreshPinned = onRefreshPinned,
+                onRequestUnpinPinned = onRequestUnpinPinned
             )
         }
 
-        // P-08 · mensaje fijado directo (editable) + fijados de grupo (solo
-        // lectura: se gestionan en el detalle del grupo).
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                TrainerPinnedMessageCard(
-                    message = state.directPinnedMessage,
-                    isLoading = state.isLoadingPinned,
-                    error = state.pinnedError,
-                    actionError = state.pinnedActionError,
-                    onRetry = onRefreshPinned,
-                    onPin = onOpenPinDialog,
-                    onEdit = onOpenPinDialog,
-                    onUnpin = onRequestUnpinPinned
-                )
-                state.groupPinnedMessages.forEach { groupMessage ->
-                    GroupPinnedInfoCard(message = groupMessage)
+        // Fijados de grupo: solo lectura, se gestionan en el detalle del grupo.
+        if (state.groupPinnedMessages.isNotEmpty()) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    state.groupPinnedMessages.forEach { groupMessage ->
+                        GroupPinnedInfoCard(message = groupMessage)
+                    }
                 }
             }
-        }
-
-        // Training stats charts
-        item {
-            TrainingStatsSection(
-                typeCounts = typeCounts,
-                totalTrainingCount = typeCounts.values.sum(),
-                testCounts = testCounts,
-                totalTestCount = testCounts.values.sum(),
-                selectedFilter = selectedFilter,
-                selectedMonth = selectedMonth,
-                selectedYear = selectedYear,
-                isStatsLoading = false,
-                onFilterChange = { filter -> selectedFilter = filter },
-                onMonthChange = { month -> selectedMonth = month },
-                onYearChange = { year -> selectedYear = year }
-            )
         }
 
         // All upcoming trainings (no limit, shows full history)
@@ -804,153 +740,271 @@ private fun StatsTab(
 }
 
 /**
- * P-05 · tarjeta "Revisión semanal" de la ficha del cliente.
+ * P-05/P-08/P-09 · tarjeta única de gestión del cliente.
  *
- * Muestra la semana en curso y si el entrenador ya la dio por revisada. Cubre
- * los cuatro estados (comprobando, error, revisada y pendiente). El estado se
- * comunica con texto e icono, no solo con color, y los botones conservan 48 dp
- * de alto para que sean cómodos con lector de pantalla y en tableta.
+ * Agrupa plan, revisión semanal y mensaje fijado en filas compactas para que
+ * la pestaña Información no acumule tres tarjetas grandes con botones
+ * primarios a ancho completo. Cada fila mantiene su estado y su acción.
  */
 @Composable
-private fun WeeklyReviewCard(
+private fun ClientManagementCard(
+    state: ClientDetailState,
+    onOpenPlan: () -> Unit,
+    onGeneratePlan: () -> Unit,
+    onRetryPlan: () -> Unit,
+    onMarkWeekReviewed: () -> Unit,
+    onRequestUnmarkReview: () -> Unit,
+    onRetryWeekReview: () -> Unit,
+    onOpenPinDialog: () -> Unit,
+    onRefreshPinned: () -> Unit,
+    onRequestUnpinPinned: () -> Unit
+) {
+    ModernCard {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Text(
+                text = "Gestión del cliente",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            PlanManagementRow(
+                state = state,
+                onOpen = onOpenPlan,
+                onGenerate = onGeneratePlan,
+                onRetry = onRetryPlan
+            )
+
+            HorizontalDivider()
+
+            WeeklyReviewManagementRow(
+                state = state,
+                onMarkReviewed = onMarkWeekReviewed,
+                onRequestUnmark = onRequestUnmarkReview,
+                onRetry = onRetryWeekReview
+            )
+
+            HorizontalDivider()
+
+            PinnedMessageManagementRow(
+                state = state,
+                onEdit = onOpenPinDialog,
+                onUnpin = onRequestUnpinPinned,
+                onRetry = onRefreshPinned
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlanManagementRow(
+    state: ClientDetailState,
+    onOpen: () -> Unit,
+    onGenerate: () -> Unit,
+    onRetry: () -> Unit
+) {
+    val plan = state.plan
+    val error = state.planError
+    val subtitle = when {
+        state.isLoadingPlan -> "Comprobando…"
+        error != null && plan == null -> "No se pudo comprobar el plan"
+        plan == null -> "Sin plan · genera un borrador desde su examen"
+        else -> buildString {
+            append(plan.name)
+            append(" · ")
+            append(plan.totalWeeks)
+            append(" semanas · ")
+            append(
+                when {
+                    plan.isPublished -> "Publicado"
+                    plan.isDraft -> "Borrador"
+                    else -> "Archivado"
+                }
+            )
+        }
+    }
+
+    ManagementRow(
+        icon = Icons.AutoMirrored.Filled.EventNote,
+        title = "Plan de entrenamiento",
+        subtitle = subtitle,
+        subtitleColor = if (error != null && plan == null) {
+            MaterialTheme.colorScheme.error
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        }
+    ) {
+        when {
+            state.isLoadingPlan -> ManagementProgress()
+            error != null && plan == null -> TextButton(onClick = onRetry) {
+                Text("Reintentar")
+            }
+            plan == null -> TextButton(onClick = onGenerate) {
+                Text("Generar")
+            }
+            else -> TextButton(onClick = onOpen) {
+                Text("Abrir")
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeeklyReviewManagementRow(
     state: ClientDetailState,
     onMarkReviewed: () -> Unit,
     onRequestUnmark: () -> Unit,
     onRetry: () -> Unit
 ) {
     val review = state.weekReview
-    val reviewError = state.reviewError
+    val subtitle = when {
+        state.isLoadingReview -> "Comprobando…"
+        state.reviewError != null -> state.reviewError!!
+        review != null -> "Revisada el ${formatReviewDate(review.reviewedAt)}"
+        else -> buildString {
+            state.weekStart?.let { append(formatReviewWeekLabel(it)) }
+            if (isNotEmpty()) append(" · ")
+            append("pendiente")
+        }
+    }
 
-    ModernCard {
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Verified,
-                    contentDescription = null,
-                    modifier = Modifier.size(Sizes.iconMedium),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = "Revisión semanal",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
+    ManagementRow(
+        icon = Icons.Default.Verified,
+        title = "Revisión semanal",
+        subtitle = subtitle,
+        subtitleColor = if (state.reviewError != null) {
+            MaterialTheme.colorScheme.error
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        }
+    ) {
+        when {
+            state.isSavingReview -> ManagementProgress()
+            state.reviewError != null -> TextButton(onClick = onRetry) {
+                Text("Reintentar")
             }
-
-            state.weekStart?.let { weekStart ->
-                Text(
-                    text = formatReviewWeekLabel(weekStart),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            review != null -> TextButton(onClick = onRequestUnmark) {
+                Text("Desmarcar")
             }
-
-            when {
-                state.isLoadingReview -> {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(Sizes.iconMedium),
-                            strokeWidth = 2.dp
-                        )
-                        Text(
-                            text = "Comprobando la revisión de la semana…",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                reviewError != null -> {
-                    Text(
-                        text = reviewError,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                    OutlinedButton(
-                        onClick = onRetry,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = Sizes.touchTarget),
-                        shape = ButtonShape
-                    ) {
-                        Text("Reintentar")
-                    }
-                }
-
-                review != null -> {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.CheckCircle,
-                            contentDescription = null,
-                            modifier = Modifier.size(Sizes.iconLarge),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs / 2)) {
-                            Text(
-                                text = "Revisado el ${formatReviewDate(review.reviewedAt)}",
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = "Tu cliente ya ve que has revisado esta semana",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    OutlinedButton(
-                        onClick = onRequestUnmark,
-                        enabled = !state.isSavingReview,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = Sizes.touchTarget),
-                        shape = ButtonShape
-                    ) {
-                        Text("Desmarcar semana")
-                    }
-                }
-
-                else -> {
-                    Text(
-                        text = "Aún no has revisado esta semana. Márcala cuando la des por " +
-                            "cerrada: tu cliente lo verá en Inicio.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Button(
-                        onClick = onMarkReviewed,
-                        enabled = !state.isSavingReview,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = Sizes.touchTarget),
-                        shape = ButtonShape
-                    ) {
-                        if (state.isSavingReview) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(Sizes.iconSmall),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary
-                            )
-                            Spacer(modifier = Modifier.width(Spacing.sm))
-                        }
-                        Text(
-                            if (state.isSavingReview) "Guardando…" else "Marcar semana revisada"
-                        )
-                    }
-                }
+            else -> TextButton(onClick = onMarkReviewed) {
+                Text("Marcar")
             }
         }
     }
+}
+
+@Composable
+private fun PinnedMessageManagementRow(
+    state: ClientDetailState,
+    onEdit: () -> Unit,
+    onUnpin: () -> Unit,
+    onRetry: () -> Unit
+) {
+    val message = state.directPinnedMessage
+    val error = state.pinnedError
+    val actionError = state.pinnedActionError
+    val subtitle = when {
+        state.isLoadingPinned -> "Comprobando…"
+        actionError != null -> actionError
+        error != null && message == null -> "No se pudo comprobar el mensaje"
+        message != null -> message.content
+        else -> "Sin mensaje fijado"
+    }
+
+    ManagementRow(
+        icon = Icons.Default.PushPin,
+        title = "Mensaje fijado",
+        subtitle = subtitle,
+        subtitleColor = if (actionError != null || (error != null && message == null)) {
+            MaterialTheme.colorScheme.error
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        }
+    ) {
+        when {
+            state.isLoadingPinned -> ManagementProgress()
+            error != null && message == null -> TextButton(onClick = onRetry) {
+                Text("Reintentar")
+            }
+            message != null -> Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = onEdit) {
+                    Text("Editar")
+                }
+                IconButton(
+                    onClick = onUnpin,
+                    modifier = Modifier.size(Sizes.touchTarget)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.LinkOff,
+                        contentDescription = "Desfijar mensaje",
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+            else -> TextButton(onClick = onEdit) {
+                Text("Fijar")
+            }
+        }
+    }
+}
+
+/**
+ * Fila compacta de gestión: icono, título, estado y una acción de texto.
+ */
+@Composable
+private fun ManagementRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    subtitleColor: androidx.compose.ui.graphics.Color,
+    action: @Composable () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(Sizes.iconMedium),
+            tint = MaterialTheme.colorScheme.primary
+        )
+
+        Spacer(modifier = Modifier.width(Spacing.md))
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = subtitleColor,
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            )
+        }
+
+        Spacer(modifier = Modifier.width(Spacing.sm))
+
+        action()
+    }
+}
+
+@Composable
+private fun ManagementProgress() {
+    CircularProgressIndicator(
+        modifier = Modifier.size(Sizes.iconMedium),
+        strokeWidth = 2.dp
+    )
 }
 
 /**

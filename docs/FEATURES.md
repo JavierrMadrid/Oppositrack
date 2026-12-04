@@ -191,14 +191,15 @@ su Inicio. Sirve de acuse de recibo semanal, sin notas ni puntuaciones.
 
 **Ficha del cliente (entrenador)**
 
-- Pestaña Información → tarjeta "Revisión semanal" con la semana en curso
-  ("Semana del 30 nov 2026") y su estado.
-- Si está pendiente, botón "Marcar semana revisada": guarda al momento y la
-  tarjeta pasa a "Revisado el 3 dic 2026".
-- Si ya está revisada, muestra "Revisado el 3 dic 2026" y "Desmarcar semana",
-  que pide confirmación antes de borrar la marca (el cliente deja de verla).
+- Pestaña Información → fila "Revisión semanal" dentro de la tarjeta única
+  "Gestión del cliente", con la semana en curso ("Semana del 30 nov 2026") y su
+  estado.
+- Si está pendiente, acción "Marcar": guarda al momento y la fila pasa a
+  "Revisada el 3 dic 2026".
+- Si ya está revisada, acción "Desmarcar", que pide confirmación antes de
+  borrar la marca (el cliente deja de verla).
 - Estados cubiertos: comprobando, error de carga con "Reintentar", guardando
-  (botón deshabilitado con progreso) y error al guardar (mensaje en la tarjeta).
+  (progreso en la acción) y error al guardar (texto en la fila).
 
 **Inicio del cliente**
 
@@ -392,13 +393,12 @@ El entrenador puede comentar una sesión (`TRAINING`) o una marca
 
 **Dónde se ve y se gestiona**
 
-- **Ficha del cliente (entrenador)**, pestaña Información → tarjeta "Mensaje
-  fijado", justo después de "Revisión semanal". Si hay fijado directo muestra
-  contenido, autor ("Fijado por … · actualizado el …") y las acciones "Editar" y
-  "Desfijar". "Desfijar" pide confirmación. Sin fijado directo, explica para qué
-  sirve y ofrece "Fijar mensaje". Los fijados de sus grupos se muestran debajo
-  como tarjeta informativa ("Se gestiona en el detalle del grupo"): desde la
-  ficha no se editan para no duplicar el flujo.
+- **Ficha del cliente (entrenador)**, pestaña Información → fila "Mensaje
+  fijado" dentro de "Gestión del cliente". Si hay fijado directo muestra el
+  contenido (máx. 2 líneas) y las acciones "Editar" y el icono de desfijar;
+  desfijar pide confirmación. Sin fijado directo, acción "Fijar". Los fijados de
+  sus grupos se muestran debajo como tarjetas informativas ("Se gestiona en el
+  detalle del grupo"): desde la ficha no se editan para no duplicar el flujo.
 - **Detalle de grupo (entrenador)** → misma tarjeta "Mensaje fijado" bajo la
   información del grupo. Carga solo el fijado de ese grupo
   (`GetPinnedMessageForGroupUseCase`), permite fijarlo si no hay, editarlo o
@@ -490,15 +490,16 @@ El entrenador puede comentar una sesión (`TRAINING`) o una marca
 **Flujo en la app**
 
 - **Entrada en la ficha del cliente** (`ClientDetailScreen`, pestaña
-  Información): tarjeta "Plan de entrenamiento" con cuatro estados:
+  Información): fila "Plan de entrenamiento" dentro de la tarjeta "Gestión del
+  cliente", con cuatro estados:
   - comprobando, con indicador de carga;
   - error con "Reintentar";
-  - sin plan: explicación y botón "Generar plan";
-  - con plan: nombre, rango de fechas, número de semanas, fecha de examen,
-    insignia de estado ("Borrador"/"Publicado"), aviso de si el cliente lo ve
-    y "Abrir plan".
-  La tarjeta convive con la revisión semanal y el mensaje fijado sin alterar su
-  orden ni su comportamiento. La ficha refresca el plan al volver del editor.
+  - sin plan: "Sin plan · genera un borrador desde su examen" y acción
+    "Generar";
+  - con plan: nombre, semanas y estado ("Borrador"/"Publicado"/"Archivado"),
+    con acción "Abrir".
+  La fila comparte tarjeta con la revisión semanal y el mensaje fijado para no
+  acumular tres tarjetas grandes. La ficha refresca el plan al volver del editor.
 - **Generar plan** (`GeneratePlanDialog`): fecha de examen (precargada del
   perfil del cliente; obligatoria), inicio (lunes de la semana actual por
   defecto; al elegir otro día se ajusta al lunes), duración automática o manual

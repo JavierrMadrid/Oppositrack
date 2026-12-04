@@ -139,6 +139,10 @@ en Compose (nítida en Android e iOS) en lugar de un icono Material genérico.
   escrito, no solo por color.
 - **Convocatorias**: lista de fechas con plazo de inscripción; el cliente puede
   usarla como fecha de examen y el entrenador añadir/borrar.
+- **Ficha del cliente (entrenador)**: información personal, tarjeta compacta
+  "Esta semana" y una única tarjeta "Gestión del cliente" con filas para plan,
+  revisión semanal y mensaje fijado. Las gráficas completas viven en la pestaña
+  Estadísticas, no duplicadas en Información.
 
 ## Adaptabilidad, movimiento y accesibilidad
 
