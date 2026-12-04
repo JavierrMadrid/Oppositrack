@@ -38,6 +38,8 @@ import com.oppositrack.presentation.theme.Sizes
 import com.oppositrack.presentation.theme.Spacing
 import com.oppositrack.presentation.trainer.plan.GeneratePlanDialog
 import com.oppositrack.presentation.trainer.plan.TrainingPlanSummaryCard
+import com.oppositrack.presentation.util.clientDetailViewModelKey
+import com.oppositrack.presentation.util.clientStatsViewModelKey
 import com.oppositrack.presentation.util.formatReviewDate
 import com.oppositrack.presentation.util.formatReviewWeekLabel
 import kotlinx.datetime.TimeZone
@@ -54,10 +56,15 @@ import kotlin.time.Clock
  * - Info: Personal data, groups, opposition, recent trainings
  * - Payments: Placeholder for future payment management
  * - Stats: Client's statistics (reuses StatsScreen)
+ *
+ * @param embedded V-05 · cuando es true el detalle se muestra en el panel derecho
+ *   del maestro-detalle de tablet: no pinta la flecha de volver ni vuelve a
+ *   aplicar los insets del sistema (los gestiona el Scaffold de MainScreen).
  */
 @Composable
 fun ClientDetailScreen(
     clientId: String,
+    embedded: Boolean = false,
     onNavigateBack: (() -> Unit)? = null,
     onNavigateToTrainingDetail: ((String, Boolean) -> Unit)? = null,
     onNavigateToTrainingHistory: ((clientId: String) -> Unit)? = null,
@@ -66,7 +73,12 @@ fun ClientDetailScreen(
     // P-09 · abre el editor del plan del cliente
     onNavigateToTrainingPlan: ((clientId: String) -> Unit)? = null
 ) {
-    val viewModel = koinViewModel<ClientDetailViewModel> {
+    // V-05 · el detalle embebido cambia de cliente sin salir de la composición.
+    // Con la key por cliente cada instancia (y sus datos) es independiente; sin
+    // ella koin reutilizaría el ViewModel del cliente anterior.
+    val viewModel = koinViewModel<ClientDetailViewModel>(
+        key = clientDetailViewModelKey(clientId)
+    ) {
         parametersOf(clientId)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -76,7 +88,9 @@ fun ClientDetailScreen(
 
     // P-09/P-10 · se refresca al entrar para reflejar cambios hechos en el
     // editor (guardado de semanas, borrado o publicar/despublicar).
-    LaunchedEffect(Unit) {
+    // V-05 · la key es el cliente: al cambiar de cliente dentro del mismo
+    // detalle embebido se recrea el efecto y se carga el plan del nuevo.
+    LaunchedEffect(clientId) {
         viewModel.onEvent(ClientDetailEvent.RefreshPlan)
     }
 
@@ -150,6 +164,9 @@ fun ClientDetailScreen(
     }
 
     Scaffold(
+        // Embebido, el Scaffold de MainScreen ya deja el contenido dentro de los
+        // insets: el detalle no debe volver a reservarlos.
+        contentWindowInsets = if (embedded) WindowInsets(0) else WindowInsets.systemBars,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             Surface(
@@ -159,16 +176,21 @@ fun ClientDetailScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .then(
+                            if (embedded) Modifier
+                            else Modifier.windowInsetsPadding(WindowInsets.statusBars)
+                        )
                         .height(64.dp)
                         .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = { onNavigateBack?.invoke() }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Volver"
-                        )
+                    if (!embedded) {
+                        IconButton(onClick = { onNavigateBack?.invoke() }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Volver"
+                            )
+                        }
                     }
                     Column(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
                         Text(
@@ -739,8 +761,11 @@ private fun StatsTab(
     clientId: String,
     onNavigateToResultHistory: ((clientId: String?) -> Unit)? = null
 ) {
-    // Get StatsViewModel for this specific client
-    val statsViewModel = koinViewModel<StatsViewModel> {
+    // V-05 · key por cliente: el detalle embebido cambia de cliente y el
+    // ViewModel de estadísticas no debe reutilizarse entre ellos.
+    val statsViewModel = koinViewModel<StatsViewModel>(
+        key = clientStatsViewModelKey(clientId)
+    ) {
         parametersOf(clientId)
     }
     val statsState by statsViewModel.state.collectAsStateWithLifecycle()

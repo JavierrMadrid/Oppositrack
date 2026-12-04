@@ -269,6 +269,17 @@ fun NavGraph(
                 onNavigateToClientDetail = { clientId ->
                     navController.navigate(Screen.ClientDetail(clientId))
                 },
+                // V-05 · callbacks que usa el detalle embebido del maestro-detalle
+                // de tablet; en móvil el detalle sigue siendo su propia ruta.
+                onNavigateToTrainingHistory = { clientId ->
+                    navController.navigate(Screen.TrainingHistory(clientId))
+                },
+                onNavigateToChat = { chatClientId, clientName ->
+                    navController.navigate(Screen.Chat(chatClientId, clientName))
+                },
+                onNavigateToTrainingPlan = { planClientId ->
+                    navController.navigate(Screen.TrainingPlan(planClientId))
+                },
                 onNavigateToGroupDetail = { groupId ->
                     navController.navigate(Screen.GroupDetail(groupId))
                 },

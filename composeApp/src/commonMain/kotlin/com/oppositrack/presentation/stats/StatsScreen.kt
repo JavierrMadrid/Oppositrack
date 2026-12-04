@@ -96,6 +96,7 @@ import com.oppositrack.presentation.theme.tabular
 import com.oppositrack.presentation.share.ProgressShareDialog
 import com.oppositrack.presentation.share.toProgressReportData
 import com.oppositrack.presentation.share.toProgressShareData
+import com.oppositrack.presentation.util.clientStatsViewModelKey
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
@@ -150,7 +151,11 @@ fun StatsScreen(
     if (isClient) {
         // Get ViewModel with or without clientId
         val viewModel = if (clientId != null) {
-            koinViewModel<StatsViewModel> { parametersOf(clientId) }
+            // V-05 · key por cliente: la pantalla puede reutilizarse para otro
+            // cliente (detalle embebido) y no debe heredar sus datos.
+            koinViewModel<StatsViewModel>(key = clientStatsViewModelKey(clientId)) {
+                parametersOf(clientId)
+            }
         } else {
             koinViewModel<StatsViewModel>()
         }

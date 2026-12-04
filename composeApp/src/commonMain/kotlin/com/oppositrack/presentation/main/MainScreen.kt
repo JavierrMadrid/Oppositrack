@@ -28,11 +28,14 @@ import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -42,11 +45,14 @@ import com.oppositrack.presentation.calendar.CalendarScreen
 import com.oppositrack.presentation.components.SkeletonCard
 import com.oppositrack.presentation.components.SkeletonCircle
 import com.oppositrack.presentation.components.SkeletonText
+import com.oppositrack.presentation.components.TwoPaneLayout
+import com.oppositrack.presentation.components.shouldUseTwoPane
 import com.oppositrack.presentation.home.HomeScreen
 import com.oppositrack.presentation.profile.ProfileScreen
 import com.oppositrack.presentation.stats.StatsScreen
 import com.oppositrack.presentation.theme.Sizes
 import com.oppositrack.presentation.theme.Spacing
+import com.oppositrack.presentation.trainer.clientdetail.ClientDetailScreen
 import com.oppositrack.presentation.trainer.clients.TrainerClientsScreen
 import com.oppositrack.presentation.trainer.templates.TrainingTemplatesScreen
 import kotlinx.datetime.LocalDate
@@ -58,6 +64,12 @@ private val RailWidthBreakpoint = 600.dp
 
 /** Ancho máximo de lectura del contenido en pantallas muy anchas. */
 private val MaxContentWidth = 900.dp
+
+/**
+ * V-05 · en maestro-detalle hay que dejar sitio a dos paneles, así que el
+ * contenido puede crecer más que el límite de lectura de una columna.
+ */
+private val TwoPaneContentMaxWidth = 1200.dp
 
 /** Alto del saludo simulado en el esqueleto de carga. */
 private val SkeletonHeadingHeight = 28.dp
@@ -83,6 +95,10 @@ private val SkeletonHeadingHeight = 28.dp
  * @param onNavigateToTrainerInfo Callback to navigate to trainer info
  * @param onNavigateToManageGroups Callback to navigate to manage groups (TRAINER only)
  * @param onNavigateToClientDetail Callback to navigate to client detail (TRAINER only)
+ * @param onNavigateToTrainingHistory Callback to open a client's training history (TRAINER only).
+ *   V-05 · lo usa el detalle embebido del maestro-detalle de tablet.
+ * @param onNavigateToChat Callback to open a chat with a client (TRAINER only, V-05).
+ * @param onNavigateToTrainingPlan Callback to open a client's training plan (TRAINER only, V-05).
  * @param onNavigateToGroupDetail Callback to navigate to group detail (TRAINER only)
  * @param onNavigateToTemplateDetail Callback to navigate to template detail (TRAINER only)
  * @param onNavigateToAssignTemplate Callback to assign a template to clients/groups (TRAINER only)
@@ -99,6 +115,9 @@ fun MainScreen(
     onNavigateToTrainerInfo: (() -> Unit)? = null,
     onNavigateToManageGroups: (() -> Unit)? = null,
     onNavigateToClientDetail: ((String) -> Unit)? = null,
+    onNavigateToTrainingHistory: ((clientId: String) -> Unit)? = null,
+    onNavigateToChat: ((clientId: String, clientName: String) -> Unit)? = null,
+    onNavigateToTrainingPlan: ((clientId: String) -> Unit)? = null,
     onNavigateToGroupDetail: ((String) -> Unit)? = null,
     onNavigateToTemplateDetail: ((String?) -> Unit)? = null,
     onNavigateToAssignTemplate: ((String) -> Unit)? = null,
@@ -121,6 +140,21 @@ fun MainScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    // V-05 · cliente abierto en el panel derecho de Clientes (solo tablet). Se
+    // guarda con rememberSaveable para sobrevivir a rotaciones/fold y se limpia
+    // al salir de la pestaña.
+    var selectedClientId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    // V-05 · tras desvincular en el panel derecho no hay navegación que refresque
+    // la lista: este contador se lo pide al maestro.
+    var clientsRefreshToken by remember { mutableStateOf(0) }
+
+    LaunchedEffect(state.selectedTab) {
+        if (state.selectedTab != BottomNavTab.CLIENTS) {
+            selectedClientId = null
+        }
+    }
 
     LaunchedEffect(state.invitationMessage) {
         state.invitationMessage?.let { message ->
@@ -157,6 +191,10 @@ fun MainScreen(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useNavigationRail = maxWidth >= RailWidthBreakpoint
+        // La decisión se toma con el ancho de la ventana: es la referencia que
+        // comparten el calendario y la pestaña de clientes.
+        val useTwoPane = shouldUseTwoPane(maxWidth.value)
+        val contentMaxWidth = if (useTwoPane) TwoPaneContentMaxWidth else MaxContentWidth
 
         Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -196,7 +234,7 @@ fun MainScreen(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .fillMaxHeight()
-                            .widthIn(max = MaxContentWidth)
+                            .widthIn(max = contentMaxWidth)
                             .fillMaxWidth()
                     ) {
                         if (state.isLoading) {
@@ -239,7 +277,8 @@ fun MainScreen(
                                                 }
                                             },
                                             onNavigateToMonthlyCalendar = onNavigateToMonthlyCalendar,
-                                            onNavigateToNoteDetail = onNavigateToNoteDetail
+                                            onNavigateToNoteDetail = onNavigateToNoteDetail,
+                                            useTwoPane = useTwoPane
                                         )
                                         UserRole.TRAINER -> CalendarScreen(
                                             isClient = false,
@@ -253,7 +292,8 @@ fun MainScreen(
                                             onNavigateToMonthlyCalendar = onNavigateToMonthlyCalendar,
                                             onNavigateToNoteDetail = onNavigateToNoteDetail,
                                             onNavigateToCreateTrainerTraining = onNavigateToCreateTrainerTraining,
-                                            onNavigateToCreateTrainerNote = onNavigateToCreateTrainerNote
+                                            onNavigateToCreateTrainerNote = onNavigateToCreateTrainerNote,
+                                            useTwoPane = useTwoPane
                                         )
                                         else -> PlaceholderContent("Cargando...")
                                     }
@@ -261,13 +301,58 @@ fun MainScreen(
                                 BottomNavTab.CLIENTS -> {
                                     // TRAINER only tab
                                     when (state.userRole) {
-                                        UserRole.TRAINER -> TrainerClientsScreen(
-                                            onNavigateBack = null,
-                                            onClientClick = { clientId ->
-                                                onNavigateToClientDetail?.invoke(clientId)
-                                            },
-                                            onNavigateToAdjustments = onNavigateToAdjustmentRequests
-                                        )
+                                        UserRole.TRAINER -> {
+                                            if (useTwoPane) {
+                                                // V-05 · en tablet la lista y el detalle
+                                                // conviven: seleccionar no navega.
+                                                TwoPaneLayout(
+                                                    useTwoPane = true,
+                                                    master = {
+                                                        TrainerClientsScreen(
+                                                            onNavigateBack = null,
+                                                            onClientClick = { clientId ->
+                                                                selectedClientId = clientId
+                                                            },
+                                                            onNavigateToAdjustments = onNavigateToAdjustmentRequests,
+                                                            selectedClientId = selectedClientId,
+                                                            refreshToken = clientsRefreshToken
+                                                        )
+                                                    },
+                                                    detail = {
+                                                        val clientId = selectedClientId
+                                                        if (clientId == null) {
+                                                            SelectClientEmptyState()
+                                                        } else {
+                                                            ClientDetailScreen(
+                                                                clientId = clientId,
+                                                                embedded = true,
+                                                                // Desvincular (o volver) limpia la
+                                                                // selección sin salir de la pestaña.
+                                                                onNavigateBack = {
+                                                                    selectedClientId = null
+                                                                    clientsRefreshToken++
+                                                                },
+                                                                onNavigateToTrainingDetail = onNavigateToTrainingDetail,
+                                                                onNavigateToTrainingHistory = onNavigateToTrainingHistory,
+                                                                onNavigateToResultHistory = onNavigateToResultHistory,
+                                                                onNavigateToChat = onNavigateToChat,
+                                                                onNavigateToTrainingPlan = onNavigateToTrainingPlan
+                                                            )
+                                                        }
+                                                    }
+                                                )
+                                            } else {
+                                                // Móvil / ventana estrecha: se mantiene la
+                                                // navegación a la ruta de detalle de siempre.
+                                                TrainerClientsScreen(
+                                                    onNavigateBack = null,
+                                                    onClientClick = { clientId ->
+                                                        onNavigateToClientDetail?.invoke(clientId)
+                                                    },
+                                                    onNavigateToAdjustments = onNavigateToAdjustmentRequests
+                                                )
+                                            }
+                                        }
                                         else -> PlaceholderContent("No disponible")
                                     }
                                 }
@@ -316,17 +401,23 @@ fun MainScreen(
                             }
                         }
 
-                        // Floating notification button — visible only when there are unread notifications
-                        NotificationFab(
-                            unreadNotificationCount = state.unreadNotificationCount,
-                            onClick = {
-                                viewModel.refreshUnreadCount()
-                                onNavigateToNotifications?.invoke()
-                            },
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(top = Spacing.lg, end = Spacing.lg)
-                        )
+                        // Floating notification button — visible only when there are unread notifications.
+                        // En el maestro-detalle de Clientes taparía el chat y el desvincular
+                        // del detalle: el badge de la barra de navegación sigue mostrando el aviso.
+                        val hideNotificationFab =
+                            useTwoPane && state.selectedTab == BottomNavTab.CLIENTS
+                        if (!hideNotificationFab) {
+                            NotificationFab(
+                                unreadNotificationCount = state.unreadNotificationCount,
+                                onClick = {
+                                    viewModel.refreshUnreadCount()
+                                    onNavigateToNotifications?.invoke()
+                                },
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(top = Spacing.lg, end = Spacing.lg)
+                            )
+                        }
                     }
                 }
             }
@@ -580,6 +671,46 @@ private fun MainLoadingSkeleton() {
         }
         SkeletonCard(lines = 3)
         SkeletonCard(lines = 2, showHeader = false)
+    }
+}
+
+/**
+ * V-05 · estado vacío del panel derecho del maestro-detalle de Clientes, antes
+ * de elegir a nadie. Texto e icono, sin acciones: la lista del maestro es la
+ * que invita a seleccionar.
+ */
+@Composable
+private fun SelectClientEmptyState(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(Spacing.xxxl),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Spacing.md)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.People,
+                contentDescription = null,
+                modifier = Modifier.size(Sizes.iconExtraLarge),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+            )
+            Text(
+                text = "Selecciona un cliente",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = "Elige un cliente de la lista para ver su información, " +
+                    "entrenamientos y estadísticas sin salir de esta pantalla.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
 

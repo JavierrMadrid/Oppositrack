@@ -1,6 +1,7 @@
 package com.oppositrack.presentation.trainer.clients
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -16,6 +17,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -44,6 +47,11 @@ import org.koin.compose.viewmodel.koinViewModel
  * @param viewModel TrainerClientsViewModel
  * @param onNavigateBack Callback to navigate back
  * @param onClientClick Callback when client is clicked
+ * @param selectedClientId V-05 · cliente abierto en el panel derecho del
+ *   maestro-detalle de tablet. Se resalta su tarjeta; en móvil se deja a null.
+ * @param refreshToken V-05 · al desvincular un cliente desde el panel de detalle
+ *   no hay navegación que refresque la lista; MainScreen incrementa este valor
+ *   para que el maestro vuelva a cargar los clientes.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,9 +59,18 @@ fun TrainerClientsScreen(
     viewModel: TrainerClientsViewModel = koinViewModel(),
     onNavigateBack: (() -> Unit)? = null,
     onClientClick: ((String) -> Unit)? = null,
-    onNavigateToAdjustments: (() -> Unit)? = null
+    onNavigateToAdjustments: (() -> Unit)? = null,
+    selectedClientId: String? = null,
+    refreshToken: Int = 0
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    // El valor inicial (0) no relanza la carga: el ViewModel ya carga en su init.
+    LaunchedEffect(refreshToken) {
+        if (refreshToken > 0) {
+            viewModel.onEvent(TrainerClientsEvent.Refresh)
+        }
+    }
 
     // P-07 · al volver de la pantalla de solicitudes el contador puede haber
     // cambiado; se refresca sin recargar la lista de clientes.
@@ -276,6 +293,7 @@ fun TrainerClientsScreen(
                             items(state.filteredClients) { client ->
                                 ClientCard(
                                     client = client,
+                                    isSelected = client.id == selectedClientId,
                                     onClick = { onClientClick?.invoke(client.id) }
                                 )
                             }
@@ -328,14 +346,34 @@ private fun SearchBar(
 @Composable
 private fun ClientCard(
     client: User,
+    isSelected: Boolean = false,
     onClick: () -> Unit
 ) {
     ElevatedCard(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            // El resaltado no depende solo del color: borde con token y
+            // semántica de "seleccionado" para el lector de pantalla.
+            .then(
+                if (isSelected) {
+                    Modifier.border(
+                        width = 2.dp,
+                        color = MaterialTheme.colorScheme.primary,
+                        shape = CardDefaults.elevatedShape
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .semantics { selected = isSelected },
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
         colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = if (isSelected) {
+                MaterialTheme.colorScheme.secondaryContainer
+            } else {
+                MaterialTheme.colorScheme.surface
+            }
         )
     ) {
         Row(
