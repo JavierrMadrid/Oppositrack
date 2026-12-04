@@ -2,10 +2,12 @@ package com.oppositrack.presentation.template.assign
 
 import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
+import com.oppositrack.domain.usecase.template.AssignTemplateForWeeksUseCase
 import com.oppositrack.domain.usecase.template.AssignTemplateUseCase
 import com.oppositrack.domain.usecase.template.GetTemplateByIdUseCase
 import com.oppositrack.domain.usecase.trainer.GetTrainerClientsUseCase
 import com.oppositrack.domain.usecase.group.GetMyGroupsUseCase
+import com.oppositrack.domain.util.weekStartOf
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atTime
 import kotlinx.datetime.toInstant
@@ -14,6 +16,11 @@ import kotlin.time.Instant
 
 /**
  * ViewModel for Assign Template screen (TRAINER role)
+ *
+ * Mantiene dos modos sobre el mismo estado y destinatarios:
+ * - [AssignMode.SINGLE_DATE]: la asignación de una fecha de siempre.
+ * - [AssignMode.WEEKS]: repite la plantilla N semanas los días elegidos
+ *   (P-12), validando el rango y los días antes de llamar al caso de uso.
  */
 class AssignTemplateViewModel(
     private val templateId: String,
@@ -21,7 +28,8 @@ class AssignTemplateViewModel(
     private val getTemplateByIdUseCase: GetTemplateByIdUseCase,
     private val getTrainerClientsUseCase: GetTrainerClientsUseCase,
     private val getMyGroupsUseCase: GetMyGroupsUseCase,
-    private val assignTemplateUseCase: AssignTemplateUseCase
+    private val assignTemplateUseCase: AssignTemplateUseCase,
+    private val assignTemplateForWeeksUseCase: AssignTemplateForWeeksUseCase
 ) : BaseViewModel<AssignTemplateState, AssignTemplateEvent>() {
 
     override fun initialState() = AssignTemplateState()
@@ -39,7 +47,10 @@ class AssignTemplateViewModel(
                     } else {
                         selectedClientIds + event.clientId
                     }
-                    copy(selectedClientIds = newSelection)
+                    copy(
+                        selectedClientIds = newSelection,
+                        targetsError = null
+                    )
                 }
             }
             is AssignTemplateEvent.ToggleGroup -> {
@@ -49,7 +60,10 @@ class AssignTemplateViewModel(
                     } else {
                         selectedGroupIds + event.groupId
                     }
-                    copy(selectedGroupIds = newSelection)
+                    copy(
+                        selectedGroupIds = newSelection,
+                        targetsError = null
+                    )
                 }
             }
             is AssignTemplateEvent.SelectDate -> {
@@ -75,6 +89,63 @@ class AssignTemplateViewModel(
             }
             AssignTemplateEvent.AssignTemplate -> {
                 assignTemplate()
+            }
+
+            // P-12 · asignación repetida por semanas
+            is AssignTemplateEvent.SelectMode -> {
+                updateState {
+                    copy(
+                        mode = event.mode,
+                        error = null,
+                        targetsError = null,
+                        weeksError = null,
+                        daysError = null,
+                        weekSummary = null
+                    )
+                }
+            }
+            is AssignTemplateEvent.SelectStartDate -> {
+                updateState {
+                    copy(
+                        weekStartDate = event.date,
+                        showDatePicker = false,
+                        error = null
+                    )
+                }
+            }
+            is AssignTemplateEvent.SelectWeekTime -> {
+                updateState {
+                    copy(
+                        weekHour = event.time.hour,
+                        weekMinute = event.time.minute,
+                        showTimePicker = false
+                    )
+                }
+            }
+            is AssignTemplateEvent.SetWeeks -> {
+                updateState {
+                    copy(
+                        weeks = event.weeks,
+                        weeksError = null,
+                        error = null
+                    )
+                }
+            }
+            is AssignTemplateEvent.ToggleWeekDay -> {
+                updateState {
+                    val newDays = if (selectedDays.contains(event.day)) {
+                        selectedDays - event.day
+                    } else {
+                        selectedDays + event.day
+                    }
+                    copy(selectedDays = newDays, daysError = null)
+                }
+            }
+            AssignTemplateEvent.AssignWeeks -> {
+                assignWeeks()
+            }
+            AssignTemplateEvent.DismissWeekSummary -> {
+                updateState { copy(weekSummary = null) }
             }
         }
     }
@@ -139,6 +210,8 @@ class AssignTemplateViewModel(
                 copy(
                     selectedDate = localNow.date,
                     selectedTime = localNow.time,
+                    // P-12: el repaso empieza el lunes de la semana actual
+                    weekStartDate = weekStartOf(localNow.date),
                     isLoading = false
                 )
             }
@@ -151,7 +224,9 @@ class AssignTemplateViewModel(
 
             // Validate
             if (currentState.selectedClientIds.isEmpty() && currentState.selectedGroupIds.isEmpty()) {
-                updateState { copy(error = "Debes seleccionar al menos un cliente o grupo") }
+                updateState {
+                    copy(targetsError = "Debes seleccionar al menos un cliente o grupo")
+                }
                 return@launch
             }
 
@@ -160,7 +235,7 @@ class AssignTemplateViewModel(
                 return@launch
             }
 
-            updateState { copy(isAssigning = true, error = null) }
+            updateState { copy(isAssigning = true, error = null, targetsError = null) }
 
             // Get current user for trainerId
             val userResult = getCurrentUserUseCase()
@@ -186,7 +261,9 @@ class AssignTemplateViewModel(
 
                         result.handleResult(
                             onSuccess = {
-                                updateState { copy(isAssigning = false) }
+                                updateState {
+                                    copy(isAssigning = false, singleAssignmentDone = true)
+                                }
                             },
                             onError = { _, message ->
                                 updateState {
@@ -211,6 +288,139 @@ class AssignTemplateViewModel(
                         copy(
                             isAssigning = false,
                             error = message
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    /**
+     * Asigna la plantilla durante [AssignTemplateState.weeks] semanas en los
+     * días elegidos. La validación inline deja el mensaje en el campo que
+     * falla y no llama al caso de uso.
+     */
+    private fun assignWeeks() {
+        if (state.value.isAssigningWeeks) return
+
+        launch {
+            val currentState = state.value
+
+            val targetsError = if (
+                currentState.selectedClientIds.isEmpty() &&
+                currentState.selectedGroupIds.isEmpty()
+            ) {
+                "Debes seleccionar al menos un cliente o grupo"
+            } else {
+                null
+            }
+            val weeksError = if (
+                currentState.weeks !in AssignTemplateState.MIN_WEEKS..AssignTemplateState.MAX_WEEKS
+            ) {
+                "Elige entre ${AssignTemplateState.MIN_WEEKS} y " +
+                    "${AssignTemplateState.MAX_WEEKS} semanas"
+            } else {
+                null
+            }
+            val daysError = if (currentState.selectedDays.isEmpty()) {
+                "Selecciona al menos un día de la semana"
+            } else {
+                null
+            }
+            val startDate = currentState.weekStartDate
+
+            if (targetsError != null || weeksError != null || daysError != null || startDate == null) {
+                updateState {
+                    copy(
+                        targetsError = targetsError,
+                        weeksError = weeksError,
+                        daysError = daysError,
+                        error = if (startDate == null) "Elige la fecha de inicio" else null
+                    )
+                }
+                return@launch
+            }
+
+            val dates = currentState.weekDates
+            if (dates.isEmpty()) {
+                updateState {
+                    copy(
+                        isAssigningWeeks = false,
+                        error = "No hay fechas que asignar en el rango seleccionado. " +
+                            "Prueba con otra fecha de inicio o más semanas."
+                    )
+                }
+                return@launch
+            }
+
+            updateState {
+                copy(
+                    isAssigningWeeks = true,
+                    error = null,
+                    targetsError = null,
+                    weeksError = null,
+                    daysError = null,
+                    weekSummary = null
+                )
+            }
+
+            val userResult = getCurrentUserUseCase()
+            userResult.handleResult(
+                onSuccess = { user ->
+                    if (user == null) {
+                        updateState {
+                            copy(
+                                isAssigningWeeks = false,
+                                error = "Usuario no encontrado"
+                            )
+                        }
+                        return@handleResult
+                    }
+
+                    val result = assignTemplateForWeeksUseCase(
+                        AssignTemplateForWeeksUseCase.Params(
+                            templateId = templateId,
+                            trainerId = user.id,
+                            groupIds = currentState.selectedGroupIds.toList().ifEmpty { null },
+                            clientIds = currentState.selectedClientIds.toList().ifEmpty { null },
+                            startDate = startDate,
+                            weeks = currentState.weeks,
+                            daysOfWeek = currentState.selectedDays,
+                            hour = currentState.weekHour,
+                            minute = currentState.weekMinute,
+                            notes = currentState.notes.ifBlank { null }
+                        )
+                    )
+
+                    result.handleResult(
+                        onSuccess = { summary ->
+                            updateState {
+                                copy(
+                                    isAssigningWeeks = false,
+                                    weekSummary = WeekAssignSummary(
+                                        createdCount = summary.createdCount,
+                                        dates = summary.dates,
+                                        failedDates = summary.failedDates
+                                    )
+                                )
+                            }
+                        },
+                        onError = { _, message ->
+                            updateState {
+                                copy(
+                                    isAssigningWeeks = false,
+                                    error = message
+                                        ?: "No se pudo asignar la plantilla por semanas"
+                                )
+                            }
+                        }
+                    )
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isAssigningWeeks = false,
+                            error = message ?: "No se pudo obtener el usuario actual"
                         )
                     }
                 }

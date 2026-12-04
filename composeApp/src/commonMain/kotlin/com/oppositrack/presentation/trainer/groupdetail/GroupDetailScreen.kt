@@ -26,6 +26,8 @@ import com.oppositrack.presentation.pinned.PinMessageDialog
 import com.oppositrack.presentation.pinned.TrainerPinnedMessageCard
 import com.oppositrack.presentation.pinned.UnpinPinnedMessageDialog
 import com.oppositrack.presentation.theme.ButtonShape
+import com.oppositrack.presentation.util.formatWeekRange
+import kotlinx.datetime.LocalDate
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -47,6 +49,7 @@ fun GroupDetailScreen(
         parametersOf(groupId)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(state.groupDeleted) {
         if (state.groupDeleted) {
@@ -54,7 +57,16 @@ fun GroupDetailScreen(
         }
     }
 
+    // P-12 · resultado de duplicar la semana anterior
+    LaunchedEffect(state.feedbackMessage) {
+        state.feedbackMessage?.let { message ->
+            snackbarHostState.showSnackbar(message)
+            viewModel.onEvent(GroupDetailEvent.FeedbackShown)
+        }
+    }
+
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             Surface(
                 color = MaterialTheme.colorScheme.surface,
@@ -152,7 +164,10 @@ fun GroupDetailScreen(
                         onRequestUnpinPinned = {
                             viewModel.onEvent(GroupDetailEvent.RequestUnpinPinned)
                         },
-                        onNavigateToGroupSimulation = onNavigateToGroupSimulation
+                        onNavigateToGroupSimulation = onNavigateToGroupSimulation,
+                        onOpenDuplicateWeek = {
+                            viewModel.onEvent(GroupDetailEvent.OpenDuplicateWeekDialog)
+                        }
                     )
                 }
             }
@@ -192,6 +207,18 @@ fun GroupDetailScreen(
         UnpinPinnedMessageDialog(
             onConfirm = { viewModel.onEvent(GroupDetailEvent.ConfirmUnpinPinned) },
             onDismiss = { viewModel.onEvent(GroupDetailEvent.DismissUnpinPinned) }
+        )
+    }
+
+    // P-12 · duplicar la semana anterior pide confirmación
+    if (state.showDuplicateWeekDialog) {
+        DuplicateWeekDialog(
+            previousWeekStart = state.previousWeekStart,
+            currentWeekStart = state.currentWeekStart,
+            isDuplicating = state.isDuplicatingWeek,
+            error = state.duplicateWeekError,
+            onConfirm = { viewModel.onEvent(GroupDetailEvent.ConfirmDuplicateWeek) },
+            onDismiss = { viewModel.onEvent(GroupDetailEvent.DismissDuplicateWeekDialog) }
         )
     }
 
@@ -272,7 +299,8 @@ private fun GroupDetailContent(
     onRefreshPinned: () -> Unit,
     onOpenPinDialog: () -> Unit,
     onRequestUnpinPinned: () -> Unit,
-    onNavigateToGroupSimulation: ((String) -> Unit)?
+    onNavigateToGroupSimulation: ((String) -> Unit)?,
+    onOpenDuplicateWeek: () -> Unit
 ) {
     val group = state.group!!
     val hasOpposition = group.oppositionTypeId != null
@@ -350,6 +378,17 @@ private fun GroupDetailContent(
                     }
                 }
             }
+        }
+
+        // P-12 · duplicar la semana anterior
+        item {
+            DuplicateWeekCard(
+                previousWeekStart = state.previousWeekStart,
+                currentWeekStart = state.currentWeekStart,
+                isDuplicating = state.isDuplicatingWeek,
+                enabled = !state.isOperating,
+                onDuplicate = onOpenDuplicateWeek
+            )
         }
 
         // Members section header
@@ -1067,6 +1106,154 @@ private fun AddMemberDialog(
         confirmButton = {
             TextButton(onClick = onDismiss) {
                 Text("Cerrar")
+            }
+        }
+    )
+}
+
+/**
+ * P-12 · tarjeta para copiar la semana anterior del grupo en la actual.
+ * Muestra el rango origen → destino para que el entrenador no confunda la
+ * semana que se duplica.
+ */
+@Composable
+internal fun DuplicateWeekCard(
+    previousWeekStart: LocalDate?,
+    currentWeekStart: LocalDate?,
+    isDuplicating: Boolean,
+    enabled: Boolean,
+    onDuplicate: () -> Unit
+) {
+    val hasWeek = previousWeekStart != null && currentWeekStart != null
+    ModernCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ContentCopy,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = "Duplicar la semana anterior",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            Text(
+                text = "Copia en la semana actual los entrenamientos de la semana " +
+                    "pasada, con sus ejercicios y la misma hora. Las notas no se copian.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            if (previousWeekStart != null && currentWeekStart != null) {
+                Text(
+                    text = "De la semana del ${formatWeekRange(previousWeekStart)} " +
+                        "a la del ${formatWeekRange(currentWeekStart)}",
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+
+            OutlinedButton(
+                onClick = onDuplicate,
+                modifier = Modifier.fillMaxWidth(),
+                enabled = hasWeek && enabled && !isDuplicating
+            ) {
+                if (isDuplicating) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.ContentCopy,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
+                Text(
+                    if (isDuplicating) {
+                        "Duplicando..."
+                    } else {
+                        "Duplicar semana anterior"
+                    }
+                )
+            }
+        }
+    }
+}
+
+/**
+ * P-12 · confirmación explícita del sentido de la copia (semana anterior →
+ * semana actual), con el error del caso de uso dentro del diálogo.
+ */
+@Composable
+private fun DuplicateWeekDialog(
+    previousWeekStart: LocalDate?,
+    currentWeekStart: LocalDate?,
+    isDuplicating: Boolean,
+    error: String?,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = { if (!isDuplicating) onDismiss() },
+        icon = {
+            Icon(imageVector = Icons.Default.ContentCopy, contentDescription = null)
+        },
+        title = { Text("Duplicar la semana anterior") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = if (previousWeekStart != null && currentWeekStart != null) {
+                        "Se copiarán los entrenamientos de la semana del " +
+                            "${formatWeekRange(previousWeekStart)} en la semana del " +
+                            "${formatWeekRange(currentWeekStart)}."
+                    } else {
+                        "Se copiarán los entrenamientos de la semana anterior en la " +
+                            "semana actual."
+                    }
+                )
+                Text(
+                    text = "Se mantienen la hora y los ejercicios. Las copias nacen " +
+                        "como programadas y sin resultados.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                error?.let {
+                    Text(
+                        text = it,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = !isDuplicating) {
+                if (isDuplicating) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
+                Text("Duplicar")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isDuplicating) {
+                Text("Cancelar")
             }
         }
     )

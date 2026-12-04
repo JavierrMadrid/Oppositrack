@@ -14,6 +14,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -36,6 +38,8 @@ fun TemplateListScreen(
     onNavigateBack: () -> Unit
 ) {
     val state by viewModel.state.collectAsState()
+    // Borrado pendiente de confirmación: nunca se elimina con un solo toque
+    var pendingDelete by remember { mutableStateOf<TrainingTemplate?>(null) }
 
     Scaffold(
         topBar = {
@@ -210,9 +214,7 @@ fun TemplateListScreen(
                                 viewModel.onEvent(TemplateListEvent.NavigateToAssignTemplate(template.id))
                                 onNavigateToAssignTemplate(template.id)
                             },
-                            onDeleteClick = {
-                                viewModel.onEvent(TemplateListEvent.DeleteTemplate(template.id))
-                            }
+                            onDeleteClick = { pendingDelete = template }
                         )
                     }
                 }
@@ -223,6 +225,45 @@ fun TemplateListScreen(
                 }
             }
         }
+    }
+
+    // Confirmación de borrado de la plantilla
+    pendingDelete?.let { template ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            title = { Text("Eliminar plantilla") },
+            text = {
+                Text(
+                    "¿Seguro que quieres eliminar \"${template.name}\"? " +
+                        "Esta acción no se puede deshacer."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.onEvent(TemplateListEvent.DeleteTemplate(template.id))
+                        pendingDelete = null
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Eliminar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) {
+                    Text("Cancelar")
+                }
+            }
+        )
     }
 }
 
@@ -287,23 +328,22 @@ private fun TemplateCard(
                         onDismissRequest = { showMenu = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Asignar a clientes") },
-                            onClick = {
-                                showMenu = false
-                                onAssignClick()
+                            text = {
+                                Text(
+                                    text = "Eliminar",
+                                    color = MaterialTheme.colorScheme.error
+                                )
                             },
-                            leadingIcon = {
-                                Icon(Icons.Default.PersonAdd, null)
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Eliminar") },
                             onClick = {
                                 showMenu = false
                                 onDeleteClick()
                             },
                             leadingIcon = {
-                                Icon(Icons.Default.Delete, null)
+                                Icon(
+                                    Icons.Default.Delete,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.error
+                                )
                             }
                         )
                     }
@@ -361,6 +401,27 @@ private fun TemplateCard(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+
+            // Acción visible y descubrible: asignar la plantilla
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                TextButton(
+                    onClick = onAssignClick,
+                    modifier = Modifier.semantics {
+                        contentDescription = "Asignar plantilla a clientes o grupos"
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PersonAdd,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Asignar")
+                }
             }
         }
     }

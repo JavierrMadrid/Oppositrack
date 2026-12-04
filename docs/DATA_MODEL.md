@@ -162,6 +162,10 @@ Reglas de integridad:
 - `NOTE` no requiere claves especiales.
 - `FREE` no debe tener `physical_test_id` ni `trainer_id` (se valida también en el caso de uso).
 
+P-12 usa `group_id` para agrupar los entrenamientos asignados desde un grupo:
+la asignación conserva el grupo de cada miembro y el duplicado de semana lee
+por `group_id` + rango de fechas. No hay tabla ni migración nueva.
+
 ### `training_exercises`
 
 Ejercicios de un entrenamiento. `exercise_name` es texto libre; `physical_test_id` es nullable y solo se usa en simulaciones. También `target_value`, `sets`, `repetitions`, `duration_seconds`, `distance_meters`, `notes`, `order_index`.

@@ -54,6 +54,9 @@ class TrainingTemplatesViewModel(
             TrainingTemplatesEvent.ClearFilters -> {
                 updateState { copy(searchQuery = "", selectedCategory = null) }
             }
+            TrainingTemplatesEvent.DismissError -> {
+                updateState { copy(error = null) }
+            }
         }
     }
 
@@ -150,4 +153,5 @@ sealed class TrainingTemplatesEvent : UiEvent {
     data class SearchQueryChanged(val query: String) : TrainingTemplatesEvent()
     data class FilterByCategory(val category: TemplateCategory?) : TrainingTemplatesEvent()
     data object ClearFilters : TrainingTemplatesEvent()
+    data object DismissError : TrainingTemplatesEvent()
 }

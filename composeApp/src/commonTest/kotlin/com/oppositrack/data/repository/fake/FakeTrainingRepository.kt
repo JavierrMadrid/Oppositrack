@@ -35,6 +35,10 @@ class FakeTrainingRepository : TrainingRepository {
     var getTrainingsForClientsCalls = 0
     var failGetTrainingsForClients: Throwable? = null
 
+    /** P-12 · llamadas al insert en lote y error simulado. */
+    var createTrainingsBatchCalls = 0
+    var failCreateTrainingsBatch: Throwable? = null
+
     init {
         setupSampleData()
     }
@@ -81,6 +85,19 @@ class FakeTrainingRepository : TrainingRepository {
             .filter { it.clientId in clientIds }
             .sortedByDescending { it.scheduledDate }
         return Result.success(filtered)
+    }
+
+    override suspend fun getTrainingsForGroupInRange(
+        groupId: String,
+        start: Instant,
+        endExclusive: Instant
+    ): Result<List<Training>> {
+        if (groupId.isBlank()) return Result.success(emptyList())
+        val filtered = trainings
+            .filter { it.groupId == groupId }
+            .filter { it.scheduledDate >= start && it.scheduledDate < endExclusive }
+            .sortedBy { it.scheduledDate }
+        return Result.success(filtered.map { loadTrainingWithDetails(it.id) })
     }
 
     override suspend fun getTrainingsForClientHistoryPage(
@@ -188,6 +205,39 @@ class FakeTrainingRepository : TrainingRepository {
         }
 
         return getTrainingById(trainingId)
+    }
+
+    override suspend fun createTrainingsBatch(
+        trainings: List<NewTraining>
+    ): Result<List<Training>> {
+        createTrainingsBatchCalls++
+        failCreateTrainingsBatch?.let {
+            return Result.error(it, "Error simulado al crear entrenamientos en lote")
+        }
+
+        val created = mutableListOf<Training>()
+        trainings.forEach { draft ->
+            val result = createTraining(
+                clientId = draft.clientId,
+                trainerId = draft.trainerId,
+                groupId = draft.groupId,
+                trainingType = draft.trainingType,
+                title = draft.title,
+                description = draft.description,
+                physicalTestId = draft.physicalTestId,
+                templateId = draft.templateId,
+                difficulty = draft.difficulty,
+                category = draft.category,
+                estimatedDuration = draft.estimatedDuration,
+                scheduledDate = draft.scheduledDate,
+                exercises = draft.exercises,
+                color = draft.color,
+                simulationGroupId = draft.simulationGroupId
+            )
+            if (result is Result.Error) return result
+            created.add((result as Result.Success).data)
+        }
+        return Result.success(created)
     }
 
     // =========================================================================
@@ -549,6 +599,11 @@ class FakeTrainingRepository : TrainingRepository {
     fun reset() {
         clear()
         setupSampleData()
+    }
+
+    /** P-12 · añade un ejercicio suelto para un entrenamiento sembrado. */
+    fun seedExercise(exercise: TrainingExercise) {
+        exercises.add(exercise)
     }
 
     fun getAllTrainings() = trainings.toList()

@@ -7,11 +7,11 @@
 > en [FEATURES.md](FEATURES.md).
 
 - **Última actualización:** 2026-12-04.
-- **Fase actual:** Fase 2 · Plan con autor (en curso).
-- **Siguiente tarea:** P-12 · Asignación masiva por semanas.
+- **Fase actual:** Fase 3 · Baremo y simulacro (en curso).
+- **Siguiente tarea:** P-13 · Convocatoria con cortes y coeficientes.
 - **Estado de código:** `androidApp:assembleDebug` OK el 2026-12-03. Hay
   cambios sin commitear en el working tree; no revertirlos sin revisar.
-- **Tests:** 750 tests, 0 fallos (2026-12-04).
+- **Tests:** 781 tests, 0 fallos (2026-12-04).
 
 ## 0. Cómo usar este documento (para agentes)
 
@@ -78,7 +78,7 @@ Detalle competitivo y modelo de negocio en
 | Notificaciones in-app + push Android | Completo en Android; iOS pendiente de APNs. |
 | Convocatorias | Completo; sin seed ni recordatorios. |
 | Onboarding de producto, logros locales | Completo; sin plan inicial ni retos. |
-| Tests de dominio/datos/ViewModel | 750 tests rápidos con fakes. |
+| Tests de dominio/datos/ViewModel | 781 tests rápidos con fakes. |
 | Build Android e iOS | Última verificación documentada: OK. |
 | RGPD | Política pública, exportación JSON, borrado de cuenta y consentimiento en el registro. |
 
@@ -108,8 +108,8 @@ bloqueada por un servicio externo.
 |---|---|---|
 | 0 · Embudo y presencia | Cerrada | Nada. |
 | 1 · Presencia y bucle de ajuste | Cerrada | Fase 0. |
-| 2 · Plan con autor | En curso | Fase 1. |
-| 3 · Baremo y simulacro | Pendiente | Fase 2 y datos de la convocatoria. |
+| 2 · Plan con autor | Cerrada | Fase 1. |
+| 3 · Baremo y simulacro | En curso | Fase 2 y datos de la convocatoria. |
 | 4 · Profundidad y retención | Pendiente | Fase 3. |
 | 5 · Publicación y escala | Pendiente y paralelizable | Servicios externos. |
 | 6 · Web complementaria | Opcional, después de Fase 4 | Fase 4 y decisión de coste. |
@@ -153,7 +153,7 @@ entrenador pueda actuar sin salir de la app.
 **Salida:** el chat deja de ser el único canal; la relación queda anclada a
 datos y el entrenador tiene una cola de acción.
 
-### Fase 2 · Plan con autor (3-4 semanas) — EN CURSO
+### Fase 2 · Plan con autor (3-4 semanas) — CERRADA
 
 **Objetivo:** que el plan tenga responsable visible y que ajustarlo cueste
 minutos, no una conversación de WhatsApp.
@@ -163,12 +163,12 @@ minutos, no una conversación de WhatsApp.
 | P-09 | Plan inverso desde la fecha de examen | El entrenador genera un borrador de semanas/bloques a partir de la fecha y las plantillas; es editable y no se publica solo. **Hecho 2026-12-04**: verificado en AVD; plan DRAFT de 15 semanas, edición de bloque/foco y cambio de plantillas. | Fecha de examen, plantillas. |
 | P-10 | Semana publicada | El cliente ve "Semana X de Y · preparada por [entrenador]"; el entrenador publica o despublica. **Hecho 2026-12-04**: verificado en AVD; publicar, tarjeta del cliente con semana/bloque/sesiones y despublicar. | P-09, P-02. |
 | P-11 | Cola de ajustes con contexto | Cada solicitud muestra adherencia, RPE medio, última marca y días disponibles antes de decidir. **Hecho 2026-12-04**: verificado en AVD con adherencia 67% (2/3), RPE 6.5, última marca, examen en 101 días y sesión ancla, en la cola y en el diálogo de resolución. | P-07, datos de progreso. |
-| P-12 | Asignación masiva por semanas | Asignar una plantilla a un grupo durante N semanas en menos de 5 minutos, con opción de duplicar la semana anterior. | Plantillas y grupos. |
+| P-12 | Asignación masiva por semanas | Asignar una plantilla a un grupo durante N semanas en menos de 5 minutos, con opción de duplicar la semana anterior. **Hecho 2026-12-04**: verificado en AVD con 4 semanas × 3 días (12 sesiones) y duplicado de la semana anterior con grupo/plantilla/hora preservados. | Plantillas y grupos. |
 
 **Salida:** el cliente percibe un macrociclo sin que exista un motor adaptativo;
 el entrenador ahorra horas de gestión.
 
-### Fase 3 · Baremo y simulacro (3-4 semanas)
+### Fase 3 · Baremo y simulacro (3-4 semanas) — EN CURSO
 
 **Objetivo:** que el cliente sepa cuánto le falta de verdad y qué hacer esta
 semana, usando la convocatoria que valida su entrenador.
@@ -316,6 +316,7 @@ negocio que cobrar; no antes.
 | Fase 3 · Escala | Convocatorias, onboarding, logros. | 399 tests; Android e iOS OK; smoke test. |
 | Fase 0 · Embudo y presencia | Invitación de entrenador/grupo en el registro, sello del entrenador, código de grupo compartible y check-in de 3 toques. | 465 tests; Android e iOS OK; P-01 a P-04 verificadas en AVD. |
 | Fase 1 · Presencia y bucle de ajuste | Revisión semanal, feedback anclado, pedir ajuste y comentario fijado. | 630 tests; Android e iOS OK; P-05 a P-08 verificadas en AVD. |
+| Fase 2 · Plan con autor | Plan inverso, semana publicada, cola de ajustes con contexto y asignación masiva. | 781 tests; Android e iOS OK; P-09 a P-12 verificadas en AVD. |
 | Extra dic 2026 | Push Android, chat Realtime, estadísticas, pulido y RGPD. | 437 tests documentados; push y Realtime verificados en AVD; exportación y borrado verificados contra Supabase. |
 
 ### Bitácora
@@ -336,6 +337,7 @@ negocio que cobrar; no antes.
 | 2026-12-04 | P-09 · plan inverso: tablas `training_plans`, `plan_weeks` y `plan_week_templates`, generación de 15 semanas con bloques BASE/BUILD/PEAK/TAPER, edición de bloque/foco/notas y plantillas, siempre en borrador. | 676 tests, 0 fallos; Android e iOS OK; verificado en AVD: generación, edición semanal y cambio de plantillas; el cliente no ve el borrador. | P-10. |
 | 2026-12-04 | P-10 · semana publicada: publicar/despublicar el plan (DRAFT ↔ PUBLISHED) con edición bloqueada al publicar, y tarjeta del cliente "Semana X de Y · preparada por [entrenador]" con bloque y sesiones. | 710 tests, 0 fallos; Android e iOS OK; verificado en AVD: publicar, tarjeta del cliente y despublicar. | P-11. |
 | 2026-12-04 | P-11 · cola de ajustes con contexto: adherencia de 14 días, RPE medio, última marca, días hasta el examen y sesión ancla, calculados en lote y visibles en la cola y al resolver. | 750 tests, 0 fallos; Android e iOS OK; verificado en AVD con 2/3 de adherencia, RPE 6.5, marca de 50 m, examen en 101 días y ancla. | P-12. |
+| 2026-12-04 | P-12 · asignación masiva por semanas: repetir una plantilla en un grupo durante N semanas y días, con resumen de fechas, y duplicar la semana anterior con entrenamientos y ejercicios. | 781 tests, 0 fallos; Android e iOS OK; verificado en AVD: 12 sesiones en 4 semanas y duplicado de la semana anterior. | P-13. |
 
 > Añade una fila por tarea cerrada. No borres las anteriores: el historial es
 > el handoff para el siguiente agente.

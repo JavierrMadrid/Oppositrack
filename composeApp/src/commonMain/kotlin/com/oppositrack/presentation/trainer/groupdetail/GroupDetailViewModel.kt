@@ -18,8 +18,14 @@ import com.oppositrack.domain.usecase.opposition.GetAllOppositionsUseCase
 import com.oppositrack.domain.usecase.pinned.GetPinnedMessageForGroupUseCase
 import com.oppositrack.domain.usecase.pinned.PinGroupMessageUseCase
 import com.oppositrack.domain.usecase.pinned.UnpinMessageUseCase
+import com.oppositrack.domain.usecase.template.DuplicateGroupWeekUseCase
 import com.oppositrack.domain.usecase.trainer.GetTrainerClientsUseCase
+import com.oppositrack.domain.util.currentWeekStart
+import com.oppositrack.presentation.util.formatWeekRange
 import kotlinx.coroutines.coroutineScope
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 
 /**
  * ViewModel for Group Detail screen
@@ -30,6 +36,7 @@ import kotlinx.coroutines.coroutineScope
  * - Edit group information
  * - Delete group
  * - Copy invitation code
+ * - Duplicar la semana anterior del grupo (P-12)
  */
 class GroupDetailViewModel(
     private val groupId: String,
@@ -45,10 +52,20 @@ class GroupDetailViewModel(
     // P-08 · mensaje fijado del grupo
     private val getPinnedMessageForGroupUseCase: GetPinnedMessageForGroupUseCase,
     private val pinGroupMessageUseCase: PinGroupMessageUseCase,
-    private val unpinMessageUseCase: UnpinMessageUseCase
+    private val unpinMessageUseCase: UnpinMessageUseCase,
+    // P-12 · duplicar la semana anterior del grupo
+    private val duplicateGroupWeekUseCase: DuplicateGroupWeekUseCase,
+    /**
+     * Origen de la semana actual. Inyectable para que los tests no dependan
+     * del reloj real: la app usa [currentWeekStart] (Europe/Madrid).
+     */
+    private val currentWeekStartProvider: () -> LocalDate = { currentWeekStart() }
 ) : BaseViewModel<GroupDetailState, GroupDetailEvent>() {
 
-    override fun initialState() = GroupDetailState(groupId = groupId)
+    override fun initialState() = GroupDetailState(
+        groupId = groupId,
+        currentWeekStart = currentWeekStartProvider()
+    )
 
     init {
         loadGroupDetails()
@@ -107,6 +124,16 @@ class GroupDetailViewModel(
                 copy(showUnpinPinnedDialog = false)
             }
             GroupDetailEvent.ConfirmUnpinPinned -> unpinPinnedMessage()
+
+            // P-12 · duplicar la semana anterior
+            GroupDetailEvent.OpenDuplicateWeekDialog -> updateState {
+                copy(showDuplicateWeekDialog = true, duplicateWeekError = null)
+            }
+            GroupDetailEvent.DismissDuplicateWeekDialog -> updateState {
+                copy(showDuplicateWeekDialog = false, duplicateWeekError = null)
+            }
+            GroupDetailEvent.ConfirmDuplicateWeek -> duplicatePreviousWeek()
+            GroupDetailEvent.FeedbackShown -> updateState { copy(feedbackMessage = null) }
         }
     }
 
@@ -122,8 +149,12 @@ class GroupDetailViewModel(
         }
     }
 
-    private fun loadGroupDetails() {
-        updateState { copy(isLoading = true, error = null) }
+    private fun loadGroupDetails(showLoading: Boolean = true) {
+        if (showLoading) {
+            updateState { copy(isLoading = true, error = null) }
+        } else {
+            updateState { copy(error = null) }
+        }
 
         launch {
             // Load group information
@@ -286,6 +317,74 @@ class GroupDetailViewModel(
                     }
                 }
             )
+        }
+    }
+
+    // =========================================================================
+    // P-12 · DUPLICAR LA SEMANA ANTERIOR DEL GRUPO
+    // =========================================================================
+
+    /**
+     * Copia los entrenamientos de la semana pasada en la semana actual
+     * conservando la hora local y los ejercicios. Una semana vacía no es un
+     * error: se avisa con un mensaje y no se crea nada.
+     */
+    private fun duplicatePreviousWeek() {
+        if (state.value.isDuplicatingWeek) return
+
+        val currentWeek = state.value.currentWeekStart
+            ?: currentWeekStartProvider()
+        val sourceWeek = currentWeek.plus(-7, DateTimeUnit.DAY)
+
+        updateState {
+            copy(isDuplicatingWeek = true, duplicateWeekError = null)
+        }
+
+        launch {
+            duplicateGroupWeekUseCase(
+                DuplicateGroupWeekUseCase.Params(
+                    groupId = groupId,
+                    sourceWeekStart = sourceWeek,
+                    targetWeekStart = currentWeek
+                )
+            ).handleResult(
+                onSuccess = { duplicatedCount ->
+                    updateState {
+                        copy(
+                            showDuplicateWeekDialog = false,
+                            isDuplicatingWeek = false,
+                            duplicateWeekError = null,
+                            feedbackMessage = duplicatedWeekMessage(
+                                duplicatedCount = duplicatedCount,
+                                targetWeekStart = currentWeek
+                            )
+                        )
+                    }
+                    // Refresca la vista sin tapar el contenido con el loader
+                    loadGroupDetails(showLoading = false)
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isDuplicatingWeek = false,
+                            duplicateWeekError = message
+                                ?: "No se pudo duplicar la semana del grupo"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    private fun duplicatedWeekMessage(
+        duplicatedCount: Int,
+        targetWeekStart: LocalDate
+    ): String {
+        val week = formatWeekRange(targetWeekStart)
+        return when (duplicatedCount) {
+            0 -> "No había entrenamientos que duplicar en la semana anterior."
+            1 -> "Se ha duplicado 1 entrenamiento en la semana del $week."
+            else -> "Se han duplicado $duplicatedCount entrenamientos en la semana del $week."
         }
     }
 
@@ -507,8 +606,18 @@ data class GroupDetailState(
     val showPinDialog: Boolean = false,
     val isSavingPinned: Boolean = false,
     val pinDialogError: String? = null,
-    val showUnpinPinnedDialog: Boolean = false
+    val showUnpinPinnedDialog: Boolean = false,
+    // P-12 · duplicar la semana anterior
+    val currentWeekStart: LocalDate? = null,
+    val showDuplicateWeekDialog: Boolean = false,
+    val isDuplicatingWeek: Boolean = false,
+    val duplicateWeekError: String? = null,
+    val feedbackMessage: String? = null
 ) : UiState {
+    /** Lunes de la semana anterior del grupo (semana que se copia). */
+    val previousWeekStart: LocalDate?
+        get() = currentWeekStart?.plus(-7, DateTimeUnit.DAY)
+
     val oppositionName: String?
         get() = availableOppositions.find { it.id == group?.oppositionTypeId }?.name
 
@@ -544,4 +653,10 @@ sealed class GroupDetailEvent : UiEvent {
     data object RequestUnpinPinned : GroupDetailEvent()
     data object DismissUnpinPinned : GroupDetailEvent()
     data object ConfirmUnpinPinned : GroupDetailEvent()
+
+    // P-12 · duplicar la semana anterior
+    data object OpenDuplicateWeekDialog : GroupDetailEvent()
+    data object DismissDuplicateWeekDialog : GroupDetailEvent()
+    data object ConfirmDuplicateWeek : GroupDetailEvent()
+    data object FeedbackShown : GroupDetailEvent()
 }

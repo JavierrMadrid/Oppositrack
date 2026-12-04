@@ -64,6 +64,20 @@ interface TrainingRepository {
     ): Result<PagedResult<Training>>
 
     /**
+     * Entrenamientos de un grupo cuya fecha cae en [start, endExclusive).
+     *
+     * Carga los ejercicios completos en una consulta batch: es la lectura que
+     * necesita P-12 para duplicar una semana de grupo conservando sus
+     * ejercicios. Devuelve lista vacía si el grupo no tiene entrenamientos en
+     * el rango (no es un error).
+     */
+    suspend fun getTrainingsForGroupInRange(
+        groupId: String,
+        start: Instant,
+        endExclusive: Instant
+    ): Result<List<Training>>
+
+    /**
      * Get training by ID
      */
     suspend fun getTrainingById(trainingId: String): Result<Training>
@@ -91,6 +105,20 @@ interface TrainingRepository {
         color: String? = null,
         simulationGroupId: String? = null
     ): Result<Training>
+
+    /**
+     * Crea varios entrenamientos con un único insert (y sus ejercicios con
+     * otro), pensado para P-12.
+     *
+     * Semántica:
+     * - es todo o nada: si falla el insert, no se crea ninguna fila;
+     * - respeta [NewTraining.status] (por defecto SCHEDULED);
+     * - no copia sesión, feedback, comentarios, adjuntos ni resultados;
+     * - no envía notificaciones in-app (el caso de uso decide si avisa).
+     *
+     * Lista vacía → éxito con lista vacía.
+     */
+    suspend fun createTrainingsBatch(trainings: List<NewTraining>): Result<List<Training>>
 
     /**
      * Update training

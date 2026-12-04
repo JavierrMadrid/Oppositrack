@@ -35,7 +35,8 @@ import org.koin.core.parameter.parametersOf
 fun TemplateDetailScreen(
     templateId: String? = null,
     viewModel: TemplateDetailViewModel = koinInject { parametersOf(templateId) },
-    onNavigateBack: () -> Unit = {}
+    onNavigateBack: () -> Unit = {},
+    onAssignTemplate: ((String) -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -66,6 +67,22 @@ fun TemplateDetailScreen(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Volver"
                         )
+                    }
+                },
+                actions = {
+                    // Asignar solo tiene sentido con una plantilla ya guardada
+                    if (
+                        templateId != null &&
+                        onAssignTemplate != null &&
+                        state.mode == DetailMode.TEMPLATE &&
+                        state.isEditMode
+                    ) {
+                        IconButton(onClick = { onAssignTemplate(templateId) }) {
+                            Icon(
+                                imageVector = Icons.Default.PersonAdd,
+                                contentDescription = "Asignar a clientes o grupos"
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(

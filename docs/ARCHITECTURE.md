@@ -115,6 +115,9 @@ Modelos principales:
 - `FullSimulationGroup`, `FullSimulationSummary`, `FullSimulationTestSummary`
   (simulacro completo y su resumen, F-03/F-04). El grupo no tiene tabla propia:
   se identifica por `Training.simulationGroupId`.
+- `NewTraining` (P-12): entrada del insert en lote de entrenamientos. No es
+  un DTO de Supabase ni tiene id; el repositorio genera el id y deja limpias
+  las columnas de sesión, feedback y resultados.
 
 Interfaces de repositorio (16):
 
@@ -132,7 +135,7 @@ Casos de uso por feature:
 | Opposition | `GetAllOppositionsUseCase`, `SearchOppositionsUseCase`, `GetPhysicalTestsForOppositionUseCase` |
 | Group | `CreateGroupUseCase`, `JoinGroupByCodeUseCase`, `GetGroupMembersUseCase`, `AddClientToGroupUseCase`, ... |
 | Trainer | `GetTrainerClientsUseCase`, `CreateTrainerInvitationUseCase`, `JoinTrainerByCodeUseCase`, `UnlinkFromTrainerUseCase`, `RemoveClientUseCase` |
-| Template | `GetTrainerTemplatesUseCase`, `CreateTemplateUseCase`, `AssignTemplateUseCase`, `CreateTrainingFromTemplateUseCase`, ... |
+| Template | `GetTrainerTemplatesUseCase`, `CreateTemplateUseCase`, `AssignTemplateUseCase`, `AssignTemplateForWeeksUseCase`, `DuplicateGroupWeekUseCase`, `CreateTrainingFromTemplateUseCase`, ... |
 | Notification | `GetMyNotificationsUseCase`, `MarkNotificationReadUseCase`, `DeleteAllNotificationsUseCase`, ... |
 | Adjustment (P-07/P-11) | `CreateAdjustmentRequestUseCase`, `GetPendingAdjustmentsForTrainerUseCase`, `GetPendingAdjustmentsWithContextUseCase`, `GetAdjustmentsForClientUseCase`, `ResolveAdjustmentRequestUseCase`, `CancelAdjustmentRequestUseCase` |
 | Pinned message (P-08) | `GetPinnedMessagesForClientUseCase`, `GetPinnedMessagesForTrainerClientUseCase`, `GetPinnedMessageForGroupUseCase`, `PinClientMessageUseCase`, `PinGroupMessageUseCase`, `UnpinMessageUseCase` |
@@ -148,6 +151,7 @@ Cada repositorio implementa una interfaz de dominio y traduce DTOs `@Serializabl
 Patrones destacados:
 
 - **Batch loading anti N+1** en `TrainingRepositoryImp`: los listados cargan entrenamientos y solo los `training_id` de sus ejercicios para el contador (`exerciseCount`); el detalle completo se reserva a `getTrainingById`. Los listados no cargan comentarios ni adjuntos.
+- **Inserción en lote (P-12)** en `TrainingRepositoryImp.createTrainingsBatch`: un insert de `trainings` con ids generados en cliente y otro de `training_exercises`. Se usa para duplicar una semana de grupo y para asignar una plantilla a todos los miembros de una fecha; es todo o nada y no envía notificaciones.
 - **Consultas batch** también en estadísticas (`GetStatsOverviewUseCase`), resumen de simulacro, miembros de grupos y resultados de varios clientes.
 - **Paginación en servidor** en los historiales de entrenamientos y resultados (`range` + `count=exact`), con filtros server-side y exportación CSV completa solo al pulsar compartir.
 - **Carga por lotes de pruebas físicas** en `OppositionRepositoryImp` para evitar una query por oposición.

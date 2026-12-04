@@ -2,6 +2,7 @@ package com.oppositrack.data.repository
 
 import com.oppositrack.core.data.SupabaseClientProvider
 import com.oppositrack.core.util.Result
+import com.oppositrack.domain.model.NewTraining
 import com.oppositrack.domain.model.NotificationType
 import com.oppositrack.domain.model.TemplateCategory
 import com.oppositrack.domain.model.TemplateDifficulty
@@ -312,78 +313,136 @@ class TrainingTemplateRepositoryImp(
         notes: String?
     ): Result<List<Training>> {
         return try {
-            val trainings = mutableListOf<Training>()
-
-            // Get all target client IDs (direct + from groups)
-            val allClientIds = mutableSetOf<String>()
-
-            // Add direct clients
-            clientIds?.let { allClientIds.addAll(it) }
-
-            // Add clients from groups
-            groupIds?.forEach { groupId ->
-                val membersResult = groupRepository.getGroupMembers(groupId)
-                if (membersResult.isSuccess) {
-                    val members = membersResult.getOrNull() ?: emptyList()
-                    allClientIds.addAll(members.map { it.id })
-                }
+            val template = when (val templateResult = getTemplateById(templateId)) {
+                is Result.Success -> templateResult.data
+                is Result.Error -> return Result.error(
+                    templateResult.exception,
+                    templateResult.message ?: "Plantilla no encontrada"
+                )
             }
 
-            // Create one training for each client
-            allClientIds.forEach { clientId ->
-                val trainingResult = createTrainingFromTemplate(
-                    templateId = templateId,
-                    clientId = clientId,
-                    scheduledDate = scheduledDate,
-                    notes = notes
+            // Resuelve los destinatarios una sola vez y conserva de qué grupo
+            // viene cada cliente. El group_id es lo que permite a P-12
+            // duplicar después la semana del grupo.
+            val targets = resolveClientTargets(clientIds, groupIds)
+            if (targets.isEmpty()) {
+                return Result.error(
+                    IllegalStateException("No targets"),
+                    "No se pudieron crear entrenamientos"
                 )
+            }
 
-                if (trainingResult.isSuccess) {
-                    val training = trainingResult.getOrNull()
-                    if (training != null) {
-                        trainings.add(training)
+            val drafts = targets.map { (clientId, groupId) ->
+                NewTraining(
+                    clientId = clientId,
+                    trainerId = template.trainerId,
+                    groupId = groupId,
+                    trainingType = TrainingType.TRAINER_ASSIGNED,
+                    title = template.name,
+                    description = buildTemplateTrainingDescription(template, notes),
+                    templateId = templateId,
+                    difficulty = template.difficulty,
+                    category = template.category,
+                    estimatedDuration = template.estimatedDuration,
+                    scheduledDate = scheduledDate,
+                    exercises = template.exercises.map { exercise ->
+                        TrainingExercise(
+                            id = "",
+                            trainingId = "",
+                            exerciseName = exercise.exerciseName,
+                            physicalTestId = null,
+                            sets = exercise.sets,
+                            repetitions = exercise.repetitions,
+                            notes = exercise.notes,
+                            orderIndex = exercise.orderIndex
+                        )
+                    }
+                )
+            }
+
+            // Un único insert para todos los clientes de la fecha: evita N
+            // llamadas por miembro al asignar varias semanas (P-12).
+            val trainings = when (val batch = trainingRepository.createTrainingsBatch(drafts)) {
+                is Result.Success -> batch.data
+                is Result.Error -> return Result.error(
+                    batch.exception,
+                    batch.message ?: "No se pudieron crear entrenamientos"
+                )
+            }
+
+            if (trainings.isEmpty()) {
+                return Result.error(
+                    IllegalStateException("No trainings created"),
+                    "No se pudieron crear entrenamientos"
+                )
+            }
+
+            // Una notificación por cliente, apuntando a su entrenamiento.
+            val localDate = scheduledDate
+                .toLocalDateTime(TimeZone.currentSystemDefault())
+                .date
+            trainings.forEach { training ->
+                notificationRepository.createNotificationsForClients(
+                    clientIds = listOf(training.clientId),
+                    type = NotificationType.TRAINING_ASSIGNED,
+                    title = "Nuevo entrenamiento asignado",
+                    message = "Tu entrenador te ha asignado un entrenamiento para el " +
+                        localDate.day + "/" + localDate.month.number + "/" + localDate.year,
+                    relatedEntityId = training.id
+                )
+            }
+
+            Result.success(trainings)
+        } catch (e: Exception) {
+            println("❌ Error al asignar plantilla: " + e.message)
+            e.printStackTrace()
+            Result.error(e, "Error al asignar plantilla")
+        }
+    }
+
+    private suspend fun resolveClientTargets(
+        clientIds: List<String>?,
+        groupIds: List<String>?
+    ): LinkedHashMap<String, String?> {
+        val targets = linkedMapOf<String, String?>()
+
+        clientIds.orEmpty()
+            .filter { it.isNotBlank() }
+            .forEach { clientId ->
+                if (!targets.containsKey(clientId)) targets[clientId] = null
+            }
+
+        groupIds.orEmpty()
+            .filter { it.isNotBlank() }
+            .forEach { groupId ->
+                val membersResult = groupRepository.getGroupMembers(groupId)
+                if (membersResult.isSuccess) {
+                    membersResult.getOrNull().orEmpty().forEach { member ->
+                        if (!targets.containsKey(member.id)) targets[member.id] = groupId
                     }
                 }
             }
 
-            // Enviar notificaciones in-app a todos los clientes afectados. Cada
-            // notificación apunta al entrenamiento concreto de su cliente: una
-            // asignación a un grupo crea un entrenamiento distinto por miembro.
-            if (trainings.isNotEmpty()) {
-                val localDate = scheduledDate
-                    .toLocalDateTime(TimeZone.currentSystemDefault())
-                    .date
-                trainings.forEach { training ->
-                    notificationRepository.createNotificationsForClients(
-                        clientIds = listOf(training.clientId),
-                        type = NotificationType.TRAINING_ASSIGNED,
-                        title = "Nuevo entrenamiento asignado",
-                        message = "Tu entrenador te ha asignado un entrenamiento para el ${localDate.day}/${localDate.month.number}/${localDate.year}",
-                        relatedEntityId = training.id
-                    )
-                }
-            }
+        return targets
+    }
 
-            if (trainings.isEmpty()) {
-                Result.error(
-                    IllegalStateException("No trainings created"),
-                    "No se pudieron crear entrenamientos"
-                )
-            } else {
-                Result.success(trainings)
-            }
-        } catch (e: Exception) {
-            println("❌ Error al asignar plantilla: ${e.message}")
-            e.printStackTrace()
-            Result.error(e, "Error al asignar plantilla")
+    private fun buildTemplateTrainingDescription(
+        template: TrainingTemplate,
+        notes: String?
+    ): String = buildString {
+        append(template.description)
+        if (!notes.isNullOrBlank()) {
+            append("\n\nNotas: " + notes)
         }
+        append("\n\nCreado desde plantilla: " + template.name)
     }
 
     override suspend fun createTrainingFromTemplate(
         templateId: String,
         clientId: String,
         scheduledDate: Instant,
-        notes: String?
+        notes: String?,
+        groupId: String?
     ): Result<Training> {
         return try {
             // Get template
@@ -408,25 +467,19 @@ class TrainingTemplateRepositoryImp(
                 )
             }
 
-            // Build description
-            val description = buildString {
-                append(template.description)
-                if (!notes.isNullOrBlank()) {
-                    append("\n\nNotas: $notes")
-                }
-                append("\n\nCreado desde plantilla: ${template.name}")
-            }
-
             // Create training
             trainingRepository.createTraining(
                 clientId = clientId,
                 trainerId = template.trainerId,
-                groupId = null,
+                groupId = groupId,
                 trainingType = TrainingType.TRAINER_ASSIGNED,
                 title = template.name,
-                description = description,
+                description = buildTemplateTrainingDescription(template, notes),
                 physicalTestId = null,
                 templateId = templateId,
+                difficulty = template.difficulty,
+                category = template.category,
+                estimatedDuration = template.estimatedDuration,
                 scheduledDate = scheduledDate,
                 exercises = trainingExercises
             )

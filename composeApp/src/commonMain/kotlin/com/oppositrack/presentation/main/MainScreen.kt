@@ -85,6 +85,7 @@ private val SkeletonHeadingHeight = 28.dp
  * @param onNavigateToClientDetail Callback to navigate to client detail (TRAINER only)
  * @param onNavigateToGroupDetail Callback to navigate to group detail (TRAINER only)
  * @param onNavigateToTemplateDetail Callback to navigate to template detail (TRAINER only)
+ * @param onNavigateToAssignTemplate Callback to assign a template to clients/groups (TRAINER only)
  * @param onNavigateToSelectTemplate Callback to navigate to template selection for client (TRAINER only)
  */
 @Composable
@@ -100,6 +101,7 @@ fun MainScreen(
     onNavigateToClientDetail: ((String) -> Unit)? = null,
     onNavigateToGroupDetail: ((String) -> Unit)? = null,
     onNavigateToTemplateDetail: ((String?) -> Unit)? = null,
+    onNavigateToAssignTemplate: ((String) -> Unit)? = null,
     onNavigateToSelectTemplate: ((String?, String?, LocalDateTime) -> Unit)? = null,
     onNavigateToMonthlyCalendar: ((Int, Int) -> Unit)? = null,
     onNavigateToResultHistory: ((String?) -> Unit)? = null,
@@ -275,6 +277,9 @@ fun MainScreen(
                                         UserRole.TRAINER -> TrainingTemplatesScreen(
                                             onNavigateToDetail = { templateId ->
                                                 onNavigateToTemplateDetail?.invoke(templateId)
+                                            },
+                                            onAssignTemplate = { templateId ->
+                                                onNavigateToAssignTemplate?.invoke(templateId)
                                             }
                                         )
                                         else -> PlaceholderContent("No disponible")

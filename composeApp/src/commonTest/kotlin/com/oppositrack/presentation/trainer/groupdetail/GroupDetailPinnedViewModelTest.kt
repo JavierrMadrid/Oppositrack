@@ -4,6 +4,7 @@ import com.oppositrack.data.repository.fake.FakeAuthRepository
 import com.oppositrack.data.repository.fake.FakeGroupRepository
 import com.oppositrack.data.repository.fake.FakeOppositionRepository
 import com.oppositrack.data.repository.fake.FakePinnedMessageRepository
+import com.oppositrack.data.repository.fake.FakeTrainingRepository
 import com.oppositrack.data.repository.fake.FakeUserRepository
 import com.oppositrack.domain.model.PinnedMessage
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
@@ -17,6 +18,7 @@ import com.oppositrack.domain.usecase.opposition.GetAllOppositionsUseCase
 import com.oppositrack.domain.usecase.pinned.GetPinnedMessageForGroupUseCase
 import com.oppositrack.domain.usecase.pinned.PinGroupMessageUseCase
 import com.oppositrack.domain.usecase.pinned.UnpinMessageUseCase
+import com.oppositrack.domain.usecase.template.DuplicateGroupWeekUseCase
 import com.oppositrack.domain.usecase.trainer.GetTrainerClientsUseCase
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -50,12 +52,14 @@ class GroupDetailPinnedViewModelTest {
     private lateinit var groupRepository: FakeGroupRepository
     private lateinit var userRepository: FakeUserRepository
     private lateinit var pinnedRepository: FakePinnedMessageRepository
+    private lateinit var trainingRepository: FakeTrainingRepository
 
     @BeforeTest
     fun setup() {
         Dispatchers.setMain(dispatcher)
         groupRepository = FakeGroupRepository()
         userRepository = FakeUserRepository()
+        trainingRepository = FakeTrainingRepository()
         pinnedRepository = FakePinnedMessageRepository(groupRepository)
         pinnedRepository.currentTrainerId = TRAINER_ID
         pinnedRepository.trainerNames[TRAINER_ID] = "Test Trainer"
@@ -202,6 +206,11 @@ class GroupDetailPinnedViewModelTest {
             unpinMessageUseCase = UnpinMessageUseCase(
                 getCurrentUserUseCase = currentUser,
                 pinnedMessageRepository = pinnedRepository
+            ),
+            duplicateGroupWeekUseCase = DuplicateGroupWeekUseCase(
+                getCurrentUserUseCase = currentUser,
+                groupRepository = groupRepository,
+                trainingRepository = trainingRepository
             )
         )
     }

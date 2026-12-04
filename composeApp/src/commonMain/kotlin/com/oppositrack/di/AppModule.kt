@@ -369,7 +369,10 @@ val domainModule = module {
     singleOf(::UpdateTemplateUseCase)
     singleOf(::DeleteTemplateUseCase)
     singleOf(::AssignTemplateUseCase)
+    singleOf(::AssignTemplateForWeeksUseCase)
     singleOf(::CreateTrainingFromTemplateUseCase)
+    // P-12 · duplicado de la semana anterior de un grupo
+    singleOf(::DuplicateGroupWeekUseCase)
 }
 
 val presentationModule = module {
@@ -612,7 +615,9 @@ val presentationModule = module {
             // P-08 · mensaje fijado del grupo
             getPinnedMessageForGroupUseCase = get(),
             pinGroupMessageUseCase = get(),
-            unpinMessageUseCase = get()
+            unpinMessageUseCase = get(),
+            // P-12 · duplicar la semana anterior del grupo
+            duplicateGroupWeekUseCase = get()
         )
     }
 
@@ -640,7 +645,9 @@ val presentationModule = module {
             getTemplateByIdUseCase = get(),
             getTrainerClientsUseCase = get(),
             getMyGroupsUseCase = get(),
-            assignTemplateUseCase = get()
+            assignTemplateUseCase = get(),
+            // P-12 · repetición por semanas
+            assignTemplateForWeeksUseCase = get()
         )
     }
 

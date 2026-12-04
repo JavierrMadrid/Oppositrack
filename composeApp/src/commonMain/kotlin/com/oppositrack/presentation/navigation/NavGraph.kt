@@ -273,6 +273,9 @@ fun NavGraph(
                 onNavigateToTemplateDetail = { templateId ->
                     navController.navigate(Screen.TemplateDetail(templateId))
                 },
+                onNavigateToAssignTemplate = { templateId ->
+                    navController.navigate(Screen.AssignTemplate(templateId))
+                },
                 onNavigateToSelectTemplate = { clientId, groupId, selectedDateTime ->
                     // Convert LocalDateTime to ISO string with selected time
                     val instant = selectedDateTime.toInstant(TimeZone.currentSystemDefault())
@@ -799,6 +802,9 @@ fun NavGraph(
                 viewModel = viewModel,
                 onNavigateBack = {
                     navController.popBackStack()
+                },
+                onAssignTemplate = { templateId ->
+                    navController.navigate(Screen.AssignTemplate(templateId))
                 }
             )
         }

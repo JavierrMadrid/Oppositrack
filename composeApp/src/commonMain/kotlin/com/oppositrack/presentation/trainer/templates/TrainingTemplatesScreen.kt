@@ -12,9 +12,15 @@ import androidx.compose.material.icons.automirrored.filled.LibraryBooks
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -39,12 +45,24 @@ import org.koin.compose.koinInject
 @Composable
 fun TrainingTemplatesScreen(
     viewModel: TrainingTemplatesViewModel = koinInject(),
-    onNavigateToDetail: (String?) -> Unit = {}
+    onNavigateToDetail: (String?) -> Unit = {},
+    onAssignTemplate: (String) -> Unit = {}
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    // Plantilla cuya eliminación está pendiente de confirmar
+    var pendingDelete by remember { mutableStateOf<TrainingTemplate?>(null) }
+
+    LaunchedEffect(state.error) {
+        state.error?.let { message ->
+            snackbarHostState.showSnackbar(message)
+            viewModel.onEvent(TrainingTemplatesEvent.DismissError)
+        }
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text("Plantillas de entrenamientos") },
@@ -184,9 +202,8 @@ fun TrainingTemplatesScreen(
                                 TemplateCard(
                                     template = template,
                                     onTemplateClick = { onNavigateToDetail(template.id) },
-                                    onDeleteClick = {
-                                        viewModel.onEvent(TrainingTemplatesEvent.DeleteTemplate(template.id))
-                                    }
+                                    onAssignClick = { onAssignTemplate(template.id) },
+                                    onDeleteClick = { pendingDelete = template }
                                 )
                             }
                         }
@@ -199,6 +216,45 @@ fun TrainingTemplatesScreen(
                 }
             }
         }
+    }
+
+    // Confirmación de borrado: la papelera nunca elimina directamente
+    pendingDelete?.let { template ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            title = { Text("Eliminar plantilla") },
+            text = {
+                Text(
+                    "¿Seguro que quieres eliminar \"${template.name}\"? " +
+                        "Esta acción no se puede deshacer."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.onEvent(TrainingTemplatesEvent.DeleteTemplate(template.id))
+                        pendingDelete = null
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Eliminar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) {
+                    Text("Cancelar")
+                }
+            }
+        )
     }
 }
 
@@ -275,8 +331,13 @@ private fun EmptyTemplatesContent(modifier: Modifier = Modifier) {
 private fun TemplateCard(
     template: TrainingTemplate,
     onTemplateClick: () -> Unit,
+    onAssignClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
+    // El borrado vive en el menú de overflow y nunca se ejecuta directo:
+    // la pantalla pide confirmación antes de eliminar.
+    var showMenu by remember { mutableStateOf(false) }
+
     ElevatedCard(
         onClick = onTemplateClick,
         modifier = Modifier
@@ -284,93 +345,146 @@ private fun TemplateCard(
             .padding(horizontal = 16.dp),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
             ) {
-                // Template name
-                Text(
-                    text = template.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-
-                // Description
-                Text(
-                    text = template.description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                // Meta info
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    // Exercise count
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.FitnessCenter,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = "${template.exerciseCount} ejercicios",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    // Duration
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Timer,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = "${template.estimatedDuration} min",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    // Difficulty indicator — colored dot
-                    Box(
-                        modifier = Modifier
-                            .size(14.dp)
-                            .background(
-                                color = when (template.difficulty) {
-                                    TemplateDifficulty.BEGINNER -> MaterialTheme.colorScheme.tertiary
-                                    TemplateDifficulty.INTERMEDIATE -> MaterialTheme.colorScheme.secondary
-                                    TemplateDifficulty.ADVANCED -> MaterialTheme.colorScheme.error
-                                },
-                                shape = CircleShape
-                            )
+                    // Template name
+                    Text(
+                        text = template.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
                     )
+
+                    // Description
+                    Text(
+                        text = template.description,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Box {
+                    IconButton(onClick = { showMenu = true }) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "Más opciones de ${template.name}",
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    DropdownMenu(
+                        expanded = showMenu,
+                        onDismissRequest = { showMenu = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = "Eliminar plantilla",
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            },
+                            onClick = {
+                                showMenu = false
+                                onDeleteClick()
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        )
+                    }
                 }
             }
 
-            IconButton(onClick = onDeleteClick) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = "Eliminar plantilla",
-                    tint = MaterialTheme.colorScheme.error
+            // Meta info
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                // Exercise count
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.FitnessCenter,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "${template.exerciseCount} ejercicios",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                // Duration
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Timer,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "${template.estimatedDuration} min",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                // Difficulty indicator — colored dot
+                Box(
+                    modifier = Modifier
+                        .size(14.dp)
+                        .background(
+                            color = when (template.difficulty) {
+                                TemplateDifficulty.BEGINNER -> MaterialTheme.colorScheme.tertiary
+                                TemplateDifficulty.INTERMEDIATE -> MaterialTheme.colorScheme.secondary
+                                TemplateDifficulty.ADVANCED -> MaterialTheme.colorScheme.error
+                            },
+                            shape = CircleShape
+                        )
                 )
+            }
+
+            // Acción principal y descubrible: asignar la plantilla
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                FilledTonalButton(
+                    onClick = onAssignClick,
+                    modifier = Modifier.semantics {
+                        contentDescription = "Asignar plantilla a clientes o grupos"
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PersonAdd,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Asignar")
+                }
             }
         }
     }

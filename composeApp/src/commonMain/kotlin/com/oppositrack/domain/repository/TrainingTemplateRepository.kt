@@ -67,12 +67,16 @@ interface TrainingTemplateRepository {
 
     /**
      * Create training from template
+     *
+     * [groupId] etiqueta el entrenamiento con el grupo por el que se asignó
+     * (P-12). Es null cuando la asignación es directa a un cliente.
      */
     suspend fun createTrainingFromTemplate(
         templateId: String,
         clientId: String,
         scheduledDate: Instant,
-        notes: String?
+        notes: String?,
+        groupId: String? = null
     ): Result<Training>
 
     /**

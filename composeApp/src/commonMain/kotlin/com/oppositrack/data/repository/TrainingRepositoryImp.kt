@@ -28,6 +28,7 @@ import kotlinx.serialization.json.put
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
+import kotlin.uuid.Uuid
 
 /**
  * Implementation of TrainingRepository using Supabase
@@ -195,6 +196,40 @@ class TrainingRepositoryImp(
             Result.success(trainings)
         } catch (e: Exception) {
             Result.error(e, "Error al cargar entrenamientos de clientes")
+        }
+    }
+
+    /**
+     * Entrenamientos de un grupo en [start, endExclusive), con ejercicios.
+     *
+     * Una consulta para los entrenamientos y otra batch para sus ejercicios:
+     * no hay N+1 por entrenamiento. Orden ascendente por fecha, que es el
+     * orden natural para duplicar una semana (P-12).
+     */
+    override suspend fun getTrainingsForGroupInRange(
+        groupId: String,
+        start: Instant,
+        endExclusive: Instant
+    ): Result<List<Training>> {
+        if (groupId.isBlank() || endExclusive <= start) {
+            return Result.success(emptyList())
+        }
+        return try {
+            val trainingsData = postgrest
+                .from("trainings")
+                .select {
+                    filter {
+                        eq("group_id", groupId)
+                        gte("scheduled_date", start.toString())
+                        lt("scheduled_date", endExclusive.toString())
+                    }
+                    order(column = "scheduled_date", order = Order.ASCENDING)
+                }
+                .decodeList<TrainingData>()
+
+            Result.success(loadTrainingsWithExercisesBatch(trainingsData, strict = true))
+        } catch (e: Exception) {
+            Result.error(e, "Error al cargar los entrenamientos del grupo")
         }
     }
 
@@ -373,6 +408,112 @@ class TrainingRepositoryImp(
             Result.success(training)
         } catch (e: Exception) {
             Result.error(e, "Error al crear entrenamiento")
+        }
+    }
+
+    /**
+     * Crea entrenamientos en lote con dos inserts: uno para las filas de
+     * `trainings` y otro para todos sus ejercicios.
+     *
+     * Genera los ids en cliente para poder asociar cada fila devuelta con sus
+     * ejercicios sin depender del orden de PostgREST. Si falla el insert de
+     * ejercicios, borra las filas de `trainings` ya creadas para no dejar
+     * entrenamientos vacíos; así el lote es todo o nada y devuelve
+     * [Result.Error].
+     */
+    override suspend fun createTrainingsBatch(
+        trainings: List<NewTraining>
+    ): Result<List<Training>> {
+        if (trainings.isEmpty()) return Result.success(emptyList())
+
+        return try {
+            val inserts = trainings.map { draft ->
+                TrainingBatchInsert(
+                    id = Uuid.random().toString(),
+                    clientId = draft.clientId,
+                    trainerId = draft.trainerId,
+                    groupId = draft.groupId,
+                    trainingType = draft.trainingType.name,
+                    title = draft.title,
+                    description = draft.description,
+                    physicalTestId = draft.physicalTestId,
+                    templateId = draft.templateId,
+                    difficulty = draft.difficulty?.name,
+                    category = draft.category?.name,
+                    estimatedDuration = draft.estimatedDuration,
+                    color = draft.color,
+                    simulationGroupId = draft.simulationGroupId,
+                    scheduledDate = draft.scheduledDate.toString(),
+                    status = draft.status.name
+                )
+            }
+
+            val createdData = postgrest
+                .from("trainings")
+                .insert(inserts) {
+                    select()
+                }
+                .decodeList<TrainingData>()
+
+            val draftsById = inserts
+                .mapIndexed { index, insert -> insert.id to trainings[index] }
+                .toMap()
+
+            val exercisesInsert = createdData.flatMap { created ->
+                draftsById[created.id]?.exercises.orEmpty().map { exercise ->
+                    TrainingExerciseInsert(
+                        trainingId = created.id,
+                        exerciseName = exercise.exerciseName,
+                        physicalTestId = exercise.physicalTestId,
+                        targetValue = exercise.targetValue,
+                        sets = exercise.sets,
+                        repetitions = exercise.repetitions,
+                        notes = exercise.notes,
+                        orderIndex = exercise.orderIndex
+                    )
+                }
+            }
+
+            if (exercisesInsert.isNotEmpty()) {
+                try {
+                    postgrest
+                        .from("training_exercises")
+                        .insert(exercisesInsert)
+                } catch (e: Exception) {
+                    // Compensación: sin transacción entre las dos tablas, se
+                    // deshacen los entrenamientos para no dejar filas sin
+                    // ejercicios.
+                    try {
+                        postgrest
+                            .from("trainings")
+                            .delete {
+                                filter { isIn("id", createdData.map { it.id }) }
+                            }
+                    } catch (_: Exception) {
+                        // Si también falla el borrado, se propaga el error
+                        // original; RLS y la FK dejan el estado recuperable.
+                    }
+                    throw e
+                }
+            }
+
+            val createdById = createdData.associateBy { it.id }
+            val orderedCreated = inserts.mapNotNull { createdById[it.id] }
+            val result = loadTrainingsWithExercisesBatch(orderedCreated)
+
+            // Refresca los calendarios abiertos sin bloquear la respuesta.
+            backgroundScope.launch {
+                result.map { it.clientId }.distinct().forEach { clientId ->
+                    emitTrainingUpdate(clientId)
+                }
+                result.mapNotNull { it.trainerId }.distinct().forEach { trainerId ->
+                    emitTrainerTrainingUpdate(trainerId)
+                }
+            }
+
+            Result.success(result)
+        } catch (e: Exception) {
+            Result.error(e, "Error al crear entrenamientos en lote")
         }
     }
 
@@ -855,6 +996,52 @@ class TrainingRepositoryImp(
     }
 
     /**
+     * Batch-loads trainings with their full exercises in two queries: one for
+     * the trainings (already fetched) and one IN-clause for all exercise rows.
+     * Used by P-12 to duplicate a group week without one query per training.
+     */
+    private suspend fun loadTrainingsWithExercisesBatch(
+        trainingDataList: List<TrainingData>,
+        strict: Boolean = false
+    ): List<Training> {
+        if (trainingDataList.isEmpty()) return emptyList()
+
+        val loadExercises: suspend () -> Map<String, List<TrainingExerciseData>> = {
+            postgrest
+                .from("training_exercises")
+                .select {
+                    filter { isIn("training_id", trainingDataList.map { it.id }) }
+                    order(column = "order_index", order = Order.ASCENDING)
+                }
+                .decodeList<TrainingExerciseData>()
+                .groupBy { it.trainingId }
+        }
+
+        val exercisesByTraining = if (strict) {
+            loadExercises()
+        } else {
+            try {
+                loadExercises()
+            } catch (_: Exception) {
+                emptyMap()
+            }
+        }
+
+        return trainingDataList.map { data ->
+            val exercises = exercisesByTraining[data.id]
+                .orEmpty()
+                .sortedBy { it.orderIndex }
+                .map { it.toDomain() }
+            data.toDomain(
+                exercises = exercises,
+                comments = emptyList(),
+                attachments = emptyList(),
+                exerciseCount = exercises.size
+            )
+        }
+    }
+
+    /**
      * Cuenta los ejercicios de una lista de entrenamientos en una sola consulta
      * ligera (solo la columna `training_id`). Devuelve el conteo por id; si la
      * consulta falla, devuelve un mapa vacío para no romper el listado.
@@ -1054,6 +1241,31 @@ class TrainingRepositoryImp(
         @SerialName("status") val status: String
     )
 
+
+    /**
+     * Fila de `trainings` para el insert en lote. Incluye el id generado en
+     * cliente para poder mapear la respuesta con los ejercicios de cada
+     * borrador sin depender del orden de PostgREST.
+     */
+    @Serializable
+    private data class TrainingBatchInsert(
+        @SerialName("id") val id: String,
+        @SerialName("client_id") val clientId: String,
+        @SerialName("trainer_id") val trainerId: String?,
+        @SerialName("group_id") val groupId: String?,
+        @SerialName("training_type") val trainingType: String,
+        @SerialName("title") val title: String,
+        @SerialName("description") val description: String?,
+        @SerialName("physical_test_id") val physicalTestId: String?,
+        @SerialName("template_id") val templateId: String?,
+        @SerialName("difficulty") val difficulty: String?,
+        @SerialName("category") val category: String?,
+        @SerialName("estimated_duration") val estimatedDuration: Int?,
+        @SerialName("color") val color: String?,
+        @SerialName("simulation_group_id") val simulationGroupId: String?,
+        @SerialName("scheduled_date") val scheduledDate: String,
+        @SerialName("status") val status: String
+    )
 
     @Serializable
     private data class TrainingExerciseData(

@@ -25,6 +25,7 @@
 | 2026-12-04 | P-09: plan inverso | Plan DRAFT con semanas/bloques y plantillas generado desde la fecha de examen; distribución 40/30/20/10, edición semanal y sin publicación automática. | Ver preguntas 2.14: reparto de bloques, plan único, transacción y plantillas. |
 | 2026-12-04 | P-10: semana publicada | Publicar/despublicar el plan; el cliente ve "Semana X de Y · preparada por [entrenador]" con bloque y sesiones. El plan publicado es de solo lectura para el entrenador. | Ver preguntas 2.15: aviso al publicar, edición en caliente y archivo. |
 | 2026-12-04 | P-11: contexto de ajustes | La cola muestra adherencia de 14 días, RPE medio, última marca, días hasta el examen y sesión ancla, calculados en lote. | Ver preguntas 2.16: definición de días disponibles, adherencia con grupos y rendimiento del historial. |
+| 2026-12-04 | P-12: asignación masiva | Repetición por semanas/días con insert batch por fecha y duplicado de la semana anterior con entrenamientos y ejercicios. | Ver preguntas 2.17: alcance del duplicado, notas y límites de la repetición. |
 
 ## 2. Preguntas abiertas para la revisión
 
@@ -190,6 +191,18 @@
   deuda de visibilidad, no un fallo de la cola.
 - El cálculo carga todo el historial de entrenamientos de los clientes
   implicados; con años de datos conviene una consulta por rango de fechas.
+
+### 2.17 Asignación masiva por semanas
+
+- La repetición crea una sesión por fecha y miembro del grupo; con muchos
+  miembros y semanas puede generar cientos de filas.
+- El duplicado copia entrenamientos y ejercicios, pero no notas de sesión,
+  RPE, check-in, comentarios ni resultados (correcto para una copia limpia).
+- **Pregunta:** ¿la repetición debe saltar festivos o días sin disponibilidad?
+- **Pregunta:** ¿conviene un límite duro de sesiones por operación (p. ej. 200)
+  y un aviso antes de crear?
+- **Pregunta:** ¿el duplicado debe permitir elegir origen/destino o siempre
+  semana anterior → actual?
 
 ## 3. Bloqueos externos (no se pueden resolver desde el código)
 

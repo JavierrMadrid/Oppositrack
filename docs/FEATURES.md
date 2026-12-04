@@ -114,10 +114,11 @@ Estados: `SCHEDULED`, `IN_PROGRESS`, `COMPLETED`, `MISSED`, `CANCELLED`.
 ### 7. Entrenador: plantillas y asignaciones
 
 1. Crea una plantilla con nombre, categoría, dificultad, duración y ejercicios.
-2. Asigna la plantilla a un cliente o grupo en una fecha, o crea un entrenamiento desde cero.
-3. Se crea un `TRAINER_ASSIGNED` con los ejercicios (copiados de la plantilla o definidos a mano).
-4. El cliente lo ve en su calendario y lo completa. En sus tarjetas y en el detalle aparece el sello "Preparado por tu entrenador" (o "Preparado por <nombre>" si está disponible); el sello no se muestra en libres, simulaciones ni notas, ni en la vista del entrenador.
-5. El entrenador puede editar o eliminar la asignación.
+2. En la pestaña "Plantillas", cada tarjeta muestra un botón "Asignar" visible (y el detalle de una plantilla guardada, una acción de asignar en la barra superior). Eliminar vive en el menú de overflow y pide confirmación.
+3. Asigna la plantilla a un cliente o grupo en una fecha o por semanas, o crea un entrenamiento desde cero.
+4. Se crea un `TRAINER_ASSIGNED` con los ejercicios (copiados de la plantilla o definidos a mano).
+5. El cliente lo ve en su calendario y lo completa. En sus tarjetas y en el detalle aparece el sello "Preparado por tu entrenador" (o "Preparado por <nombre>" si está disponible); el sello no se muestra en libres, simulaciones ni notas, ni en la vista del entrenador.
+6. El entrenador puede editar o eliminar la asignación.
 
 ### 8. Chat entrenador-cliente
 
@@ -614,6 +615,116 @@ El entrenador puede comentar una sesión (`TRAINING`) o una marca
   antes del inicio, después del examen, error de carga sin romper Inicio y
   refresco al volver tras publicar.
 
+### 20. Asignación masiva por semanas y duplicado de semana
+
+**Estado**
+
+- P-12 está implementado en dominio, datos, contrato y UI. No hay migración
+  SQL: se reutilizan `trainings` y `training_exercises`.
+- La asignación de una sola fecha (`AssignTemplateUseCase`) se mantiene sin
+  cambios de contrato y sigue disponible en la misma pantalla. La asignación
+  por semanas la envuelve y el duplicado usa una inserción en lote nueva.
+
+**Flujo implementado (UI)**
+
+- Entrada: pestaña "Plantillas" del entrenador (`TrainingTemplatesScreen`) →
+  botón "Asignar" de la tarjeta, o acción "Asignar a clientes o grupos" del
+  detalle de una plantilla guardada → `AssignTemplateScreen`
+  (`presentation/template/assign/`). El listado de plantillas del calendario
+  (`TemplateListScreen`) también ofrece "Asignar" en cada tarjeta.
+- La pantalla abre en el modo "Una fecha" de siempre: fecha y hora, clientes
+  y/o grupos, notas y "Asignar entrenamiento". Al terminar vuelve atrás.
+- El selector segmentado "Repetir por semanas" cambia al modo P-12, con la
+  misma lista de destinatarios y notas:
+  - fecha de inicio (por defecto el lunes de la semana actual);
+  - chips 1..12 para el número de semanas;
+  - chips L-M-X-J-V-S-D para los días (con descripción accesible completa);
+  - hora de inicio (por defecto 18:00).
+- Resumen en vivo bajo el formulario: "12 sesiones en 4 semanas: 30 nov, 2 dic,
+  4 dic…". El cálculo es local (`weekSchedule`) y replica la regla del caso de
+  uso; un test comprueba que coincide con `Summary.dates`.
+- Validación inline junto al campo que falla: sin destinatarios, sin días,
+  semanas fuera de 1..12 y sin fecha de inicio. Los errores de red o de sesión
+  se muestran al final del formulario.
+- Al confirmar se llama a `AssignTemplateForWeeksUseCase` con el `trainerId`
+  de la sesión y, al terminar, un diálogo resume lo ocurrido: entrenamientos
+  creados, fechas fallidas ("No se pudieron asignar: 2 dic, 4 dic") y el resto
+  de fechas programadas. "Hecho" cierra la pantalla.
+- Si la fecha de inicio no es lunes, la pantalla avisa de que la semana
+  empieza el lunes y de que los días anteriores no se asignan (misma regla que
+  el caso de uso).
+- Duplicado: en `GroupDetailScreen`, tarjeta "Duplicar la semana anterior"
+  con el rango origen → destino ("De la semana del 30 nov – 6 dic a la del
+  7 – 13 dic"). El diálogo de confirmación repite el sentido de la copia y llama a
+  `DuplicateGroupWeekUseCase`; la cabecera muestra progreso y el error se
+  queda dentro del diálogo. Al terminar, snackbar con "Se han duplicado N
+  entrenamientos…" (o "No había entrenamientos que duplicar…"), se cierra el
+  diálogo y la vista se refresca sin tapar el contenido con el loader.
+
+**Contrato**
+
+- `AssignTemplateForWeeksUseCase.Params(templateId, trainerId, groupIds?,
+  clientIds?, startDate, weeks, daysOfWeek, hour = 18, minute = 0,
+  notes?)`. Valida sesión de entrenador (y que `trainerId` coincida),
+  destinatarios, `weeks` 1..12, días no vacíos, hora 0..23 y minuto 0..59.
+  Devuelve `Summary(createdCount, dates, failedDates)`.
+- Fechas: lunes de `startDate` (`weekStartOf`) + desplazamiento ISO del día
+  + 7 días por semana. Se descartan las anteriores a `startDate`; la hora se
+  interpreta en `Europe/Madrid` (CET/CEST incluidos).
+- Cada fecha delega en `AssignTemplateUseCase`. Un fallo se acumula en
+  `failedDates` y no cancela el resto. El repositorio inserta en lote todos
+  los destinatarios de una fecha, así que el coste es O(fechas), no
+  O(fechas × clientes).
+- `DuplicateGroupWeekUseCase.Params(groupId, sourceWeekStart,
+  targetWeekStart = sourceWeekStart + 7 días)`. Exige sesión de entrenador y
+  que el grupo sea suyo. Carga los entrenamientos del grupo en
+  `[sourceWeekStart, sourceWeekStart + 7)` con sus ejercicios y crea copias
+  desplazadas, manteniendo la hora local, cliente, grupo, plantilla, título,
+  descripción, dificultad, duración y ejercicios. Las copias nacen
+  `SCHEDULED` y sin RPE, notas de sesión, check-in, comentarios, adjuntos,
+  resultados, color ni `simulation_group_id`. Las notas (`NOTE`) no se
+  duplican. Semana vacía → 0.
+- Repositorio: `TrainingRepository.getTrainingsForGroupInRange(groupId,
+  start, endExclusive)` y `createTrainingsBatch(List<NewTraining>)`.
+  `NewTraining` es el modelo de entrada del lote. La inserción es todo o
+  nada y no envía notificaciones.
+- `TrainingTemplateRepository.assignTemplate` conserva ahora el
+  `group_id` de cada miembro y copia dificultad, categoría y duración de la
+  plantilla; es lo que permite que el duplicado de semana encuentre y
+  reproduzca los entrenamientos asignados por grupo.
+
+**Persistencia**
+
+- Sin tablas nuevas ni migración. `group_id` ya existe en `trainings`. El
+  duplicado no copia comentarios, adjuntos ni `test_results`, porque viven en
+  tablas aparte y nunca se insertan.
+- RLS se mantiene: el entrenador solo puede leer y escribir entrenamientos de
+  sus clientes/grupos; el lote no relaja ninguna política.
+
+**Tests**
+
+- Dominio con fakes in-memory: 4 semanas × 3 días = 12 fechas cruzando mes y
+  año, descarte de fechas anteriores al inicio, hora local en invierno y
+  verano, días vacíos, semanas fuera de rango, destinatarios vacíos,
+  `trainerId` ajeno/sin sesión, grupo con varios miembros y fallo parcial que
+  conserva el resto de fechas.
+- Duplicado: 3 entrenamientos con ejercicios, fechas +7 y misma hora local,
+  grupo/cliente/plantilla preservados, estado y feedback limpios, cambio de
+  hora (CEST → CET), semana vacía, grupo ajeno, sesión no entrenadora y error
+  del lote sin copias parciales.
+- ViewModel con fakes in-memory (`AssignTemplateViewModelTest`, 8 casos):
+  carga de plantilla, destinatarios y lunes por defecto; repetición por
+  semanas (2 semanas × L/X) que crea una sesión por fecha, usa las 18:00
+  locales, coincide con el resumen y termina en el diálogo; inicio en
+  miércoles que descarta el lunes anterior; días vacíos, semanas fuera de
+  rango y sin destinatarios con error inline sin llamar al caso de uso; fallo
+  parcial que conserva las demás fechas; y la asignación de una sola fecha
+  sigue funcionando.
+- `GroupDetailDuplicateWeekViewModelTest` (4 casos): duplicado con snackbar
+  y refresco, semana vacía sin error ni inserciones, error del lote que
+  mantiene el diálogo con el mensaje y cierre del diálogo que limpia el error.
+  La semana actual se inyecta con un proveedor fijo, sin depender del reloj.
+
 ## Inventario de pantallas
 
 | Área | Pantalla | Propósito |
@@ -645,8 +756,9 @@ El entrenador puede comentar una sesión (`TRAINING`) o una marca
 | Entrenador | `TrainerClientsScreen` | Lista y búsqueda de clientes. |
 | Entrenador | `ClientDetailScreen` | Información, plan de entrenamiento (tarjeta), revisión semanal, mensaje fijado, pagos (placeholder) y estadísticas. |
 | Entrenador | `TrainingPlanScreen` | Editor del plan por semanas: bloques, foco, notas, plantillas, publicar/despublicar y borrado del borrador (P-09/P-10). |
-| Entrenador | `ManageGroupsScreen` / `GroupDetailScreen` | Grupos, miembros y mensaje fijado del grupo. |
+| Entrenador | `ManageGroupsScreen` / `GroupDetailScreen` | Grupos, miembros, mensaje fijado y duplicado de la semana anterior del grupo (P-12). |
 | Entrenador | `TrainingTemplatesScreen` / `TemplateDetailScreen` | Plantillas. |
+| Entrenador | `AssignTemplateScreen` | Asignar plantilla en una fecha o repetirla por semanas (P-12). |
 | Entrenador | `CreateTrainerTrainingScreen` | Asignar entrenamiento. |
 | Entrenador | `CreateGroupTestSimulationScreen` | Simulación para un grupo. |
 | Entrenador | `GroupPreviewScreen` | Previsualizar grupo antes de unirse. |
@@ -697,12 +809,3 @@ Hay rutas legacy (`CreateTraining`, `Profile`, `ClientDashboard`, `Progress`) qu
 - Exportación PDF pendiente; el CSV y el JSON completo de datos ya están implementados.
 - `applicationId` y bundle ID ya son `com.oppositrack.app`; falta registrar el package/bundle en Google Cloud, Firebase y las tiendas, además de la firma de release.
 - Tests de UI/Compose: no hay suite; los tests actuales son de dominio, datos y ViewModels.
-- Chat en tiempo real sin indicador de escritura ni paginación; el botón de refrescar sigue disponible como fallback.
-- Simulacro completo sin nota/baremo oficial: faltan cortes y coeficientes por convocatoria.
-- Compartir progreso como texto e imagen pendiente; CSV compartido como texto, no como archivo adjunto.
-- Convocatorias sin seed ni edición; dependen de que un entrenador las publique.
-- Logros sin backend ni persistencia; se recalculan en cada apertura.
-- Offline, widgets nativos, Health Connect/HealthKit y pagos no están implementados.
-- Las migraciones de `exam_date`/`test_goals`, feedback (`rpe`, `session_notes`) y seguimiento de sesión (`started_at`, `is_completed`) están aplicadas en Supabase desde el 2026-12-02.
-- Comentarios y adjuntos tienen modelo/DDL pero no UI que los muestre; los adjuntos además tienen el esquema remoto desalineado con el DTO y su carga está desactivada.
-- La migración `migration-2026-12-03-performance-indexes.sql` (índices compuestos y política única de `test_goals`) se aplicó en Supabase el 2026-12-03.
