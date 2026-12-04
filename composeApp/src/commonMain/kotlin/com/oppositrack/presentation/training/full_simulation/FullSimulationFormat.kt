@@ -1,7 +1,11 @@
 package com.oppositrack.presentation.training.full_simulation
 
 import com.oppositrack.domain.model.FullSimulationSummary
+import com.oppositrack.domain.model.TestScoreBreakdown
+import com.oppositrack.domain.model.TestScoreStatus
 import com.oppositrack.domain.model.TestUnit
+import kotlin.math.abs
+import kotlin.math.round
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.Month
 import kotlinx.datetime.TimeZone
@@ -136,6 +140,171 @@ fun simulationTestStatusLabel(hasResult: Boolean, passed: Boolean?): String = wh
 /** Número de pruebas con la palabra en singular o plural. */
 fun simulationTestCountLabel(total: Int): String =
     if (total == 1) "1 prueba" else "$total pruebas"
+
+// =============================================================================
+// P-14 · NOTA ESTIMADA
+// =============================================================================
+
+/**
+ * Nota con un decimal y coma española: `9,0`, `7,5`.
+ *
+ * El dominio ya redondea a un decimal; aquí solo se fija el formato para que
+ * el número no aparezca como `9.0` en una pantalla en español.
+ */
+fun formatSimulationGrade(grade: Double): String {
+    val rounded = round(grade * 10.0) / 10.0
+    val whole = rounded.toInt()
+    val tenths = round(abs(rounded - whole) * 10.0).toInt().coerceIn(0, 9)
+    return "$whole,$tenths"
+}
+
+/**
+ * Puntos con signo explícito: `+2`, `-2`, `0`. Sirve para el delta al corte
+ * y para los puntos de cada prueba, donde el signo es información, no ruido.
+ */
+fun formatSignedPoints(points: Double): String = when {
+    points > 0.0 -> "+" + formatScoreDecimal(points)
+    points < 0.0 -> "-" + formatScoreDecimal(abs(points))
+    else -> "0"
+}
+
+/** Total de puntos: `36 de 40 puntos` cuando hay máximo; si no, `36 puntos`. */
+fun simulationPointsLabel(totalPoints: Double, totalMaxPoints: Double?): String {
+    val total = formatScoreDecimal(totalPoints)
+    return if (totalMaxPoints != null && totalMaxPoints > 0.0) {
+        "$total de ${formatScoreDecimal(totalMaxPoints)} puntos"
+    } else {
+        "$total ${pointsWord(totalPoints)}"
+    }
+}
+
+/** Delta al corte: `+2 puntos sobre el corte`, `-2 puntos bajo el corte` o `En el corte`. */
+fun simulationDeltaLabel(deltaToCut: Double): String = when {
+    deltaToCut > 0.0 -> "+" + formatScoreDecimal(deltaToCut) +
+        " ${pointsWord(deltaToCut)} sobre el corte"
+    deltaToCut < 0.0 -> "-" + formatScoreDecimal(abs(deltaToCut)) +
+        " ${pointsWord(deltaToCut)} bajo el corte"
+    else -> "En el corte"
+}
+
+/** Puntos que faltan para el corte, o null si ya se está dentro. */
+fun simulationMissingLabel(pointsMissing: Double): String? {
+    if (pointsMissing <= 0.0) return null
+    return "Te faltan ${formatScoreDecimal(pointsMissing)} " +
+        "${pointsWord(pointsMissing)} para el corte"
+}
+
+/**
+ * Distancia al corte en unidades de la prueba:
+ * - `TIME`: `10s más rápido que el corte` / `10s más lento que el corte`.
+ * - Resto: `10 reps por encima del corte` / `10 reps por debajo del corte`.
+ *
+ * Un cero se lee como `Justo en el corte`. Sin distancia, null.
+ */
+fun simulationDistanceToCutLabel(distance: Double?, unit: TestUnit?): String? {
+    if (distance == null) return null
+    if (distance == 0.0) return "Justo en el corte"
+    val amount = formatSimulationMark(abs(distance), unit)
+    return if (unit == TestUnit.TIME) {
+        if (distance > 0.0) "$amount más rápido que el corte"
+        else "$amount más lento que el corte"
+    } else {
+        if (distance > 0.0) "$amount por encima del corte"
+        else "$amount por debajo del corte"
+    }
+}
+
+/** Etiqueta del chip de una prueba con baremo: sin marca, sin baremo o apto. */
+fun simulationScoreStatusLabel(status: TestScoreStatus, passed: Boolean): String =
+    when (status) {
+        TestScoreStatus.PENDING -> "Pendiente"
+        TestScoreStatus.UNSCORED -> "Sin baremo"
+        TestScoreStatus.SCORED -> if (passed) "Apto" else "No apto"
+    }
+
+/**
+ * Línea de marca y corte de una prueba. En pendientes solo se muestra el corte
+ * si el baremo lo conoce; nunca se inventa una marca.
+ */
+fun simulationTestMarkLabel(test: TestScoreBreakdown): String? {
+    val parts = buildList {
+        val rawValue = test.rawValue
+        if (rawValue != null) {
+            add("Marca ${formatSimulationMark(rawValue, test.unit)}")
+        } else if (test.status == TestScoreStatus.PENDING) {
+            add("Sin marca todavía")
+        }
+        test.cutValue?.let { add("Corte ${formatSimulationMark(it, test.unit)}") }
+    }
+    return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+}
+
+/**
+ * Línea de resultado de una prueba:
+ * - con baremo: `+20 pts de 30 · 10s más rápido que el corte`;
+ * - sin baremo: `Apto · 10s más rápido que el corte`;
+ * - pendiente: null.
+ *
+ * No suma ni deduce puntos: usa solo lo que trae el dominio.
+ */
+fun simulationTestResultLabel(test: TestScoreBreakdown): String? {
+    val distance = simulationDistanceToCutLabel(test.rawDistanceToCut, test.unit)
+    val parts = buildList {
+        when (test.status) {
+            TestScoreStatus.PENDING -> return null
+            TestScoreStatus.SCORED -> {
+                val points = test.points ?: return null
+                val pointsText = formatSignedPoints(points) + " pts"
+                val max = test.maxPoints
+                add(
+                    if (max != null && max > 0.0) {
+                        "$pointsText de ${formatScoreDecimal(max)}"
+                    } else {
+                        pointsText
+                    }
+                )
+            }
+            TestScoreStatus.UNSCORED -> add(if (test.passed) "Apto" else "No apto")
+        }
+        distance?.let { add(it) }
+    }
+    return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+}
+
+/** Resumen apto/no apto del modo sin baremo: `2 aptas · 1 no apta · 1 pendiente`. */
+fun simulationAptitudeSummary(
+    passedCount: Int,
+    failedCount: Int,
+    pendingTests: Int
+): String {
+    val parts = buildList {
+        if (passedCount > 0) add("$passedCount apta${if (passedCount == 1) "" else "s"}")
+        if (failedCount > 0) add("$failedCount no apta${if (failedCount == 1) "" else "s"}")
+        if (pendingTests > 0) {
+            add("$pendingTests pendiente${if (pendingTests == 1) "" else "s"}")
+        }
+    }
+    return parts.joinToString(" · ")
+}
+
+private fun pointsWord(value: Double): String =
+    if (abs(value) == 1.0) "punto" else "puntos"
+
+/**
+ * Decimal corto con coma: `36`, `36,5`, `-2,5`. Recorta a un decimal como el
+ * resto de formateadores del resumen.
+ */
+private fun formatScoreDecimal(value: Double): String {
+    val rounded = round(value * 10.0) / 10.0
+    val negative = rounded < 0.0
+    val absolute = abs(rounded)
+    val text = if (absolute % 1.0 == 0.0) {
+        absolute.toInt().toString()
+    } else {
+        absolute.toString().replace('.', ',')
+    }
+    return if (negative) "-$text" else text
+}
 
 private fun formatSimulationTime(totalSeconds: Double): String {
     val safeSeconds = totalSeconds.coerceAtLeast(0.0)

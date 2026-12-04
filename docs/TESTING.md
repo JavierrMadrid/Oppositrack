@@ -2,7 +2,7 @@
 
 Oppositrack usa **fakes in-memory**. Los tests no tocan Supabase, no consumen red y no dependen de credenciales externas. Eso los hace rápidos y reproducibles, pero no validan SQL real ni RLS.
 
-Estado actual: **824 tests, 0 fallos** en `:composeApp:testAndroidHostTest`.
+Estado actual: **861 tests, 0 fallos** en `:composeApp:testAndroidHostTest`.
 
 ## Estrategia
 

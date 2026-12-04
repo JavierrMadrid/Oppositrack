@@ -123,6 +123,11 @@ Modelos principales:
   `resolveScoreFor(scores, physicalTestId, gender, age)` (en
   `domain/util`) prioriza el género exacto sobre `ALL` y la banda de edad más
   específica; devuelve `null` si no hay fila aplicable.
+- `SimulationScore`, `TestScoreBreakdown` y `TestScoreStatus` (nota estimada
+  de un simulacro, P-14): puntos por prueba, delta al corte, puntos que faltan,
+  prueba que más penaliza y modo apto/no apto cuando no hay baremo. La nota
+  normalizada solo se publica con el simulacro completo y máximo de puntos en
+  todas las pruebas.
 
 Interfaces de repositorio (21):
 
@@ -149,6 +154,7 @@ Casos de uso por feature:
 | Chat (F-16) | `GetChatMessagesUseCase`, `ObserveChatMessagesUseCase`, `SendChatMessageUseCase`, `MarkChatReadUseCase`, `GetChatUnreadCountUseCase` |
 | RGPD | `ExportAccountDataUseCase`, `DeleteAccountUseCase` (Edge Functions `export-account-data` y `delete-account`) |
 | Simulation (F-03/F-04) | `CreateFullSimulationUseCase`, `GetFullSimulationSummaryUseCase` (módulo Koin `simulationModule`) |
+| Simulation scoring (P-14) | `GetSimulationScoreUseCase` (módulo Koin `simulationModule`): fórmula de puntos, nota normalizada, fallback apto/no apto |
 
 ### `data`
 

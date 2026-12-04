@@ -468,7 +468,8 @@ val presentationModule = module {
         FullSimulationSummaryViewModel(
             clientId = clientId,
             groupId = groupId,
-            getFullSimulationSummaryUseCase = get()
+            getFullSimulationSummaryUseCase = get(),
+            getSimulationScoreUseCase = get()
         )
     }
 

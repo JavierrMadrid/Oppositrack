@@ -27,6 +27,7 @@
 | 2026-12-04 | P-11: contexto de ajustes | La cola muestra adherencia de 14 días, RPE medio, última marca, días hasta el examen y sesión ancla, calculados en lote. | Ver preguntas 2.16: definición de días disponibles, adherencia con grupos y rendimiento del historial. |
 | 2026-12-04 | P-12: asignación masiva | Repetición por semanas/días con insert batch por fecha y duplicado de la semana anterior con entrenamientos y ejercicios. | Ver preguntas 2.17: alcance del duplicado, notas y límites de la repetición. |
 | 2026-12-04 | P-13: cortes y coeficientes | Bandas por convocatoria/prueba/género/edad con corte, coeficiente, máximo, fuente y fecha; el entrenador creador edita y el cliente lee. | Ver preguntas 2.18: atomicidad del reemplazo, borrado de pruebas y resolución de bandas. |
+| 2026-12-04 | P-14: nota estimada | Puntos por prueba con el baremo, nota 0-10 solo con simulacro completo, delta/puntos que faltan, peor prueba y fallback apto/no apto. | Ver preguntas 2.19: nota solo completa, clientId para el entrenador y unidades. |
 
 ## 2. Preguntas abiertas para la revisión
 
@@ -217,6 +218,20 @@
   o la edad a fecha de examen? Hoy P-14 decidirá con la edad disponible.
 - **Pregunta:** ¿hace falta soportar pruebas con puntuación máxima por tramos
   además del máximo global?
+
+### 2.19 Nota estimada
+
+- La nota 0-10 solo se muestra con el simulacro completo y máximos en todas
+  las pruebas; con datos parciales se muestran puntos/delta. **Pregunta:** ¿es
+  lo deseado o queremos una nota provisional?
+- El caso de uso calcula con el usuario en sesión; el entrenador que abre el
+  resumen de un cliente verá un error de nota. Habría que añadir `clientId` al
+  contrato.
+- La unidad de la marca se toma del catálogo de pruebas; el `TestResult` no
+  guarda la unidad. **Pregunta:** ¿normalizamos las marcas para evitar
+  confusiones cm/m?
+- **Pregunta:** ¿la "prueba que más penaliza" debe ser la de menor ratio o la
+  que más puntos resta al corte global?
 
 ## 3. Bloqueos externos (no se pueden resolver desde el código)
 

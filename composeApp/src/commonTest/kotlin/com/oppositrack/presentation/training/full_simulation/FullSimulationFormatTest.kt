@@ -2,10 +2,13 @@ package com.oppositrack.presentation.training.full_simulation
 
 import com.oppositrack.domain.model.FullSimulationSummary
 import com.oppositrack.domain.model.FullSimulationTestSummary
+import com.oppositrack.domain.model.TestScoreBreakdown
+import com.oppositrack.domain.model.TestScoreStatus
 import com.oppositrack.domain.model.TestUnit
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.time.Instant
 
 /**
@@ -129,5 +132,128 @@ class FullSimulationFormatTest {
     fun testCountLabelUsesSingularAndPlural() {
         assertEquals("1 prueba", simulationTestCountLabel(1))
         assertEquals("4 pruebas", simulationTestCountLabel(4))
+    }
+
+    // =========================================================================
+    // P-14 · NOTA ESTIMADA
+    // =========================================================================
+
+    @Test
+    fun gradeUsesOneDecimalAndSpanishComma() {
+        assertEquals("9,0", formatSimulationGrade(9.0))
+        assertEquals("7,5", formatSimulationGrade(7.46))
+        assertEquals("10,0", formatSimulationGrade(10.0))
+        assertEquals("0,0", formatSimulationGrade(0.0))
+    }
+
+    @Test
+    fun pointsAndDeltaShowTheirSign() {
+        assertEquals("+2", formatSignedPoints(2.0))
+        assertEquals("-2,5", formatSignedPoints(-2.5))
+        assertEquals("0", formatSignedPoints(0.0))
+
+        assertEquals("36 de 40 puntos", simulationPointsLabel(36.0, 40.0))
+        assertEquals("36 puntos", simulationPointsLabel(36.0, null))
+
+        assertEquals("+2 puntos sobre el corte", simulationDeltaLabel(2.0))
+        assertEquals("-1 punto bajo el corte", simulationDeltaLabel(-1.0))
+        assertEquals("En el corte", simulationDeltaLabel(0.0))
+
+        assertEquals("Te faltan 2,5 puntos para el corte", simulationMissingLabel(2.5))
+        assertNull(simulationMissingLabel(0.0))
+    }
+
+    @Test
+    fun distanceToCutSpeaksInTestUnits() {
+        assertEquals(
+            "10s más rápido que el corte",
+            simulationDistanceToCutLabel(10.0, TestUnit.TIME)
+        )
+        assertEquals(
+            "10s más lento que el corte",
+            simulationDistanceToCutLabel(-10.0, TestUnit.TIME)
+        )
+        assertEquals(
+            "4 reps por encima del corte",
+            simulationDistanceToCutLabel(4.0, TestUnit.REPETITIONS)
+        )
+        assertEquals(
+            "10 m por debajo del corte",
+            simulationDistanceToCutLabel(-10.0, TestUnit.DISTANCE)
+        )
+        assertEquals("Justo en el corte", simulationDistanceToCutLabel(0.0, TestUnit.TIME))
+        assertNull(simulationDistanceToCutLabel(null, TestUnit.TIME))
+    }
+
+    @Test
+    fun scoredBreakdownShowsPointsAndDistance() {
+        val scored = TestScoreBreakdown(
+            physicalTestId = "test-time",
+            testName = "1000 metros",
+            unit = TestUnit.TIME,
+            rawValue = 210.0,
+            cutValue = 240.0,
+            points = 30.0,
+            maxPoints = 30.0,
+            passed = true,
+            rawDistanceToCut = 30.0,
+            status = TestScoreStatus.SCORED
+        )
+
+        assertEquals(
+            "Marca 3min 30s · Corte 4min 0s",
+            simulationTestMarkLabel(scored)
+        )
+        assertEquals(
+            "+30 pts de 30 · 30s más rápido que el corte",
+            simulationTestResultLabel(scored)
+        )
+        assertEquals("Apto", simulationScoreStatusLabel(scored.status, scored.passed))
+    }
+
+    @Test
+    fun unscoredBreakdownKeepsAptoWithoutPoints() {
+        val unscored = TestScoreBreakdown(
+            physicalTestId = "test-time",
+            testName = "1000 metros",
+            unit = TestUnit.TIME,
+            rawValue = 250.0,
+            cutValue = 240.0,
+            rawDistanceToCut = -10.0,
+            passed = false,
+            status = TestScoreStatus.UNSCORED
+        )
+
+        assertEquals(
+            "Marca 4min 10s · Corte 4min 0s",
+            simulationTestMarkLabel(unscored)
+        )
+        assertEquals(
+            "No apto · 10s más lento que el corte",
+            simulationTestResultLabel(unscored)
+        )
+        assertEquals("Sin baremo", simulationScoreStatusLabel(unscored.status, unscored.passed))
+    }
+
+    @Test
+    fun pendingBreakdownOnlyShowsTheKnownCut() {
+        val pending = TestScoreBreakdown(
+            physicalTestId = "test-reps",
+            testName = "Flexiones",
+            unit = TestUnit.REPETITIONS,
+            cutValue = 10.0,
+            status = TestScoreStatus.PENDING
+        )
+
+        assertEquals("Sin marca todavía · Corte 10 reps", simulationTestMarkLabel(pending))
+        assertNull(simulationTestResultLabel(pending))
+        assertEquals("Pendiente", simulationScoreStatusLabel(pending.status, pending.passed))
+    }
+
+    @Test
+    fun aptitudeSummaryUsesSingularAndPlural() {
+        assertEquals("2 aptas · 1 no apta · 1 pendiente", simulationAptitudeSummary(2, 1, 1))
+        assertEquals("1 apta · 1 pendiente", simulationAptitudeSummary(1, 0, 1))
+        assertEquals("", simulationAptitudeSummary(0, 0, 0))
     }
 }

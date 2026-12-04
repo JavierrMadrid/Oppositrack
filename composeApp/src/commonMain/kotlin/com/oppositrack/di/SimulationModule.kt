@@ -2,6 +2,7 @@ package com.oppositrack.di
 
 import com.oppositrack.domain.usecase.simulation.CreateFullSimulationUseCase
 import com.oppositrack.domain.usecase.simulation.GetFullSimulationSummaryUseCase
+import com.oppositrack.domain.usecase.simulation.GetSimulationScoreUseCase
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
 
@@ -14,4 +15,6 @@ import org.koin.dsl.module
 val simulationModule = module {
     singleOf(::CreateFullSimulationUseCase)
     singleOf(::GetFullSimulationSummaryUseCase)
+    // P-14 · nota estimada, delta al corte y prueba que mas penaliza
+    singleOf(::GetSimulationScoreUseCase)
 }

@@ -732,7 +732,7 @@ El entrenador puede comentar una sesión (`TRAINING`) o una marca
 **Estado**
 
 - Backend, contrato de dominio y UI listos. La nota estimada y los puntos que
-  faltan siguen pendientes de P-14.
+  faltan se apoyan en este baremo y se documentan en el apartado 22 (P-14).
 - El entrenador creador configura el baremo de su convocatoria; el cliente
   puede leerlo. No se inventan cortes: si falta una fila aplicable, la
   resolución devuelve `null`.
@@ -842,6 +842,142 @@ El entrenador puede comentar una sesión (`TRAINING`) o una marca
 - La RLS real no se testea con fakes; se verificó en remoto con consultas a
   `pg_policies`, `pg_constraint` y `pg_indexes`.
 
+### 22. Nota estimada y puntos que faltan (P-14)
+
+**Estado**
+
+- Backend, modelo, contrato de dominio y UI listos. La nota se pinta en el
+  resumen del simulacro (`FullSimulationSummaryScreen`) junto al resumen F-04.
+- Sin migración SQL: reutiliza `opposition_call_scores` (P-13), `trainings`,
+  `test_results` y `physical_tests`.
+- Solo cálculo para el usuario en sesión. Ver la nota de un cliente desde el
+  entrenador exigiría ampliar `Params` con un `clientId` explícito.
+
+**Flujo de UI**
+
+- `FullSimulationSummaryViewModel` carga en paralelo el resumen F-04 y la nota
+  con el mismo `simulationGroupId`. La nota es información secundaria: su
+  carga y su error viven en `isScoreLoading` y `scoreError`, y un fallo del
+  cálculo no oculta ni invalida el resumen de aptos/suspendidos/pendientes.
+- La tarjeta «Nota estimada» va entre la cabecera y los contadores:
+  - Con `estimatedGrade`: nota en grande `X,X/10`, puntos totales
+    (`36 de 40 puntos`), delta al corte con signo (`+2 puntos sobre el
+    corte`), puntos que faltan en rojo y la prueba que más penaliza.
+  - Sin nota pero con `hasScoring`: «Aún sin nota», total de puntos, delta y
+    puntos que faltan, con el aviso «Completa todas las pruebas para la nota».
+  - Sin baremo (`hasScoring=false`): «Sin baremo de convocatoria», explicación,
+    conteo de aptas/no aptas/pendientes y ninguna cifra de puntos inventada.
+  - `callTitle` aparece como subtítulo de la tarjeta cuando hay convocatoria.
+- Si la nota falla, la tarjeta se sustituye por un error con «Reintentar» que
+  vuelve a lanzar solo las dos cargas; mientras refresca con datos previos se
+  muestra un indicador pequeño en la cabecera de la tarjeta.
+- El desglose por prueba usa `TestScoreBreakdown`: nombre, chip de estado
+  (Pendiente / Sin baremo / Apto / No apto), línea `Marca … · Corte …`, línea
+  de puntos y distancia al corte, y «Abrir» para ir al entrenamiento. La prueba
+  de `worstTest` se marca con «La prueba que más te penaliza».
+  - Con baremo: `+20 pts de 30 · 10s más rápido que el corte`.
+  - Sin baremo: `Apto · 10 m por debajo del corte`, sin puntos.
+  - Pendiente: `Sin marca todavía · Corte 10 reps`, sin resultado.
+- Si la nota aún no ha cargado o ha fallado, la tarjeta de pruebas cae a las
+  filas simples de F-04 (marca y apto/no apto), sin bloquear la pantalla.
+- La nota pie de página distingue tres casos: nota orientativa con baremo, modo
+  apto/no apto sin baremo y cálculo pendiente.
+
+**Entrada y resolución de la convocatoria**
+
+- `GetSimulationScoreUseCase.Params(simulationGroupId, callId = null)`.
+- Carga los entrenamientos del grupo del cliente de la sesión (consulta básica),
+  sus resultados por `training_id` en lote y las pruebas físicas implicadas en
+  lote.
+- Con `callId` explícito usa esa convocatoria; si no existe, devuelve error.
+- Sin `callId` usa la primera convocatoria futura de la oposición del cliente
+  (fecha local de hoy). Sin oposición o sin convocatorias, modo sin baremo.
+- La banda de género y edad se resuelve con `resolveScoreFor` de P-13. Si falta
+  género se usa `ALL`; si falta edad solo compiten las filas sin tramo de edad.
+  No se inventa una banda.
+
+**Modelo**
+
+- `SimulationScore`: `estimatedGrade`, `totalPoints`, `totalMaxPoints`,
+  `deltaToCut`, `pointsMissing`, `worstTest`, `tests`, `hasScoring`,
+  `pendingTests`, `unscoredTests`, `callId`, `callTitle`. Derivadas:
+  `isComplete`, `passedCount` y `failedCount`.
+- `TestScoreBreakdown`: `physicalTestId`, `trainingId`, `testName`, `unit`,
+  `rawValue`, `cutValue`, `coefficient`, `maxPoints`, `points`, `passed`,
+  `rawDistanceToCut`, `isEliminatory` y `status`.
+- `TestScoreStatus`: `SCORED`, `PENDING` y `UNSCORED`. Precedencia: sin marca
+  → `PENDING`; con marca pero sin baremo → `UNSCORED`; con marca y baremo →
+  `SCORED`.
+
+**Fórmula**
+
+- `TIME` (menor es mejor): `points = (cutValue - value) * coefficient`.
+- Resto de unidades (mayor es mejor):
+  `points = (value - cutValue) * coefficient`.
+- Si hay `maxPoints`, se recorta por arriba: `points = min(points, maxPoints)`.
+  Los puntos negativos se conservan: el corte son 0 puntos, no un mínimo.
+- `deltaToCut = totalPoints` (0 = corte; positivo por encima, negativo por
+  debajo). `pointsMissing = max(0, -totalPoints)`.
+- `estimatedGrade = sum(points) / sum(maxPoints) * 10`, redondeada a 1 decimal
+  y limitada a 0..10. **Solo se publica con el simulacro completo** (todas las
+  pruebas con marca y baremo) y con `maxPoints` en todas: normalizar sobre un
+  subconjunto daría una nota que no existe. Con datos parciales se muestran
+  puntos, delta y distancia.
+- `worstTest` = prueba puntuada de menor ratio `points/maxPoints`; si el baremo
+  no define máximo, la de menos puntos.
+- `rawDistanceToCut` va en unidades de la prueba: `cut - value` en `TIME` y
+  `value - cut` en el resto. Positivo = por encima del corte.
+
+**Fallback sin baremo**
+
+- `hasScoring = false`, `estimatedGrade = null`, `totalPoints = 0`,
+  `deltaToCut = 0`, `pointsMissing = 0` y `worstTest = null`.
+- Cada prueba muestra `passed` (del `TestResult` ya registrado) y
+  `rawDistanceToCut` calculado con el `PassingCriteria` de género/edad y la
+  unidad: en `TIME` el corte es `maxValue`; en el resto, `minValue`. Sin
+  criterio aplicable, la distancia queda `null`.
+- `cutValue` se rellena con ese corte genérico, pero `coefficient` y `points`
+  quedan `null`: la UI no debe pintar puntos que no existen.
+
+**Contrato**
+
+```
+GetSimulationScoreUseCase.Params(simulationGroupId: String, callId: String? = null)
+GetSimulationScoreUseCase(...): Result<SimulationScore>
+```
+
+Dependencias: `GetCurrentUserUseCase`, `TrainingRepository`,
+`TestResultRepository`, `OppositionRepository`,
+`OppositionCallRepository` y `CallScoringRepository`. Registrado en Koin
+(`simulationModule`).
+
+**Errores**
+
+- Simulacro vacío o inexistente → «No se encontro el simulacro».
+- Sin sesión → «No se pudo cargar la nota: inicia sesion de nuevo».
+- Convocatoria explícita inexistente → «No se encontro la convocatoria solicitada».
+- Fallo de lectura de resultados, pruebas físicas, convocatorias o baremo →
+  error con mensaje en español; no se degrada a pendiente para no inventar.
+
+**Tests**
+
+- Dominio con fakes in-memory (`SimulationScoreUseCaseTest`, 25 casos):
+  fórmula en `TIME` y repeticiones, puntos negativos, tope por `maxPoints`,
+  nota normalizada completa (9.0), nota `null` con pendientes o sin máximo,
+  clamp 0..10, peor prueba por ratio y por puntos, pendientes, prueba sin
+  baremo con distancia genérica, fallback completo apto/no apto, elección de la
+  primera convocatoria futura, `callId` explícito en el pasado, ausencia de
+  oposición/convocatorias, banda de género/edad, género ausente, edad ausente,
+  grupo inexistente, sin sesión, convocatoria inexistente y errores de lectura.
+- ViewModel con fakes in-memory (`FullSimulationSummaryViewModelTest`, 5
+  casos): nota completa junto al resumen, simulacro parcial con puntos sin nota,
+  modo sin baremo con apto/no apto y distancia genérica, fallo de la nota que
+  mantiene el resumen y se reintenta, y fallo del resumen que no borra la nota
+  ya cargada. Los casos de uso reales se montan sobre los fakes de repositorio.
+- Formato puro (`FullSimulationFormatTest`): nota con coma, puntos y delta con
+  signo, puntos que faltan, distancia al corte según unidad, y etiquetas de
+  marca/resultado que no pintan puntos en pruebas pendientes o sin baremo.
+
 ## Inventario de pantallas
 
 | Área | Pantalla | Propósito |
@@ -862,7 +998,7 @@ El entrenador puede comentar una sesión (`TRAINING`) o una marca
 | Cliente | `EditProfileScreen` | Editar datos, foto, fecha de examen e información adicional. |
 | Compartida | `TrainingDetailScreen` | Detalle, modo sesión, RPE, duplicado, resumen de simulacro, ejercicios y resultados. |
 | Compartida | `CreateFullSimulationScreen` | Crear un simulacro completo de la oposición. |
-| Compartida | `FullSimulationSummaryScreen` | Resumen de aptos/suspendidos/pendientes del simulacro. |
+| Compartida | `FullSimulationSummaryScreen` | Resumen de aptos/suspendidos/pendientes y nota estimada con desglose por prueba (P-14). |
 | Compartida | `ChatScreen` | Chat directo entrenador-cliente. |
 | Compartida | `OnboardingScreen` | Propuesta de valor tras el registro. |
 | Compartida | `AchievementsScreen` | Logros del cliente calculados localmente. |
@@ -907,7 +1043,7 @@ Hay rutas legacy (`CreateTraining`, `Profile`, `ClientDashboard`, `Progress`) qu
 - El entrenador ve el check-in resumido en las tarjetas de entrenamientos recientes de la ficha del cliente, pero no puede editarlo.
 - Duplicar: el cliente copia simulaciones como simulación y el resto como libre; el entrenador copia como asignado (o simulación si el origen lo era). Las notas no se duplican.
 - Los entrenamientos completados no se pueden editar.
-- Un simulacro completo es un grupo de `TEST_SIMULATION` con el mismo `simulation_group_id`; el resumen cuenta aptos/suspendidos/pendientes, sin baremo.
+- Un simulacro completo es un grupo de `TEST_SIMULATION` con el mismo `simulation_group_id`; el resumen cuenta aptos/suspendidos/pendientes y calcula la nota estimada con el baremo de la primera convocatoria futura. Sin baremo, se queda en apto/no apto y distancia al corte, sin inventar puntos.
 - El chat es 1:1 entre un entrenador y su cliente; los mensajes no se borran desde la app y el emisor no puede marcar sus propios mensajes como leídos.
 - Una solicitud de ajuste nace PENDING y solo el entrenador destinatario la resuelve o descarta; el cliente solo puede cancelar la suya mientras siga PENDING. Responderla la saca de la cola del entrenador.
 - El share de progreso es texto; el CSV se comparte como texto con separador `;` (no adjunto).
