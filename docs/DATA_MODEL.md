@@ -54,6 +54,9 @@ profiles (TRAINER) 1─N pinned_messages (trainer_id)
 profiles (CLIENT)  1─N pinned_messages (client_id, nullable)
 trainer_groups     1─N pinned_messages (group_id, nullable)
 
+trainer_groups     1─N group_challenges
+profiles (TRAINER) 1─N group_challenges (created_by)
+
 profiles (CLIENT)  1─N training_plans (client_id)
 profiles (TRAINER) 1─N training_plans (trainer_id)
 training_plans     1─N plan_weeks
@@ -492,6 +495,59 @@ resuelve en `PinnedMessageRepositoryImp` con un UPDATE por destino y, solo si
 no existía fila, un INSERT; ante una carrera el índice único parcial lo impide
 y se reintenta el UPDATE.
 
+### `group_challenges`
+
+Reto colectivo de un grupo (P-18): un objetivo de entrenamientos completados
+por los miembros dentro de una ventana de fechas. **No hay ranking de marcas**;
+solo cuenta participación (miembros distintos con al menos un entrenamiento
+COMPLETED). El pulso diario lo consume el cliente y su entrenador.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | `uuid` | PK, `extensions.uuid_generate_v4()`. |
+| `group_id` | `uuid` | FK a `trainer_groups(id)`, `on delete cascade`. Grupo del reto. |
+| `title` | `text` | Título visible; check `char_length(title) between 1 and 120`. |
+| `description` | `text` nullable | Descripción opcional; check `<= 500` caracteres. |
+| `target_trainings` | `integer` | Objetivo de miembros distintos con entrenamientos completados; check `> 0`. |
+| `start_date` | `date` | Primer día de la ventana, inclusive (Europe/Madrid). |
+| `end_date` | `date` | Último día de la ventana, inclusive; check `end_date >= start_date`. |
+| `created_by` | `uuid` | FK a `profiles(id)`, `on delete cascade`. Entrenador autor. |
+| `created_at`, `updated_at` | `timestamptz` | `updated_at` lo refresca el trigger `update_group_challenges_updated_at`. |
+
+Índices: `(group_id, end_date)` para resolver el reto vigente y `(created_by)`.
+La migración `migration-2026-12-04-add-group-challenges.sql` crea la tabla (el
+proyecto pasa a 30 tablas).
+
+**RLS:**
+- **SELECT**: el entrenador del grupo (`is_group_trainer(group_id)`) o un
+  miembro **ACTIVE** (`is_active_group_member(group_id)`).
+- **INSERT**: solo `created_by = auth.uid()` y `is_group_trainer(group_id)`.
+- **UPDATE/DELETE**: solo `is_group_trainer(group_id)`; la autorización real
+  queda en `trainer_groups.trainer_id = auth.uid()`.
+
+El pulso diario se calcula en **servidor** con la RPC
+`get_group_pulse(p_group_id uuid)` (migración
+`migration-2026-12-04-add-group-pulse-rpc.sql`), no contando en cliente: la
+RLS de `group_memberships`, `profiles` y `trainings` oculta a un miembro los
+datos de los demás y haría que un grupo de varios miembros pareciera de uno.
+
+`get_group_pulse` es `SECURITY DEFINER`, usa `search_path = ''` y valida que
+`auth.uid()` sea el entrenador del grupo o un miembro **ACTIVE**; en caso
+contrario lanza `42501`. Devuelve solo un `jsonb` agregado:
+- `member_count`: miembros ACTIVE del grupo.
+- `training_today_count`: miembros distintos con algún entrenamiento no NOTE y
+  no CANCELLED programado hoy en Europe/Madrid.
+- `completed_today_count`: miembros distintos con algún COMPLETED cuyo
+  `completed_at` cae hoy en Europe/Madrid.
+- `active_challenge`: reto vigente (id, título, descripción, objetivo, fechas
+  y `current_trainings` = miembros distintos con algún COMPLETED cuyo
+  `completed_at` cae en `[start_date, end_date]`, ambos inclusive, en
+  Europe/Madrid).
+
+La RPC no devuelve nombres ni ids de otros miembros. `GetGroupPulseUseCase`
+resuelve aparte el nombre del grupo, el nombre del entrenador (best-effort) y el
+mensaje fijado.
+
 ### `training_plans`, `plan_weeks` y `plan_week_templates`
 
 Plan de entrenamiento por semanas que un entrenador prepara para un cliente
@@ -683,6 +739,7 @@ La autorización se basa en `auth.uid()`:
 - `adjustment_requests`: el cliente crea y cancela lo suyo; el entrenador destinatario lee la cola y resuelve o descarta. La relación cliente-entrenador se valida con `is_trainer_for_client` (personal o de grupo).
 - `training_plans`: el entrenador autor lee y escribe su plan; el cliente solo lee el plan `PUBLISHED` (P-10). `plan_weeks` y `plan_week_templates` heredan la autorización del plan con funciones `SECURITY DEFINER`; el cliente no puede escribir en un plan ni siquiera publicado. Un cliente tiene como máximo un plan activo (`DRAFT`/`PUBLISHED`).
 - `simulation_reports` / `simulation_priorities`: el entrenador del cliente (personal o de grupo) lee y escribe; el cliente solo lee el informe y sus prioridades cuando el informe está `SIGNED`. Las prioridades se autorizan a través del informe con funciones `SECURITY DEFINER`. La migración alinea además `profiles_select` y `trainings_select` para que el entrenador de grupo pueda resolver el perfil y el simulacro del cliente.
+- `group_challenges`: el entrenador del grupo y sus miembros activos leen; solo el entrenador del grupo crea, actualiza y borra. El pulso no expone marcas ni ranking, solo participación agregada.
 
 Las políticas evolucionaron con migraciones; la fuente de verdad son los archivos de `docs/sql/`, no este resumen. La migración `migration-2026-12-02-security-hardening.sql` consolida las políticas duplicadas por tabla/acción y usa `(select auth.uid())` como InitPlan para evitar reevaluaciones por fila.
 
@@ -712,6 +769,8 @@ primera carpeta de la ruta y tolera rutas malformadas.
 - Baremo de convocatoria: `docs/sql/migration-2026-12-04-add-call-scoring.sql` (aplicada en remoto el 2026-12-04; crea `opposition_call_scores`, P-13).
 - Informe post-simulacro: `docs/sql/migration-2026-12-04-add-simulation-reports.sql` (aplicada en remoto el 2026-12-04; crea `simulation_reports` y `simulation_priorities`, P-15).
 - Checklist de inscripción: `docs/sql/migration-2026-12-04-add-call-checklist.sql` (aplicada en remoto el 2026-12-04; crea `call_checklist_items` y `client_checklist_progress` y añade `CHECKLIST_REMINDER` a `notifications`, P-16).
+- Retos colectivos de grupo: `docs/sql/migration-2026-12-04-add-group-challenges.sql` (crea `group_challenges`, P-18).
+- Agregados del pulso de grupo: `docs/sql/migration-2026-12-04-add-group-pulse-rpc.sql` (RPC `get_group_pulse`, P-18).
 - Orden completo y utilidades: `docs/sql/README.md`.
 
 ## Deuda y avisos

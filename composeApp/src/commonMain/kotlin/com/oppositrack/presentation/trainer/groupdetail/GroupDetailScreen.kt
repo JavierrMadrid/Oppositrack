@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -16,17 +17,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oppositrack.domain.model.Opposition
 import com.oppositrack.domain.model.User
 import com.oppositrack.presentation.components.ModernCard
+import com.oppositrack.presentation.group.pulse.TrainerGroupPulseCard
 import com.oppositrack.presentation.pinned.PinMessageDialog
 import com.oppositrack.presentation.pinned.TrainerPinnedMessageCard
 import com.oppositrack.presentation.pinned.UnpinPinnedMessageDialog
 import com.oppositrack.presentation.theme.ButtonShape
+import com.oppositrack.presentation.util.formatDayMonthShort
 import com.oppositrack.presentation.util.formatWeekRange
+import kotlin.time.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.LocalDate
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -167,6 +175,15 @@ fun GroupDetailScreen(
                         onNavigateToGroupSimulation = onNavigateToGroupSimulation,
                         onOpenDuplicateWeek = {
                             viewModel.onEvent(GroupDetailEvent.OpenDuplicateWeekDialog)
+                        },
+                        onRefreshPulse = {
+                            viewModel.onEvent(GroupDetailEvent.RefreshPulse)
+                        },
+                        onCreateChallenge = {
+                            viewModel.onEvent(GroupDetailEvent.OpenCreateChallengeDialog)
+                        },
+                        onDeleteChallenge = {
+                            viewModel.onEvent(GroupDetailEvent.RequestDeleteChallenge)
                         }
                     )
                 }
@@ -207,6 +224,66 @@ fun GroupDetailScreen(
         UnpinPinnedMessageDialog(
             onConfirm = { viewModel.onEvent(GroupDetailEvent.ConfirmUnpinPinned) },
             onDismiss = { viewModel.onEvent(GroupDetailEvent.DismissUnpinPinned) }
+        )
+    }
+
+    // P-18 · crear reto colectivo
+    if (state.showChallengeDialog) {
+        CreateChallengeDialog(
+            today = state.today,
+            isSaving = state.isCreatingChallenge,
+            error = state.challengeDialogError,
+            onDismiss = { viewModel.onEvent(GroupDetailEvent.DismissCreateChallengeDialog) },
+            onConfirm = { title, description, target, startDate, endDate ->
+                viewModel.onEvent(
+                    GroupDetailEvent.CreateChallenge(
+                        title = title,
+                        description = description,
+                        targetTrainings = target,
+                        startDate = startDate,
+                        endDate = endDate
+                    )
+                )
+            }
+        )
+    }
+
+    // P-18 · borrar el reto pide confirmación
+    state.challengeToDelete?.let { challenge ->
+        AlertDialog(
+            onDismissRequest = { viewModel.onEvent(GroupDetailEvent.DismissDeleteChallenge) },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.EmojiEvents,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            title = { Text("Eliminar reto") },
+            text = {
+                Text(
+                    "¿Seguro que quieres eliminar el reto \"${challenge.title}\"?\n\n" +
+                        "El progreso del grupo dejará de mostrarse, pero los entrenamientos ya completados no se borran."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { viewModel.onEvent(GroupDetailEvent.ConfirmDeleteChallenge) },
+                    enabled = !state.isDeletingChallenge,
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Eliminar")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { viewModel.onEvent(GroupDetailEvent.DismissDeleteChallenge) }
+                ) {
+                    Text("Cancelar")
+                }
+            }
         )
     }
 
@@ -300,7 +377,10 @@ private fun GroupDetailContent(
     onOpenPinDialog: () -> Unit,
     onRequestUnpinPinned: () -> Unit,
     onNavigateToGroupSimulation: ((String) -> Unit)?,
-    onOpenDuplicateWeek: () -> Unit
+    onOpenDuplicateWeek: () -> Unit,
+    onRefreshPulse: () -> Unit,
+    onCreateChallenge: () -> Unit,
+    onDeleteChallenge: () -> Unit
 ) {
     val group = state.group!!
     val hasOpposition = group.oppositionTypeId != null
@@ -313,6 +393,20 @@ private fun GroupDetailContent(
         // Group info card
         item {
             GroupInfoCard(group = group, oppositionName = state.oppositionName)
+        }
+
+        // P-18 · pulso del grupo y reto colectivo
+        item {
+            TrainerGroupPulseCard(
+                pulse = state.pulse,
+                isLoading = state.isLoadingPulse,
+                error = state.pulseError,
+                actionError = state.challengeActionError,
+                isDeleting = state.isDeletingChallenge,
+                onRetry = onRefreshPulse,
+                onCreateChallenge = onCreateChallenge,
+                onDeleteChallenge = onDeleteChallenge
+            )
         }
 
         // P-08 · mensaje fijado del grupo
@@ -1257,4 +1351,285 @@ private fun DuplicateWeekDialog(
             }
         }
     )
+}
+
+
+/**
+ * P-18 · diálogo para crear un reto colectivo.
+ *
+ * Pide título, descripción opcional, objetivo de entrenamientos y ventana de
+ * fechas. La validación se muestra dentro del propio diálogo y el error del
+ * caso de uso (permisos, red) se pinta en el mismo sitio, sin cerrar.
+ */
+@Composable
+private fun CreateChallengeDialog(
+    today: LocalDate,
+    isSaving: Boolean,
+    error: String?,
+    onDismiss: () -> Unit,
+    onConfirm: (title: String, description: String?, target: Int, start: LocalDate, end: LocalDate) -> Unit
+) {
+    var title by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    var targetText by remember { mutableStateOf("") }
+    var startDate by remember { mutableStateOf(today) }
+    var endDate by remember {
+        mutableStateOf(LocalDate.fromEpochDays(today.toEpochDays() + 30))
+    }
+    var localError by remember { mutableStateOf<String?>(null) }
+    var dateField by remember { mutableStateOf<ChallengeDateField?>(null) }
+
+    val titleError = localError?.takeIf { it.contains("título", ignoreCase = true) }
+    val targetError = localError?.takeIf { it.contains("objetivo", ignoreCase = true) }
+    val datesError = localError?.takeIf { it.contains("fecha", ignoreCase = true) }
+    val otherError = localError?.takeIf {
+        it !== titleError && it !== targetError && it !== datesError
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!isSaving) onDismiss() },
+        icon = {
+            Icon(
+                imageVector = Icons.Default.EmojiEvents,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+        },
+        title = { Text("Nuevo reto del grupo") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Cuenta miembros que completan al menos un entrenamiento " +
+                        "dentro de las fechas. No compara marcas.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = {
+                        title = it.take(120)
+                        localError = null
+                    },
+                    label = { Text("Título") },
+                    placeholder = { Text("Ej: 30 días sin fallar") },
+                    singleLine = true,
+                    enabled = !isSaving,
+                    isError = titleError != null,
+                    supportingText = titleError?.let { { Text(it) } },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = {
+                        description = it.take(500)
+                        localError = null
+                    },
+                    label = { Text("Descripción (opcional)") },
+                    minLines = 2,
+                    maxLines = 4,
+                    enabled = !isSaving,
+                    supportingText = {
+                        Text("${description.length}/500")
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = targetText,
+                    onValueChange = {
+                        targetText = it.filter(Char::isDigit).take(5)
+                        localError = null
+                    },
+                    label = { Text("Objetivo de entrenamientos") },
+                    placeholder = { Text("Ej: 30") },
+                    singleLine = true,
+                    enabled = !isSaving,
+                    isError = targetError != null,
+                    supportingText = targetError?.let { { Text(it) } },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text(
+                    text = "Fechas del reto",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    DateFieldButton(
+                        label = "Inicio",
+                        date = startDate,
+                        enabled = !isSaving,
+                        modifier = Modifier.weight(1f),
+                        onClick = { dateField = ChallengeDateField.START }
+                    )
+                    DateFieldButton(
+                        label = "Fin",
+                        date = endDate,
+                        enabled = !isSaving,
+                        modifier = Modifier.weight(1f),
+                        onClick = { dateField = ChallengeDateField.END }
+                    )
+                }
+
+                datesError?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+
+                otherError?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+
+                error?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val target = targetText.toIntOrNull()
+                    localError = when {
+                        title.isBlank() -> "El título del reto es obligatorio"
+                        target == null || target <= 0 ->
+                            "El objetivo debe ser mayor que cero"
+                        endDate < startDate ->
+                            "La fecha de fin no puede ser anterior a la de inicio"
+                        else -> null
+                    }
+                    if (localError == null) {
+                        onConfirm(
+                            title.trim(),
+                            description.trim().takeIf { it.isNotEmpty() },
+                            target!!,
+                            startDate,
+                            endDate
+                        )
+                    }
+                },
+                enabled = !isSaving,
+                shape = ButtonShape
+            ) {
+                if (isSaving) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
+                Text("Crear reto")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isSaving) {
+                Text("Cancelar")
+            }
+        }
+    )
+
+    dateField?.let { field ->
+        ChallengeDatePickerDialog(
+            initialDate = if (field == ChallengeDateField.START) startDate else endDate,
+            onDateSelected = { picked ->
+                if (field == ChallengeDateField.START) {
+                    startDate = picked
+                } else {
+                    endDate = picked
+                }
+                localError = null
+            },
+            onDismiss = { dateField = null }
+        )
+    }
+}
+
+private enum class ChallengeDateField { START, END }
+
+@Composable
+private fun DateFieldButton(
+    label: String,
+    date: LocalDate,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = ButtonShape,
+        modifier = modifier
+    ) {
+        Icon(
+            imageVector = Icons.Default.CalendarMonth,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = "$label: ${formatDayMonthShort(date)}",
+            maxLines = 1
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChallengeDatePickerDialog(
+    initialDate: LocalDate,
+    onDateSelected: (LocalDate) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val datePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = initialDate
+            .atStartOfDayIn(TimeZone.UTC)
+            .toEpochMilliseconds()
+    )
+
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    datePickerState.selectedDateMillis?.let { millis ->
+                        val picked = Instant.fromEpochMilliseconds(millis)
+                            .toLocalDateTime(TimeZone.UTC)
+                            .date
+                        onDateSelected(picked)
+                        onDismiss()
+                    }
+                },
+                enabled = datePickerState.selectedDateMillis != null
+            ) {
+                Text("Aceptar")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar")
+            }
+        }
+    ) {
+        DatePicker(state = datePickerState)
+    }
 }

@@ -45,6 +45,18 @@ interface TrainingRepository {
     suspend fun getTrainingsForClients(clientIds: List<String>): Result<List<Training>>
 
     /**
+     * P-18 · versión ligera de [getTrainingsForClients]: entrenamientos de
+     * varios clientes en **una sola consulta**, sin ejercicios, comentarios ni
+     * adjuntos.
+     *
+     * Es la lectura que necesita el pulso de grupo para contar sesiones de hoy
+     * y completadas del reto sin cargar el detalle de cada entrenamiento.
+     * Lista vacía → éxito con lista vacía. Incluye las notas (NOTE); el
+     * consumidor decide si las ignora.
+     */
+    suspend fun getTrainingsForClientsBasic(clientIds: List<String>): Result<List<Training>>
+
+    /**
      * Página del historial de entrenamientos de un cliente.
      *
      * Ordena por fecha descendente y devuelve el total de filas que cumplen el

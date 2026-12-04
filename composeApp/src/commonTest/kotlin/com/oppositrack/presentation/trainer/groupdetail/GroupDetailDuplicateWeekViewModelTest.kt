@@ -1,6 +1,7 @@
 package com.oppositrack.presentation.trainer.groupdetail
 
 import com.oppositrack.data.repository.fake.FakeAuthRepository
+import com.oppositrack.data.repository.fake.FakeGroupChallengeRepository
 import com.oppositrack.data.repository.fake.FakeGroupRepository
 import com.oppositrack.data.repository.fake.FakeOppositionRepository
 import com.oppositrack.data.repository.fake.FakePinnedMessageRepository
@@ -11,7 +12,10 @@ import com.oppositrack.domain.model.TrainingStatus
 import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.group.AddClientToGroupUseCase
+import com.oppositrack.domain.usecase.group.CreateGroupChallengeUseCase
+import com.oppositrack.domain.usecase.group.DeleteGroupChallengeUseCase
 import com.oppositrack.domain.usecase.group.DeleteGroupUseCase
+import com.oppositrack.domain.usecase.group.GetGroupPulseUseCase
 import com.oppositrack.domain.usecase.group.GetGroupByIdUseCase
 import com.oppositrack.domain.usecase.group.GetGroupMembersUseCase
 import com.oppositrack.domain.usecase.group.RemoveClientFromGroupUseCase
@@ -58,6 +62,7 @@ class GroupDetailDuplicateWeekViewModelTest {
 
     private val dispatcher = UnconfinedTestDispatcher()
     private lateinit var groupRepository: FakeGroupRepository
+    private lateinit var challengeRepository: FakeGroupChallengeRepository
     private lateinit var userRepository: FakeUserRepository
     private lateinit var pinnedRepository: FakePinnedMessageRepository
     private lateinit var trainingRepository: FakeTrainingRepository
@@ -69,6 +74,11 @@ class GroupDetailDuplicateWeekViewModelTest {
         userRepository = FakeUserRepository()
         pinnedRepository = FakePinnedMessageRepository(groupRepository)
         trainingRepository = FakeTrainingRepository()
+        challengeRepository = FakeGroupChallengeRepository(
+            groupRepository = groupRepository,
+            trainingRepository = trainingRepository
+        )
+        challengeRepository.currentUserId = TRAINER_ID
         trainingRepository.clear() // sin entrenamientos de ejemplo: cada test siembra
     }
 
@@ -76,6 +86,7 @@ class GroupDetailDuplicateWeekViewModelTest {
     fun tearDown() {
         Dispatchers.resetMain()
         groupRepository.clear()
+        challengeRepository.clear()
         userRepository.clear()
         pinnedRepository.clear()
         trainingRepository.clear()
@@ -199,6 +210,23 @@ class GroupDetailDuplicateWeekViewModelTest {
                 getCurrentUserUseCase = currentUser,
                 groupRepository = groupRepository,
                 trainingRepository = trainingRepository
+            ),
+            getGroupPulseUseCase = GetGroupPulseUseCase(
+                getCurrentUserUseCase = currentUser,
+                groupRepository = groupRepository,
+                groupChallengeRepository = challengeRepository,
+                pinnedMessageRepository = pinnedRepository,
+                userRepository = userRepository
+            ),
+            createGroupChallengeUseCase = CreateGroupChallengeUseCase(
+                getCurrentUserUseCase = currentUser,
+                groupRepository = groupRepository,
+                groupChallengeRepository = challengeRepository
+            ),
+            deleteGroupChallengeUseCase = DeleteGroupChallengeUseCase(
+                getCurrentUserUseCase = currentUser,
+                groupChallengeRepository = challengeRepository,
+                groupRepository = groupRepository
             ),
             currentWeekStartProvider = { currentWeek }
         )

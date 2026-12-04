@@ -138,6 +138,12 @@ sealed interface Screen {
         val groupId: String
     ) : Screen
 
+    // P-18 · pulso diario del grupo visto por el cliente (sin ranking de marcas)
+    @Serializable
+    data class GroupPulse(
+        val groupId: String
+    ) : Screen
+
     // Template screens (TRAINER role)
     @Serializable
     data class TemplateList(

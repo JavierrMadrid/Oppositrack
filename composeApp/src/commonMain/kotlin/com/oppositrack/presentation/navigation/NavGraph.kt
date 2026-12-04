@@ -53,6 +53,7 @@ import com.oppositrack.presentation.training.full_simulation.FullSimulationSumma
 import com.oppositrack.presentation.training.detail.TrainingDetailScreen
 import com.oppositrack.presentation.training.edit.EditTrainingScreen
 import com.oppositrack.presentation.group.preview.GroupPreviewScreen
+import com.oppositrack.presentation.group.pulse.GroupPulseScreen
 import com.oppositrack.presentation.group.preview.GroupPreviewViewModel
 import com.oppositrack.presentation.trainer.TrainerInfoScreen
 import com.oppositrack.presentation.trainer.clientdetail.ClientDetailScreen
@@ -684,7 +685,19 @@ fun NavGraph(
                 },
                 onNavigateToChat = { trainerId, trainerName ->
                     navController.navigate(Screen.Chat(trainerId, trainerName))
+                },
+                onNavigateToGroupPulse = { groupId ->
+                    navController.navigate(Screen.GroupPulse(groupId))
                 }
+            )
+        }
+
+        // P-18 · pulso del grupo (cliente): participación, reto y mensaje fijado
+        composable<Screen.GroupPulse> { backStackEntry ->
+            val args = backStackEntry.toRoute<Screen.GroupPulse>()
+            GroupPulseScreen(
+                groupId = args.groupId,
+                onNavigateBack = { navController.popBackStack() }
             )
         }
 

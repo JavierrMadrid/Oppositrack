@@ -4,7 +4,7 @@ Todos los scripts se ejecutan en **Supabase → SQL Editor** (o con `psql`). El 
 
 ## Estado actual
 
-El proyecto `akdxazcgujwvmgbrlqzh` tiene aplicado el esquema completo a 2026-12-04: 29 tablas, incluidas `test_goals`, `messages`, `opposition_calls`, `weekly_reviews`, `adjustment_requests`, `pinned_messages`, `training_plans`, `plan_weeks`, `plan_week_templates`, `opposition_call_scores`, `simulation_reports`, `simulation_priorities`, `call_checklist_items` y `client_checklist_progress`, con RLS activo en todas, bucket `profile-images`, trigger `on_auth_user_created`, 20 oposiciones y 92 pruebas físicas. La migración `migration-2026-12-02-add-exam-date-and-test-goals.sql` añade `profiles.exam_date` y `test_goals`, y **se aplicó en remoto el 2026-12-02**.
+El proyecto `akdxazcgujwvmgbrlqzh` tiene aplicado el esquema completo a 2026-12-04: 30 tablas, incluidas `test_goals`, `messages`, `opposition_calls`, `weekly_reviews`, `adjustment_requests`, `pinned_messages`, `training_plans`, `plan_weeks`, `plan_week_templates`, `opposition_call_scores`, `simulation_reports`, `simulation_priorities`, `call_checklist_items`, `client_checklist_progress` y `group_challenges`, con RLS activo en todas, bucket `profile-images`, trigger `on_auth_user_created`, 20 oposiciones y 92 pruebas físicas. La migración `migration-2026-12-02-add-exam-date-and-test-goals.sql` añade `profiles.exam_date` y `test_goals`, y **se aplicó en remoto el 2026-12-02**.
 
 > `migration-2026-12-02-add-messages.sql` (chat entrenador-cliente, F-16) se aplicó en remoto el 2026-12-02 desde el SQL Editor.
 
@@ -37,6 +37,10 @@ El proyecto `akdxazcgujwvmgbrlqzh` tiene aplicado el esquema completo a 2026-12-
 > `migration-2026-12-04-add-call-checklist.sql` (checklist de inscripción, P-16) se aplicó en remoto el 2026-12-04 con la CLI de Supabase (`supabase db query --remote --file ... --yes`). El proyecto pasa a 29 tablas. Incluye `call_checklist_items`, `client_checklist_progress`, RLS de creador/cliente y entrenador, y `CHECKLIST_REMINDER` en `notifications.type`.
 
 > `migration-2026-12-04-add-session-media.sql` (media de sesión, P-17) crea el bucket privado `training-attachments` (25 MB; audio, vídeo, imagen y PDF), añade `attachments.duration_seconds`, `storage_path`, `file_type` y `test_result_id`, rellena `storage_path` desde `file_url` cuando es posible y define RLS de Storage y de `attachments` por participante del training. Mantiene 29 tablas.
+
+> `migration-2026-12-04-add-group-challenges.sql` (reto colectivo de grupo, P-18) se aplicó en remoto el 2026-12-04 con la CLI de Supabase (`supabase db query --remote --file ... --yes`). El proyecto pasa a **30 tablas**. Verificado en remoto: RLS activo, 4 políticas (SELECT/INSERT/UPDATE/DELETE), checks de título, descripción, objetivo y fechas, e índices `(group_id, end_date)` y `(created_by)`.
+
+> `migration-2026-12-04-add-group-pulse-rpc.sql` (agregados del pulso de grupo, P-18) se aplicó en remoto el 2026-12-04 con la CLI de Supabase. Crea `get_group_pulse(uuid)` con `SECURITY DEFINER` y `search_path = ''`, valida que `auth.uid()` sea el entrenador del grupo o un miembro ACTIVE y devuelve solo contadores (miembros, sesiones de hoy, completados y reto activo), sin nombres ni ids de otros miembros. No añade tablas: el proyecto sigue en 30. Verificado con la RPC como miembro (2 miembros en `P18GRP`) y como no miembro (error 42501).
 
 ## Base de datos nueva
 
@@ -89,6 +93,8 @@ migration-2026-12-04-add-call-scoring.sql
 migration-2026-12-04-add-simulation-reports.sql
 migration-2026-12-04-add-call-checklist.sql
 migration-2026-12-04-add-session-media.sql
+migration-2026-12-04-add-group-challenges.sql
+migration-2026-12-04-add-group-pulse-rpc.sql
 seed-2026-03-01-pruebas-fisicas-oposiciones.sql
 ```
 
@@ -155,6 +161,8 @@ ORDER BY table_name, ordinal_position;
 | `migration-2026-12-04-add-simulation-reports.sql` | Tablas `simulation_reports` y `simulation_priorities` (informe post-simulacro con dos prioridades, P-15), único por `simulation_group_id`, checks de estado/orden, índices por cliente/entrenador/prueba/entrenamiento, funciones `SECURITY DEFINER` y RLS de entrenador del cliente y cliente solo con informe `SIGNED`; amplía `profiles_select` y `trainings_select` con el entrenador de grupo. Aplicada en remoto el 2026-12-04. |
 | `migration-2026-12-04-add-call-checklist.sql` | Tablas `call_checklist_items` y `client_checklist_progress` (documentos, tasas y plazos de una convocatoria con estado por cliente, P-16), checks de tipo/título/descripción/orden, índice `(call_id, sort_order)`, único `(client_id, item_id)`, triggers `updated_at`, RLS de lectura autenticada y escritura del creador de la convocatoria, progreso del cliente/entrenador y `CHECKLIST_REMINDER` en `notifications.type`. Aplicada en remoto el 2026-12-04. |
 | `migration-2026-12-04-add-session-media.sql` | Bucket privado `training-attachments` (25 MB; `audio/*`, `video/*`, `image/*`, `application/pdf`), columnas `attachments.duration_seconds`, `storage_path`, `file_type` y `test_result_id`, backfill de `storage_path`/`file_type`, funciones `SECURITY DEFINER` `can_access_training_media`/`_path` e `is_training_trainer`, y RLS de Storage y `attachments` por participante del training (P-17). |
+| `migration-2026-12-04-add-group-challenges.sql` | Tabla `group_challenges` (reto colectivo de grupo, P-18) con checks de título 1..120, descripción <= 500, objetivo > 0 y `end_date >= start_date`, índice `(group_id, end_date)` e índice por `created_by`, trigger `updated_at` y RLS de lectura para entrenador/miembros activos y escritura solo del entrenador del grupo. Aplicada en remoto el 2026-12-04; el proyecto pasa a 30 tablas. |
+| `migration-2026-12-04-add-group-pulse-rpc.sql` | RPC `get_group_pulse(p_group_id uuid)` `SECURITY DEFINER` (P-18) que valida entrenador o miembro ACTIVE y devuelve `member_count`, `training_today_count`, `completed_today_count` y el reto activo con `current_trainings`, calculados en `Europe/Madrid`. Sin nombres ni ids de otros miembros. Aplicada en remoto el 2026-12-04. |
 | `seed-2026-03-01-pruebas-fisicas-oposiciones.sql` | Oposiciones y pruebas físicas adicionales. |
 
 ## Scripts de emergencia

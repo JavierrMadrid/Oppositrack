@@ -6,6 +6,7 @@ import com.oppositrack.data.repository.AccountDataRepositoryImp
 import com.oppositrack.data.repository.AdjustmentRequestRepositoryImp
 import com.oppositrack.data.repository.ChatRepositoryImp
 import com.oppositrack.data.repository.CommentRepositoryImp
+import com.oppositrack.data.repository.GroupChallengeRepositoryImp
 import com.oppositrack.data.repository.GroupRepositoryImp
 import com.oppositrack.data.repository.NotificationRepositoryImp
 import com.oppositrack.data.repository.OppositionRepositoryImp
@@ -26,6 +27,7 @@ import com.oppositrack.domain.repository.AdjustmentRequestRepository
 import com.oppositrack.domain.repository.AuthRepository
 import com.oppositrack.domain.repository.ChatRepository
 import com.oppositrack.domain.repository.CommentRepository
+import com.oppositrack.domain.repository.GroupChallengeRepository
 import com.oppositrack.domain.repository.GroupRepository
 import com.oppositrack.domain.repository.NotificationRepository
 import com.oppositrack.domain.repository.OppositionRepository
@@ -87,6 +89,9 @@ import com.oppositrack.domain.usecase.group.AddClientToGroupUseCase
 import com.oppositrack.domain.usecase.group.RemoveClientFromGroupUseCase
 import com.oppositrack.domain.usecase.group.GetGroupByInvitationCodeUseCase
 import com.oppositrack.domain.usecase.group.GetGroupMemberCountsUseCase
+import com.oppositrack.domain.usecase.group.GetGroupPulseUseCase
+import com.oppositrack.domain.usecase.group.CreateGroupChallengeUseCase
+import com.oppositrack.domain.usecase.group.DeleteGroupChallengeUseCase
 import com.oppositrack.domain.usecase.trainer.CreateTrainerInvitationUseCase
 import com.oppositrack.domain.usecase.trainer.GetTrainerClientsUseCase
 import com.oppositrack.domain.usecase.trainer.GetClientDetailUseCase
@@ -155,6 +160,7 @@ import com.oppositrack.presentation.training.full_simulation.FullSimulationSumma
 import com.oppositrack.presentation.training.detail.TrainingDetailViewModel
 import com.oppositrack.presentation.training.edit.EditTrainingViewModel
 import com.oppositrack.presentation.group.preview.GroupPreviewViewModel
+import com.oppositrack.presentation.group.pulse.GroupPulseViewModel
 import com.oppositrack.presentation.trainer.TrainerInfoViewModel
 import com.oppositrack.presentation.trainer.groups.ManageGroupsViewModel
 import com.oppositrack.presentation.trainer.groupdetail.GroupDetailViewModel
@@ -195,6 +201,8 @@ val dataModule = module {
     singleOf(::TestResultRepositoryImp) bind TestResultRepository::class
     singleOf(::UserRepositoryImp) bind UserRepository::class
     singleOf(::GroupRepositoryImp) bind GroupRepository::class
+    // P-18 · retos colectivos de grupo
+    singleOf(::GroupChallengeRepositoryImp) bind GroupChallengeRepository::class
     singleOf(::TrainerInvitationRepositoryImp) bind TrainerInvitationRepository::class
     singleOf(::NotificationRepositoryImp) bind NotificationRepository::class
     singleOf(::TrainingTemplateRepositoryImp) bind TrainingTemplateRepository::class
@@ -289,6 +297,20 @@ val domainModule = module {
     singleOf(::GetGroupByInvitationCodeUseCase)
     // P0 rendimiento · conteo de miembros en batch
     singleOf(::GetGroupMemberCountsUseCase)
+    // P-18 · pulso de grupo y retos colectivos. Los agregados se calculan en
+    // servidor con la RPC get_group_pulse para no depender de la RLS de los
+    // demás miembros.
+    single {
+        GetGroupPulseUseCase(
+            getCurrentUserUseCase = get(),
+            groupRepository = get(),
+            groupChallengeRepository = get(),
+            pinnedMessageRepository = get(),
+            userRepository = get()
+        )
+    }
+    singleOf(::CreateGroupChallengeUseCase)
+    singleOf(::DeleteGroupChallengeUseCase)
 
     // Trainer Use Cases
     singleOf(::CreateTrainerInvitationUseCase)
@@ -653,7 +675,19 @@ val presentationModule = module {
             pinGroupMessageUseCase = get(),
             unpinMessageUseCase = get(),
             // P-12 · duplicar la semana anterior del grupo
-            duplicateGroupWeekUseCase = get()
+            duplicateGroupWeekUseCase = get(),
+            // P-18 · pulso del grupo y retos colectivos
+            getGroupPulseUseCase = get(),
+            createGroupChallengeUseCase = get(),
+            deleteGroupChallengeUseCase = get()
+        )
+    }
+
+    // P-18 · pulso del grupo para el cliente
+    factory { (groupId: String) ->
+        GroupPulseViewModel(
+            groupId = groupId,
+            getGroupPulseUseCase = get()
         )
     }
 

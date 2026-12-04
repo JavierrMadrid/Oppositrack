@@ -31,6 +31,7 @@
 | 2026-12-04 | P-15: informe post-simulacro | 2 prioridades desde la nota, firma del entrenador e informe visible para el cliente; conversión en TRAINER_ASSIGNED el próximo lunes a las 18:00. | Ver preguntas 2.20: número de prioridades, fecha de conversión y visibilidad. |
 | 2026-12-04 | P-16: checklist de inscripción | Items por convocatoria, progreso por cliente y editor con diff que conserva el progreso de los items que sobreviven; recordatorio diario in-app + push. | Ver preguntas 2.21: cron real, borrado de items y recordatorios. |
 | 2026-12-04 | P-17: audio y vídeo | Bucket privado, adjuntos con duración y URLs firmadas (1 h), selector de archivos, reproducción de audio y borrado por autor/entrenador. | Ver preguntas 2.22: grabación in-app, caducidad y vídeo. |
+| 2026-12-04 | P-18: grupo como pertenencia | Pulso con agregados vía RPC SECURITY DEFINER (sin exponer miembros), reto colectivo y mensaje fijado; sin ranking. | Ver preguntas 2.23: retos solapados y notificaciones. |
 
 ## 2. Preguntas abiertas para la revisión
 
@@ -274,6 +275,16 @@
 - **Pregunta:** ¿las URLs deben durar más o renovarse durante la reproducción?
 - **Pregunta:** ¿el vídeo debe reproducirse in-app (Media3/AVPlayer) o vale el
   reproductor del sistema?
+
+### 2.23 Grupo como pertenencia
+
+- La RLS de grupos/perfiles impedía contar miembros desde el cliente; se
+  resolvió con la RPC `get_group_pulse` que solo devuelve agregados.
+- Puede haber varios retos solapados; el pulso usa el más reciente.
+- **Pregunta:** ¿un reto por grupo y semana, con reinicio automático?
+- **Pregunta:** ¿notificamos a los miembros cuando se alcanza el reto?
+- **Pregunta:** ¿el reto debe poder incluir marcas o solo participación
+  (hoy solo cuenta entrenamientos completados)?
 
 ## 3. Bloqueos externos (no se pueden resolver desde el código)
 

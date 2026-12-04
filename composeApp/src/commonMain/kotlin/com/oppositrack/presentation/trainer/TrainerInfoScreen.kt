@@ -1,5 +1,6 @@
 package com.oppositrack.presentation.trainer
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
@@ -8,6 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -40,7 +42,8 @@ fun TrainerInfoScreen(
     onNavigateBack: (() -> Unit)? = null,
     onNavigateToGroupPreview: ((invitationCode: String) -> Unit)? = null,
     onUnlinkSuccess: (() -> Unit)? = null,
-    onNavigateToChat: ((trainerId: String, trainerName: String) -> Unit)? = null
+    onNavigateToChat: ((trainerId: String, trainerName: String) -> Unit)? = null,
+    onNavigateToGroupPulse: ((groupId: String) -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -166,7 +169,8 @@ fun TrainerInfoScreen(
                         trainer = state.trainer!!,
                         groups = state.groups,
                         onJoinGroup = { showJoinGroupDialog = true },
-                        onCopyGroupCode = onCopyGroupCode
+                        onCopyGroupCode = onCopyGroupCode,
+                        onOpenGroupPulse = onNavigateToGroupPulse
                     )
                 }
             }
@@ -223,7 +227,8 @@ private fun TrainerInfoContent(
     trainer: User,
     groups: List<TrainerGroup>,
     onJoinGroup: () -> Unit,
-    onCopyGroupCode: (String) -> Unit
+    onCopyGroupCode: (String) -> Unit,
+    onOpenGroupPulse: ((String) -> Unit)?
 ) {
     val uriHandler = LocalUriHandler.current
 
@@ -303,7 +308,8 @@ private fun TrainerInfoContent(
         GroupsSection(
             groups = groups,
             onJoinGroup = onJoinGroup,
-            onCopyGroupCode = onCopyGroupCode
+            onCopyGroupCode = onCopyGroupCode,
+            onOpenGroupPulse = onOpenGroupPulse
         )
     }
 }
@@ -312,7 +318,8 @@ private fun TrainerInfoContent(
 private fun GroupsSection(
     groups: List<TrainerGroup>,
     onJoinGroup: () -> Unit,
-    onCopyGroupCode: (String) -> Unit
+    onCopyGroupCode: (String) -> Unit,
+    onOpenGroupPulse: ((String) -> Unit)?
 ) {
     ModernCard {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -370,7 +377,8 @@ private fun GroupsSection(
                 groups.forEach { group ->
                     GroupItem(
                         group = group,
-                        onCopyCode = { onCopyGroupCode(group.invitationCode) }
+                        onCopyCode = { onCopyGroupCode(group.invitationCode) },
+                        onOpenPulse = onOpenGroupPulse?.let { open -> { open(group.id) } }
                     )
                     if (group != groups.last()) {
                         HorizontalDivider()
@@ -384,11 +392,16 @@ private fun GroupsSection(
 @Composable
 private fun GroupItem(
     group: TrainerGroup,
-    onCopyCode: () -> Unit
+    onCopyCode: () -> Unit,
+    onOpenPulse: (() -> Unit)?
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clickable(
+                enabled = onOpenPulse != null,
+                onClickLabel = "Ver el pulso del grupo"
+            ) { onOpenPulse?.invoke() }
             .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -451,6 +464,13 @@ private fun GroupItem(
                     )
                 }
             }
+        }
+        if (onOpenPulse != null) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

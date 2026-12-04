@@ -107,6 +107,13 @@ Modelos principales:
   adherencia, RPE medio, última marca, días hasta el examen y sesión ancla,
   P-11).
 - `PinnedMessage` (mensaje fijado por cliente o grupo, P-08).
+- `GroupChallenge`, `GroupPulse`, `GroupPulseAggregate` y
+  `GroupChallengeProgress` (grupo como pertenencia, P-18): reto colectivo con
+  objetivo de entrenamientos y ventana de fechas, pulso diario (miembros,
+  sesiones de hoy, completados, reto activo y mensaje fijado) y progreso sin
+  ranking de marcas. `GroupPulseAggregate` es la respuesta de la RPC
+  `get_group_pulse`; no contiene identidades de otros miembros. Las fechas del
+  reto son `LocalDate`; los contadores se calculan en Europe/Madrid.
 - `TrainingPlan`, `PlanWeek`, `PlanWeekTemplate`, `PlanStatus` y
   `TrainingBlock` (plan de entrenamiento por semanas, P-09/P-10). El plan nace
   en `DRAFT`; el entrenador lo publica (`PUBLISHED`) y el cliente lo lee con
@@ -141,9 +148,9 @@ Modelos principales:
   `training-attachments` es privado y se autoriza por participante del
   training.
 
-Interfaces de repositorio (23):
+Interfaces de repositorio (24):
 
-`AccountDataRepository`, `AdjustmentRequestRepository`, `AuthRepository`, `CallChecklistRepository`, `CallScoringRepository`, `ChatRepository`, `CommentRepository`, `GroupRepository`, `NotificationRepository`, `OppositionCallRepository`, `OppositionRepository`, `PendingInvitationRepository`, `PinnedMessageRepository`, `PushTokenRepository`, `SimulationReportRepository`, `TestGoalRepository`, `TestResultRepository`, `TrainerInvitationRepository`, `TrainingPlanRepository`, `TrainingRepository`, `TrainingTemplateRepository`, `UserRepository`, `WeeklyReviewRepository`.
+`AccountDataRepository`, `AdjustmentRequestRepository`, `AuthRepository`, `CallChecklistRepository`, `CallScoringRepository`, `ChatRepository`, `CommentRepository`, `GroupChallengeRepository`, `GroupRepository`, `NotificationRepository`, `OppositionCallRepository`, `OppositionRepository`, `PendingInvitationRepository`, `PinnedMessageRepository`, `PushTokenRepository`, `SimulationReportRepository`, `TestGoalRepository`, `TestResultRepository`, `TrainerInvitationRepository`, `TrainingPlanRepository`, `TrainingRepository`, `TrainingTemplateRepository`, `UserRepository`, `WeeklyReviewRepository`.
 
 Casos de uso por feature:
 
@@ -161,6 +168,7 @@ Casos de uso por feature:
 | Notification | `GetMyNotificationsUseCase`, `MarkNotificationReadUseCase`, `DeleteAllNotificationsUseCase`, ... |
 | Adjustment (P-07/P-11) | `CreateAdjustmentRequestUseCase`, `GetPendingAdjustmentsForTrainerUseCase`, `GetPendingAdjustmentsWithContextUseCase`, `GetAdjustmentsForClientUseCase`, `ResolveAdjustmentRequestUseCase`, `CancelAdjustmentRequestUseCase` |
 | Pinned message (P-08) | `GetPinnedMessagesForClientUseCase`, `GetPinnedMessagesForTrainerClientUseCase`, `GetPinnedMessageForGroupUseCase`, `PinClientMessageUseCase`, `PinGroupMessageUseCase`, `UnpinMessageUseCase` |
+| Group pulse and challenges (P-18) | `GetGroupPulseUseCase`, `CreateGroupChallengeUseCase`, `DeleteGroupChallengeUseCase` |
 | Call scoring (P-13) | `GetCallScoringUseCase`, `SaveCallScoringUseCase`, `GetApplicableCallScoreUseCase` (módulo Koin `callsModule`) |
 | Call checklist (P-16) | `GetCallChecklistUseCase`, `SaveCallChecklistUseCase`, `ToggleChecklistItemUseCase`, `CreateChecklistReminderUseCase` (módulo Koin `callsModule`) |
 | Plan (P-09/P-10) | `GeneratePlanDraftUseCase`, `GetActivePlanUseCase`, `UpdatePlanWeekUseCase`, `SetWeekTemplatesUseCase`, `DeletePlanDraftUseCase`, `PublishPlanUseCase`, `UnpublishPlanUseCase`, `GetPublishedPlanForClientUseCase` |
@@ -182,6 +190,7 @@ Patrones destacados:
 - **Paginación en servidor** en los historiales de entrenamientos y resultados (`range` + `count=exact`), con filtros server-side y exportación CSV completa solo al pulsar compartir.
 - **Carga por lotes de pruebas físicas** en `OppositionRepositoryImp` para evitar una query por oposición.
 - **Contexto de la cola de ajustes** (`GetPendingAdjustmentsWithContextUseCase`, P-11): carga perfiles (`UserRepository.getUsersByIds`), entrenamientos, resultados y pruebas físicas en lote por cliente. El número de consultas no crece con el de solicitudes.
+- **Pulso de grupo** (`GetGroupPulseUseCase`, P-18): los agregados se piden a la RPC `get_group_pulse` (`GroupChallengeRepository.getGroupPulse`), que corre con `SECURITY DEFINER` y valida entrenador o miembro ACTIVE. Es imprescindible hacerlo en servidor: la RLS oculta al cliente las membresías, perfiles y entrenamientos de los demás. Después se resuelven por separado el nombre del grupo, el nombre del entrenador (best-effort) y el mensaje fijado.
 - **Informe post-simulacro** (`SimulationReportRepositoryImp`, P-15): inserta la cabecera y luego las prioridades; si falla el segundo paso borra la cabecera para que el cascade no deje un borrador a medias. La firma usa un update filtrado por `DRAFT` y la conversión marca `converted_training_id` sin sobrescribir una conversión previa.
 - **Checklist de inscripción** (`CallChecklistRepositoryImp`, P-16): `replaceItems` hace un diff por id (actualiza los existentes, inserta los nuevos y borra solo los ausentes) para no perder el progreso de todos los clientes al editar un título. Los items se leen ordenados por `sort_order`; el progreso se carga en una segunda consulta por lote de `item_id` y los items sin fila salen como pendientes. El toggle es un upsert sobre `(client_id, item_id)` con la sesión de Supabase, de modo que desmarcar limpia `done_at`.
 - **Caché in-memory con TTL** por repositorio (ver tabla abajo).

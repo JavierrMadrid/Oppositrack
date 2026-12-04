@@ -1,6 +1,7 @@
 package com.oppositrack.presentation.trainer.groupdetail
 
 import com.oppositrack.data.repository.fake.FakeAuthRepository
+import com.oppositrack.data.repository.fake.FakeGroupChallengeRepository
 import com.oppositrack.data.repository.fake.FakeGroupRepository
 import com.oppositrack.data.repository.fake.FakeOppositionRepository
 import com.oppositrack.data.repository.fake.FakePinnedMessageRepository
@@ -9,7 +10,10 @@ import com.oppositrack.data.repository.fake.FakeUserRepository
 import com.oppositrack.domain.model.PinnedMessage
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.group.AddClientToGroupUseCase
+import com.oppositrack.domain.usecase.group.CreateGroupChallengeUseCase
+import com.oppositrack.domain.usecase.group.DeleteGroupChallengeUseCase
 import com.oppositrack.domain.usecase.group.DeleteGroupUseCase
+import com.oppositrack.domain.usecase.group.GetGroupPulseUseCase
 import com.oppositrack.domain.usecase.group.GetGroupByIdUseCase
 import com.oppositrack.domain.usecase.group.GetGroupMembersUseCase
 import com.oppositrack.domain.usecase.group.RemoveClientFromGroupUseCase
@@ -50,6 +54,7 @@ class GroupDetailPinnedViewModelTest {
 
     private val dispatcher = UnconfinedTestDispatcher()
     private lateinit var groupRepository: FakeGroupRepository
+    private lateinit var challengeRepository: FakeGroupChallengeRepository
     private lateinit var userRepository: FakeUserRepository
     private lateinit var pinnedRepository: FakePinnedMessageRepository
     private lateinit var trainingRepository: FakeTrainingRepository
@@ -60,6 +65,11 @@ class GroupDetailPinnedViewModelTest {
         groupRepository = FakeGroupRepository()
         userRepository = FakeUserRepository()
         trainingRepository = FakeTrainingRepository()
+        challengeRepository = FakeGroupChallengeRepository(
+            groupRepository = groupRepository,
+            trainingRepository = trainingRepository
+        )
+        challengeRepository.currentUserId = TRAINER_ID
         pinnedRepository = FakePinnedMessageRepository(groupRepository)
         pinnedRepository.currentTrainerId = TRAINER_ID
         pinnedRepository.trainerNames[TRAINER_ID] = "Test Trainer"
@@ -69,6 +79,7 @@ class GroupDetailPinnedViewModelTest {
     fun tearDown() {
         Dispatchers.resetMain()
         groupRepository.clear()
+        challengeRepository.clear()
         userRepository.clear()
         pinnedRepository.clear()
     }
@@ -211,6 +222,23 @@ class GroupDetailPinnedViewModelTest {
                 getCurrentUserUseCase = currentUser,
                 groupRepository = groupRepository,
                 trainingRepository = trainingRepository
+            ),
+            getGroupPulseUseCase = GetGroupPulseUseCase(
+                getCurrentUserUseCase = currentUser,
+                groupRepository = groupRepository,
+                groupChallengeRepository = challengeRepository,
+                pinnedMessageRepository = pinnedRepository,
+                userRepository = userRepository
+            ),
+            createGroupChallengeUseCase = CreateGroupChallengeUseCase(
+                getCurrentUserUseCase = currentUser,
+                groupRepository = groupRepository,
+                groupChallengeRepository = challengeRepository
+            ),
+            deleteGroupChallengeUseCase = DeleteGroupChallengeUseCase(
+                getCurrentUserUseCase = currentUser,
+                groupChallengeRepository = challengeRepository,
+                groupRepository = groupRepository
             )
         )
     }

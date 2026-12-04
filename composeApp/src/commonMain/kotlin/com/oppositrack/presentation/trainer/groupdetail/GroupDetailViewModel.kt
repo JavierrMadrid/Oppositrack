@@ -3,13 +3,18 @@ package com.oppositrack.presentation.trainer.groupdetail
 import com.oppositrack.core.presentation.BaseViewModel
 import com.oppositrack.core.presentation.UiEvent
 import com.oppositrack.core.presentation.UiState
+import com.oppositrack.domain.model.GroupChallenge
+import com.oppositrack.domain.model.GroupPulse
 import com.oppositrack.domain.model.Opposition
 import com.oppositrack.domain.model.PinnedMessage
 import com.oppositrack.domain.model.TrainerGroup
 import com.oppositrack.domain.model.User
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.group.AddClientToGroupUseCase
+import com.oppositrack.domain.usecase.group.CreateGroupChallengeUseCase
+import com.oppositrack.domain.usecase.group.DeleteGroupChallengeUseCase
 import com.oppositrack.domain.usecase.group.DeleteGroupUseCase
+import com.oppositrack.domain.usecase.group.GetGroupPulseUseCase
 import com.oppositrack.domain.usecase.group.GetGroupMembersUseCase
 import com.oppositrack.domain.usecase.group.GetGroupByIdUseCase
 import com.oppositrack.domain.usecase.group.RemoveClientFromGroupUseCase
@@ -20,12 +25,15 @@ import com.oppositrack.domain.usecase.pinned.PinGroupMessageUseCase
 import com.oppositrack.domain.usecase.pinned.UnpinMessageUseCase
 import com.oppositrack.domain.usecase.template.DuplicateGroupWeekUseCase
 import com.oppositrack.domain.usecase.trainer.GetTrainerClientsUseCase
+import com.oppositrack.domain.util.APP_TIME_ZONE
 import com.oppositrack.domain.util.currentWeekStart
 import com.oppositrack.presentation.util.formatWeekRange
 import kotlinx.coroutines.coroutineScope
+import kotlin.time.Clock
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
 
 /**
  * ViewModel for Group Detail screen
@@ -55,22 +63,35 @@ class GroupDetailViewModel(
     private val unpinMessageUseCase: UnpinMessageUseCase,
     // P-12 · duplicar la semana anterior del grupo
     private val duplicateGroupWeekUseCase: DuplicateGroupWeekUseCase,
+    // P-18 · pulso del grupo y retos colectivos
+    private val getGroupPulseUseCase: GetGroupPulseUseCase,
+    private val createGroupChallengeUseCase: CreateGroupChallengeUseCase,
+    private val deleteGroupChallengeUseCase: DeleteGroupChallengeUseCase,
     /**
      * Origen de la semana actual. Inyectable para que los tests no dependan
      * del reloj real: la app usa [currentWeekStart] (Europe/Madrid).
      */
-    private val currentWeekStartProvider: () -> LocalDate = { currentWeekStart() }
+    private val currentWeekStartProvider: () -> LocalDate = { currentWeekStart() },
+    /**
+     * "Hoy" para las fechas por defecto del reto. Inyectable por el mismo
+     * motivo: los tests fijan un día concreto.
+     */
+    private val todayProvider: () -> LocalDate = {
+        Clock.System.now().toLocalDateTime(APP_TIME_ZONE).date
+    }
 ) : BaseViewModel<GroupDetailState, GroupDetailEvent>() {
 
     override fun initialState() = GroupDetailState(
         groupId = groupId,
-        currentWeekStart = currentWeekStartProvider()
+        currentWeekStart = currentWeekStartProvider(),
+        today = todayProvider()
     )
 
     init {
         loadGroupDetails()
         loadOppositions()
         loadPinnedMessage()
+        loadGroupPulse()
     }
 
     override fun onEvent(event: GroupDetailEvent) {
@@ -106,6 +127,7 @@ class GroupDetailViewModel(
             GroupDetailEvent.Refresh -> {
                 loadGroupDetails()
                 loadPinnedMessage()
+                loadGroupPulse(showLoading = false)
             }
 
             // P-08 · mensaje fijado del grupo
@@ -134,6 +156,34 @@ class GroupDetailViewModel(
             }
             GroupDetailEvent.ConfirmDuplicateWeek -> duplicatePreviousWeek()
             GroupDetailEvent.FeedbackShown -> updateState { copy(feedbackMessage = null) }
+
+            // P-18 · pulso del grupo y retos colectivos
+            GroupDetailEvent.RefreshPulse -> loadGroupPulse(showLoading = false)
+            GroupDetailEvent.OpenCreateChallengeDialog -> updateState {
+                copy(
+                    showChallengeDialog = true,
+                    challengeDialogError = null,
+                    challengeActionError = null
+                )
+            }
+            GroupDetailEvent.DismissCreateChallengeDialog -> updateState {
+                copy(
+                    showChallengeDialog = false,
+                    challengeDialogError = null,
+                    isCreatingChallenge = false
+                )
+            }
+            is GroupDetailEvent.CreateChallenge -> createChallenge(event)
+            GroupDetailEvent.RequestDeleteChallenge -> updateState {
+                copy(
+                    challengeToDelete = pulse?.activeChallenge?.challenge,
+                    challengeActionError = null
+                )
+            }
+            GroupDetailEvent.DismissDeleteChallenge -> updateState {
+                copy(challengeToDelete = null)
+            }
+            GroupDetailEvent.ConfirmDeleteChallenge -> deleteChallenge()
         }
     }
 
@@ -388,6 +438,148 @@ class GroupDetailViewModel(
         }
     }
 
+    // =========================================================================
+    // P-18 · PULSO DEL GRUPO Y RETOS COLECTIVOS
+    // =========================================================================
+
+    private fun loadGroupPulse(showLoading: Boolean = true) {
+        updateState {
+            copy(
+                isLoadingPulse = showLoading,
+                pulseError = null
+            )
+        }
+
+        launch {
+            getGroupPulseUseCase(
+                GetGroupPulseUseCase.Params(groupId = groupId)
+            ).handleResult(
+                onSuccess = { pulse ->
+                    updateState {
+                        copy(
+                            pulse = pulse,
+                            isLoadingPulse = false,
+                            pulseError = null
+                        )
+                    }
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isLoadingPulse = false,
+                            pulseError = message
+                                ?: "No se pudo cargar el pulso del grupo"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    /**
+     * Crea un reto colectivo. La validación se repite aquí —además de la del
+     * caso de uso— para que el diálogo dé feedback inmediato y no cierre.
+     */
+    private fun createChallenge(event: GroupDetailEvent.CreateChallenge) {
+        if (state.value.isCreatingChallenge) return
+
+        val title = event.title.trim()
+        val description = event.description?.trim()?.takeIf { it.isNotEmpty() }
+        val error = when {
+            title.isEmpty() -> "El título del reto es obligatorio"
+            title.length > GroupChallenge.MAX_TITLE_LENGTH ->
+                "El título no puede superar los ${GroupChallenge.MAX_TITLE_LENGTH} caracteres"
+            description != null && description.length > GroupChallenge.MAX_DESCRIPTION_LENGTH ->
+                "La descripción no puede superar los " +
+                    "${GroupChallenge.MAX_DESCRIPTION_LENGTH} caracteres"
+            event.targetTrainings <= 0 -> "El objetivo debe ser mayor que cero"
+            event.endDate < event.startDate ->
+                "La fecha de fin no puede ser anterior a la de inicio"
+            else -> null
+        }
+        if (error != null) {
+            updateState {
+                copy(showChallengeDialog = true, challengeDialogError = error)
+            }
+            return
+        }
+
+        updateState {
+            copy(
+                isCreatingChallenge = true,
+                challengeDialogError = null,
+                challengeActionError = null
+            )
+        }
+
+        launch {
+            createGroupChallengeUseCase(
+                CreateGroupChallengeUseCase.Params(
+                    groupId = groupId,
+                    title = title,
+                    description = description,
+                    targetTrainings = event.targetTrainings,
+                    startDate = event.startDate,
+                    endDate = event.endDate
+                )
+            ).handleResult(
+                onSuccess = {
+                    updateState {
+                        copy(
+                            isCreatingChallenge = false,
+                            showChallengeDialog = false,
+                            challengeDialogError = null
+                        )
+                    }
+                    loadGroupPulse(showLoading = false)
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isCreatingChallenge = false,
+                            challengeDialogError = message
+                                ?: "No se pudo crear el reto"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    private fun deleteChallenge() {
+        val challenge = state.value.challengeToDelete ?: return
+        if (state.value.isDeletingChallenge) return
+
+        updateState {
+            copy(challengeToDelete = null, isDeletingChallenge = true)
+        }
+
+        launch {
+            deleteGroupChallengeUseCase(
+                DeleteGroupChallengeUseCase.Params(challengeId = challenge.id)
+            ).handleResult(
+                onSuccess = {
+                    updateState {
+                        copy(
+                            isDeletingChallenge = false,
+                            challengeActionError = null
+                        )
+                    }
+                    loadGroupPulse(showLoading = false)
+                },
+                onError = { _, message ->
+                    updateState {
+                        copy(
+                            isDeletingChallenge = false,
+                            challengeActionError = message
+                                ?: "No se pudo eliminar el reto"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
     private fun loadAvailableClients() {
         updateState { copy(showAddMemberDialog = true, isLoadingClients = true) }
 
@@ -612,7 +804,19 @@ data class GroupDetailState(
     val showDuplicateWeekDialog: Boolean = false,
     val isDuplicatingWeek: Boolean = false,
     val duplicateWeekError: String? = null,
-    val feedbackMessage: String? = null
+    val feedbackMessage: String? = null,
+    // P-18 · pulso del grupo y retos colectivos
+    val pulse: GroupPulse? = null,
+    val isLoadingPulse: Boolean = true,
+    val pulseError: String? = null,
+    val challengeActionError: String? = null,
+    val showChallengeDialog: Boolean = false,
+    val isCreatingChallenge: Boolean = false,
+    val challengeDialogError: String? = null,
+    val challengeToDelete: GroupChallenge? = null,
+    val isDeletingChallenge: Boolean = false,
+    /** Hoy en Europe/Madrid; fechas por defecto del diálogo de reto. */
+    val today: LocalDate
 ) : UiState {
     /** Lunes de la semana anterior del grupo (semana que se copia). */
     val previousWeekStart: LocalDate?
@@ -659,4 +863,19 @@ sealed class GroupDetailEvent : UiEvent {
     data object DismissDuplicateWeekDialog : GroupDetailEvent()
     data object ConfirmDuplicateWeek : GroupDetailEvent()
     data object FeedbackShown : GroupDetailEvent()
+
+    // P-18 · pulso del grupo y retos colectivos
+    data object RefreshPulse : GroupDetailEvent()
+    data object OpenCreateChallengeDialog : GroupDetailEvent()
+    data object DismissCreateChallengeDialog : GroupDetailEvent()
+    data class CreateChallenge(
+        val title: String,
+        val description: String?,
+        val targetTrainings: Int,
+        val startDate: LocalDate,
+        val endDate: LocalDate
+    ) : GroupDetailEvent()
+    data object RequestDeleteChallenge : GroupDetailEvent()
+    data object DismissDeleteChallenge : GroupDetailEvent()
+    data object ConfirmDeleteChallenge : GroupDetailEvent()
 }

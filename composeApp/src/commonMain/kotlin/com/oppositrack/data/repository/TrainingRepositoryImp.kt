@@ -205,6 +205,32 @@ class TrainingRepositoryImp(
     }
 
     /**
+     * P-18 · Batch ligero para el pulso de grupo: una consulta, sin ejercicios,
+     * comentarios ni adjuntos. Conserva NOTE y el estado para que el dominio
+     * aplique sus propias reglas de conteo.
+     */
+    override suspend fun getTrainingsForClientsBasic(
+        clientIds: List<String>
+    ): Result<List<Training>> {
+        if (clientIds.isEmpty()) return Result.success(emptyList())
+        return try {
+            val trainingsData = postgrest
+                .from("trainings")
+                .select {
+                    filter { isIn("client_id", clientIds) }
+                    order(column = "scheduled_date", order = Order.DESCENDING)
+                }
+                .decodeList<TrainingData>()
+
+            Result.success(
+                trainingsData.map { it.toDomain(emptyList(), emptyList(), emptyList()) }
+            )
+        } catch (e: Exception) {
+            Result.error(e, "Error al cargar entrenamientos de clientes")
+        }
+    }
+
+    /**
      * Entrenamientos de un grupo en [start, endExclusive), con ejercicios.
      *
      * Una consulta para los entrenamientos y otra batch para sus ejercicios:

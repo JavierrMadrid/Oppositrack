@@ -1186,6 +1186,7 @@ ConvertPriorityToTrainingUseCase.Params(
 | Cliente | `TrainingHistoryScreen` | Historial paginado de entrenamientos. |
 | Cliente | `RecordResultScreen` | Registrar resultado de una prueba. |
 | Cliente | `ProfileScreen` | Perfil, oposición, entrenador, grupos, ajustes. |
+| Cliente | `GroupPulseScreen` | Pulso del grupo: miembros que entrenan hoy, completados, reto colectivo con progreso y mensaje fijado. Sin ranking de marcas (P-18). |
 | Cliente | `EditProfileScreen` | Editar datos, foto, fecha de examen e información adicional. |
 | Compartida | `TrainingDetailScreen` | Detalle, modo sesión, RPE, duplicado, resumen de simulacro, ejercicios y resultados. |
 | Compartida | `CreateFullSimulationScreen` | Crear un simulacro completo de la oposición. |
@@ -1201,13 +1202,13 @@ ConvertPriorityToTrainingUseCase.Params(
 | Entrenador | `TrainerClientsScreen` | Lista y búsqueda de clientes. |
 | Entrenador | `ClientDetailScreen` | Información, plan de entrenamiento (tarjeta), revisión semanal, mensaje fijado, pagos (placeholder) y estadísticas. |
 | Entrenador | `TrainingPlanScreen` | Editor del plan por semanas: bloques, foco, notas, plantillas, publicar/despublicar y borrado del borrador (P-09/P-10). |
-| Entrenador | `ManageGroupsScreen` / `GroupDetailScreen` | Grupos, miembros, mensaje fijado y duplicado de la semana anterior del grupo (P-12). |
+| Entrenador | `ManageGroupsScreen` / `GroupDetailScreen` | Grupos, miembros, pulso y reto colectivo (P-18), mensaje fijado y duplicado de la semana anterior del grupo (P-12). |
 | Entrenador | `TrainingTemplatesScreen` / `TemplateDetailScreen` | Plantillas. |
 | Entrenador | `AssignTemplateScreen` | Asignar plantilla en una fecha o repetirla por semanas (P-12). |
 | Entrenador | `CreateTrainerTrainingScreen` | Asignar entrenamiento. |
 | Entrenador | `CreateGroupTestSimulationScreen` | Simulación para un grupo. |
 | Entrenador | `GroupPreviewScreen` | Previsualizar grupo antes de unirse. |
-| Entrenador | `TrainerInfoScreen` | Datos del entrenador y desvinculación. |
+| Entrenador | `TrainerInfoScreen` | Datos del entrenador, desvinculación y "Mis Grupos": cada grupo abre su pulso (P-18). |
 | Compartida | `NotificationsScreen` | Bandeja de notificaciones. |
 | Compartida | `AdjustmentRequestsScreen` | Cola de ajustes del entrenador o historial del cliente; resolver, descartar y cancelar (P-07). |
 | Compartida | `SettingsScreen` / `ChangePasswordScreen` / `TermsScreen` / `PrivacyScreen` / `ContactScreen` | Ajustes, legales, exportación y borrado de cuenta. |
@@ -1498,6 +1499,170 @@ autorización real vive en RLS.
   audio/vídeo, borrado propio, borrado ajeno bloqueado por permisos, borrado
   por el entrenador, refresco que recoge adjuntos añadidos después de la
   primera carga y alternancia de reproducción/detención del audio.
+
+### 26. Grupo como pertenencia: pulso y reto colectivo (P-18)
+
+**Estado**
+
+- Backend, dominio, contrato, persistencia **y UI** implementados.
+- Migración `migration-2026-12-04-add-group-challenges.sql`. El proyecto pasa
+  a 30 tablas.
+- Los agregados del pulso se calculan en servidor con la RPC
+  `get_group_pulse` (`migration-2026-12-04-add-group-pulse-rpc.sql`): la RLS
+  oculta a un miembro las membresías, perfiles y entrenamientos de los demás.
+- Sin ranking de marcas por defecto: el pulso solo publica participación
+  agregada (cuántos entrenan, cuántos han completado y el avance de un reto
+  colectivo). No compara marcas ni expone resultados individuales.
+
+**Qué responde**
+
+- "Hoy entrenan 8 de tu grupo": `GroupPulse.trainingTodayCount`.
+- "5 ya han terminado": `GroupPulse.completedTodayCount`.
+- "Reto del grupo: 12/30 entrenamientos": `GroupPulse.activeChallenge`.
+- Mensaje fijado del grupo (P-08): `GroupPulse.pinnedMessage`.
+
+**Flujo de UI**
+
+- **Cliente · pantalla `GroupPulseScreen`** (`Screen.GroupPulse(groupId)`):
+  - entrada desde **Mi entrenador → Mis Grupos**: cada grupo de la lista es
+    tocable y abre su pulso; si el cliente tiene varios grupos elige cuál
+    abrir tocando el suyo;
+  - tarjeta "Mi grupo" con nombre del grupo, entrenador (si se pudo resolver)
+    y dos contadores: "X de N entrenan hoy" y "Z ya han completado";
+  - tarjeta "Reto del grupo": título, descripción, barra de progreso
+    `currentTrainings/targetTrainings`, fechas "Del 2 dic al 20 dic" y estado
+    "En curso" / "Conseguido"; sin reto, una frase motivadora que invita a
+    seguir sumando;
+  - mensaje fijado del grupo (P-08) con `GroupPulsePinnedCard`: autor y
+    contenido, sin acciones de gestión;
+  - nota final que recuerda que el pulso es de participación y no compara
+    marcas ni resultados individuales;
+  - estados cubiertos: carga, error con reintento, contenido y refresco
+    manual desde la barra superior (sin tapar el contenido ya visible).
+- **Entrenador · `GroupDetailScreen`**:
+  - tarjeta "Pulso del grupo" con miembros que entrenan hoy, completados y el
+    reto activo con su progreso y estado;
+  - sin reto: explicación y botón "Crear reto"; con reto: botón "Eliminar
+    reto" (con confirmación) — nunca las dos acciones a la vez;
+  - diálogo "Nuevo reto del grupo": título (máx. 120), descripción opcional
+    (máx. 500), objetivo numérico (> 0) y fechas de inicio/fin con selector
+    nativo; validación inline y error del caso de uso dentro del diálogo sin
+    cerrarlo;
+  - errores de carga y de acción visibles en la propia tarjeta, con reintento
+    para la carga.
+
+**Modelo**
+
+- `GroupChallenge`: `id`, `groupId`, `title`, `description?`,
+  `targetTrainings`, `startDate`, `endDate`, `createdBy`, `createdAt` y
+  `updatedAt`. `startDate` y `endDate` son `LocalDate` (días de calendario,
+  no instantes). `isActiveOn(date)` comprueba la ventana inclusiva.
+- `GroupPulseAggregate`: `memberCount`, `trainingTodayCount`,
+  `completedTodayCount` y `activeChallenge?`. Es la respuesta agregada de la
+  RPC, sin identidades de otros miembros.
+- `GroupPulse`: `groupId`, `groupName`, `trainerName?`, `memberCount`,
+  `trainingTodayCount`, `completedTodayCount`, `activeChallenge?` y
+  `pinnedMessage?`.
+- `GroupChallengeProgress`: `challenge` y `currentTrainings`, más
+  `targetTrainings`, `isTargetReached` y `fraction` (0..1 acotada) como
+  helpers de presentación.
+
+**Contrato**
+
+```kotlin
+GetGroupPulseUseCase.Params(groupId: String)
+    -> Result<GroupPulse>
+
+CreateGroupChallengeUseCase.Params(
+    groupId: String,
+    title: String,
+    description: String? = null,
+    targetTrainings: Int,
+    startDate: LocalDate,
+    endDate: LocalDate
+) -> Result<GroupChallenge>
+
+DeleteGroupChallengeUseCase.Params(challengeId: String)
+    -> Result<Unit>
+```
+
+- `GroupChallengeRepository`:
+  - `getGroupPulse(groupId): Result<GroupPulseAggregate>`: invoca la RPC
+    `get_group_pulse`; es la única lectura de agregados del pulso.
+  - `getActiveForGroup(groupId, onDate): Result<GroupChallenge?>`: reto
+    vigente ese día; si hay varios solapados, el creado más recientemente.
+  - `getById(challengeId): Result<GroupChallenge?>`.
+  - `create(groupId, title, description?, targetTrainings, startDate, endDate,
+    createdBy): Result<GroupChallenge>`.
+  - `delete(challengeId): Result<Unit>`.
+- Koin (`dataModule`/`domainModule`): `GroupChallengeRepository`,
+  `GetGroupPulseUseCase`, `CreateGroupChallengeUseCase` y
+  `DeleteGroupChallengeUseCase`.
+
+**Semántica del pulso (Europe/Madrid)**
+
+- Los agregados se calculan en **servidor** con `get_group_pulse`, no en
+  cliente: la RLS de `group_memberships`, `profiles` y `trainings` oculta a
+  un miembro los datos de los demás (un grupo de 2 parecía de 1).
+- Autorización: la RPC comprueba que `auth.uid()` sea el entrenador del grupo
+  o un miembro **ACTIVE**; si no, lanza `42501` y el repositorio devuelve
+  "No perteneces a este grupo".
+- `memberCount`: miembros ACTIVE del grupo.
+- `trainingTodayCount`: miembros distintos con algún entrenamiento no `NOTE`
+  y no `CANCELLED` **programado hoy** (`scheduled_date` local).
+- `completedTodayCount`: miembros distintos con algún `COMPLETED` cuyo
+  `completed_at` cae **hoy**. Un entrenamiento completado hoy cuenta aunque
+  estuviera programado ayer; dos sesiones del mismo miembro cuentan una vez.
+- `GroupChallengeProgress.currentTrainings`: miembros distintos con algún
+  `COMPLETED` cuyo `completed_at` cae en `[start_date, end_date]`, ambos
+  inclusive. No se filtra por `group_id` del entrenamiento: cuenta la
+  actividad del miembro dentro del grupo.
+- La RPC no devuelve nombres ni ids de otros miembros. El caso de uso resuelve
+  aparte `groupName`, `trainerName` (best-effort) y el mensaje fijado.
+
+**Reglas de creación y borrado**
+
+- Solo el entrenador del grupo crea y borra. El cliente no puede.
+- Título recortado de 1 a 120 caracteres; descripción opcional de hasta 500
+  (vacía queda `null`); `targetTrainings > 0`; `endDate >= startDate`.
+- Borrar exige que el reto exista y que el grupo sea del entrenador de la
+  sesión; RLS limita el DELETE al entrenador del grupo.
+
+**Persistencia y RLS**
+
+- Tabla `group_challenges`; migración
+  `migration-2026-12-04-add-group-challenges.sql`. Índice
+  `(group_id, end_date)` para resolver el reto vigente y `(created_by)`.
+- RPC `get_group_pulse(p_group_id uuid)`; migración
+  `migration-2026-12-04-add-group-pulse-rpc.sql`. `SECURITY DEFINER`,
+  `search_path = ''`, `EXECUTE` solo para `authenticated`. Calcula los
+  contadores en un `jsonb` sin exponer identidades.
+- `SELECT`: entrenador del grupo (`is_group_trainer`) o miembro activo
+  (`is_active_group_member`).
+- `INSERT`: `created_by = auth.uid()` y `is_group_trainer(group_id)`.
+- `UPDATE`/`DELETE`: solo `is_group_trainer(group_id)`, que equivale a
+  `trainer_groups.trainer_id = auth.uid()`.
+
+**Tests**
+
+- `GroupPulseUseCaseTest` (fake del repositorio): agregados de la RPC
+  (miembros, hoy y completados), lectura por miembro y por entrenador, no
+  miembro rechazado, sin reto, reto conseguido, mensaje fijado
+  presente/ausente, nombre del entrenador best-effort y propagación de errores
+  de la RPC y del fijado. Incluye un test del fake que comprueba el conteo de
+  miembros distintos con entrenamientos.
+- `GroupChallengeUseCaseTest`: alta con recorte, descripción vacía a null,
+  reto de un día, validaciones de título/descripción/objetivo/fechas, cliente
+  y entrenador ajeno rechazados, grupo inexistente, error del repositorio,
+  borrado por entrenador, reto inexistente, cliente/entrenador ajeno, sesión
+  ausente y errores de lectura/borrado.
+- `GroupPulseViewModelTest` (fakes, reloj fijo): pulso del miembro con reto y
+  fijado, pulso sin reto ni fijado, reto conseguido (`fraction == 1`), error de
+  carga y recuperación al refrescar.
+- `GroupDetailPulseViewModelTest` (fakes, reloj fijo): carga del pulso por el
+  entrenador, alta de reto y refresco, validaciones de título vacío, objetivo
+  no positivo y fechas invertidas, borrado con confirmación, error de alta que
+  mantiene el diálogo abierto, error de borrado y error de carga del pulso.
 
 ## Limitaciones conocidas (Post-MVP)
 

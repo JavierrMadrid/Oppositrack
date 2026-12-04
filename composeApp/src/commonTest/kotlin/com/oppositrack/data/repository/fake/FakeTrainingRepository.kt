@@ -35,6 +35,10 @@ class FakeTrainingRepository : TrainingRepository {
     var getTrainingsForClientsCalls = 0
     var failGetTrainingsForClients: Throwable? = null
 
+    /** P-18 · llamadas batch ligeras y error simulado. */
+    var getTrainingsForClientsBasicCalls = 0
+    var failGetTrainingsForClientsBasic: Throwable? = null
+
     /** P-12 · llamadas al insert en lote y error simulado. */
     var createTrainingsBatchCalls = 0
     var failCreateTrainingsBatch: Throwable? = null
@@ -88,6 +92,20 @@ class FakeTrainingRepository : TrainingRepository {
         failGetTrainingsForClients?.let {
             return Result.error(it, "Error simulado al cargar entrenamientos de clientes")
         }
+        val filtered = trainings
+            .filter { it.clientId in clientIds }
+            .sortedByDescending { it.scheduledDate }
+        return Result.success(filtered)
+    }
+
+    override suspend fun getTrainingsForClientsBasic(
+        clientIds: List<String>
+    ): Result<List<Training>> {
+        getTrainingsForClientsBasicCalls++
+        failGetTrainingsForClientsBasic?.let {
+            return Result.error(it, "Error simulado al cargar entrenamientos de clientes")
+        }
+        if (clientIds.isEmpty()) return Result.success(emptyList())
         val filtered = trainings
             .filter { it.clientId in clientIds }
             .sortedByDescending { it.scheduledDate }
@@ -641,6 +659,8 @@ class FakeTrainingRepository : TrainingRepository {
         nextAttachmentId = 1
         getTrainingsForClientsCalls = 0
         failGetTrainingsForClients = null
+        getTrainingsForClientsBasicCalls = 0
+        failGetTrainingsForClientsBasic = null
         currentUserId = null
         failAddAttachment = null
     }
