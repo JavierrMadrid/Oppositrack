@@ -20,7 +20,10 @@ Oppositrack organiza el entrenamiento de oposiciones físicas en dos roles: **cl
 
 ### TRAINER
 
-- Gestiona su lista de clientes y su calendario.
+- Gestiona su lista de clientes y su calendario. El filtro por tipo
+  (todos/individuales/grupos) se elige dentro del diálogo de filtros, junto a
+  grupo, cliente y oposición; la cabecera del calendario solo muestra chips
+  cuando hay filtros activos.
 - Crea grupos y añade clientes.
 - Crea plantillas de entrenamiento y las asigna a clientes o grupos.
 - Crea simulaciones de prueba para clientes o grupos.

@@ -665,6 +665,9 @@ private fun CalendarScreenTrainer(
     if (state.showFilterDialog) {
         TrainerCalendarFilterDialog(
             state = state,
+            onTypeSelected = { type ->
+                viewModel.onEvent(TrainerCalendarEvent.FilterByType(type))
+            },
             onGroupSelected = { group ->
                 viewModel.onEvent(TrainerCalendarEvent.FilterByGroup(group))
             },
@@ -731,6 +734,8 @@ private fun TrainerCalendarMaster(
                     badge = {
                         // Contar solo los filtros compatibles con el tipo actual
                         val activeFiltersCount = listOfNotNull(
+                            // El tipo (individuales/grupos) también es un filtro activo.
+                            if (state.trainingFilterType != TrainingFilterType.ALL) state.trainingFilterType else null,
                             // Solo contar grupo si tipo != INDIVIDUAL
                             if (state.trainingFilterType != TrainingFilterType.INDIVIDUAL) state.selectedGroup else null,
                             // Solo contar cliente si tipo != GROUP
@@ -775,54 +780,10 @@ private fun TrainerCalendarMaster(
 
         HorizontalDivider(modifier = Modifier.padding(vertical = Spacing.sm))
 
-        // Segmented button para filtrar por tipo
-        SingleChoiceSegmentedButtonRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.lg, vertical = Spacing.sm)
-        ) {
-            // Opción: Todos
-            SegmentedButton(
-                selected = state.trainingFilterType == TrainingFilterType.ALL,
-                onClick = { onFilterByType(TrainingFilterType.ALL) },
-                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3)
-            ) {
-                Text(
-                    text = "Todos (${state.allCount})",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (state.trainingFilterType == TrainingFilterType.ALL) FontWeight.SemiBold else FontWeight.Normal
-                )
-            }
-
-            // Opción: Individuales
-            SegmentedButton(
-                selected = state.trainingFilterType == TrainingFilterType.INDIVIDUAL,
-                onClick = { onFilterByType(TrainingFilterType.INDIVIDUAL) },
-                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3)
-            ) {
-                Text(
-                    text = "Individuales (${state.individualCount})",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (state.trainingFilterType == TrainingFilterType.INDIVIDUAL) FontWeight.SemiBold else FontWeight.Normal
-                )
-            }
-
-            // Opción: Grupos
-            SegmentedButton(
-                selected = state.trainingFilterType == TrainingFilterType.GROUP,
-                onClick = { onFilterByType(TrainingFilterType.GROUP) },
-                shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3)
-            ) {
-                Text(
-                    text = "Grupos (${state.groupCount})",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (state.trainingFilterType == TrainingFilterType.GROUP) FontWeight.SemiBold else FontWeight.Normal
-                )
-            }
-        }
-
+        // Los filtros de tipo viven en el diálogo de filtros.
         // Filter chips (if filters active)
-        val hasActiveFilters = state.selectedGroup != null ||
+        val hasActiveFilters = state.trainingFilterType != TrainingFilterType.ALL ||
+                               state.selectedGroup != null ||
                                state.selectedClient != null ||
                                state.selectedOpposition != null
 
@@ -834,6 +795,22 @@ private fun TrainerCalendarMaster(
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
+                if (state.trainingFilterType != TrainingFilterType.ALL) {
+                    FilterChip(
+                        selected = true,
+                        onClick = { onFilterByType(TrainingFilterType.ALL) },
+                        label = {
+                            Text(
+                                if (state.trainingFilterType == TrainingFilterType.INDIVIDUAL) {
+                                    "Individuales"
+                                } else {
+                                    "Grupos"
+                                }
+                            )
+                        }
+                    )
+                }
+
                 // Solo mostrar chip de grupo si tipo != INDIVIDUAL
                 if (state.trainingFilterType != TrainingFilterType.INDIVIDUAL) {
                     state.selectedGroup?.let { group ->
@@ -1094,6 +1071,7 @@ private fun formatDateLong(date: LocalDate): String {
 @Composable
 private fun TrainerCalendarFilterDialog(
     state: TrainerCalendarState,
+    onTypeSelected: (TrainingFilterType) -> Unit,
     onGroupSelected: (TrainerGroup?) -> Unit,
     onClientSelected: (User?) -> Unit,
     onOppositionSelected: (Opposition?) -> Unit,
@@ -1119,32 +1097,33 @@ private fun TrainerCalendarFilterDialog(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
-                // Info sobre filtro de tipo activo
-                if (state.trainingFilterType != TrainingFilterType.ALL) {
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(Spacing.md),
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Info,
-                                contentDescription = null,
-                                modifier = Modifier.size(Sizes.iconMedium),
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer
+                Text(
+                    text = "Tipo de entrenamiento",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Medium
+                )
+
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    TrainingFilterType.entries.forEachIndexed { index, type ->
+                        SegmentedButton(
+                            selected = state.trainingFilterType == type,
+                            onClick = {
+                                onTypeSelected(type)
+                                expandedGroup = false
+                                expandedClient = false
+                            },
+                            shape = SegmentedButtonDefaults.itemShape(
+                                index = index,
+                                count = TrainingFilterType.entries.size
                             )
+                        ) {
                             Text(
-                                text = when (state.trainingFilterType) {
-                                    TrainingFilterType.INDIVIDUAL -> "Mostrando solo entrenamientos individuales"
-                                    TrainingFilterType.GROUP -> "Mostrando solo entrenamientos de grupo"
-                                    TrainingFilterType.ALL -> ""
+                                text = when (type) {
+                                    TrainingFilterType.ALL -> "Todos (${state.allCount})"
+                                    TrainingFilterType.INDIVIDUAL -> "Individuales (${state.individualCount})"
+                                    TrainingFilterType.GROUP -> "Grupos (${state.groupCount})"
                                 },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                                style = MaterialTheme.typography.labelSmall
                             )
                         }
                     }
