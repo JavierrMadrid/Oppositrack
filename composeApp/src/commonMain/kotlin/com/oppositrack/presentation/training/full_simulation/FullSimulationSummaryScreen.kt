@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -38,6 +39,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,6 +49,9 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -85,13 +91,59 @@ fun FullSimulationSummaryScreen(
     onNavigateToTrainingDetail: ((trainingId: String) -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
 
-    // Al volver del detalle de una prueba, refresca marcas, aptos y nota.
+    // Al volver del detalle de una prueba, refresca marcas, aptos, nota e informe.
     LaunchedEffect(Unit) {
         viewModel.onEvent(FullSimulationSummaryEvent.Refresh)
     }
 
+    // El mensaje de una acción (informe generado, firmado o entrenamiento
+    // programado) se muestra una sola vez: el ViewModel lo limpia al consumirlo.
+    LaunchedEffect(state.feedback) {
+        state.feedback?.let { message ->
+            snackbarHostState.showSnackbar(message)
+            viewModel.onEvent(FullSimulationSummaryEvent.ClearFeedback)
+        }
+    }
+
+    FullSimulationSummaryContent(
+        state = state,
+        snackbarHostState = snackbarHostState,
+        onEvent = viewModel::onEvent,
+        onNavigateBack = onNavigateBack,
+        onNavigateToTrainingDetail = onNavigateToTrainingDetail
+    )
+}
+
+/**
+ * Contenido sin ViewModel: state + eventos, para poder previsualizarlo y
+ * probarlo con estados sintéticos.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun FullSimulationSummaryContent(
+    state: FullSimulationSummaryState,
+    snackbarHostState: SnackbarHostState,
+    onEvent: (FullSimulationSummaryEvent) -> Unit,
+    onNavigateBack: (() -> Unit)? = null,
+    onNavigateToTrainingDetail: ((trainingId: String) -> Unit)? = null
+) {
+    var showSignConfirm by remember { mutableStateOf(false) }
+
+    if (showSignConfirm) {
+        SignReportConfirmDialog(
+            clientName = state.clientName,
+            onConfirm = {
+                showSignConfirm = false
+                onEvent(FullSimulationSummaryEvent.SignReport)
+            },
+            onDismiss = { showSignConfirm = false }
+        )
+    }
+
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text("Resumen del simulacro") },
@@ -102,8 +154,9 @@ fun FullSimulationSummaryScreen(
                 },
                 actions = {
                     IconButton(
-                        onClick = { viewModel.onEvent(FullSimulationSummaryEvent.Refresh) },
-                        enabled = !state.isLoading && !state.isScoreLoading
+                        onClick = { onEvent(FullSimulationSummaryEvent.Refresh) },
+                        enabled = !state.isLoading && !state.isScoreLoading &&
+                            !state.isReportLoading && !state.isBusy
                     ) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
@@ -127,8 +180,8 @@ fun FullSimulationSummaryScreen(
 
                 summary == null && state.error != null -> {
                     SummaryErrorContent(
-                        message = state.error!!,
-                        onRetry = { viewModel.onEvent(FullSimulationSummaryEvent.Refresh) },
+                        message = state.error,
+                        onRetry = { onEvent(FullSimulationSummaryEvent.Refresh) },
                         onNavigateBack = onNavigateBack
                     )
                 }
@@ -139,13 +192,11 @@ fun FullSimulationSummaryScreen(
 
                 else -> {
                     SummaryContent(
+                        state = state,
                         summary = summary,
-                        score = state.score,
-                        isScoreLoading = state.isScoreLoading,
-                        scoreError = state.scoreError,
-                        error = state.error,
                         onNavigateToTrainingDetail = onNavigateToTrainingDetail,
-                        onRetry = { viewModel.onEvent(FullSimulationSummaryEvent.Refresh) }
+                        onEvent = onEvent,
+                        onRequestSign = { showSignConfirm = true }
                     )
                 }
             }
@@ -162,14 +213,43 @@ fun FullSimulationSummaryScreen(
 }
 
 @Composable
+private fun SignReportConfirmDialog(
+    clientName: String?,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val recipient = clientName?.takeIf { it.isNotBlank() }?.let { " a $it" }.orEmpty()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Firmar el informe") },
+        text = {
+            Text(
+                "Vas a firmar el informe del simulacro" + recipient + ". " +
+                    "Tu cliente podrá ver las prioridades y dejará de ser un borrador. " +
+                    "Después no podrás cambiar las prioridades, pero sí convertirlas " +
+                    "en entrenamientos."
+            )
+        },
+        confirmButton = {
+            Button(onClick = onConfirm, shape = ButtonShape) {
+                Text("Firmar informe")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar")
+            }
+        }
+    )
+}
+
+@Composable
 private fun SummaryContent(
+    state: FullSimulationSummaryState,
     summary: FullSimulationSummary,
-    score: SimulationScore?,
-    isScoreLoading: Boolean,
-    scoreError: String?,
-    error: String?,
     onNavigateToTrainingDetail: ((String) -> Unit)?,
-    onRetry: () -> Unit
+    onEvent: (FullSimulationSummaryEvent) -> Unit,
+    onRequestSign: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -178,24 +258,34 @@ private fun SummaryContent(
             .padding(Spacing.lg),
         verticalArrangement = Arrangement.spacedBy(Spacing.lg)
     ) {
-        if (error != null) {
-            RefreshErrorBanner(message = error, onRetry = onRetry)
+        if (state.error != null) {
+            RefreshErrorBanner(
+                message = state.error,
+                onRetry = { onEvent(FullSimulationSummaryEvent.Refresh) }
+            )
         }
 
         SummaryHeaderCard(summary)
         ScoreSection(
-            score = score,
-            isScoreLoading = isScoreLoading,
-            scoreError = scoreError,
-            onRetry = onRetry
+            score = state.score,
+            isScoreLoading = state.isScoreLoading,
+            scoreError = state.scoreError,
+            onRetry = { onEvent(FullSimulationSummaryEvent.Refresh) }
+        )
+        // P-15 · informe post-simulacro. La carga y los errores del informe no
+        // afectan al resumen ni a la nota: cada tarjeta los gestiona aparte.
+        SimulationReportSection(
+            state = state,
+            onEvent = onEvent,
+            onRequestSign = onRequestSign
         )
         MetricsCard(summary)
         TestsCard(
             summary = summary,
-            score = score,
+            score = state.score,
             onNavigateToTrainingDetail = onNavigateToTrainingDetail
         )
-        ScoreFootNote(score)
+        ScoreFootNote(state.score)
     }
 }
 

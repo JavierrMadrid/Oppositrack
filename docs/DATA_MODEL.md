@@ -56,6 +56,13 @@ profiles (TRAINER) 1─N training_plans (trainer_id)
 training_plans     1─N plan_weeks
 plan_weeks         1─N plan_week_templates
 training_templates 1─N plan_week_templates (template_id, nullable)
+
+profiles (CLIENT)  1─N simulation_reports (client_id)
+profiles (TRAINER) 1─N simulation_reports (trainer_id)
+opposition_calls   1─N simulation_reports (call_id, nullable)
+simulation_reports 1─N simulation_priorities
+physical_tests     1─N simulation_priorities
+trainings          1─N simulation_priorities (converted_training_id, nullable)
 ```
 
 ## Tablas
@@ -485,6 +492,66 @@ transición. El cliente lee su plan `PUBLISHED` con semanas y plantillas; un
 `training_plans`), con una sola consulta y `null` si el nombre no está
 disponible. No hay migración nueva para P-10.
 
+### `simulation_reports` y `simulation_priorities`
+
+Informe post-simulacro que firma el entrenador (P-15). Un informe resume un
+simulacro completo (`simulation_group_id`) y guarda hasta dos prioridades para
+las próximas dos semanas; el entrenador las firma y puede convertirlas en
+entrenamientos con un toque. La migración
+`migration-2026-12-04-add-simulation-reports.sql` crea ambas tablas y se aplicó
+en remoto el 2026-12-04. El proyecto pasa a **27 tablas**.
+
+**`simulation_reports`** (cabecera)
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | `uuid` | PK, `gen_random_uuid()`. |
+| `simulation_group_id` | `text` | Identificador del simulacro (`trainings.simulation_group_id`); check no vacío. |
+| `client_id` | `uuid` | FK a `profiles(id)`, `on delete cascade`. Cliente del simulacro. |
+| `trainer_id` | `uuid` | FK a `profiles(id)`, `on delete cascade`. Entrenador autor. |
+| `call_id` | `uuid` nullable | FK a `opposition_calls(id)`, `on delete set null`. Convocatoria cuyo baremo se usó. |
+| `status` | `text` | `DRAFT` (por defecto) o `SIGNED`; check de estado. |
+| `created_at` | `timestamptz` | `now()` por defecto. |
+| `signed_at` | `timestamptz` nullable | Momento de la firma. |
+| `signed_by` | `uuid` nullable | FK a `profiles(id)`, `on delete set null`. Entrenador que firmó. |
+
+El índice único `simulation_reports_group_key (simulation_group_id)` garantiza
+**un solo informe por simulacro**: generar dos veces devuelve el existente y no
+duplica prioridades. Índices adicionales por `client_id`, `trainer_id` y
+`call_id`.
+
+**`simulation_priorities`** (prioridades)
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | `uuid` | PK, `gen_random_uuid()`. |
+| `report_id` | `uuid` | FK a `simulation_reports(id)`, `on delete cascade`. |
+| `physical_test_id` | `uuid` | FK a `physical_tests(id)`. Prueba a mejorar. |
+| `title` | `text` | Texto visible («Mejorar …»). |
+| `reason` | `text` | Motivo con la distancia/puntos reales del simulacro. |
+| `suggested_action` | `text` | Acción concreta («Trabajo específico de …»). |
+| `target_value` | `numeric` nullable | Objetivo real (normalmente el corte); null si no hay baremo. |
+| `sort_order` | `integer` | Orden dentro del informe; check `>= 0` y único por informe. |
+| `converted_training_id` | `uuid` nullable | FK a `trainings(id)`, `on delete set null`. Entrenamiento creado al convertir la prioridad. |
+| `created_at` | `timestamptz` | `now()` por defecto. |
+
+Clave única `(report_id, sort_order)` e índices por `physical_test_id` y
+`converted_training_id`.
+
+**RLS:**
+- **`simulation_reports` SELECT**: el entrenador autor (`trainer_id =
+  auth.uid()`), el entrenador personal o de grupo del cliente
+  (`is_trainer_of_client` / `is_trainer_of_group_client`) y el propio cliente
+  **solo si** el informe está `SIGNED`.
+- **INSERT/UPDATE/DELETE**: solo el entrenador del cliente (personal o de
+  grupo). El INSERT exige además `trainer_id = auth.uid()`; un borrador nunca
+  se filtra al cliente.
+- **`simulation_priorities`**: las funciones `SECURITY DEFINER`
+  `is_simulation_report_trainer(report_id)` e
+  `is_simulation_report_client(report_id)` heredan la autorización del
+  informe. El entrenador lee y escribe; el cliente solo lee prioridades de un
+  informe `SIGNED`.
+
 ### `push_tokens`
 
 Tokens de notificaciones push por usuario y dispositivo. Se guardan fuera de
@@ -516,8 +583,8 @@ Invitación de entrenador a cliente: `trainer_id`, `client_email` (nullable), `i
 
 La autorización se basa en `auth.uid()`:
 
-- `profiles`: cada usuario ve su perfil; los perfiles de entrenador son visibles para autenticados; el entrenador puede ver a sus clientes por `trainer_id`.
-- `trainings`: visibles/modificables si eres el cliente o el entrenador. La migración de 2026-02-25 permite al entrenador ver los entrenamientos libres/simulaciones de sus clientes.
+- `profiles`: cada usuario ve su perfil; los perfiles de entrenador son visibles para autenticados; el entrenador personal (`trainer_id`) y, desde P-15, el entrenador de grupo (`is_trainer_of_group_client`) ven a sus clientes.
+- `trainings`: visibles/modificables si eres el cliente o el entrenador. La migración de 2026-02-25 permite al entrenador personal ver los entrenamientos libres/simulaciones de sus clientes; P-15 añade al entrenador de grupo al `SELECT`.
 - `test_results`: el cliente ve los suyos; el entrenador personal (`profiles.trainer_id`) o de grupo ve los de sus clientes. La migración de 2026-02-06 permite al entrenador insertar/actualizar resultados; la de 2026-12-03 alinea el SELECT con esa visibilidad.
 - `trainer_groups` / `group_memberships`: el entrenador administra sus grupos; el cliente ve los grupos a los que pertenece.
 - `training_templates` / `template_exercises`: el entrenador gestiona sus plantillas.
@@ -531,6 +598,7 @@ La autorización se basa en `auth.uid()`:
 - `weekly_reviews`: el cliente lee sus revisiones y el entrenador las que ha marcado; solo el entrenador del cliente (directo o de grupo) puede marcar, actualizar y borrar.
 - `adjustment_requests`: el cliente crea y cancela lo suyo; el entrenador destinatario lee la cola y resuelve o descarta. La relación cliente-entrenador se valida con `is_trainer_for_client` (personal o de grupo).
 - `training_plans`: el entrenador autor lee y escribe su plan; el cliente solo lee el plan `PUBLISHED` (P-10). `plan_weeks` y `plan_week_templates` heredan la autorización del plan con funciones `SECURITY DEFINER`; el cliente no puede escribir en un plan ni siquiera publicado. Un cliente tiene como máximo un plan activo (`DRAFT`/`PUBLISHED`).
+- `simulation_reports` / `simulation_priorities`: el entrenador del cliente (personal o de grupo) lee y escribe; el cliente solo lee el informe y sus prioridades cuando el informe está `SIGNED`. Las prioridades se autorizan a través del informe con funciones `SECURITY DEFINER`. La migración alinea además `profiles_select` y `trainings_select` para que el entrenador de grupo pueda resolver el perfil y el simulacro del cliente.
 
 Las políticas evolucionaron con migraciones; la fuente de verdad son los archivos de `docs/sql/`, no este resumen. La migración `migration-2026-12-02-security-hardening.sql` consolida las políticas duplicadas por tabla/acción y usa `(select auth.uid())` como InitPlan para evitar reevaluaciones por fila.
 
@@ -553,6 +621,7 @@ Las políticas evolucionaron con migraciones; la fuente de verdad son los archiv
 - Solicitudes de ajuste: `docs/sql/migration-2026-12-04-add-adjustment-requests.sql` (aplicada en remoto el 2026-12-04; también amplía los tipos de `notifications` y su política de INSERT).
 - Plan de entrenamiento por semanas: `docs/sql/migration-2026-12-04-add-training-plans.sql` (aplicada en remoto el 2026-12-04; crea `training_plans`, `plan_weeks` y `plan_week_templates`).
 - Baremo de convocatoria: `docs/sql/migration-2026-12-04-add-call-scoring.sql` (aplicada en remoto el 2026-12-04; crea `opposition_call_scores`, P-13).
+- Informe post-simulacro: `docs/sql/migration-2026-12-04-add-simulation-reports.sql` (aplicada en remoto el 2026-12-04; crea `simulation_reports` y `simulation_priorities`, P-15).
 - Orden completo y utilidades: `docs/sql/README.md`.
 
 ## Deuda y avisos

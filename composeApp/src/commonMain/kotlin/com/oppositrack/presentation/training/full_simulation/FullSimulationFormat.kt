@@ -1,6 +1,7 @@
 package com.oppositrack.presentation.training.full_simulation
 
 import com.oppositrack.domain.model.FullSimulationSummary
+import com.oppositrack.domain.model.SimulationReportStatus
 import com.oppositrack.domain.model.TestScoreBreakdown
 import com.oppositrack.domain.model.TestScoreStatus
 import com.oppositrack.domain.model.TestUnit
@@ -286,6 +287,26 @@ fun simulationAptitudeSummary(
     }
     return parts.joinToString(" · ")
 }
+
+// =============================================================================
+// P-15 · INFORME POST-SIMULACRO
+// =============================================================================
+
+/** Chip del estado del informe: `Borrador` o `Firmado`. */
+fun simulationReportStatusLabel(status: SimulationReportStatus): String = when (status) {
+    SimulationReportStatus.DRAFT -> "Borrador"
+    SimulationReportStatus.SIGNED -> "Firmado"
+}
+
+/**
+ * Objetivo de una prioridad con la unidad de su prueba: `4min 0s`,
+ * `12 reps`, `78 cm`. Sin unidad solo se muestra el número, sin inventarla.
+ */
+fun simulationPriorityTargetLabel(targetValue: Double, unit: TestUnit?): String =
+    formatSimulationMark(targetValue, unit)
+
+/** Número de prioridad de la lista: `Prioridad 1`, `Prioridad 2`. */
+fun simulationPriorityPositionLabel(index: Int): String = "Prioridad " + (index + 1)
 
 private fun pointsWord(value: Double): String =
     if (abs(value) == 1.0) "punto" else "puntos"

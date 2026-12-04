@@ -978,6 +978,197 @@ Dependencias: `GetCurrentUserUseCase`, `TrainingRepository`,
   signo, puntos que faltan, distancia al corte según unidad, y etiquetas de
   marca/resultado que no pintan puntos en pruebas pendientes o sin baremo.
 
+### 23. Informe post-simulacro con prioridades (P-15)
+
+**Estado**
+
+- Backend, migración, modelo, contrato de dominio y UI listos.
+- El entrenador genera el informe de un simulacro de un cliente suyo, lo firma
+  y convierte cada prioridad en un entrenamiento con un toque. El cliente solo
+  puede leer el informe cuando está firmado.
+- Sin tablas nuevas de simulacro: se reutiliza `trainings.simulation_group_id`
+  y la nota P-14.
+
+**Modelo**
+
+- `SimulationReport`: `id`, `simulationGroupId`, `clientId`, `trainerId`,
+  `callId?`, `status`, `priorities`, `createdAt`, `signedAt?`, `signedBy?`.
+- `SimulationPriority`: `id`, `reportId`, `physicalTestId`, `title`, `reason`,
+  `suggestedAction`, `targetValue?`, `sortOrder`, `convertedTrainingId?`.
+- `SimulationReportStatus`: `DRAFT` y `SIGNED`. Derivadas `isSigned` e
+  `isConverted`.
+
+**Contrato**
+
+```
+GenerateSimulationReportUseCase.Params(simulationGroupId: String)
+GetSimulationReportUseCase.Params(simulationGroupId: String)
+SignSimulationReportUseCase.Params(reportId: String)
+ConvertPriorityToTrainingUseCase.Params(
+    priorityId: String,
+    scheduledDate: LocalDate = nextMonday(),
+    hour: Int = 18
+)
+```
+
+- `SimulationReportRepository`:
+  - `getForSimulation(simulationGroupId): Result<SimulationReport?>`.
+  - `getById(reportId): Result<SimulationReport?>` y
+    `getPriorityById(priorityId): Result<SimulationPriority?>` para validar la
+    autoría antes de firmar o convertir.
+  - `create(report): Result<SimulationReport>`.
+  - `sign(reportId): Result<SimulationReport>`.
+  - `markPriorityConverted(priorityId, trainingId): Result<SimulationPriority>`.
+- `GetSimulationScoreUseCase` conserva su contrato P-14 y expone
+  `executeForUser(simulationGroupId, user, callId = null)` para calcular la
+  nota de un cliente ya resuelto. El caso de uso del informe valida antes que
+  el cliente es del entrenador (personal o de grupo); así la UI P-14 no cambia.
+- Todo registrado en Koin (`simulationModule`), junto al repositorio.
+
+**UI en el resumen (extiende F-04)**
+
+- Pantalla `FullSimulationSummaryScreen` y `FullSimulationSummaryViewModel`,
+  más la tarjeta `SimulationReportSection`. La nota P-14 sigue arriba y el
+  informe va justo debajo, antes de contadores y pruebas.
+- Contexto antes de cargar:
+  - el ViewModel resuelve la sesión (`GetCurrentUserUseCase`) para saber si es
+    entrenador o cliente;
+  - el cliente del simulacro sale del **primer entrenamiento del grupo**
+    (`TrainingRepository.getTrainingsForSimulationGroup`). El `clientId` de la
+    ruta queda como respaldo si esa consulta falla o viene vacía;
+  - si es el entrenador, carga el `User` del cliente (`getUserById`) y calcula
+    la nota con `GetSimulationScoreUseCase.executeForUser`. El cliente calcula
+    la suya con su propia sesión.
+- Tres cargas independientes con estado propio: resumen (F-04), nota (P-14) e
+  informe (P-15). Un fallo del informe solo pinta un error en su tarjeta con
+  «Reintentar» (`RetryReport`); no toca resumen ni nota.
+- Entrenador:
+  - sin informe → texto explicativo y botón «Generar informe post-simulacro»
+    (`GenerateReport`), con progreso y error aislados;
+  - borrador → lista de hasta dos prioridades (posición, título, motivo, acción
+    sugerida y objetivo con la unidad real de la prueba tomada de la nota),
+    chip «Borrador», aviso de firma y botón «Firmar informe»;
+  - firmar pide confirmación en un `AlertDialog` que explica a quién afecta
+    (`SignReport`). Al firmar, chip «Firmado» y fecha de firma;
+  - cada prioridad sin convertir tiene «Convertir en entrenamiento» (un toque,
+    próximo lunes a las 18:00). Mientras convierte muestra «Convirtiendo…» y
+    deshabilita el resto; al terminar, la prioridad queda marcada «Ya es un
+    entrenamiento» y un snackbar anuncia la fecha programada;
+  - las prioridades ya convertidas no se pueden volver a convertir.
+- Cliente: solo ve la tarjeta cuando el informe está `SIGNED`, en lectura
+  (sin firma ni conversión). Sin informe firmado no se pinta la sección, ni su
+  carga ni sus errores. El estado además esconde cualquier borrador por si la
+  consulta devolviera uno.
+- Los mensajes de éxito (informe creado, firmado, entrenamiento programado) se
+  muestran una vez en un snackbar y el estado los limpia. Los errores de acción
+  se quedan en la tarjeta del informe.
+- Accesibilidad y adaptabilidad: botones de acción a ancho completo con altura
+  mínima de 52 dp, conversión con objetivo táctil de 48 dp y
+  `contentDescription` que incluye el nombre de la prioridad, chips con texto
+  (no solo color), todo el texto escala sin romper el layout y la tarjeta se
+  apila en una columna dentro del scroll existente (móvil, tablet y rotación).
+
+**Generación y criterio de prioridades**
+
+- Sesión obligatoria y rol `TRAINER`. El simulacro debe existir y pertenecer a
+  un único cliente del entrenador.
+- Si el simulacro ya tiene informe, se devuelve tal cual: no se duplican
+  prioridades ni se reescribe el borrador.
+- La nota P-14 del cliente ordena las pruebas de peor a mejor:
+  1. pruebas puntuadas: primero las que están por debajo del corte y, dentro de
+     cada grupo, menor ratio `points/maxPoints` o menos puntos si el baremo no
+     define máximo;
+  2. pruebas con marca pero sin baremo: primero las no superadas y con mayor
+     distancia negativa al corte genérico;
+  3. pruebas pendientes, en el orden estable del simulacro.
+- Se toman como máximo dos. Si hay menos de dos pruebas puntuadas se completan
+  con las siguientes del orden anterior, sin inventar marcas, puntos ni
+  baremos.
+- Textos:
+  - `title` = `"Mejorar <prueba>"`.
+  - `reason` usa la distancia real en unidades de la prueba y los puntos
+    (p. ej. «La marca está 10s por debajo del corte y faltan 20 pts»). Sin
+    baremo explica que no se pueden calcular puntos.
+  - `suggestedAction` = `"Trabajo específico de <prueba>: <objetivo>"`; el
+    objetivo es recuperar puntos, alcanzar el corte o registrar una marca de
+    referencia según el estado.
+  - `targetValue` solo se rellena con un corte real del baremo o del criterio
+    de aprobado; queda `null` si no existe.
+- El informe nace en `DRAFT` con `callId` de la convocatoria usada por la nota
+  (o `null` si no hay).
+
+**Firma**
+
+- Solo el entrenador autor puede firmar. `DRAFT -> SIGNED` guarda `signed_at` y
+  `signed_by`; firmar de nuevo devuelve el informe actual sin reescribir.
+- El cliente no firma. La RLS solo le muestra el informe y sus prioridades
+  cuando está `SIGNED`.
+
+**Conversión en entrenamiento**
+
+- Solo el entrenador autor del informe. Crea un `TRAINER_ASSIGNED` para el
+  cliente con el título de la prioridad, una descripción con motivo y acción,
+  `physical_test_id` y `trainer_id`.
+- Por defecto se programa el próximo lunes a las 18:00 en Europe/Madrid. Si se
+  indica `scheduledDate`, se respeta esa fecha y la hora indicada (0..23).
+- Tras crear el entrenamiento marca `converted_training_id`. Si esa marca
+  falla, borra el entrenamiento recién creado para no dejarlo huérfano.
+- Si la prioridad ya estaba convertida devuelve el mismo entrenamiento sin
+  crear otro (idempotente ante doble toque). Nunca se convierte dos veces.
+
+**Persistencia y RLS**
+
+- Migración `migration-2026-12-04-add-simulation-reports.sql`, aplicada en
+  remoto el 2026-12-04. El proyecto pasa a **27 tablas**.
+- `simulation_reports`: único por `simulation_group_id`; checks de estado y
+  grupo no vacío; índices por cliente, entrenador y convocatoria.
+- `simulation_priorities`: FK en cascada al informe, FK a la prueba física y al
+  entrenamiento convertido (`set null`); único `(report_id, sort_order)`.
+- `SELECT` del informe: entrenador autor, entrenador del cliente (personal o de
+  grupo) y cliente solo si `SIGNED`. `INSERT/UPDATE/DELETE`: solo el entrenador
+  del cliente; el `INSERT` exige `trainer_id = auth.uid()`.
+- Las prioridades heredan la autorización del informe con las funciones
+  `SECURITY DEFINER` `is_simulation_report_trainer` e
+  `is_simulation_report_client`.
+- La misma migración amplía `profiles_select` y `trainings_select` con
+  `is_trainer_of_group_client`, necesario para que el entrenador de grupo
+  pueda resolver el perfil y el simulacro del cliente.
+
+**Errores**
+
+- Sin sesión → «No se pudo generar/firmar/convertir…: inicia sesión de nuevo».
+- Cliente en lugar de entrenador → «Solo un entrenador puede …».
+- Cliente ajeno → «No puedes generar un informe para un cliente que no es tuyo».
+- Simulacro inexistente → «No se encontró el simulacro».
+- Simulacro sin pruebas físicas → «El simulacro no tiene pruebas físicas para
+  generar prioridades».
+- Informe o prioridad inexistente → error con mensaje en español.
+- Entrenador no autor al firmar/convertir → «Solo el entrenador autor puede …».
+
+**Tests**
+
+- Dominio con fakes in-memory (`SimulationReportUseCaseTest`, 20 casos): dos
+  prioridades por peor ratio y por debajo del corte, orden y textos, objetivo
+  del corte, informe existente sin duplicar, menos de dos prioridades, relleno
+  con prueba pendiente, fallback sin baremo sin inventar puntos, simulacro sin
+  pruebas, error de creación, permisos de generación (cliente, otro entrenador,
+  sin sesión), simulacro inexistente, firma e idempotencia, permisos y errores
+  de firma, conversión a `TRAINER_ASSIGNED` con fecha/hora y marca de la
+  prioridad, no duplicado, lunes por defecto, permisos de conversión, limpieza
+  del entrenamiento si falla la marca, validación de id/hora y lectura del
+  informe.
+- La RLS real no se testea con fakes; se verificó en remoto con consultas a
+  `information_schema`, `pg_policies`, `pg_indexes` y `pg_proc`.
+- UI (`FullSimulationSummaryViewModelTest`, 11 casos en total): los cinco de
+  P-14, el respaldo de `clientId` desde el primer entrenamiento y seis de
+  P-15: el entrenador genera y firma junto a la nota, convierte una prioridad
+  en `TRAINER_ASSIGNED` para el próximo lunes con snackbar de fecha, el cliente
+  solo ve el informe firmado y no puede generar, la nota del entrenador es la
+  del cliente (no la suya), y los errores de lectura y de generación del
+  informe quedan aislados sin tumbar resumen ni nota.
+- Formato (`FullSimulationFormatTest`): etiquetas «Borrador»/«Firmado»,
+  objetivo con la unidad de la prueba y numeración de prioridades.
+
 ## Inventario de pantallas
 
 | Área | Pantalla | Propósito |
@@ -998,7 +1189,7 @@ Dependencias: `GetCurrentUserUseCase`, `TrainingRepository`,
 | Cliente | `EditProfileScreen` | Editar datos, foto, fecha de examen e información adicional. |
 | Compartida | `TrainingDetailScreen` | Detalle, modo sesión, RPE, duplicado, resumen de simulacro, ejercicios y resultados. |
 | Compartida | `CreateFullSimulationScreen` | Crear un simulacro completo de la oposición. |
-| Compartida | `FullSimulationSummaryScreen` | Resumen de aptos/suspendidos/pendientes y nota estimada con desglose por prueba (P-14). |
+| Compartida | `FullSimulationSummaryScreen` | Resumen de aptos/suspendidos/pendientes, nota estimada con desglose por prueba (P-14) e informe post-simulacro con prioridades, firma y conversión en entrenamientos (P-15). |
 | Compartida | `ChatScreen` | Chat directo entrenador-cliente. |
 | Compartida | `OnboardingScreen` | Propuesta de valor tras el registro. |
 | Compartida | `AchievementsScreen` | Logros del cliente calculados localmente. |

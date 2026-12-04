@@ -35,3 +35,17 @@ fun currentWeekStart(
     clock: Clock = Clock.System,
     zone: TimeZone = APP_TIME_ZONE
 ): LocalDate = weekStartOf(clock.now().toLocalDateTime(zone).date)
+
+/**
+ * Lunes de la proxima semana en [zone] (Europe/Madrid por defecto).
+ *
+ * Si hoy es lunes devuelve el lunes siguiente, no el de hoy: es la fecha por
+ * defecto para convertir una prioridad del informe en un entrenamiento (P-15).
+ */
+fun nextMonday(
+    clock: Clock = Clock.System,
+    zone: TimeZone = APP_TIME_ZONE
+): LocalDate {
+    val monday = weekStartOf(clock.now().toLocalDateTime(zone).date)
+    return LocalDate.fromEpochDays(monday.toEpochDays() + 7)
+}

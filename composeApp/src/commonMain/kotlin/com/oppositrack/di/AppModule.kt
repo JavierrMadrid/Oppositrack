@@ -463,13 +463,22 @@ val presentationModule = module {
         )
     }
 
-    // F-04 · resumen global del simulacro (grupo + cliente)
+    // F-04 · resumen global del simulacro (grupo + cliente) y P-15 · informe
+    // post-simulacro. El ViewModel resuelve el rol y el cliente real del grupo
+    // antes de pedir resumen, nota e informe.
     factory { (clientId: String, groupId: String) ->
         FullSimulationSummaryViewModel(
             clientId = clientId,
             groupId = groupId,
+            getCurrentUserUseCase = get(),
+            trainingRepository = get(),
+            userRepository = get(),
             getFullSimulationSummaryUseCase = get(),
-            getSimulationScoreUseCase = get()
+            getSimulationScoreUseCase = get(),
+            getSimulationReportUseCase = get(),
+            generateSimulationReportUseCase = get(),
+            signSimulationReportUseCase = get(),
+            convertPriorityToTrainingUseCase = get()
         )
     }
 

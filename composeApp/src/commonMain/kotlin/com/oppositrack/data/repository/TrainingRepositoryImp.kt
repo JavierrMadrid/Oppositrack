@@ -206,6 +206,34 @@ class TrainingRepositoryImp(
      * no hay N+1 por entrenamiento. Orden ascendente por fecha, que es el
      * orden natural para duplicar una semana (P-12).
      */
+    /**
+     * P-15 · Entrenamientos basicos de un simulacro completo.
+     *
+     * Una sola consulta por `simulation_group_id`; el orden estable (fecha,
+     * creacion e id) coincide con el resumen F-04.
+     */
+    override suspend fun getTrainingsForSimulationGroup(
+        simulationGroupId: String
+    ): Result<List<Training>> {
+        if (simulationGroupId.isBlank()) return Result.success(emptyList())
+        return try {
+            val data = postgrest
+                .from("trainings")
+                .select {
+                    filter { eq("simulation_group_id", simulationGroupId) }
+                    order(column = "scheduled_date", order = Order.ASCENDING)
+                }
+                .decodeList<TrainingData>()
+
+            Result.success(
+                data.map { it.toDomain(emptyList(), emptyList(), emptyList()) }
+                    .sortedWith(compareBy({ it.scheduledDate }, { it.createdAt }, { it.id }))
+            )
+        } catch (e: Exception) {
+            Result.error(e, "Error al cargar los entrenamientos del simulacro")
+        }
+    }
+
     override suspend fun getTrainingsForGroupInRange(
         groupId: String,
         start: Instant,

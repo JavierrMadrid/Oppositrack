@@ -3,8 +3,10 @@ package com.oppositrack.presentation.training.full_simulation
 import com.oppositrack.core.util.Result
 import com.oppositrack.data.repository.fake.FakeAuthRepository
 import com.oppositrack.data.repository.fake.FakeCallScoringRepository
+import com.oppositrack.data.repository.fake.FakeGroupRepository
 import com.oppositrack.data.repository.fake.FakeOppositionCallRepository
 import com.oppositrack.data.repository.fake.FakeOppositionRepository
+import com.oppositrack.data.repository.fake.FakeSimulationReportRepository
 import com.oppositrack.data.repository.fake.FakeTestResultRepository
 import com.oppositrack.data.repository.fake.FakeTrainingRepository
 import com.oppositrack.data.repository.fake.FakeUserRepository
@@ -13,6 +15,9 @@ import com.oppositrack.domain.model.Gender
 import com.oppositrack.domain.model.PassingCriteria
 import com.oppositrack.domain.model.PhysicalTest
 import com.oppositrack.domain.model.ScoreGender
+import com.oppositrack.domain.model.SimulationPriority
+import com.oppositrack.domain.model.SimulationReport
+import com.oppositrack.domain.model.SimulationReportStatus
 import com.oppositrack.domain.model.SubscriptionType
 import com.oppositrack.domain.model.TestScoreStatus
 import com.oppositrack.domain.model.TestUnit
@@ -22,8 +27,13 @@ import com.oppositrack.domain.model.User
 import com.oppositrack.domain.model.UserRole
 import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
+import com.oppositrack.domain.usecase.simulation.ConvertPriorityToTrainingUseCase
+import com.oppositrack.domain.usecase.simulation.GenerateSimulationReportUseCase
 import com.oppositrack.domain.usecase.simulation.GetFullSimulationSummaryUseCase
+import com.oppositrack.domain.usecase.simulation.GetSimulationReportUseCase
 import com.oppositrack.domain.usecase.simulation.GetSimulationScoreUseCase
+import com.oppositrack.domain.usecase.simulation.SignSimulationReportUseCase
+import com.oppositrack.domain.usecase.training.CreateTrainingUseCase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -67,6 +77,8 @@ class FullSimulationSummaryViewModelTest {
     private lateinit var oppositionRepository: FakeOppositionRepository
     private lateinit var callRepository: FakeOppositionCallRepository
     private lateinit var scoringRepository: FakeCallScoringRepository
+    private lateinit var reportRepository: FakeSimulationReportRepository
+    private lateinit var groupRepository: FakeGroupRepository
     private lateinit var getCurrentUser: GetCurrentUserUseCase
 
     private var nextScoreId = 1
@@ -94,7 +106,13 @@ class FullSimulationSummaryViewModelTest {
         scoringRepository = FakeCallScoringRepository()
         scoringRepository.clear()
 
-        getCurrentUser = GetCurrentUserUseCase(FakeAuthRepository(clientId), userRepository)
+        reportRepository = FakeSimulationReportRepository()
+        reportRepository.clear()
+
+        groupRepository = FakeGroupRepository()
+        groupRepository.clear()
+
+        getCurrentUser = currentUserFor(clientId)
         nextScoreId = 1
     }
 
@@ -106,6 +124,8 @@ class FullSimulationSummaryViewModelTest {
         oppositionRepository.clear()
         callRepository.clear()
         scoringRepository.clear()
+        reportRepository.clear()
+        groupRepository.clear()
     }
 
     @Test
@@ -239,21 +259,191 @@ class FullSimulationSummaryViewModelTest {
     }
 
     @Test
-    fun `summary failure does not clear a loaded score`() = runTest(dispatcher) {
+    fun `blank route client falls back to the client of the first training`() = runTest(dispatcher) {
         val callId = createCall()
         val time = oppositionRepository.addPhysicalTest("1000 metros", TestUnit.TIME)
         val timeTraining = simulationTraining(time.id, "1000 metros")
         seedResult(timeTraining, value = 210.0, passed = true)
         seedScore(callId, time.id, cut = 240.0, coefficient = 1.0, maxPoints = 30.0)
 
-        // clientId vacío: F-04 falla, pero la nota usa el usuario de la sesión.
+        // La ruta puede llegar sin clientId; el dueño real del grupo lo resuelve
+        // el ViewModel a partir del primer entrenamiento.
         val viewModel = createViewModel(clientId = "  ")
-        val state = awaitState(viewModel) { !it.isLoading && !it.isScoreLoading }
+        val state = awaitState(viewModel) { !it.isLoading && !it.isScoreLoading && !it.isReportLoading }
 
-        assertNotNull(state.error)
-        assertNull(state.summary)
+        assertNull(state.error)
+        assertNotNull(state.summary)
         assertEquals(30.0, assertNotNull(state.score).totalPoints)
         assertNull(state.scoreError)
+    }
+
+    // =========================================================================
+    // P-15 · INFORME POST-SIMULACRO
+    // =========================================================================
+
+    @Test
+    fun `trainer generates and signs the report next to the score`() = runTest(dispatcher) {
+        val trainerId = "trainer-1"
+        addTrainer(trainerId)
+        userRepository.addUser(defaultUser(trainerId = trainerId))
+        seedCompleteSimulation()
+
+        val viewModel = createViewModel(viewerId = trainerId)
+        val loaded = awaitState(viewModel) {
+            !it.isLoading && !it.isScoreLoading && !it.isReportLoading
+        }
+
+        assertTrue(loaded.isTrainer)
+        assertEquals("Test Client", loaded.clientName)
+        assertNull(loaded.visibleReport, "Todavía no hay informe")
+        assertNull(loaded.reportError)
+        assertNotNull(loaded.summary)
+
+        viewModel.onEvent(FullSimulationSummaryEvent.GenerateReport)
+        val generated = awaitState(viewModel) { it.report != null && !it.isGenerating }
+
+        val report = assertNotNull(generated.report)
+        assertEquals(SimulationReportStatus.DRAFT, report.status)
+        assertEquals(2, report.priorities.size)
+        assertNull(generated.generateError)
+        assertTrue(assertNotNull(generated.feedback).contains("Informe creado"))
+        // La nota P-14 sigue intacta.
+        assertEquals(9.0, assertNotNull(generated.score).estimatedGrade)
+
+        viewModel.onEvent(FullSimulationSummaryEvent.SignReport)
+        val signed = awaitState(viewModel) { it.report?.isSigned == true && !it.isSigning }
+
+        assertNotNull(assertNotNull(signed.report).signedAt)
+        assertEquals(SimulationReportStatus.SIGNED, signed.visibleReport?.status)
+        assertNull(signed.actionError)
+        assertTrue(assertNotNull(signed.feedback).contains("firmado"))
+    }
+
+    @Test
+    fun `trainer converts a priority into a training for the next Monday`() = runTest(dispatcher) {
+        val trainerId = "trainer-1"
+        addTrainer(trainerId)
+        userRepository.addUser(defaultUser(trainerId = trainerId))
+        seedCompleteSimulation()
+
+        val viewModel = createViewModel(viewerId = trainerId)
+        awaitState(viewModel) { !it.isLoading && !it.isScoreLoading && !it.isReportLoading }
+        viewModel.onEvent(FullSimulationSummaryEvent.GenerateReport)
+        val generated = awaitState(viewModel) { it.report != null && !it.isGenerating }
+        val priority = assertNotNull(generated.report).priorities.first()
+
+        viewModel.onEvent(FullSimulationSummaryEvent.ConvertPriority(priority.id))
+        val converted = awaitState(viewModel) {
+            it.convertingPriorityId == null &&
+                it.report?.priorities?.firstOrNull { p -> p.id == priority.id }?.isConverted == true
+        }
+
+        val updated = assertNotNull(converted.report)
+            .priorities.first { it.id == priority.id }
+        val training = assertNotNull(
+            trainingRepository.getTrainingById(assertNotNull(updated.convertedTrainingId))
+                .getOrNull()
+        )
+        assertEquals(TrainingType.TRAINER_ASSIGNED, training.trainingType)
+        assertEquals(clientId, training.clientId)
+        assertEquals(trainerId, training.trainerId)
+        assertTrue(assertNotNull(converted.feedback).contains("programado para el"))
+        assertTrue(converted.feedback.contains("18:00"))
+        assertNull(converted.actionError)
+    }
+
+    @Test
+    fun `client only sees the report when it is signed and cannot generate one`() = runTest(dispatcher) {
+        seedCompleteSimulation()
+        seedReport(status = SimulationReportStatus.DRAFT)
+
+        val draftViewModel = createViewModel()
+        val draftState = awaitState(draftViewModel) {
+            !it.isLoading && !it.isScoreLoading && !it.isReportLoading
+        }
+
+        assertFalse(draftState.isTrainer)
+        assertNull(draftState.visibleReport, "El cliente no debe ver un borrador")
+
+        // El cliente no puede generar: el botón ni siquiera existe y el guard
+        // del ViewModel no llama al caso de uso.
+        draftViewModel.onEvent(FullSimulationSummaryEvent.GenerateReport)
+        assertEquals(0, reportRepository.createCalls)
+
+        reportRepository.clear()
+        val signedReport = seedReport(
+            status = SimulationReportStatus.SIGNED,
+            id = "report-signed"
+        )
+        val signedViewModel = createViewModel()
+        val signedState = awaitState(signedViewModel) {
+            !it.isLoading && !it.isScoreLoading && !it.isReportLoading
+        }
+
+        val visible = assertNotNull(signedState.visibleReport)
+        assertEquals(signedReport.id, visible.id)
+        assertEquals(1, visible.priorities.size)
+        assertEquals("Mejorar 1000 metros", visible.priorities.first().title)
+        assertEquals(9.0, assertNotNull(signedState.score).estimatedGrade)
+    }
+
+    @Test
+    fun `trainer scores the client not the trainer himself`() = runTest(dispatcher) {
+        val trainerId = "trainer-1"
+        addTrainer(trainerId)
+        userRepository.addUser(defaultUser(trainerId = trainerId))
+        seedCompleteSimulation()
+
+        val viewModel = createViewModel(viewerId = trainerId)
+        val state = awaitState(viewModel) {
+            !it.isLoading && !it.isScoreLoading && !it.isReportLoading
+        }
+
+        val score = assertNotNull(state.score)
+        assertTrue(score.hasScoring, "La nota debe salir del baremo del cliente")
+        assertEquals(9.0, score.estimatedGrade)
+        assertEquals("Convocatoria 2026", score.callTitle)
+        assertNull(state.scoreError)
+    }
+
+    @Test
+    fun `report read error stays inside the report card`() = runTest(dispatcher) {
+        seedCompleteSimulation()
+        reportRepository.failGet = Exception("boom")
+
+        val viewModel = createViewModel()
+        val state = awaitState(viewModel) {
+            !it.isLoading && !it.isScoreLoading && !it.isReportLoading
+        }
+
+        assertNotNull(state.summary)
+        assertEquals(9.0, assertNotNull(state.score).estimatedGrade)
+        assertNull(state.error)
+        assertNull(state.scoreError)
+        assertTrue(assertNotNull(state.reportError).contains("informe"))
+        assertNull(state.report)
+    }
+
+    @Test
+    fun `generate error stays inside the report card`() = runTest(dispatcher) {
+        val trainerId = "trainer-1"
+        addTrainer(trainerId)
+        userRepository.addUser(defaultUser(trainerId = trainerId))
+        seedCompleteSimulation()
+        reportRepository.failCreate = Exception("boom")
+
+        val viewModel = createViewModel(viewerId = trainerId)
+        awaitState(viewModel) { !it.isLoading && !it.isScoreLoading && !it.isReportLoading }
+
+        viewModel.onEvent(FullSimulationSummaryEvent.GenerateReport)
+        val state = awaitState(viewModel) { !it.isGenerating && it.generateError != null }
+
+        assertNull(state.report)
+        assertNull(state.error)
+        assertNull(state.scoreError)
+        assertNotNull(state.summary)
+        assertEquals(9.0, assertNotNull(state.score).estimatedGrade)
+        assertTrue(assertNotNull(state.generateError).contains("informe"))
     }
 
     // =========================================================================
@@ -262,24 +452,57 @@ class FullSimulationSummaryViewModelTest {
 
     private fun createViewModel(
         clientId: String = this.clientId,
-        opposition: OppositionRepository = oppositionRepository
-    ): FullSimulationSummaryViewModel = FullSimulationSummaryViewModel(
-        clientId = clientId,
-        groupId = groupId,
-        getFullSimulationSummaryUseCase = GetFullSimulationSummaryUseCase(
-            trainingRepository = trainingRepository,
-            testResultRepository = testResultRepository,
-            oppositionRepository = opposition
-        ),
-        getSimulationScoreUseCase = GetSimulationScoreUseCase(
-            getCurrentUserUseCase = getCurrentUser,
+        opposition: OppositionRepository = oppositionRepository,
+        viewerId: String? = this.clientId
+    ): FullSimulationSummaryViewModel {
+        val viewer = currentUserFor(viewerId)
+        val scoreUseCase = GetSimulationScoreUseCase(
+            getCurrentUserUseCase = viewer,
             trainingRepository = trainingRepository,
             testResultRepository = testResultRepository,
             oppositionRepository = opposition,
             oppositionCallRepository = callRepository,
             callScoringRepository = scoringRepository
         )
-    )
+        return FullSimulationSummaryViewModel(
+            clientId = clientId,
+            groupId = groupId,
+            getCurrentUserUseCase = viewer,
+            trainingRepository = trainingRepository,
+            userRepository = userRepository,
+            getFullSimulationSummaryUseCase = GetFullSimulationSummaryUseCase(
+                trainingRepository = trainingRepository,
+                testResultRepository = testResultRepository,
+                oppositionRepository = opposition
+            ),
+            getSimulationScoreUseCase = scoreUseCase,
+            getSimulationReportUseCase = GetSimulationReportUseCase(
+                getCurrentUserUseCase = viewer,
+                simulationReportRepository = reportRepository
+            ),
+            generateSimulationReportUseCase = GenerateSimulationReportUseCase(
+                getCurrentUserUseCase = viewer,
+                simulationReportRepository = reportRepository,
+                trainingRepository = trainingRepository,
+                userRepository = userRepository,
+                groupRepository = groupRepository,
+                getSimulationScoreUseCase = scoreUseCase
+            ),
+            signSimulationReportUseCase = SignSimulationReportUseCase(
+                getCurrentUserUseCase = viewer,
+                simulationReportRepository = reportRepository
+            ),
+            convertPriorityToTrainingUseCase = ConvertPriorityToTrainingUseCase(
+                getCurrentUserUseCase = viewer,
+                simulationReportRepository = reportRepository,
+                trainingRepository = trainingRepository,
+                createTrainingUseCase = CreateTrainingUseCase(trainingRepository)
+            )
+        )
+    }
+
+    private fun currentUserFor(userId: String?): GetCurrentUserUseCase =
+        GetCurrentUserUseCase(FakeAuthRepository(userId), userRepository)
 
     private suspend fun awaitState(
         viewModel: FullSimulationSummaryViewModel,
@@ -294,7 +517,7 @@ class FullSimulationSummaryViewModelTest {
         throw AssertionError("Timeout esperando el estado del ViewModel: ${viewModel.state.value}")
     }
 
-    private fun defaultUser(): User = User(
+    private fun defaultUser(trainerId: String? = null): User = User(
         id = clientId,
         email = "client@test.com",
         name = "Test Client",
@@ -303,9 +526,69 @@ class FullSimulationSummaryViewModelTest {
         oppositionId = oppositionId,
         gender = Gender.MALE,
         age = 30,
+        trainerId = trainerId,
         createdAt = now,
         updatedAt = now
     )
+
+    private fun addTrainer(id: String) {
+        userRepository.addUser(
+            User(
+                id = id,
+                email = id + "@test.com",
+                name = "Trainer " + id,
+                role = UserRole.TRAINER,
+                subscriptionType = SubscriptionType.TRAINER_PRO,
+                createdAt = now,
+                updatedAt = now
+            )
+        )
+    }
+
+    /** Dos pruebas aptas con baremo: nota 9,0 (36/40) y call "Convocatoria 2026". */
+    private suspend fun seedCompleteSimulation() {
+        val callId = createCall(title = "Convocatoria 2026")
+        val time = oppositionRepository.addPhysicalTest("1000 metros", TestUnit.TIME)
+        val reps = oppositionRepository.addPhysicalTest("Flexiones", TestUnit.REPETITIONS)
+
+        val timeTraining = simulationTraining(time.id, "1000 metros")
+        val repsTraining = simulationTraining(reps.id, "Flexiones")
+        seedResult(timeTraining, value = 210.0, passed = true)
+        seedResult(repsTraining, value = 16.0, passed = true)
+        seedScore(callId, time.id, cut = 240.0, coefficient = 1.0, maxPoints = 30.0)
+        seedScore(callId, reps.id, cut = 10.0, coefficient = 1.0, maxPoints = 10.0)
+    }
+
+    private fun seedReport(
+        status: SimulationReportStatus,
+        id: String = "report-1",
+        trainerId: String = "trainer-1"
+    ): SimulationReport {
+        val report = SimulationReport(
+            id = id,
+            simulationGroupId = groupId,
+            clientId = clientId,
+            trainerId = trainerId,
+            status = status,
+            priorities = listOf(
+                SimulationPriority(
+                    id = "",
+                    reportId = "",
+                    physicalTestId = "fake-physical-test-1",
+                    title = "Mejorar 1000 metros",
+                    reason = "La marca está 10s por debajo del corte.",
+                    suggestedAction = "Trabajo específico de 1000 metros.",
+                    targetValue = 240.0,
+                    sortOrder = 0
+                )
+            ),
+            createdAt = now,
+            signedAt = if (status == SimulationReportStatus.SIGNED) now else null,
+            signedBy = if (status == SimulationReportStatus.SIGNED) trainerId else null
+        )
+        reportRepository.seed(report)
+        return report
+    }
 
     private suspend fun createCall(
         title: String = "Convocatoria",

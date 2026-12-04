@@ -28,6 +28,7 @@
 | 2026-12-04 | P-12: asignación masiva | Repetición por semanas/días con insert batch por fecha y duplicado de la semana anterior con entrenamientos y ejercicios. | Ver preguntas 2.17: alcance del duplicado, notas y límites de la repetición. |
 | 2026-12-04 | P-13: cortes y coeficientes | Bandas por convocatoria/prueba/género/edad con corte, coeficiente, máximo, fuente y fecha; el entrenador creador edita y el cliente lee. | Ver preguntas 2.18: atomicidad del reemplazo, borrado de pruebas y resolución de bandas. |
 | 2026-12-04 | P-14: nota estimada | Puntos por prueba con el baremo, nota 0-10 solo con simulacro completo, delta/puntos que faltan, peor prueba y fallback apto/no apto. | Ver preguntas 2.19: nota solo completa, clientId para el entrenador y unidades. |
+| 2026-12-04 | P-15: informe post-simulacro | 2 prioridades desde la nota, firma del entrenador e informe visible para el cliente; conversión en TRAINER_ASSIGNED el próximo lunes a las 18:00. | Ver preguntas 2.20: número de prioridades, fecha de conversión y visibilidad. |
 
 ## 2. Preguntas abiertas para la revisión
 
@@ -232,6 +233,19 @@
   confusiones cm/m?
 - **Pregunta:** ¿la "prueba que más penaliza" debe ser la de menor ratio o la
   que más puntos resta al corte global?
+
+### 2.20 Informe post-simulacro
+
+- Siempre se generan hasta 2 prioridades; no se pueden añadir, quitar ni
+  reordenar antes de firmar (solo editar el entrenamiento convertido).
+- La conversión usa el próximo lunes a las 18:00 por defecto, sin selector de
+  fecha en la UI.
+- **Pregunta:** ¿el entrenador debe poder editar las prioridades antes de
+  firmar (texto/objetivo)?
+- **Pregunta:** ¿la conversión debe pedir fecha/hora o crear un borrador de
+  entrenamiento editable?
+- **Pregunta:** ¿el cliente debe ver el informe solo si está firmado (hoy sí)
+  y recibir aviso al firmarse?
 
 ## 3. Bloqueos externos (no se pueden resolver desde el código)
 

@@ -64,6 +64,19 @@ interface TrainingRepository {
     ): Result<PagedResult<Training>>
 
     /**
+     * P-15 · Todos los entrenamientos de un simulacro completo
+     * (`simulation_group_id`), en orden de fecha, creacion e id.
+     *
+     * Devuelve la informacion basica de cada entrenamiento (sin ejercicios,
+     * comentarios ni adjuntos). Sirve para resolver el cliente dueno del
+     * simulacro antes de generar su informe post-simulacro. Lista vacia si el
+     * grupo no existe o no es visible para la sesion; no es un error.
+     */
+    suspend fun getTrainingsForSimulationGroup(
+        simulationGroupId: String
+    ): Result<List<Training>>
+
+    /**
      * Entrenamientos de un grupo cuya fecha cae en [start, endExclusive).
      *
      * Carga los ejercicios completos en una consulta batch: es la lectura que

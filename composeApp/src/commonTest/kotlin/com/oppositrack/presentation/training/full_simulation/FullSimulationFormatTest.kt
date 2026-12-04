@@ -2,6 +2,7 @@ package com.oppositrack.presentation.training.full_simulation
 
 import com.oppositrack.domain.model.FullSimulationSummary
 import com.oppositrack.domain.model.FullSimulationTestSummary
+import com.oppositrack.domain.model.SimulationReportStatus
 import com.oppositrack.domain.model.TestScoreBreakdown
 import com.oppositrack.domain.model.TestScoreStatus
 import com.oppositrack.domain.model.TestUnit
@@ -255,5 +256,30 @@ class FullSimulationFormatTest {
         assertEquals("2 aptas · 1 no apta · 1 pendiente", simulationAptitudeSummary(2, 1, 1))
         assertEquals("1 apta · 1 pendiente", simulationAptitudeSummary(1, 0, 1))
         assertEquals("", simulationAptitudeSummary(0, 0, 0))
+    }
+
+    // =========================================================================
+    // P-15 · INFORME POST-SIMULACRO
+    // =========================================================================
+
+    @Test
+    fun reportStatusUsesSpanishLabels() {
+        assertEquals("Borrador", simulationReportStatusLabel(SimulationReportStatus.DRAFT))
+        assertEquals("Firmado", simulationReportStatusLabel(SimulationReportStatus.SIGNED))
+    }
+
+    @Test
+    fun priorityTargetKeepsTheTestUnit() {
+        assertEquals("4min 0s", simulationPriorityTargetLabel(240.0, TestUnit.TIME))
+        assertEquals("12 reps", simulationPriorityTargetLabel(12.0, TestUnit.REPETITIONS))
+        assertEquals("78 cm", simulationPriorityTargetLabel(78.0, TestUnit.CENTIMETERS))
+        // Sin unidad no se inventa ninguna.
+        assertEquals("240", simulationPriorityTargetLabel(240.0, null))
+    }
+
+    @Test
+    fun priorityPositionStartsAtOne() {
+        assertEquals("Prioridad 1", simulationPriorityPositionLabel(0))
+        assertEquals("Prioridad 2", simulationPriorityPositionLabel(1))
     }
 }

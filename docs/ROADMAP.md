@@ -8,10 +8,10 @@
 
 - **Última actualización:** 2026-12-04.
 - **Fase actual:** Fase 3 · Baremo y simulacro (en curso).
-- **Siguiente tarea:** P-15 · Informe de simulacro con prioridades.
+- **Siguiente tarea:** P-16 · Checklist de inscripción.
 - **Estado de código:** `androidApp:assembleDebug` OK el 2026-12-03. Hay
   cambios sin commitear en el working tree; no revertirlos sin revisar.
-- **Tests:** 861 tests, 0 fallos (2026-12-04).
+- **Tests:** 890 tests, 0 fallos (2026-12-04).
 
 ## 0. Cómo usar este documento (para agentes)
 
@@ -71,14 +71,14 @@ Detalle competitivo y modelo de negocio en
 | Modo sesión: cronómetro, checks, descanso | Completo. |
 | RPE y notas de sesión | Completo. |
 | Progreso: gráficas, tendencia, heatmap, objetivos, CSV, share texto | Completo. |
-| Simulacro completo por prueba | Completo; sin nota ni baremo. |
+| Simulacro completo por prueba | Completo; con nota estimada y informe post-simulacro. |
 | Entrenador: clientes, grupos, plantillas, asignación, alertas | Completo. |
 | Presencia del entrenador | Sello, check-in de 3 toques, revisión semanal y feedback anclado a sesiones y marcas. |
 | Chat 1:1 con Realtime | Completo; sin paginación ni indicador de escritura. |
 | Notificaciones in-app + push Android | Completo en Android; iOS pendiente de APNs. |
 | Convocatorias | Completo; sin seed ni recordatorios. |
 | Onboarding de producto, logros locales | Completo; sin plan inicial ni retos. |
-| Tests de dominio/datos/ViewModel | 861 tests rápidos con fakes. |
+| Tests de dominio/datos/ViewModel | 890 tests rápidos con fakes. |
 | Build Android e iOS | Última verificación documentada: OK. |
 | RGPD | Política pública, exportación JSON, borrado de cuenta y consentimiento en el registro. |
 
@@ -88,7 +88,6 @@ Detalle competitivo y modelo de negocio en
 |---|---|
 | Plan con autor | Asignación masiva por semanas; el plan inverso, la semana publicada y la cola con contexto ya están hechos. |
 | Baremo | Completo: cortes/coeficientes por convocatoria y nota estimada del simulacro. |
-| Simulacro | Informe con prioridades y conversión a entrenamientos. |
 | Convocatorias | Seed, checklist de inscripción y recordatorios. |
 | Chat | Paginación, indicador de escritura y adjuntos visibles. |
 | Compartir | Imagen renderizada y PDF; hoy solo texto/CSV. |
@@ -177,7 +176,7 @@ semana, usando la convocatoria que valida su entrenador.
 |---|---|---|---|
 | P-13 | Convocatoria con cortes y coeficientes | El entrenador configura pruebas, cortes por género/edad, coeficientes, fuente y fecha. RLS: solo el entrenador creador edita; el cliente lee. **Hecho 2026-12-04**: verificado en AVD con una banda de 50 m (Todos, 18-30, corte 9 s, coef. 2, máx. 20, BOE) y lectura del cliente sin edición. | F-04, F-05. |
 | P-14 | Nota estimada y puntos que faltan | El simulacro muestra nota estimada, delta al corte y prueba que más penaliza. Si faltan datos, muestra apto/no apto y distancia al corte, sin inventar. **Hecho 2026-12-04**: verificado en AVD con nota 7,0/10, +7 puntos, peor prueba y desglose; fallback sin baremo cubierto por tests. | P-13. |
-| P-15 | Informe post-simulacro | Genera dos prioridades para las próximas dos semanas; el entrenador las firma y las convierte en entrenamientos con un tap. | P-14, P-10. |
+| P-15 | Informe post-simulacro | Genera dos prioridades para las próximas dos semanas; el entrenador las firma y las convierte en entrenamientos con un tap. **Hecho 2026-12-04**: verificado en AVD; informe con 2 prioridades, firma, conversión a TRAINER_ASSIGNED y lectura del cliente. | P-14, P-10. |
 | P-16 | Checklist de inscripción | Documentos, tasas y plazo con estado hecho/pendiente y recordatorio push. | F-05, push Android. |
 
 **Salida:** el simulacro termina en un plan, no en una tabla. Es la función que
@@ -340,6 +339,7 @@ negocio que cobrar; no antes.
 | 2026-12-04 | P-12 · asignación masiva por semanas: repetir una plantilla en un grupo durante N semanas y días, con resumen de fechas, y duplicar la semana anterior con entrenamientos y ejercicios. | 781 tests, 0 fallos; Android e iOS OK; verificado en AVD: 12 sesiones en 4 semanas y duplicado de la semana anterior. | P-13. |
 | 2026-12-04 | P-13 · cortes y coeficientes: tabla `opposition_call_scores`, detalle de convocatoria y editor de bandas por prueba/género/edad con corte, coeficiente, máximo, fuente y fecha; lectura del cliente. | 824 tests, 0 fallos; Android e iOS OK; verificado en AVD: banda de 50 m guardada y visible en solo lectura para el cliente. | P-14. |
 | 2026-12-04 | P-14 · nota estimada: cálculo de puntos por prueba con el baremo (TIME vs reps, coeficiente, máximo), nota 0-10 solo con simulacro completo, delta al corte, puntos que faltan, peor prueba y fallback apto/no apto. | 861 tests, 0 fallos; Android e iOS OK; verificado en AVD con nota 7,0/10, +7 puntos y peor prueba. | P-15. |
+| 2026-12-04 | P-15 · informe post-simulacro: 2 prioridades generadas desde la nota, firma del entrenador y conversión con un tap en un TRAINER_ASSIGNED; lectura firmada para el cliente. | 890 tests, 0 fallos; Android e iOS OK; verificado en AVD: generar, firmar, convertir la prioridad 1 y leer el cliente en solo lectura. | P-16. |
 
 > Añade una fila por tarea cerrada. No borres las anteriores: el historial es
 > el handoff para el siguiente agente.

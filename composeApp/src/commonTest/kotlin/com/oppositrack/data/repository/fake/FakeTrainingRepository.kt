@@ -87,6 +87,16 @@ class FakeTrainingRepository : TrainingRepository {
         return Result.success(filtered)
     }
 
+    override suspend fun getTrainingsForSimulationGroup(
+        simulationGroupId: String
+    ): Result<List<Training>> {
+        if (simulationGroupId.isBlank()) return Result.success(emptyList())
+        val filtered = trainings
+            .filter { it.simulationGroupId == simulationGroupId }
+            .sortedWith(compareBy({ it.scheduledDate }, { it.createdAt }, { it.id }))
+        return Result.success(filtered)
+    }
+
     override suspend fun getTrainingsForGroupInRange(
         groupId: String,
         start: Instant,

@@ -56,9 +56,12 @@ import kotlinx.datetime.toLocalDateTime
  * con el [PassingCriteria] existente (genero y tramo de edad) y [passed] sale
  * del [TestResult] ya registrado.
  *
- * El calculo se hace sobre el usuario de la sesion: el caso de uso no recibe
- * `clientId`. Un entrenador que quiera ver la nota de un cliente necesitara una
- * extension del contrato (mismo calculo con un cliente explicito).
+ * Por defecto el calculo se hace sobre el usuario de la sesion. P-15 usa
+ * [executeForUser] para calcular la nota de un cliente explicito al generar su
+ * informe post-simulacro: el caso de uso llamador valida la relacion
+ * entrenador-cliente y pasa el cliente ya resuelto. El calculo usa los datos
+ * del cliente (oposicion, genero, edad y entrenamientos), no los del
+ * entrenador.
  */
 class GetSimulationScoreUseCase(
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
@@ -75,11 +78,6 @@ class GetSimulationScoreUseCase(
     )
 
     override suspend fun execute(params: Params): Result<SimulationScore> {
-        val groupId = params.simulationGroupId.trim()
-        if (groupId.isEmpty()) {
-            return invalid("El simulacro no es valido")
-        }
-
         val user = when (val currentUser = getCurrentUserUseCase()) {
             is Result.Success -> currentUser.data
             is Result.Error -> return Result.error(
@@ -87,6 +85,30 @@ class GetSimulationScoreUseCase(
                 currentUser.message ?: "No se pudo cargar la nota: inicia sesion de nuevo"
             )
         } ?: return invalid("No se pudo cargar la nota: inicia sesion de nuevo")
+
+        return executeForUser(
+            simulationGroupId = params.simulationGroupId,
+            user = user,
+            callId = params.callId
+        )
+    }
+
+    /**
+     * P-15 · Calcula la nota de [user] sin resolver la sesion.
+     *
+     * Pensado para que un caso de uso que ya ha validado la relacion
+     * entrenador-cliente (el informe post-simulacro) calcule la nota del
+     * cliente. No valida permisos por si mismo.
+     */
+    suspend fun executeForUser(
+        simulationGroupId: String,
+        user: User,
+        callId: String? = null
+    ): Result<SimulationScore> {
+        val groupId = simulationGroupId.trim()
+        if (groupId.isEmpty()) {
+            return invalid("El simulacro no es valido")
+        }
 
         val trainings = when (
             val trainingsResult = trainingRepository.getTrainingsForClientBasic(user.id, null)
@@ -134,7 +156,7 @@ class GetSimulationScoreUseCase(
             )
         }
 
-        val callResolution = resolveCall(params.callId, user)
+        val callResolution = resolveCall(callId, user)
         if (callResolution is CallResolution.Error) {
             return Result.error(callResolution.exception, callResolution.message)
         }

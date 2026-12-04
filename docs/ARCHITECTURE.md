@@ -128,10 +128,14 @@ Modelos principales:
   prueba que más penaliza y modo apto/no apto cuando no hay baremo. La nota
   normalizada solo se publica con el simulacro completo y máximo de puntos en
   todas las pruebas.
+- `SimulationReport` y `SimulationPriority` (informe post-simulacro, P-15) con
+  `SimulationReportStatus` (`DRAFT`/`SIGNED`): hasta dos prioridades para las
+  próximas dos semanas, objetivo real (normalmente el corte) y el
+  entrenamiento creado al convertir cada prioridad.
 
-Interfaces de repositorio (21):
+Interfaces de repositorio (22):
 
-`AccountDataRepository`, `AdjustmentRequestRepository`, `AuthRepository`, `CallScoringRepository`, `ChatRepository`, `CommentRepository`, `GroupRepository`, `NotificationRepository`, `OppositionCallRepository`, `OppositionRepository`, `PendingInvitationRepository`, `PinnedMessageRepository`, `PushTokenRepository`, `TestGoalRepository`, `TestResultRepository`, `TrainerInvitationRepository`, `TrainingPlanRepository`, `TrainingRepository`, `TrainingTemplateRepository`, `UserRepository`, `WeeklyReviewRepository`.
+`AccountDataRepository`, `AdjustmentRequestRepository`, `AuthRepository`, `CallScoringRepository`, `ChatRepository`, `CommentRepository`, `GroupRepository`, `NotificationRepository`, `OppositionCallRepository`, `OppositionRepository`, `PendingInvitationRepository`, `PinnedMessageRepository`, `PushTokenRepository`, `SimulationReportRepository`, `TestGoalRepository`, `TestResultRepository`, `TrainerInvitationRepository`, `TrainingPlanRepository`, `TrainingRepository`, `TrainingTemplateRepository`, `UserRepository`, `WeeklyReviewRepository`.
 
 Casos de uso por feature:
 
@@ -154,7 +158,8 @@ Casos de uso por feature:
 | Chat (F-16) | `GetChatMessagesUseCase`, `ObserveChatMessagesUseCase`, `SendChatMessageUseCase`, `MarkChatReadUseCase`, `GetChatUnreadCountUseCase` |
 | RGPD | `ExportAccountDataUseCase`, `DeleteAccountUseCase` (Edge Functions `export-account-data` y `delete-account`) |
 | Simulation (F-03/F-04) | `CreateFullSimulationUseCase`, `GetFullSimulationSummaryUseCase` (módulo Koin `simulationModule`) |
-| Simulation scoring (P-14) | `GetSimulationScoreUseCase` (módulo Koin `simulationModule`): fórmula de puntos, nota normalizada, fallback apto/no apto |
+| Simulation scoring (P-14) | `GetSimulationScoreUseCase` (módulo Koin `simulationModule`): fórmula de puntos, nota normalizada, fallback apto/no apto. Expone `executeForUser` para que P-15 calcule la nota de un cliente ya validado por el caso de uso del informe. |
+| Simulation report (P-15) | `GenerateSimulationReportUseCase`, `GetSimulationReportUseCase`, `SignSimulationReportUseCase`, `ConvertPriorityToTrainingUseCase` (módulo Koin `simulationModule`): genera hasta dos prioridades, firma el informe y crea un `TRAINER_ASSIGNED` por prioridad sin duplicar. |
 
 ### `data`
 
@@ -168,6 +173,7 @@ Patrones destacados:
 - **Paginación en servidor** en los historiales de entrenamientos y resultados (`range` + `count=exact`), con filtros server-side y exportación CSV completa solo al pulsar compartir.
 - **Carga por lotes de pruebas físicas** en `OppositionRepositoryImp` para evitar una query por oposición.
 - **Contexto de la cola de ajustes** (`GetPendingAdjustmentsWithContextUseCase`, P-11): carga perfiles (`UserRepository.getUsersByIds`), entrenamientos, resultados y pruebas físicas en lote por cliente. El número de consultas no crece con el de solicitudes.
+- **Informe post-simulacro** (`SimulationReportRepositoryImp`, P-15): inserta la cabecera y luego las prioridades; si falla el segundo paso borra la cabecera para que el cascade no deje un borrador a medias. La firma usa un update filtrado por `DRAFT` y la conversión marca `converted_training_id` sin sobrescribir una conversión previa.
 - **Caché in-memory con TTL** por repositorio (ver tabla abajo).
 - **Flujos reactivos** con `MutableSharedFlow` en `UserRepositoryImp` y `TrainingRepositoryImp` para notificar cambios sin duplicar datos.
 
