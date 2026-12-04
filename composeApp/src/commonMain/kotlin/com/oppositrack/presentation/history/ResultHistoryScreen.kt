@@ -26,7 +26,8 @@ import com.oppositrack.presentation.components.CommentItem
 import com.oppositrack.presentation.components.ModernCard
 import com.oppositrack.presentation.theme.Sizes
 import com.oppositrack.presentation.theme.Spacing
-import com.oppositrack.presentation.util.rememberShareLauncher
+import com.oppositrack.presentation.util.ShareFile
+import com.oppositrack.presentation.util.rememberFileShareLauncher
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
@@ -40,8 +41,9 @@ import org.koin.core.parameter.parametersOf
  * prueba. La paginación es de servidor: se piden 10 por página con scroll
  * infinito y el contador usa el total que devuelve el servidor.
  *
- * La exportación CSV se solicita al ViewModel, que deja el texto en
- * [ResultHistoryState.shareText] y aquí se abre la hoja de compartir.
+ * La exportación CSV se solicita al ViewModel, que deja el contenido en
+ * [ResultHistoryState.exportCsv]. Aquí se envuelve en un [ShareFile] y se
+ * comparte como archivo adjunto, no como texto pegado.
  *
  * @param clientId Si es null, muestra los resultados del usuario actual.
  */
@@ -54,7 +56,7 @@ fun ResultHistoryScreen(
     val viewModel = koinViewModel<ResultHistoryViewModel> { parametersOf(clientId) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
-    val share = rememberShareLauncher()
+    val shareFile = rememberFileShareLauncher()
 
     // Infinite scroll trigger
     val shouldLoadMore by remember {
@@ -70,11 +72,19 @@ fun ResultHistoryScreen(
         if (shouldLoadMore) viewModel.onEvent(ResultHistoryEvent.LoadMore)
     }
 
-    // El ViewModel prepara el CSV; aquí solo se abre la hoja de compartir.
-    LaunchedEffect(state.shareText) {
-        val text = state.shareText
-        if (text != null) {
-            share(text)
+    // El ViewModel prepara el CSV; aquí solo se abre la hoja de compartir con
+    // el archivo ya construido (P-22: adjunto .csv, no texto).
+    LaunchedEffect(state.exportCsv, state.exportFileName) {
+        val csv = state.exportCsv
+        val fileName = state.exportFileName
+        if (csv != null && fileName != null) {
+            shareFile(
+                ShareFile(
+                    name = fileName,
+                    mimeType = "text/csv",
+                    bytes = csv.encodeToByteArray()
+                )
+            )
             viewModel.onEvent(ResultHistoryEvent.ShareConsumed)
         }
     }

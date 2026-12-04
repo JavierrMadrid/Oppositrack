@@ -8,10 +8,12 @@ import com.oppositrack.data.repository.fake.FakeUserRepository
 import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.training.AddResultCommentUseCase
 import com.oppositrack.domain.usecase.training.GetCommentsForResultUseCase
+import com.oppositrack.presentation.util.resultsCsvFileName
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
@@ -23,6 +25,8 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
@@ -176,6 +180,44 @@ class ResultHistoryViewModelTest {
         assertEquals("", state.commentText)
         assertNull(state.commentError)
         assertNull(state.commentsError)
+    }
+
+    // =========================================================================
+    // P-22 · EXPORTACIÓN COMO ARCHIVO
+    // =========================================================================
+
+    @Test
+    fun `exports the raw csv and a dated file name`() = runTest(dispatcher) {
+        val viewModel = createViewModel(clientId = null)
+        awaitState(viewModel) { !it.isLoading && it.displayedResults.isNotEmpty() }
+
+        viewModel.onEvent(ResultHistoryEvent.ExportRequested)
+        val state = awaitState(viewModel) { !it.isExporting && it.exportCsv != null }
+
+        val csv = state.exportCsv!!
+        assertTrue(csv.startsWith("Fecha;Prueba;Valor;Apto;Notas"))
+        // Ya no se pega el prefijo de texto que usaba la hoja de compartir.
+        assertFalse(csv.contains("Oppositrack"))
+        assertFalse(csv.contains("CSV de resultados"))
+
+        val today = Clock.System.now()
+            .toLocalDateTime(TimeZone.currentSystemDefault())
+            .date
+        assertEquals(resultsCsvFileName(today), state.exportFileName)
+        assertTrue(state.exportFileName!!.endsWith(".csv"))
+    }
+
+    @Test
+    fun `consuming the share clears the pending csv`() = runTest(dispatcher) {
+        val viewModel = createViewModel(clientId = null)
+        awaitState(viewModel) { !it.isLoading && it.displayedResults.isNotEmpty() }
+
+        viewModel.onEvent(ResultHistoryEvent.ExportRequested)
+        awaitState(viewModel) { it.exportCsv != null }
+
+        viewModel.onEvent(ResultHistoryEvent.ShareConsumed)
+        assertNull(viewModel.state.value.exportCsv)
+        assertNull(viewModel.state.value.exportFileName)
     }
 
     // =========================================================================

@@ -703,6 +703,7 @@ val presentationModule = module {
             getCurrentUserUseCase = get(),
             getStatsOverviewUseCase = get(),
             getUserByIdUseCase = get(),
+            oppositionRepository = get(),
             getTestGoalsUseCase = get(),
             setTestGoalUseCase = get(),
             deleteTestGoalUseCase = get(),

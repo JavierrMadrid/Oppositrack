@@ -4,6 +4,7 @@ import com.oppositrack.domain.model.TestResult
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainingStatus
 import com.oppositrack.domain.model.TrainingType
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -181,6 +182,26 @@ class CsvExportTest {
         val dataLine = csv.split("\r\n")[1]
         assertTrue(dataLine.contains(";Libre;Programado;;;"))
         assertFalse(dataLine.contains("null"))
+    }
+
+    // =========================================================================
+    // NOMBRES DE ARCHIVO (P-22)
+    // =========================================================================
+
+    @Test
+    fun `csv file names carry the export date`() {
+        val date = LocalDate(2026, 12, 4)
+
+        assertEquals("resultados-oppositrack-2026-12-04.csv", resultsCsvFileName(date))
+        assertEquals("entrenamientos-oppositrack-2026-12-04.csv", trainingsCsvFileName(date))
+    }
+
+    @Test
+    fun `csv file names pad single digit months and days`() {
+        assertEquals(
+            "resultados-oppositrack-2026-01-09.csv",
+            resultsCsvFileName(LocalDate(2026, 1, 9))
+        )
     }
 
     // =========================================================================

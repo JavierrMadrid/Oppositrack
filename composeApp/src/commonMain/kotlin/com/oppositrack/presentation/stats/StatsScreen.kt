@@ -93,8 +93,9 @@ import com.oppositrack.presentation.theme.ChipShape
 import com.oppositrack.presentation.theme.Sizes
 import com.oppositrack.presentation.theme.Spacing
 import com.oppositrack.presentation.theme.tabular
-import com.oppositrack.presentation.util.buildProgressShareText
-import com.oppositrack.presentation.util.rememberShareLauncher
+import com.oppositrack.presentation.share.ProgressShareDialog
+import com.oppositrack.presentation.share.toProgressReportData
+import com.oppositrack.presentation.share.toProgressShareData
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
@@ -103,6 +104,7 @@ import org.koin.core.parameter.parametersOf
 import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Instant
 
 /** Resultados que se muestran en la vista previa del histórico. */
 private const val RESULTS_PREVIEW_LIMIT = 5
@@ -256,26 +258,41 @@ fun StatsContent(
         state.allProgress.associateBy { it.testId }
     }
 
-    val share = rememberShareLauncher()
-    // Se comparte la prueba seleccionada o, si no hay filtro, la primera con
-    // datos (y, en su defecto, la primera de la oposición).
-    val shareBestProgress = state.selectedTestProgress
-        ?: state.allProgress.firstOrNull { progress ->
-            state.resultsByTestId[progress.testId].orEmpty().isNotEmpty()
+    // P-22 · la tarjeta y el informe se generan al abrir el diálogo, no en
+    // cada recomposición. El instante fija la fecha del nombre de archivo.
+    var shareRequestedAt by remember { mutableStateOf<Instant?>(null) }
+
+    shareRequestedAt?.let { generatedAt ->
+        val shareData = remember(
+            state.allProgress,
+            state.resultsByTestId,
+            state.goalsByTestId,
+            state.oppositionName,
+            generatedAt
+        ) {
+            state.toProgressShareData(
+                oppositionName = state.oppositionName,
+                generatedAt = generatedAt
+            )
         }
-        ?: state.allProgress.firstOrNull()
-    // La oposición aún no forma parte de StatsState; cuando el backend la
-    // exponga aquí, el texto usará su nombre sin tocar la pantalla.
-    val shareText = buildProgressShareText(
-        oppositionName = null,
-        testsWithData = state.testsWithData,
-        totalResults = state.totalResults,
-        passRatePercent = state.passRatePercent,
-        bestTestName = shareBestProgress?.testName,
-        bestMark = shareBestProgress?.let { progress ->
-            formatStatValue(progress.bestValue, progress.measurementUnit)
+        val reportData = remember(
+            state.allProgress,
+            state.resultsByTestId,
+            state.goalsByTestId,
+            state.oppositionName,
+            generatedAt
+        ) {
+            state.toProgressReportData(
+                oppositionName = state.oppositionName,
+                generatedAt = generatedAt
+            )
         }
-    )
+        ProgressShareDialog(
+            data = shareData,
+            reportData = reportData,
+            onDismiss = { shareRequestedAt = null }
+        )
+    }
 
     fullScreenProgress?.let { progress ->
         FullScreenChartDialog(
@@ -341,7 +358,7 @@ fun StatsContent(
                 }
                 if (showShareAction) {
                     IconButton(
-                        onClick = { share(shareText) },
+                        onClick = { shareRequestedAt = Clock.System.now() },
                         enabled = state.totalResults > 0
                     ) {
                         Icon(

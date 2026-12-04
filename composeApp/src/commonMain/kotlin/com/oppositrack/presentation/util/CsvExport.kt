@@ -4,6 +4,7 @@ import com.oppositrack.domain.model.TestResult
 import com.oppositrack.domain.model.Training
 import com.oppositrack.domain.model.TrainingStatus
 import com.oppositrack.domain.model.TrainingType
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
@@ -112,6 +113,30 @@ fun buildTrainingsCsv(
         )
     }
     return buildCsv(header, rows)
+}
+
+/**
+ * Nombre del archivo CSV de resultados: `resultados-oppositrack-YYYY-MM-DD.csv`.
+ *
+ * La fecha es la del día de la exportación, en la zona local del usuario.
+ */
+fun resultsCsvFileName(date: LocalDate): String =
+    "resultados-oppositrack-${formatFileDate(date)}.csv"
+
+/**
+ * Nombre del archivo CSV de entrenamientos:
+ * `entrenamientos-oppositrack-YYYY-MM-DD.csv`.
+ */
+fun trainingsCsvFileName(date: LocalDate): String =
+    "entrenamientos-oppositrack-${formatFileDate(date)}.csv"
+
+/** Fecha ISO `YYYY-MM-DD` para nombres de archivo. */
+private fun formatFileDate(date: LocalDate): String = buildString {
+    append(date.year)
+    append('-')
+    append(date.month.number.toString().padStart(2, '0'))
+    append('-')
+    append(date.day.toString().padStart(2, '0'))
 }
 
 /** Fecha y hora locales en formato `dd/MM/yyyy HH:mm`. */

@@ -11,9 +11,13 @@ import com.oppositrack.domain.model.TrainingType
 import com.oppositrack.domain.repository.GroupRepository
 import com.oppositrack.domain.repository.TrainingRepository
 import com.oppositrack.presentation.util.buildTrainingsCsv
+import com.oppositrack.presentation.util.trainingsCsvFileName
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
 
 /**
  * ViewModel del historial de entrenamientos de un cliente (vista del entrenador).
@@ -61,7 +65,9 @@ class TrainingHistoryViewModel(
                 loadFirstPage()
             }
             TrainingHistoryEvent.ExportRequested -> exportCsv()
-            TrainingHistoryEvent.ShareConsumed -> updateState { copy(shareText = null) }
+            TrainingHistoryEvent.ShareConsumed -> updateState {
+                copy(exportCsv = null, exportFileName = null)
+            }
 
             is TrainingHistoryEvent.FilterByGroup -> {
                 searchJob?.cancel()
@@ -225,17 +231,16 @@ class TrainingHistoryViewModel(
                         }
                         .sortedByDescending { it.scheduledDate }
 
-                    val countLabel = if (exportable.size == 1) {
-                        "1 entrenamiento"
-                    } else {
-                        "${exportable.size} entrenamientos"
-                    }
                     val csv = buildTrainingsCsv(exportable, groupNames)
+                    val today = Clock.System.now()
+                        .toLocalDateTime(TimeZone.currentSystemDefault())
+                        .date
 
                     updateState {
                         copy(
                             isExporting = false,
-                            shareText = "CSV de entrenamientos — Oppositrack\n$countLabel\n\n$csv"
+                            exportCsv = csv,
+                            exportFileName = trainingsCsvFileName(today)
                         )
                     }
                 }
@@ -274,17 +279,20 @@ data class TrainingHistoryState(
     val isLoadingMore: Boolean = false,
     val error: String? = null,
     val isExporting: Boolean = false,
-    val shareText: String? = null
+    /** CSV completo pendiente de compartir como archivo; null si no hay. */
+    val exportCsv: String? = null,
+    /** Nombre del archivo CSV, con fecha del día de la exportación. */
+    val exportFileName: String? = null
 ) : UiState
 
 sealed class TrainingHistoryEvent : UiEvent {
     data object LoadMore : TrainingHistoryEvent()
     data object Refresh : TrainingHistoryEvent()
 
-    /** Solicita el CSV completo; el ViewModel deja el texto en [TrainingHistoryState.shareText]. */
+    /** Solicita el CSV completo; el ViewModel lo deja en [TrainingHistoryState.exportCsv]. */
     data object ExportRequested : TrainingHistoryEvent()
 
-    /** La pantalla ya abrió la hoja de compartir; limpia el texto pendiente. */
+    /** La pantalla ya compartió el archivo; limpia el CSV pendiente. */
     data object ShareConsumed : TrainingHistoryEvent()
 
     data class FilterByGroup(val groupId: String?) : TrainingHistoryEvent()

@@ -12,7 +12,11 @@ import com.oppositrack.domain.usecase.auth.GetCurrentUserUseCase
 import com.oppositrack.domain.usecase.training.AddResultCommentUseCase
 import com.oppositrack.domain.usecase.training.GetCommentsForResultUseCase
 import com.oppositrack.presentation.util.buildResultsCsv
+import com.oppositrack.presentation.util.resultsCsvFileName
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
 
 /**
  * ViewModel del historial de resultados (vista de cliente o de entrenador).
@@ -58,7 +62,9 @@ class ResultHistoryViewModel(
             ResultHistoryEvent.LoadMore -> loadMore()
             ResultHistoryEvent.Refresh -> refresh()
             ResultHistoryEvent.ExportRequested -> exportCsv()
-            ResultHistoryEvent.ShareConsumed -> updateState { copy(shareText = null) }
+            ResultHistoryEvent.ShareConsumed -> updateState {
+                copy(exportCsv = null, exportFileName = null)
+            }
 
             is ResultHistoryEvent.FilterByTest -> {
                 updateState { copy(selectedTestId = event.testId) }
@@ -262,17 +268,16 @@ class ResultHistoryViewModel(
                         .filter { selectedTestId == null || it.physicalTestId == selectedTestId }
                         .sortedByDescending { it.recordedDate }
 
-                    val countLabel = if (exportable.size == 1) {
-                        "1 resultado"
-                    } else {
-                        "${exportable.size} resultados"
-                    }
                     val csv = buildResultsCsv(exportable, snapshot.testNames)
+                    val today = Clock.System.now()
+                        .toLocalDateTime(TimeZone.currentSystemDefault())
+                        .date
 
                     updateState {
                         copy(
                             isExporting = false,
-                            shareText = "CSV de resultados — Oppositrack\n$countLabel\n\n$csv"
+                            exportCsv = csv,
+                            exportFileName = resultsCsvFileName(today)
                         )
                     }
                 }
@@ -425,7 +430,10 @@ data class ResultHistoryState(
     val isLoadingMore: Boolean = false,
     val error: String? = null,
     val isExporting: Boolean = false,
-    val shareText: String? = null,
+    /** CSV completo pendiente de compartir como archivo; null si no hay. */
+    val exportCsv: String? = null,
+    /** Nombre del archivo CSV, con fecha del día de la exportación. */
+    val exportFileName: String? = null,
 
     // ── P-06 · comentarios de una marca ──────────────────────────────────
     /** Marca cuyos comentarios están abiertos en la hoja; null = hoja cerrada. */
@@ -453,10 +461,10 @@ sealed class ResultHistoryEvent : UiEvent {
     data object LoadMore : ResultHistoryEvent()
     data object Refresh : ResultHistoryEvent()
 
-    /** Solicita el CSV completo; el ViewModel deja el texto en [ResultHistoryState.shareText]. */
+    /** Solicita el CSV completo; el ViewModel lo deja en [ResultHistoryState.exportCsv]. */
     data object ExportRequested : ResultHistoryEvent()
 
-    /** La pantalla ya abrió la hoja de compartir; limpia el texto pendiente. */
+    /** La pantalla ya compartió el archivo; limpia el CSV pendiente. */
     data object ShareConsumed : ResultHistoryEvent()
 
     data class FilterByTest(val testId: String?) : ResultHistoryEvent()

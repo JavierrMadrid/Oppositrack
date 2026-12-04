@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  P-22 · rutas compartidas con FileProvider.
+  Solo se expone la caché de exportaciones: PNG de progreso, informes PDF y CSV.
+-->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path
+        name="exports"
+        path="exports/" />
+</paths>

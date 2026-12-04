@@ -4,6 +4,7 @@ import com.oppositrack.domain.model.TestGoal
 import com.oppositrack.domain.model.TestProgress
 import com.oppositrack.domain.model.TestResult
 import com.oppositrack.domain.model.ProgressTrend
+import com.oppositrack.domain.repository.OppositionRepository
 import com.oppositrack.domain.usecase.goal.DeleteTestGoalUseCase
 import com.oppositrack.domain.usecase.goal.GetTestGoalsUseCase
 import com.oppositrack.domain.usecase.goal.SetTestGoalUseCase
@@ -39,6 +40,7 @@ class StatsViewModel(
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val getStatsOverviewUseCase: GetStatsOverviewUseCase,
     private val getUserByIdUseCase: GetUserByIdUseCase,
+    private val oppositionRepository: OppositionRepository,
     private val getTestGoalsUseCase: GetTestGoalsUseCase,
     private val setTestGoalUseCase: SetTestGoalUseCase,
     private val deleteTestGoalUseCase: DeleteTestGoalUseCase,
@@ -143,6 +145,10 @@ class StatsViewModel(
     private suspend fun loadProgressForClient(userId: String, oppositionId: String? = null) {
         resolvedClientId = userId
 
+        // El nombre de la oposición es opcional (solo para compartir); se
+        // resuelve aparte y su fallo no bloquea las estadísticas.
+        launch { loadOppositionName(oppositionId) }
+
         // Check if user has opposition configured
         if (oppositionId == null) {
             updateState {
@@ -188,6 +194,20 @@ class StatsViewModel(
                 }
             }
         )
+    }
+
+    /**
+     * Resuelve el nombre de la oposición para la tarjeta y el informe
+     * compartibles. Si falla se mantiene el título genérico.
+     */
+    private suspend fun loadOppositionName(oppositionId: String?) {
+        if (oppositionId == null) return
+        val name = oppositionRepository.getOppositionById(oppositionId)
+            .getOrNull()
+            ?.name
+            ?.takeIf { it.isNotBlank() }
+            ?: return
+        updateState { copy(oppositionName = name) }
     }
 
     /**
@@ -334,6 +354,8 @@ enum class StatsChartFilter { LAST_7_DAYS, MONTH, YEAR }
 
 data class StatsState(
     val clientId: String? = null,
+    /** Nombre de la oposición del cliente, si se ha podido resolver. */
+    val oppositionName: String? = null,
     val allProgress: List<TestProgress> = emptyList(),
     val selectedTestId: String? = null,
     val selectedTestProgress: TestProgress? = null,
